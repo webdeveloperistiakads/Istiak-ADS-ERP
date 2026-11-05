@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tactile components</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+:root{
+--ink:#EAF1FB;--ink-2:#A9BBD6;--ink-3:#8BA0C2;
+--raised:linear-gradient(180deg,#15305a 0%,#0d2246 100%);
+--raised-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 -1px 0 rgba(0,0,0,.35),0 14px 30px -12px rgba(0,0,0,.7),0 2px 4px rgba(0,0,0,.35);
+--raised-border:1px solid rgba(255,255,255,.06);
+--well:linear-gradient(180deg,#071631 0%,#0b1d3c 100%);
+--well-shadow:inset 0 2px 6px rgba(0,0,0,.6),inset 0 -1px 0 rgba(255,255,255,.05);
+--primary:linear-gradient(180deg,#1673e0 0%,#0062CC 55%,#0056b3 100%);
+--primary-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(0,0,0,.25),0 8px 18px -6px rgba(0,98,204,.65),0 2px 3px rgba(0,0,0,.4);
+}
+a{color:#7FC0EE}a:hover{color:#B9DDF7}
+</style>
+</helmet>
+<div style="width: 1280px; height: 1000px; box-sizing: border-box; padding: 56px; display: flex; flex-direction: column; gap: 36px; font-family: Montserrat, ui-sans-serif, system-ui, sans-serif; color: var(--ink); background: radial-gradient(900px 500px at 0% 0%, rgba(74,159,217,.18), transparent 60%), linear-gradient(180deg, #0a1d3d 0%, #061328 100%);">
+
+<div style="display: flex; flex-direction: column; gap: 6px;">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 1.6px; text-transform: uppercase; color: #7FC0EE;">Design reference</span>
+<h1 style="margin: 0; font-size: 30px; font-weight: 700;">Tactile components</h1>
+<p style="margin: 0; font-size: 14px; color: var(--ink-2);">Raised surfaces sit above the page; wells are pressed into it. Every control has a pressed and a disabled state.</p>
+</div>
+
+<section style="display: flex; flex-direction: column; gap: 16px;">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ink-3);">Buttons</h2>
+<div style="display: grid; grid-template-columns: 160px repeat(4, minmax(0, 1fr)); gap: 16px; align-items: center;">
+<span></span>
+<span style="font-size: 12px; color: var(--ink-3);">Default</span>
+<span style="font-size: 12px; color: var(--ink-3);">Hover</span>
+<span style="font-size: 12px; color: var(--ink-3);">Pressed</span>
+<span style="font-size: 12px; color: var(--ink-3);">Disabled</span>
+
+<span style="font-size: 14px; font-weight: 600;">Primary</span>
+<button type="button" style="height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; color: #FFFFFF; cursor: pointer; background: var(--primary); box-shadow: var(--primary-shadow); border: 1px solid #004a99;">Save employee</button>
+<button type="button" style="height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; color: #FFFFFF; cursor: pointer; background: linear-gradient(180deg, #2a84ec 0%, #0a6ad8 55%, #005cbf 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.32), inset 0 -2px 0 rgba(0,0,0,.25), 0 12px 22px -6px rgba(0,98,204,.8), 0 2px 3px rgba(0,0,0,.4); border: 1px solid #004a99; transform: translateY(-1px);">Save employee</button>
+<button type="button" style="height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; color: #FFFFFF; cursor: pointer; background: linear-gradient(180deg, #004a99, #0056b3); box-shadow: inset 0 3px 6px rgba(0,0,0,.45); border: 1px solid #003f82; transform: translateY(1px);">Save employee</button>
+<button type="button" disabled style="height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; color: #FFFFFF; cursor: not-allowed; opacity: .5; background: var(--primary); box-shadow: none; border: 1px solid #004a99;">Save employee</button>
+
+<span style="font-size: 14px; font-weight: 600;">Secondary</span>
+<button type="button" style="height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; background: var(--raised); box-shadow: var(--raised-shadow); border: var(--raised-border);">Cancel</button>
+<button type="button" style="height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: #FFFFFF; cursor: pointer; background: linear-gradient(180deg, #1a3866 0%, #102852 100%); box-shadow: var(--raised-shadow); border: 1px solid rgba(255,255,255,.1); transform: translateY(-1px);">Cancel</button>
+<button type="button" style="height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; background: var(--well); box-shadow: var(--well-shadow); border: 1px solid rgba(255,255,255,.04); transform: translateY(1px);">Cancel</button>
+<button type="button" disabled style="height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); cursor: not-allowed; opacity: .5; background: var(--raised); border: var(--raised-border);">Cancel</button>
+
+<span style="font-size: 14px; font-weight: 600;">Destructive</span>
+<button type="button" style="height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; color: #FFFFFF; cursor: pointer; background: linear-gradient(180deg, #e04040 0%, #c62828 55%, #b91c1c 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.25), inset 0 -2px 0 rgba(0,0,0,.25), 0 8px 18px -6px rgba(220,38,38,.55), 0 2px 3px rgba(0,0,0,.4); border: 1px solid #991b1b;">Deactivate</button>
+<button type="button" style="height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; color: #FFFFFF; cursor: pointer; background: linear-gradient(180deg, #e64a4a 0%, #cf2e2e 55%, #bf2020 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 -2px 0 rgba(0,0,0,.25), 0 12px 22px -6px rgba(220,38,38,.7), 0 2px 3px rgba(0,0,0,.4); border: 1px solid #991b1b; transform: translateY(-1px);">Deactivate</button>
+<button type="button" style="height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; color: #FFFFFF; cursor: pointer; background: linear-gradient(180deg, #991b1b, #b91c1c); box-shadow: inset 0 3px 6px rgba(0,0,0,.45); border: 1px solid #7f1d1d; transform: translateY(1px);">Deactivate</button>
+<button type="button" disabled style="height: 44px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; color: #FFFFFF; cursor: not-allowed; opacity: .5; background: linear-gradient(180deg, #e04040, #b91c1c); border: 1px solid #991b1b;">Deactivate</button>
+</div>
+</section>
+
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px;">
+
+<section style="display: flex; flex-direction: column; gap: 16px;">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ink-3);">Inputs</h2>
+<label style="display: flex; flex-direction: column; gap: 8px;">
+<span style="font-size: 13px; font-weight: 600; color: var(--ink-2);">Full name</span>
+<input type="text" value="Nusrat Hossain" style="height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 10px; font: inherit; font-size: 14px; color: var(--ink); background: var(--well); box-shadow: var(--well-shadow); border: 1px solid #56769F; outline: 0;">
+</label>
+<label style="display: flex; flex-direction: column; gap: 8px;">
+<span style="font-size: 13px; font-weight: 600; color: var(--ink-2);">Login email · focused</span>
+<input type="email" value="nusrat@istiakads.com" style="height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 10px; font: inherit; font-size: 14px; color: var(--ink); background: var(--well); box-shadow: var(--well-shadow), 0 0 0 3px rgba(0,123,255,.45); border: 1px solid #007BFF; outline: 0;">
+</label>
+<label style="display: flex; flex-direction: column; gap: 8px;">
+<span style="font-size: 13px; font-weight: 600; color: var(--ink-2);">Office end time</span>
+<input type="text" value="08:30" aria-invalid="true" style="height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 10px; font: inherit; font-size: 14px; color: var(--ink); background: var(--well); box-shadow: var(--well-shadow); border: 1px solid #F87171; outline: 0;">
+<span style="font-size: 12px; color: #FCA5A5;">End time must be after the start time (10:00).</span>
+</label>
+<label style="display: flex; flex-direction: column; gap: 8px;">
+<span style="font-size: 13px; font-weight: 600; color: var(--ink-2);">Employee code · disabled</span>
+<input type="text" value="IA-0012" disabled style="height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 10px; font: inherit; font-size: 14px; color: var(--ink-3); background: var(--well); box-shadow: none; border: 1px dashed #3d5378; opacity: .7;">
+</label>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 22px;">
+<h2 style="margin: 0; font-size: 13px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ink-3);">Switches, badges, segments</h2>
+
+<div style="display: flex; align-items: center; gap: 28px;">
+<label style="display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600;">
+<span style="position: relative; width: 52px; height: 30px; border-radius: 999px; background: linear-gradient(180deg, #0a5bb8, #0062CC); box-shadow: inset 0 2px 5px rgba(0,0,0,.5);">
+<span style="position: absolute; top: 3px; left: 25px; width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(180deg, #ffffff, #cfdcee); box-shadow: inset 0 -1px 0 rgba(0,0,0,.15), 0 2px 5px rgba(0,0,0,.5);"></span>
+</span>
+Active
+</label>
+<label style="display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; color: var(--ink-2);">
+<span style="position: relative; width: 52px; height: 30px; border-radius: 999px; background: var(--well); box-shadow: var(--well-shadow); border: 1px solid #56769F; box-sizing: border-box;">
+<span style="position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(180deg, #8ea3c2, #5f7699); box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 2px 5px rgba(0,0,0,.5);"></span>
+</span>
+Inactive
+</label>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 10px;">
+<span style="padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #0A1C39; background: linear-gradient(180deg, #5ee597, #25D366); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 4px rgba(0,0,0,.35);">Active</span>
+<span style="padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #0A1C39; background: linear-gradient(180deg, #FCD34D, #F59E0B); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 4px rgba(0,0,0,.35);">Onboarding</span>
+<span style="padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #DCE5F2; background: linear-gradient(180deg, #3d5378, #2b3f60); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 2px 4px rgba(0,0,0,.35);">Inactive</span>
+<span style="padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #FECACA; background: linear-gradient(180deg, #7f1d1d, #5c1414); box-shadow: inset 0 1px 0 rgba(255,255,255,.15), 0 2px 4px rgba(0,0,0,.35);">Locked</span>
+</div>
+
+<div role="group" aria-label="Filter by status" style="align-self: flex-start; display: flex; padding: 4px; border-radius: 12px; background: var(--well); box-shadow: var(--well-shadow);">
+<button type="button" style="border: 0; cursor: pointer; padding: 9px 18px; border-radius: 9px; font: inherit; font-size: 13px; font-weight: 700; color: #FFFFFF; background: var(--raised); box-shadow: var(--raised-shadow);">All</button>
+<button type="button" style="border: 0; cursor: pointer; padding: 9px 18px; border-radius: 9px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-2); background: transparent;">Active</button>
+<button type="button" style="border: 0; cursor: pointer; padding: 9px 18px; border-radius: 9px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-2); background: transparent;">Onboarding</button>
+<button type="button" style="border: 0; cursor: pointer; padding: 9px 18px; border-radius: 9px; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-2); background: transparent;">Inactive</button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 16px; padding: 18px; border-radius: 14px; background: var(--raised); box-shadow: var(--raised-shadow); border: var(--raised-border);">
+<div style="display: flex; flex-direction: column; gap: 4px; flex-grow: 1;">
+<span style="font-size: 12px; color: var(--ink-3);">Temporary password · shown once</span>
+<span style="font-size: 20px; font-weight: 700; letter-spacing: 1px; font-variant-numeric: tabular-nums; font-family: ui-monospace, Menlo, Consolas, monospace;">K7m-Q2x-9Pa</span>
+</div>
+<button type="button" style="height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 700; color: #FFFFFF; cursor: pointer; background: var(--primary); box-shadow: var(--primary-shadow); border: 1px solid #004a99;">Copy</button>
+</div>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

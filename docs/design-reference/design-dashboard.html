@@ -1,0 +1,385 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Admin dashboard</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#061328}
+:root{
+--ink:#EAF1FB;--ink-2:#A9BBD6;--ink-3:#8BA0C2;
+--raised:linear-gradient(180deg,#15305a 0%,#0d2246 100%);
+--raised-shadow:inset 0 1px 0 rgba(255,255,255,.09),inset 0 -1px 0 rgba(0,0,0,.35),0 14px 30px -12px rgba(0,0,0,.7),0 2px 4px rgba(0,0,0,.35);
+--raised-border:1px solid rgba(255,255,255,.06);
+--well:linear-gradient(180deg,#071631 0%,#0b1d3c 100%);
+--well-shadow:inset 0 2px 6px rgba(0,0,0,.6),inset 0 -1px 0 rgba(255,255,255,.05);
+--primary:linear-gradient(180deg,#1673e0 0%,#0062CC 55%,#0056b3 100%);
+--primary-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(0,0,0,.25),0 8px 18px -6px rgba(0,98,204,.65),0 2px 3px rgba(0,0,0,.4);
+}
+a{color:#7FC0EE}a:hover{color:#B9DDF7}
+tr:hover td{background:rgba(74,159,217,.06)}
+</style>
+</helmet>
+<div style="min-height: 1240px; display: flex; flex-wrap: wrap; font-family: Montserrat, ui-sans-serif, system-ui, sans-serif; color: var(--ink); background: radial-gradient(1100px 620px at 8% -12%, rgba(74,159,217,.20), transparent 60%), radial-gradient(900px 520px at 100% 0%, rgba(0,123,255,.12), transparent 60%), linear-gradient(180deg, #0a1d3d 0%, #061328 100%);">
+
+<aside style="flex: 1 1 240px; box-sizing: border-box; padding: 20px 16px; display: flex; flex-direction: column; gap: 28px; background: linear-gradient(180deg, #071733 0%, #050f24 100%); box-shadow: inset -1px 0 0 rgba(255,255,255,.06), 6px 0 24px -12px rgba(0,0,0,.8);">
+<div style="display: flex; align-items: center; gap: 12px; padding: 4px 8px;">
+<div style="width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--raised); box-shadow: var(--raised-shadow); border: var(--raised-border); font-size: 10px; font-weight: 700; color: var(--ink-3);">LOGO</div>
+<div style="display: flex; flex-direction: column; gap: 2px;">
+<span style="font-size: 16px; font-weight: 700; letter-spacing: .2px;">Istiak Ads</span>
+<span style="font-size: 12px; color: var(--ink-3);">Management</span>
+</div>
+</div>
+
+<nav aria-label="Main" style="display: flex; flex-direction: column; gap: 6px;">
+<span style="padding: 0 12px 6px; font-size: 11px; font-weight: 600; letter-spacing: 1.4px; text-transform: uppercase; color: var(--ink-3);">Workspace</span>
+<a href="#" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; text-decoration: none; color: #FFFFFF; font-size: 14px; font-weight: 600; background: var(--well); box-shadow: var(--well-shadow);">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7FC0EE" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="5" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect><rect x="3" y="16" width="7" height="5" rx="1.5"></rect></svg>
+<span style="flex-grow: 1;">Dashboard</span>
+<span style="width: 7px; height: 7px; border-radius: 50%; background: #4A9FD9; box-shadow: 0 0 8px 2px rgba(74,159,217,.75);"></span>
+</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; text-decoration: none; color: var(--ink-2); font-size: 14px; font-weight: 500;">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"></path><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"></path><path d="M18 14.8c1.9.7 3.1 2.4 3.5 5.2"></path></svg>
+<span style="flex-grow: 1;">Employees</span>
+<span style="font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: var(--ink-2); background: var(--well); box-shadow: var(--well-shadow);">12</span>
+</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; text-decoration: none; color: var(--ink-2); font-size: 14px; font-weight: 500;">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1"></path></svg>
+<span>Departments</span>
+</a>
+<a href="#" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; text-decoration: none; color: var(--ink-2); font-size: 14px; font-weight: 500;">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"></rect><path d="M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6"></path><path d="M3 12h18"></path></svg>
+<span>Designations</span>
+</a>
+</nav>
+
+<div style="margin-top: auto; padding: 16px; border-radius: 14px; background: var(--raised); box-shadow: var(--raised-shadow); border: var(--raised-border); display: flex; flex-direction: column; gap: 8px;">
+<span style="font-size: 12px; color: var(--ink-3);">Company time</span>
+<span style="font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums;">10:42 AM</span>
+<span style="font-size: 12px; color: var(--ink-2);">Asia/Dhaka · Sunday</span>
+</div>
+</aside>
+
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column;">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px 32px; background: rgba(10,29,61,.62); backdrop-filter: blur(12px); box-shadow: inset 0 -1px 0 rgba(255,255,255,.07), 0 10px 24px -16px rgba(0,0,0,.8);">
+<label style="flex: 1 1 280px; max-width: 420px; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; background: var(--well); box-shadow: var(--well-shadow); border: 1px solid #56769F;">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A9BBD6" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0);">Search employees</span>
+<input type="search" placeholder="Search employees…" style="flex-grow: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14px;">
+</label>
+<div style="flex-grow: 1;"></div>
+<div style="display: flex; align-items: center; gap: 10px; padding: 4px 4px 4px 12px; border-radius: 999px; background: linear-gradient(180deg, #3a2a08, #2a1e05); box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 4px 10px -4px rgba(0,0,0,.6); border: 1px solid rgba(245,158,11,.45);">
+<span style="width: 7px; height: 7px; border-radius: 50%; background: #F59E0B; box-shadow: 0 0 8px 2px rgba(245,158,11,.7);"></span>
+<span style="font-size: 11px; font-weight: 700; letter-spacing: 1.2px; color: #FCD34D;">DEV MODE</span>
+<div role="group" aria-label="View as" style="display: flex; padding: 3px; border-radius: 999px; background: rgba(0,0,0,.4); box-shadow: inset 0 2px 4px rgba(0,0,0,.6);">
+<button type="button" style="border: 0; cursor: pointer; padding: 5px 12px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 700; color: #0A1C39; background: linear-gradient(180deg, #FCD34D, #F59E0B); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 2px 4px rgba(0,0,0,.5);">Admin</button>
+<button type="button" style="border: 0; cursor: pointer; padding: 5px 12px; border-radius: 999px; font: inherit; font-size: 12px; font-weight: 600; color: #FCD34D; background: transparent;">Employee</button>
+</div>
+</div>
+<div style="position: relative;">
+<button type="button" aria-haspopup="menu" aria-expanded="{{menuOpenStr}}" onClick="{{toggleMenu}}" style="display: flex; align-items: center; gap: 10px; padding: 4px 14px 4px 4px; border-radius: 999px; cursor: pointer; font: inherit; text-align: left; color: var(--ink); background: var(--raised); box-shadow: var(--raised-shadow); border: var(--raised-border);">
+<span style="width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; color: #0A1C39; background: linear-gradient(180deg, #8CC8F0, #4A9FD9); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 0 0 2px #0b1d3c;">IR</span>
+<span style="display: flex; flex-direction: column;">
+<span style="font-size: 14px; font-weight: 600;">Istiak Rahman</span>
+<span style="font-size: 12px; color: var(--ink-3);">Company Admin</span>
+</span>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A9BBD6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+</button>
+<sc-if value="{{menuOpen}}" hint-placeholder-val="{{true}}">
+<div role="menu" aria-label="Account" style="position: absolute; right: 0; top: calc(100% + 12px); z-index: 20; width: 296px; box-sizing: border-box; padding: 8px; border-radius: 18px; display: flex; flex-direction: column; gap: 2px; background: linear-gradient(180deg, #183564 0%, #0f2650 100%); box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 28px 56px -14px rgba(0,0,0,.9), 0 4px 10px rgba(0,0,0,.45); border: 1px solid rgba(255,255,255,.08);">
+<div style="display: flex; align-items: center; gap: 12px; padding: 14px; margin-bottom: 6px; border-radius: 12px; background: var(--well); box-shadow: var(--well-shadow);">
+<span style="width: 44px; height: 44px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; color: #0A1C39; background: linear-gradient(180deg, #8CC8F0, #4A9FD9); box-shadow: inset 0 1px 0 rgba(255,255,255,.5);">IR</span>
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
+<span style="font-size: 14px; font-weight: 700;">Istiak Rahman</span>
+<span style="font-size: 12px; color: var(--ink-2);">admin@istiakads.com</span>
+</div>
+</div>
+<a href="#" role="menuitem" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: 500; color: var(--ink);">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A9BBD6" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21c1-4 4.2-6 8-6s7 2 8 6"></path></svg>
+My profile
+</a>
+<a href="#" role="menuitem" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: 500; color: var(--ink);">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A9BBD6" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+Change password
+</a>
+<div style="height: 1px; margin: 6px 4px; background: rgba(0,0,0,.4); box-shadow: 0 1px 0 rgba(255,255,255,.06);"></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px;">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A9BBD6" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 3a9 9 0 0 0 0 18Z" fill="#A9BBD6"></path></svg>
+<span style="flex-grow: 1; display: flex; flex-direction: column;">
+<span style="font-size: 14px; font-weight: 500;">Appearance</span>
+<span style="font-size: 12px; color: var(--ink-3);">{{themeLabel}} theme</span>
+</span>
+<button type="button" role="switch" aria-checked="{{darkStr}}" aria-label="Dark theme" onClick="{{toggleTheme}}" style="position: relative; flex-shrink: 0; width: 68px; height: 34px; padding: 0; border-radius: 999px; cursor: pointer; background: {{trackBg}}; box-shadow: inset 0 2px 6px rgba(0,0,0,.6), inset 0 -1px 0 rgba(255,255,255,.06); border: 1px solid #56769F;">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FCD34D" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; left: 10px; top: 9px;"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B9DDF7" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="position: absolute; right: 10px; top: 9px;"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"></path></svg>
+<span style="position: absolute; top: 3px; left: {{knobLeft}}; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; transition: left .28s cubic-bezier(.3,.7,.3,1.2); background: linear-gradient(180deg, #ffffff 0%, #d3dfef 100%); box-shadow: inset 0 -1px 0 rgba(0,0,0,.15), 0 3px 6px rgba(0,0,0,.55);">
+<sc-if value="{{dark}}" hint-placeholder-val="{{true}}">
+<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0A1C39" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"></path></svg>
+</sc-if>
+<sc-if value="{{light}}" hint-placeholder-val="{{false}}">
+<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2"></path></svg>
+</sc-if>
+</span>
+</button>
+</div>
+<div style="height: 1px; margin: 6px 4px; background: rgba(0,0,0,.4); box-shadow: 0 1px 0 rgba(255,255,255,.06);"></div>
+<a href="#" role="menuitem" style="display: flex; align-items: center; gap: 12px; padding: 11px 12px; border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: 600; color: #FCA5A5;">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"></path><path d="M10 17l-5-5 5-5"></path><path d="M5 12h11"></path></svg>
+Sign out
+</a>
+</div>
+</sc-if>
+</div>
+</header>
+
+<main style="box-sizing: border-box; width: 100%; max-width: 1180px; margin: 0 auto; padding: 32px; display: flex; flex-direction: column; gap: 24px;">
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px;">
+<div style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 6px;">
+<span style="font-size: 12px; font-weight: 600; letter-spacing: 1.6px; text-transform: uppercase; color: #7FC0EE;">Sunday, 18 October 2026</span>
+<h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -.3px; text-shadow: 0 1px 0 rgba(0,0,0,.4);">Good morning, Istiak</h1>
+<p style="margin: 0; font-size: 14px; color: var(--ink-2);">3 new teammates still need to finish their first sign-in.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px;">
+<a href="#" style="display: flex; align-items: center; gap: 8px; padding: 0 18px; height: 44px; border-radius: 10px; text-decoration: none; color: var(--ink); font-size: 14px; font-weight: 600; background: var(--raised); box-shadow: var(--raised-shadow); border: var(--raised-border);">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M9 7h1M14 7h1M9 11h1M14 11h1"></path></svg>
+Departments
+</a>
+<a href="#" style="display: flex; align-items: center; gap: 8px; padding: 0 20px; height: 44px; border-radius: 10px; text-decoration: none; color: #FFFFFF; font-size: 14px; font-weight: 700; background: var(--primary); box-shadow: var(--primary-shadow); border: 1px solid #004a99;">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"></path><path d="M19 8v6M16 11h6"></path></svg>
+Add employee
+</a>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 20px;">
+
+<div style="padding: 20px; border-radius: 16px; background: var(--raised); box-shadow: var(--raised-shadow); border: var(--raised-border); display: flex; flex-direction: column; gap: 16px;">
+<div style="display: flex; align-items: center; justify-content: space-between;">
+<span style="font-size: 13px; font-weight: 600; color: var(--ink-2);">Active employees</span>
+<span style="width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--well); box-shadow: var(--well-shadow); color: #25D366;">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5"></path><path d="m15 17 2 2 4-4"></path></svg>
+</span>
+</div>
+<div style="display: flex; align-items: baseline; gap: 8px;">
+<span style="font-size: 40px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: #F4F8FF; text-shadow: 0 2px 0 rgba(0,0,0,.35);">10</span>
+<span style="font-size: 13px; color: var(--ink-3);">of 12</span>
+</div>
+<div style="height: 8px; border-radius: 999px; background: var(--well); box-shadow: var(--well-shadow); overflow: hidden;">
+<div style="width: 83%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #1fa856, #25D366); box-shadow: 0 0 10px rgba(37,211,102,.55);"></div>
+</div>
+</div>
+
+<div style="padding: 20px; border-radius: 16px; background: var(--raised); box-shadow: var(--raised-shadow); border: var(--raised-border); display: flex; flex-direction: column; gap: 16px;">
+<div style="display: flex; align-items: center; justify-content: space-between;">
+<span style="font-size: 13px; font-weight: 600; color: var(--ink-2);">Onboarding pending</span>
+<span style="width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--well); box-shadow: var(--well-shadow); color: #FCD34D;">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"></circle><path d="M12 7.5V12l3 2"></path></svg>
+</span>
+</div>
+<div style="display: flex; align-items: baseline; gap: 8px;">
+<span style="font-size: 40px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: #F4F8FF; text-shadow: 0 2px 0 rgba(0,0,0,.35);">3</span>
+<span style="font-size: 13px; color: var(--ink-3);">first sign-in</span>
+</div>
+<div style="height: 8px; border-radius: 999px; background: var(--well); box-shadow: var(--well-shadow); overflow: hidden;">
+<div style="width: 25%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #d98a06, #F59E0B); box-shadow: 0 0 10px rgba(245,158,11,.5);"></div>
+</div>
+</div>
+
+<div style="padding: 20px; border-radius: 16px; background: var(--raised); box-shadow: var(--raised-shadow); border: var(--raised-border); display: flex; flex-direction: column; gap: 16px;">
+<div style="display: flex; align-items: center; justify-content: space-between;">
+<span style="font-size: 13px; font-weight: 600; color: var(--ink-2);">Departments</span>
+<span style="width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--well); box-shadow: var(--well-shadow); color: #7FC0EE;">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M9 7h1M14 7h1M9 11h1M14 11h1M9 15h1M14 15h1"></path></svg>
+</span>
+</div>
+<div style="display: flex; align-items: baseline; gap: 8px;">
+<span style="font-size: 40px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: #F4F8FF; text-shadow: 0 2px 0 rgba(0,0,0,.35);">4</span>
+<span style="font-size: 13px; color: var(--ink-3);">teams</span>
+</div>
+<div style="display: flex; gap: 4px; height: 8px;">
+<div style="flex: 5; border-radius: 999px; background: #4A9FD9;"></div>
+<div style="flex: 3; border-radius: 999px; background: #007BFF;"></div>
+<div style="flex: 2; border-radius: 999px; background: #00B2FF;"></div>
+<div style="flex: 2; border-radius: 999px; background: #58C4FF;"></div>
+</div>
+</div>
+
+<div style="padding: 20px; border-radius: 16px; background: var(--raised); box-shadow: var(--raised-shadow); border: var(--raised-border); display: flex; flex-direction: column; gap: 16px;">
+<div style="display: flex; align-items: center; justify-content: space-between;">
+<span style="font-size: 13px; font-weight: 600; color: var(--ink-2);">Designations</span>
+<span style="width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--well); box-shadow: var(--well-shadow); color: #7FC0EE;">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="3" y="6" width="18" height="14" rx="2"></rect><path d="M8 6V4.5A1.5 1.5 0 0 1 9.5 3h5A1.5 1.5 0 0 1 16 4.5V6"></path></svg>
+</span>
+</div>
+<div style="display: flex; align-items: baseline; gap: 8px;">
+<span style="font-size: 40px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: #F4F8FF; text-shadow: 0 2px 0 rgba(0,0,0,.35);">7</span>
+<span style="font-size: 13px; color: var(--ink-3);">job titles</span>
+</div>
+<span style="font-size: 12px; color: var(--ink-2);">2 without an assigned employee</span>
+</div>
+
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px;">
+
+<section style="flex: 2 1 560px; min-width: 0; border-radius: 16px; background: var(--raised); box-shadow: var(--raised-shadow); border: var(--raised-border); display: flex; flex-direction: column;">
+<div style="display: flex; align-items: center; gap: 12px; padding: 20px 24px;">
+<h2 style="margin: 0; flex-grow: 1; font-size: 18px; font-weight: 700;">Recently added</h2>
+<a href="#" style="font-size: 13px; font-weight: 600;">View all employees</a>
+</div>
+<div style="margin: 0 12px 12px; border-radius: 12px; background: var(--well); box-shadow: var(--well-shadow); overflow-x: auto;">
+<table style="width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px;">
+<thead>
+<tr>
+<th scope="col" style="text-align: left; padding: 12px 16px; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-3); background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,0)); box-shadow: inset 0 -1px 0 rgba(255,255,255,.06);">Employee</th>
+<th scope="col" style="text-align: left; padding: 12px 16px; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-3); background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,0)); box-shadow: inset 0 -1px 0 rgba(255,255,255,.06);">Department</th>
+<th scope="col" style="text-align: left; padding: 12px 16px; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-3); background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,0)); box-shadow: inset 0 -1px 0 rgba(255,255,255,.06);">Office hours</th>
+<th scope="col" style="text-align: left; padding: 12px 16px; font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ink-3); background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,0)); box-shadow: inset 0 -1px 0 rgba(255,255,255,.06);">Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05);"><div style="display: flex; align-items: center; gap: 12px;"><span style="width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #0A1C39; background: linear-gradient(180deg, #8CC8F0, #4A9FD9); box-shadow: inset 0 1px 0 rgba(255,255,255,.5);">NH</span><div style="display: flex; flex-direction: column;"><span style="font-weight: 600;">Nusrat Hossain</span><span style="font-size: 12px; color: var(--ink-3);">Content Strategist</span></div></div></td>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05); color: var(--ink-2);">Digital Marketing</td>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05); color: var(--ink-2); font-variant-numeric: tabular-nums;">10:00–19:00</td>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05);"><span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #0A1C39; background: linear-gradient(180deg, #FCD34D, #F59E0B); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 4px rgba(0,0,0,.35);">Onboarding</span></td>
+</tr>
+<tr>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05);"><div style="display: flex; align-items: center; gap: 12px;"><span style="width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #0A1C39; background: linear-gradient(180deg, #8CC8F0, #4A9FD9); box-shadow: inset 0 1px 0 rgba(255,255,255,.5);">RA</span><div style="display: flex; flex-direction: column;"><span style="font-weight: 600;">Rafiul Alam</span><span style="font-size: 12px; color: var(--ink-3);">Video Editor</span></div></div></td>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05); color: var(--ink-2);">Creative</td>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05); color: var(--ink-2); font-variant-numeric: tabular-nums;">10:00–19:00</td>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05);"><span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #0A1C39; background: linear-gradient(180deg, #FCD34D, #F59E0B); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 4px rgba(0,0,0,.35);">Onboarding</span></td>
+</tr>
+<tr>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05);"><div style="display: flex; align-items: center; gap: 12px;"><span style="width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #0A1C39; background: linear-gradient(180deg, #8CC8F0, #4A9FD9); box-shadow: inset 0 1px 0 rgba(255,255,255,.5);">SK</span><div style="display: flex; flex-direction: column;"><span style="font-weight: 600;">Sadia Karim</span><span style="font-size: 12px; color: var(--ink-3);">Sales Executive</span></div></div></td>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05); color: var(--ink-2);">Sales</td>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05); color: var(--ink-2); font-variant-numeric: tabular-nums;">09:00–18:00</td>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05);"><span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #0A1C39; background: linear-gradient(180deg, #5ee597, #25D366); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 4px rgba(0,0,0,.35);">Active</span></td>
+</tr>
+<tr>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05);"><div style="display: flex; align-items: center; gap: 12px;"><span style="width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #0A1C39; background: linear-gradient(180deg, #8CC8F0, #4A9FD9); box-shadow: inset 0 1px 0 rgba(255,255,255,.5);">TA</span><div style="display: flex; flex-direction: column;"><span style="font-weight: 600;">Tanvir Ahmed</span><span style="font-size: 12px; color: var(--ink-3);">Web Developer</span></div></div></td>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05); color: var(--ink-2);">Web Development</td>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05); color: var(--ink-2); font-variant-numeric: tabular-nums;">10:00–19:00</td>
+<td style="padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,.05);"><span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #0A1C39; background: linear-gradient(180deg, #5ee597, #25D366); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 4px rgba(0,0,0,.35);">Active</span></td>
+</tr>
+<tr>
+<td style="padding: 12px 16px;"><div style="display: flex; align-items: center; gap: 12px;"><span style="width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #DCE5F2; background: linear-gradient(180deg, #3d5378, #2b3f60); box-shadow: inset 0 1px 0 rgba(255,255,255,.2);">MH</span><div style="display: flex; flex-direction: column;"><span style="font-weight: 600;">Mahmud Hasan</span><span style="font-size: 12px; color: var(--ink-3);">Graphic Designer</span></div></div></td>
+<td style="padding: 12px 16px; color: var(--ink-2);">Creative</td>
+<td style="padding: 12px 16px; color: var(--ink-2); font-variant-numeric: tabular-nums;">10:00–19:00</td>
+<td style="padding: 12px 16px;"><span style="display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: #DCE5F2; background: linear-gradient(180deg, #3d5378, #2b3f60); box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 2px 4px rgba(0,0,0,.35);">Inactive</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section style="flex: 1 1 300px; min-width: 0; padding: 24px; border-radius: 16px; background: var(--raised); box-shadow: var(--raised-shadow); border: var(--raised-border); display: flex; flex-direction: column; gap: 20px;">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700;">Onboarding progress</h2>
+<div style="display: flex; align-items: center; gap: 20px;">
+<div style="position: relative; width: 132px; height: 132px; flex-shrink: 0; border-radius: 50%; background: var(--well); box-shadow: var(--well-shadow), 0 1px 0 rgba(255,255,255,.06);">
+<svg width="132" height="132" viewBox="0 0 132 132" role="img" aria-label="9 of 12 employees fully onboarded, 75 percent" style="position: absolute; inset: 0;">
+<defs><linearGradient id="ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#58C4FF"></stop><stop offset="1" stop-color="#007BFF"></stop></linearGradient></defs>
+<circle cx="66" cy="66" r="50" fill="none" stroke="rgba(0,0,0,.45)" stroke-width="12"></circle>
+<circle cx="66" cy="66" r="50" fill="none" stroke="url(#ring)" stroke-width="12" stroke-linecap="round" stroke-dasharray="235.6 314.2" transform="rotate(-90 66 66)"></circle>
+</svg>
+<div style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;">
+<span style="font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums;">75%</span>
+<span style="font-size: 11px; color: var(--ink-3);">complete</span>
+</div>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 1.55; color: var(--ink-2);">9 of 12 employees have changed their temporary password and set security questions.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px;">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--well); box-shadow: var(--well-shadow);">
+<span style="flex-grow: 1; font-size: 14px; font-weight: 600;">Nusrat Hossain</span>
+<span style="font-size: 12px; color: #FCD34D;">Password not changed</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--well); box-shadow: var(--well-shadow);">
+<span style="flex-grow: 1; font-size: 14px; font-weight: 600;">Rafiul Alam</span>
+<span style="font-size: 12px; color: #FCD34D;">Questions not set</span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--well); box-shadow: var(--well-shadow);">
+<span style="flex-grow: 1; font-size: 14px; font-weight: 600;">Imran Chowdhury</span>
+<span style="font-size: 12px; color: #FCD34D;">Password not changed</span>
+</div>
+</div>
+</section>
+
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px;">
+
+<section style="flex: 1 1 420px; min-width: 0; padding: 24px; border-radius: 16px; background: var(--raised); box-shadow: var(--raised-shadow); border: var(--raised-border); display: flex; flex-direction: column; gap: 18px;">
+<div style="display: flex; align-items: center;">
+<h2 style="margin: 0; flex-grow: 1; font-size: 18px; font-weight: 700;">Team by department</h2>
+<a href="#" style="font-size: 13px; font-weight: 600;">Manage</a>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px;">
+<div style="display: flex; font-size: 13px;"><span style="flex-grow: 1; color: var(--ink-2);">Digital Marketing</span><span style="font-weight: 700; font-variant-numeric: tabular-nums;">5</span></div>
+<div style="height: 10px; border-radius: 999px; background: var(--well); box-shadow: var(--well-shadow); overflow: hidden;"><div style="width: 100%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #2f86c4, #4A9FD9); box-shadow: inset 0 1px 0 rgba(255,255,255,.3);"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px;">
+<div style="display: flex; font-size: 13px;"><span style="flex-grow: 1; color: var(--ink-2);">Creative</span><span style="font-weight: 700; font-variant-numeric: tabular-nums;">3</span></div>
+<div style="height: 10px; border-radius: 999px; background: var(--well); box-shadow: var(--well-shadow); overflow: hidden;"><div style="width: 60%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0062CC, #007BFF); box-shadow: inset 0 1px 0 rgba(255,255,255,.3);"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px;">
+<div style="display: flex; font-size: 13px;"><span style="flex-grow: 1; color: var(--ink-2);">Sales</span><span style="font-weight: 700; font-variant-numeric: tabular-nums;">2</span></div>
+<div style="height: 10px; border-radius: 999px; background: var(--well); box-shadow: var(--well-shadow); overflow: hidden;"><div style="width: 40%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #0090d1, #00B2FF); box-shadow: inset 0 1px 0 rgba(255,255,255,.3);"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px;">
+<div style="display: flex; font-size: 13px;"><span style="flex-grow: 1; color: var(--ink-2);">Web Development</span><span style="font-weight: 700; font-variant-numeric: tabular-nums;">2</span></div>
+<div style="height: 10px; border-radius: 999px; background: var(--well); box-shadow: var(--well-shadow); overflow: hidden;"><div style="width: 40%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #36a6e6, #58C4FF); box-shadow: inset 0 1px 0 rgba(255,255,255,.3);"></div></div>
+</div>
+</section>
+
+<section style="flex: 1 1 420px; min-width: 0; padding: 24px; border-radius: 16px; background: var(--raised); box-shadow: var(--raised-shadow); border: var(--raised-border); display: flex; flex-direction: column; gap: 16px;">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700;">Office schedules</h2>
+<div style="display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 12px; background: var(--well); box-shadow: var(--well-shadow);">
+<span style="font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: #F4F8FF;">10:00 – 19:00</span>
+<span style="flex-grow: 1; font-size: 13px; color: var(--ink-3);">9 h · Standard</span>
+<span style="font-size: 14px; font-weight: 700;">8 people</span>
+</div>
+<div style="display: flex; align-items: center; gap: 16px; padding: 16px; border-radius: 12px; background: var(--well); box-shadow: var(--well-shadow);">
+<span style="font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: #F4F8FF;">09:00 – 18:00</span>
+<span style="flex-grow: 1; font-size: 13px; color: var(--ink-3);">9 h · Early</span>
+<span style="font-size: 14px; font-weight: 700;">4 people</span>
+</div>
+<p style="margin: 0; font-size: 12px; color: var(--ink-3);">Times in Asia/Dhaka. Attendance tracking arrives in Phase 2.</p>
+</section>
+
+</div>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+renderVals() {
+const open = this.state.menuOpen ?? true;
+const dark = this.state.dark ?? true;
+return {
+menuOpen: open,
+menuOpenStr: String(open),
+toggleMenu: () => this.setState({ menuOpen: !open }),
+dark: dark,
+light: !dark,
+darkStr: String(dark),
+themeLabel: dark ? 'Dark' : 'Light',
+knobLeft: dark ? '37px' : '3px',
+trackBg: dark ? 'linear-gradient(180deg, #0a4fa0, #0062CC)' : 'linear-gradient(180deg, #071631, #0b1d3c)',
+toggleTheme: () => this.setState({ dark: !dark })
+};
+}
+}
+</script>
+</body>
+</html>
