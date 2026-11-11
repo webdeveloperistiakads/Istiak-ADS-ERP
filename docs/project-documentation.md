@@ -25,8 +25,9 @@ Task entries use the owner's `Asia/Dhaka` calendar date, newest first. Same-day 
 Checked against the repository on 2026-11-11.
 
 - **Frontend Phase 1 (Foundation) is built** in `frontend/`: design tokens, UI components, admin and employee app shells, mobile navigation, a typed mock data layer and the `/dev/design-system` page. See [Frontend foundation](#frontend-foundation--implemented-frontend-phase-1).
-- **Frontend Phase 2 (Auth flow) is built:** the seven `/login/*` screens and the route guard. See [Sign-in flow and route guard](#sign-in-flow-and-route-guard--implemented-frontend-phase-2). Phases 4–7 in [frontend-build-plan](frontend-build-plan.md#e-phases) are not started.
-- **Frontend Phase 3 (Admin A) is built:** dashboard, employees, create/edit employee, departments and Roles / Post. Phases 4–7 remain unimplemented.
+- **Frontend Phase 2 (Auth flow) is built:** the seven `/login/*` screens and the route guard. See [Sign-in flow and route guard](#sign-in-flow-and-route-guard--implemented-frontend-phase-2). Phases 5–7 in [frontend-build-plan](frontend-build-plan.md#e-phases) are not started.
+- **Frontend Phase 3 (Admin A) is built:** dashboard, employees, create/edit employee, departments and Roles / Post. Phases 5–7 remain unimplemented.
+- **Frontend Phase 4 (Admin B) is built:** tasks, attendance, overtime, KPI rules, points and admin leaderboards. Phases 5–7 remain unimplemented.
 - The frontend runs on mock data only. Sign-in is a mock: there is no real authentication and no network calls.
 - **No backend exists in this repository.** `backend/` and `server/` contain only empty folders: no Laravel application, migrations, Docker files or CI workflow.
 - Root files present: `.gitignore`, `CHANGELOG.md`. The repository has no `README.md`, `AGENTS.md`, `CLAUDE.md` or `.github/` templates, although older docs link to them.
@@ -73,6 +74,20 @@ There is nothing to set up for the backend yet.
 | How to test | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build`, then open the three pages listed under Setup & run and compare `/dev/design-system/` with page 1 of the PDF |
 | Known limitations | The employee dashboard remains a placeholder. Sidebar links to later-phase screens show the not-found page. Phase 3 completes the roster to 27 and implements the admin dashboard. No live API adapter. |
 
+### Admin B — implemented (frontend Phase 4)
+
+| Field | Current description |
+| --- | --- |
+| Purpose | Admin task, scanner attendance, overtime, KPI rule and points management, with company-wide leaderboards |
+| How it works | Six new routes use existing glass tokens, controls and the mock API through TanStack Query. Tasks have four Kanban columns, a sortable/paginated table, combined filters, RHF/Zod creation and status changes. Attendance ranges and flags derive from per-person punches and schedules; monthly late counts use existing payroll helpers (strictly after start + grace, two lates per salary day). Mock sync updates the shell's last-sync time. Overtime decisions and bulk approvals persist, award full hours up to three points per employee/day and cannot award twice; partial entries share the daily cap. Nine editable/toggleable KPI rules match typed mock events; last-week previews deduplicate events and enforce scope, thresholds and daily limits without writing awards. Manual points require a trimmed reason of at most 200 characters, show salary effect through pointsToBdt, and retain notification intent. Notification requests appear through the existing mock notification adapter. KPI and productivity rankings include all employees, with period filters and no admin “You” highlight. |
+| Key files | `frontend/src/features/work/*`, `src/components/surface/leaderboards.tsx`, `src/lib/api/work-types.ts`, `src/lib/api/mock/data/work.ts`, `work-store.ts`, `phase4.test.ts`; six new admin route pages |
+| API endpoints | None. Added `ApiClient.work.get/execute`. Existing mock shell, points, salary preview and dashboard summaries share the updated ledger/sync state. No backend or real network API. |
+| Database tables | None. Work state uses tab sessionStorage key `ia.mock.work.v1`; people state remains separate. |
+| Permissions | Existing Phase 2 admin route guard, unchanged; frontend navigation convenience only. |
+| How to test | `cd frontend`, then `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test`, `npm.cmd run build`. Serve `out` with a plain static server, sign in as sadia.karim and open tasks, attendance, overtime, kpi-rules, points and leaderboards. Exercise create/status, flags/sync, bulk/row decisions, rule preview/edit/delete and manual points, then reload. |
+| Static-host findings | Reproduced the flattened RSC request `/admin/roles/__next.!KGFkbWluKQ.admin.roles.__PAGE__.txt` returning 404; the export emits a nested `__next.!KGFkbWluKQ/admin/roles/__PAGE__.txt`. Browser checks retained a window marker across client navigations with no document request and no page errors. Next.js recovered via its fallback. Nonfatal failed-resource requests remain visible, as do prefetch 404s for future-phase pages. Routing/configuration was left unchanged because navigation works. Apache/cPanel itself was not available; validation used Python's plain static HTTP server. |
+| PDF differences / limitations | The PDF calls 38 tasks “open” while its columns include nine done; the screen correctly shows 29 open, with column totals 14/11/9/4. All cards render with scrolling within columns, rather than only the PDF's sample cards. Attendance uses the original 27-person roster (two on leave), preserves Rahim's historical records, and shows even small overtime amounts, so contradictory PDF attendance totals/flags differ. Overtime matches 46h 30m, 11 people, four pending and 18 already-awarded points. Point history preserves Phase 1–3 employee totals, named examples and Rahim's history rather than inventing the PDF's incompatible 255 rows/+214/−43/12 manual totals. Productivity is dated mock score data, not an AI service. Rule conditions use existing selects and a numeric threshold instead of the PDF's inline sentence controls; the preview uses typed aggregate mock events. Relative date labels, exact spacing and secondary exports/Custom range are omitted where not requested. Admin ranking omits the employee-only personal-position panel and uses pagination to show everyone. No Phase 3 gaps or Phase 5 screens were added. |
+
 ### Admin A — implemented (frontend Phase 3)
 
 | Field | Current description |
@@ -84,7 +99,7 @@ There is nothing to set up for the backend yet.
 | Database tables | None. People records persist in sessionStorage under `ia.mock.people`; closing the tab ends the session. No password is persisted. |
 | Permissions | Existing admin route guard; mock navigation convenience only. |
 | How to test | Run lint, typecheck, Vitest and static build. Sign in as `sadia.karim`, use any non-`wrong` password and six-digit code except `000000`. Open dashboard, employees, new/edit employee, departments and roles. Save and reload to verify session edits. |
-| Known limitations | Frontend mock only. New employee credentials do not extend Phase 2 sign-in behavior. Slip expiry text is from the PDF and is explicitly labeled unenforced mock behavior. Create starts blank at IA-1029 since Ayesha already exists. Active filters exclude leave records despite the PDF's inconsistent sample. Attendance totals follow the records and differ from contradictory PDF totals; leave is shown separately. Seven-day chart only; 30-day mode and comparison trends are omitted. Time picker uses shared popover/select controls. Future-phase dashboard links still lead to not-found pages. |
+| Known limitations | Frontend mock only. New employee credentials do not extend Phase 2 sign-in behavior. Slip expiry text is from the PDF and is explicitly labeled unenforced mock behavior. Create starts blank at IA-1029 since Ayesha already exists. Active filters exclude leave records despite the PDF's inconsistent sample. Attendance totals follow the records and differ from contradictory PDF totals; leave is shown separately. Seven-day chart only; 30-day mode and comparison trends are omitted. Time picker uses shared popover/select controls. Phase 5 dashboard links still lead to not-found pages. |
 
 ### Sign-in flow and route guard — implemented (frontend Phase 2)
 
@@ -219,6 +234,18 @@ There is nothing to set up for the backend yet.
 ## Task log
 
 > Note (2026-11-11): the short notes and the entries dated 2026-10-18 to 2026-10-21 below describe work (skeuomorphic frontend, attendance machines, Laravel scaffold) whose code is not in this repository. They are kept as history only.
+
+### 2026-11-11 — Frontend Phase 4: Admin B
+
+- Branch / PR: `feature/frontend-phase-4`, created from `feature/frontend-phase-3` as requested. Local only; no push, merge or PR.
+- Agent: Codex.
+- Summary: Implemented tasks, attendance, overtime, KPI rules, points/manual modal and admin leaderboards; shared leaderboard components are ready for Phase 6. Added session-backed work fixtures and meaningful logic tests.
+- Files added/changed: Six route pages; `features/work/*`; shared leaderboard components; work contracts, store, fixtures and tests. Earlier-phase `lib/api/types.ts`, `mock-adapter.ts` and `messages/en.json` changed for additive mock contracts, shared point/sync state and UI copy. Existing auth/guard/shell/people screen components and the original employee fixtures were untouched. Documentation and phase status updated.
+- Database changes (migrations): None.
+- API changes: Mock-only `work.get/execute`; no network endpoints.
+- How to test: lint, typecheck, all 80 unit tests and static build (24 routes). Headless Chromium on a plain Python static server exercised all six pages, task create/search/table/status, attendance ranges/flags/department/sync, overtime bulk/row approvals and rejection (+4 points), KPI preview/toggle/create/edit/confirmed delete, manual give/deduct reason validation/history, ranking metrics/periods, login/dashboard/logout and guarded access. All six pages checked at 1440 and 390 px with no horizontal page overflow; screenshots inspected. No JavaScript page errors. RSC prefetch 404s were reproduced and found nonfatal without reloads.
+- Docs updated: `CHANGELOG.md`, this file and `docs/frontend-build-plan.md`.
+- Follow-ups / open questions: Phase 5 remains unstarted. PDF differences and static-host limits are described above. PDF PNGs and browser scripts/screenshots live in system temp, outside the repository. No app dependencies added.
 
 ### 2026-11-11 — Frontend Phase 3: Admin A
 

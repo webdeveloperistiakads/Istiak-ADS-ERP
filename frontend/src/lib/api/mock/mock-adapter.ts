@@ -9,18 +9,19 @@ import {
 } from "@/lib/auth/lockout";
 import { isBackupCodeFormat, mockCheckOtp, normalizeBackupCode } from "@/lib/auth/otp";
 import { isPasswordValid } from "@/lib/auth/password-rules";
-import { calculateSalary } from "@/lib/payroll";
+import { calculateSalary, sumPoints } from "@/lib/payroll";
 import type { AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
 import { backupCodes, twoFactorSetup } from "./data/auth";
 import { monthlySummaries, settings } from "./data/organization";
-import { rahimAttendance, rahimPoints } from "./data/rahim";
+import { rahimAttendance } from "./data/rahim";
 import { notifications, shellStatus } from "./data/shell";
 import { readPeople, writePeople } from "./store";
 import { dashboardData } from "./data/dashboard";
 import { employeeSchema, departmentSchema, roleSchema } from "@/features/employees/schemas";
 import { isUsernameAvailable } from "@/lib/employees";
 import { t } from "@/lib/i18n";
+import { readWork, executeWork } from "./work-store";
 
 /**
  * MOCK ADAPTER — NOT REAL AUTHENTICATION.
@@ -136,6 +137,7 @@ function wrongAttempt(lock: LockState, code: "invalid_code" | "invalid_credentia
 }
 
 export const mockAdapter: ApiClient = {
+  work: { get: () => delay(readWork()), execute: executeWork },
   auth: {
     me: () => delay(currentUser()),
 
@@ -207,8 +209,8 @@ export const mockAdapter: ApiClient = {
   },
   settings: { get: () => delay(settings) },
   shell: {
-    status: () => delay({ ...shellStatus, openComplaints: dashboardData(readPeople().employees).complaints.filter((c) => c.status !== "resolved").length }),
-    notifications: () => delay(notifications[currentUser()?.role ?? "employee"]),
+    status: () => delay({ ...shellStatus, lastSync: readWork().lastSync, openComplaints: dashboardData(readPeople().employees).complaints.filter((c) => c.status !== "resolved").length }),
+    notifications: () => delay([...readWork().points.filter((p) => p.notify && p.employeeId === currentUser()?.employeeId).map((p) => ({ id: p.id, title: String(p.points), body: p.reason, when: p.date, read: false })), ...notifications[currentUser()?.role ?? "employee"]]),
   },
   departments: {
     list: () => delay(readPeople().departments),
@@ -242,7 +244,15 @@ export const mockAdapter: ApiClient = {
       return delay(saved);
     },
   },
-  dashboard: { get: () => delay(dashboardData(readPeople().employees)) },
+  dashboard: { get: () => {
+    const result = dashboardData(readPeople().employees);
+    const points = readWork().points;
+    result.summaries = readPeople().employees.map((employee) => {
+      const totals = sumPoints(points.filter((p) => p.employeeId === employee.id && p.date.startsWith("2026-11")));
+      return { employeeId: employee.id, month: "2026-11", pointsEarned: totals.earned, pointsDeducted: totals.deducted, lateDays: monthlySummaries.find((s) => s.employeeId === employee.id)?.lateDays ?? 0 };
+    });
+    return delay(result);
+  } },
   employees: {
     list: () => delay(readPeople().employees),
     get: (id) => delay(readPeople().employees.find((item) => item.id === id) ?? null),
@@ -266,7 +276,7 @@ export const mockAdapter: ApiClient = {
   points: {
     listForEmployee: (employeeId, month) =>
       delay(
-        rahimPoints.filter(
+        readWork().points.filter(
           (item) => item.employeeId === employeeId && item.date.startsWith(month),
         ),
       ),
@@ -286,7 +296,8 @@ export const mockAdapter: ApiClient = {
         (item) => item.employeeId === employeeId && item.month === month,
       );
       if (!employee || !summary) return delay(null);
-      return delay(calculateSalary({ base: employee.baseSalary, ...summary }, settings));
+      const totals = sumPoints(readWork().points.filter((p) => p.employeeId === employeeId && p.date.startsWith(month)));
+      return delay(calculateSalary({ base: employee.baseSalary, ...summary, pointsEarned: totals.earned, pointsDeducted: totals.deducted }, settings));
     },
   },
 };

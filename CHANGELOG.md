@@ -6,6 +6,9 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- Frontend Phase 4 (Admin B): task Kanban/table with create modal, filters and status changes; attendance ranges, scanner flags and mock sync; overtime selection, approval/rejection and capped point awards; KPI rule builder and last-week preview; manual point changes with salary effect; shared podium/ranked table and admin KPI/productivity leaderboards.
+- Session-backed work fixtures and logic coverage for flags, overtime caps/idempotence, KPI matching/previews, task filters and manual points. Plain-static-host checks confirmed that missing RSC prefetch segment files recover without document reloads or JavaScript errors; no routing workaround was applied.
+
 - Frontend Phase 3 (Admin A): dashboard with calculated stats, attendance chart, KPI podium, deadlines, point activity and complaints; employee filters, sorting, pagination and mock CSV export; create/edit forms with validation, preview and login slip; department and role add/edit modals.
 - Completed the mock roster with 16 fictional Bangladeshi employees (27 total, 25 active and 2 on leave). People edits persist in tab session storage; temporary passwords are never stored. Added logic tests and a shared time picker using existing primitives.
 

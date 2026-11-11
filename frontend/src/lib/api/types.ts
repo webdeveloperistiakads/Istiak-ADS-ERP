@@ -14,6 +14,7 @@ import type {
 } from "@/types";
 import type { EmployeeInput } from "@/features/employees/schemas";
 import type { DashboardData } from "./admin-types";
+import type { WorkData, WorkCommand } from "./work-types";
 
 /**
  * The only door between the UI and data. Feature code calls this interface;
@@ -21,6 +22,7 @@ import type { DashboardData } from "./admin-types";
  * and the Laravel adapter implements the same contract.
  */
 export interface ApiClient {
+  work: { get(): Promise<WorkData>; execute(command: WorkCommand): Promise<WorkData> };
   auth: {
     me(): Promise<SessionUser | null>;
     login(username: string, password: string, remember?: boolean): Promise<SessionUser>;
