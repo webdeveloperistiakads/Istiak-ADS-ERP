@@ -72,6 +72,31 @@ export function initialAdmin(): AdminData {
         "Completed client delivery work and documented progress. Follow-up tasks and client feedback are recorded for tomorrow.",
     })),
   );
+  // Rahim Uddin's own history from the "Daily report" page of the PDF:
+  // today is still open, 8 Nov was a leave day, 5 Nov is missing.
+  const rahimSubmitted: Record<string, [time: string, sizeMb: number] | null> = {
+    "2026-11-01": ["19:48", 1.1],
+    "2026-11-02": ["21:10", 1.9],
+    "2026-11-03": ["20:55", 1.2],
+    "2026-11-04": ["23:20", 1.4],
+    "2026-11-05": null,
+    "2026-11-07": ["22:15", 2.1],
+    "2026-11-08": null,
+    "2026-11-10": null,
+  };
+  const rahimTemplate = reports.find((report) => report.employeeId === "IA-1024")!;
+  for (const [date, submitted] of Object.entries(rahimSubmitted)) {
+    const row = {
+      ...rahimTemplate,
+      id: date + "-IA-1024",
+      date,
+      submittedAt: submitted ? date + "T" + submitted[0] : undefined,
+      sizeMb: submitted ? submitted[1] : rahimTemplate.sizeMb,
+    };
+    const index = reports.findIndex((report) => report.id === row.id);
+    if (index < 0) reports.push(row);
+    else reports[index] = row;
+  }
   const complaints: Complaint[] = [
     {
       id: "C-0142",
@@ -161,14 +186,14 @@ export function initialAdmin(): AdminData {
     ...[
       ["Overtime hours not counted on 7 Nov", "IA-1015"],
       ["Need second monitor for design work", "IA-1013"],
-      ["Approved overtime shows 0 points", "IA-1024"],
+      ["Overtime on 4 Nov shows 0 points", "IA-1024"],
     ].map(([title, employeeId], index): Complaint => ({
       id: "C-01" + (41 - index),
       title,
       category: index === 1 ? "Facilities" : "Salary",
       employeeId,
       taggedIds: [],
-      raisedAt: "2026-11-09T11:00",
+      raisedAt: employeeId === "IA-1024" ? "2026-11-05T11:00" : "2026-11-09T11:00",
       status: "in_review",
       messages: [
         {
@@ -177,9 +202,70 @@ export function initialAdmin(): AdminData {
           body: title + ". Please check this when possible.",
           time: "11:00",
           internal: false
-        }
+        },
+        ...(employeeId === "IA-1024" ? [
+          {
+            id: "MR" + index + "-reply",
+            author: "Sadia Karim",
+            body: "Checking with the overtime rule",
+            time: "15:20",
+            internal: false
+          }
+        ] : []),
       ],
     })),
+    // Rahim Uddin's two resolved complaints from the "Complaint zone" page of the PDF.
+    // They take the place of two filler rows below, so the inbox total stays 18.
+    {
+      id: "C-0138",
+      title: "Wi-Fi drops on 3rd floor",
+      category: "Facilities",
+      employeeId: "IA-1024",
+      taggedIds: ["IA-1011"],
+      raisedAt: "2026-11-02T12:10",
+      status: "resolved",
+      messages: [
+        {
+          id: "MW1",
+          author: "Rahim Uddin",
+          body: "The Wi-Fi on the 3rd floor drops every few minutes. Uploads to Ads Manager keep failing.",
+          time: "12:10",
+          internal: false
+        },
+        {
+          id: "MW2",
+          author: "Sadia Karim",
+          body: "Resolved 6 Nov · new router installed",
+          time: "14:00",
+          internal: false
+        },
+      ],
+    },
+    {
+      id: "C-0129",
+      title: "Desk chair broken",
+      category: "Facilities",
+      employeeId: "IA-1024",
+      taggedIds: [],
+      raisedAt: "2026-10-14T10:30",
+      status: "resolved",
+      messages: [
+        {
+          id: "MD1",
+          author: "Rahim Uddin",
+          body: "The gas lift on my desk chair is broken and it keeps sinking.",
+          time: "10:30",
+          internal: false
+        },
+        {
+          id: "MD2",
+          author: "Sadia Karim",
+          body: "Resolved 16 Oct",
+          time: "11:00",
+          internal: false
+        },
+      ],
+    },
     ...Array.from({
       length: 18
     }, (_, index): Complaint => ({
@@ -203,7 +289,7 @@ export function initialAdmin(): AdminData {
           internal: false
         }
       ],
-    })),
+    })).filter((_, index) => index !== 0 && index !== 9),
   ];
   const departmentScores = [
     86,
@@ -369,25 +455,36 @@ export function initialAdmin(): AdminData {
         reason: "Annual increment",
       })),
     ],
-    historicalPoints: [
-      12,
-      7,
-      21
-    ].map((points, index) => ({
-      id: "H-" + index,
-      employeeId: "IA-1024",
-      date: "2026-" + [
-        "08",
-        "09",
-        "10"
-      ][index] + "-28",
-      points,
-      reason: "Approved monthly KPI rewards",
-      source: {
-        kind: "rule",
-        ruleName: "Monthly KPI rewards"
+    // Rahim's earlier months. Deducted counts are the PDF's (−2, −4, −3); earned
+    // counts keep each month's net at the PDF's paid salary (33,200 / 32,700 / 34,100).
+    historicalPoints: ([
+      ["08", 14, 2],
+      ["09", 11, 4],
+      ["10", 24, 3],
+    ] as const).flatMap(([month, earned, deducted], index) => [
+      {
+        id: "H-" + index,
+        employeeId: "IA-1024",
+        date: "2026-" + month + "-28",
+        points: earned,
+        reason: "Approved monthly KPI rewards",
+        source: {
+          kind: "rule" as const,
+          ruleName: "Monthly KPI rewards"
+        },
       },
-    })),
+      {
+        id: "H-" + index + "-D",
+        employeeId: "IA-1024",
+        date: "2026-" + month + "-28",
+        points: -deducted,
+        reason: "Monthly KPI deductions",
+        source: {
+          kind: "rule" as const,
+          ruleName: "Monthly KPI deductions"
+        },
+      },
+    ]),
     reports,
     complaints,
     aiReports,

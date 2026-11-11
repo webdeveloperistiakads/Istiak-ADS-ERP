@@ -50,6 +50,8 @@ export interface Complaint {
   category: string;
   employeeId?: string;
   taggedIds: string[];
+  /** Tagged people see "Anonymous"; the admin still sees the name. */
+  hideName?: boolean;
   raisedAt: string;
   status: ComplaintStatus;
   messages: ComplaintMessage[];

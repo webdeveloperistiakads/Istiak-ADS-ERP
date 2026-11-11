@@ -18,7 +18,7 @@ export function readAdmin(): AdminData {
   return raw ? JSON.parse(raw) as AdminData : initialAdmin();
 }
 
-function writeAdmin(data: AdminData) {
+export function writeAdmin(data: AdminData) {
   try {
     window.sessionStorage.setItem(key, JSON.stringify(data));
   } catch {

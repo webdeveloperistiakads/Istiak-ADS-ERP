@@ -6,6 +6,10 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- Frontend Phase 6 (Employee panel): `/me/dashboard` (with the mobile layout from the design), tasks with list and Kanban views, attendance calendar and records, points with a four-month chart, itemised salary, daily report upload, complaint zone with tagging and drafts, profile with password change and 2FA mocks, and leaderboards with a "Your position" card.
+- Notifications dropdown in both panels now shows the unread count and "Mark all read".
+- Employee-scoped mock API (`me`): each screen receives only the signed-in employee's own data; company-wide mock endpoints are refused to employee sessions. Unit tests cover data filtering, the next-late warning, points totals and chart data, report file validation, complaint tagging and hidden names, and notification read state.
+
 - Document-load Edge Sweep overlay on every route: a stationary logo with traced outline glints, load/minimum-time gating, React-managed fade, reduced-motion support and an eight-second safety timeout. Includes an optimized 640×640 transparent derivative; original logo files remain unchanged.
 
 - Frontend Phase 5 (Admin C): calculated salary totals, employee increment history and four-month pay charts, query-parameter salary breakdowns with grouped late deductions, daily report previews, mock AI reports, complaint threads and all settings sections.

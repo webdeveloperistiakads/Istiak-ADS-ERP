@@ -8,6 +8,19 @@ export const MOCK_TODAY = "2026-11-10";
 
 export const isMockMode = (process.env.NEXT_PUBLIC_API_MODE ?? "mock") === "mock";
 
+/**
+ * Mock time of day for the employee screens. The design's employee pages were
+ * drawn at 11:30 AM ("Worked so far 1h 38m" after a 9:52 AM check-in).
+ */
+export const MOCK_NOW_TIME = "11:30";
+
+/** Current local time as `HH:mm`. */
+export function nowTime(): string {
+  if (isMockMode) return MOCK_NOW_TIME;
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
+
 export function today(): Date {
   return isMockMode ? parseDate(MOCK_TODAY) : new Date();
 }

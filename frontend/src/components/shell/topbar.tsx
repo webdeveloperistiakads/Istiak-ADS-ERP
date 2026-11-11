@@ -12,8 +12,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { unreadCount } from "@/features/shell/logic";
 import { today } from "@/lib/clock";
 import { formatDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -26,6 +28,8 @@ interface TopbarProps {
   panel: UserRole;
   user?: SessionUser;
   notifications?: AppNotification[];
+  /** Omit to hide "Mark all read" (design-system preview). */
+  onMarkAllRead?: () => void;
   onLogout: () => void;
 }
 
@@ -49,8 +53,11 @@ function useSlashShortcut(ref: React.RefObject<HTMLInputElement | null>) {
   }, [ref]);
 }
 
-function NotificationsButton({ notifications = [] }: { notifications?: AppNotification[] }) {
-  const unread = notifications.filter((item) => !item.read).length;
+function NotificationsButton({
+  notifications = [],
+  onMarkAllRead,
+}: Pick<TopbarProps, "notifications" | "onMarkAllRead">) {
+  const unread = unreadCount(notifications);
   return (
     <Popover>
       <PopoverTrigger
@@ -67,7 +74,21 @@ function NotificationsButton({ notifications = [] }: { notifications?: AppNotifi
         )}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[360px] p-0">
-        <p className="type-card border-b border-line-soft px-4 py-3">{t("shell.notifications")}</p>
+        <div className="flex items-center justify-between gap-3 border-b border-line-soft px-4 py-2.5">
+          <p className="type-card">
+            {t("shell.notifications")}
+            {unread > 0 && (
+              <span className="type-label tabular ml-2 font-medium">
+                {t("shell.unreadCount", { count: unread })}
+              </span>
+            )}
+          </p>
+          {onMarkAllRead && (
+            <Button variant="ghost" size="sm" disabled={unread === 0} onClick={onMarkAllRead}>
+              {t("shell.markAllRead")}
+            </Button>
+          )}
+        </div>
         {notifications.length === 0 ? (
           <EmptyState
             icon={<Bell />}
@@ -102,7 +123,7 @@ function NotificationsButton({ notifications = [] }: { notifications?: AppNotifi
   );
 }
 
-function UserMenu({ panel, user, onLogout }: Omit<TopbarProps, "notifications">) {
+function UserMenu({ panel, user, onLogout }: Pick<TopbarProps, "panel" | "user" | "onLogout">) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -146,7 +167,7 @@ function UserMenu({ panel, user, onLogout }: Omit<TopbarProps, "notifications">)
 }
 
 /** 80px bar above the content: search ("/" focuses it), date, notifications, user menu. */
-export function Topbar({ panel, user, notifications, onLogout }: TopbarProps) {
+export function Topbar({ panel, user, notifications, onMarkAllRead, onLogout }: TopbarProps) {
   const searchRef = React.useRef<HTMLInputElement>(null);
   useSlashShortcut(searchRef);
   const placeholder = t(panel === "admin" ? "shell.searchAdmin" : "shell.searchEmployee");
@@ -179,7 +200,7 @@ export function Topbar({ panel, user, notifications, onLogout }: TopbarProps) {
           <CalendarDays className="size-4 text-muted" />
           {formatDate(today())}
         </p>
-        <NotificationsButton notifications={notifications} />
+        <NotificationsButton notifications={notifications} onMarkAllRead={onMarkAllRead} />
         <UserMenu panel={panel} user={user} onLogout={onLogout} />
       </div>
     </header>

@@ -29,11 +29,12 @@ Checked against the repository on 2026-11-11.
 - **Frontend Phase 3 (Admin A) is built:** dashboard, employees, create/edit employee, departments and Roles / Post. Phases 6–7 remain unimplemented.
 - **Frontend Phase 4 (Admin B) is built:** tasks, attendance, overtime, KPI rules, points and admin leaderboards. Phases 6–7 remain unimplemented.
 - **Frontend Phase 5 (Admin C) is built:** salary and breakdown, daily/AI reports, complaints and settings. Phases 6–7 remain unimplemented.
+- **Frontend Phase 6 (Employee panel) is built:** all nine `/me/*` routes and the notifications dropdown. See [Employee panel](#employee-panel--implemented-frontend-phase-6). Only Phase 7 (QA pass) remains.
 - **Document-load Edge Sweep is built:** the root layout initially paints the stationary logo overlay on all routes, including sign-in. Client navigation does not restart it.
 - The frontend runs on mock data only. Sign-in is a mock: there is no real authentication and no network calls.
 - **No backend exists in this repository.** `backend/` and `server/` contain only empty folders: no Laravel application, migrations, Docker files or CI workflow.
 - Root files present: `.gitignore`, `CHANGELOG.md`. The repository has no `README.md`, `AGENTS.md`, `CLAUDE.md` or `.github/` templates, although older docs link to them.
-- Branches: `main`, `dev`, the phase branches through `feature/frontend-phase-4`, and `feature/frontend-phase-5` (based on Phase 4 with demo logins). The owner authorized publishing Phase 5; Git refs and the final report record the result.
+- Branches: `main`, `dev`, the phase branches through `feature/frontend-phase-4`, `feature/frontend-phase-5` (based on Phase 4 with demo logins) and `feature/frontend-phase-6` (from Phase 5). The owner authorized publishing Phase 5; Git refs and the final report record the result.
 - The design PDF is kept locally at `docs/design-reference/Istiak Ads Management.pdf` and is ignored by Git (25 MB).
 - Earlier versions of this file described a skeuomorphic frontend, an attendance-machines screen and a Laravel scaffold as implemented. None of that code is in this repository, so those sections were removed.
 - Production is planned for cPanel shared hosting: Next.js static export served as files.
@@ -75,6 +76,22 @@ There is nothing to set up for the backend yet.
 | Permissions | None. Mock sign-in picks the panel from the username (`sadia.karim` → admin, `ayesha.siddika` → first login, anything else → Rahim Uddin). It is not a security boundary. |
 | How to test | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build`, then open the three pages listed under Setup & run and compare `/dev/design-system/` with page 1 of the PDF |
 | Known limitations | The employee dashboard remains a placeholder. Sidebar links to later-phase screens show the not-found page. Phase 3 completes the roster to 27 and implements the admin dashboard. No live API adapter. |
+
+### Employee panel — implemented (frontend Phase 6)
+
+| Field | Current description |
+| --- | --- |
+| Purpose | The signed-in employee's own dashboard, tasks, attendance, points, salary, daily report, complaints, profile and leaderboards, plus the notifications dropdown in both panels |
+| How it works | Every `/me/*` screen reads one query, `api.me.get()`, which returns `MyData`: one person's records built from the same mock stores the admin screens use (people, work, admin). Salary rows come from `payrollRows`, late days from `lateRecords` and ranks from `rankEmployees`, so the numbers equal the admin's for that person. Actions go through `api.me.execute()`: task status (own tasks only, written to the shared work store), report submit (written to the admin's report list), complaint draft/send (sent complaints go to the admin inbox as Open), password change and the two 2FA mocks. |
+| Screens | **Dashboard:** today card, salary preview, five stat cards (the late card warns when one more late costs a day), my tasks, recent points; the layout below 1024px follows the PDF's mobile page. **Tasks:** Open / Done this month / All tabs, list with a status select per task, Kanban toggle in the admin Kanban look. **Attendance:** month stepper, late banner, five stats, month calendar with legend, daily records with CSV export. **Points:** four stats, earned-vs-deducted SVG bar chart for four months, tip line, history with All / Earned / Deducted. **Salary:** itemised bonus, point deductions and late deduction, "You'll receive", This month, salary and increment history; Payslip PDF is a mock and is disabled while the month is open. **Daily report:** drag-drop or browse (PDF only, up to 10 MB, fake progress), optional note, past reports with status and a preview. **Complaints:** form with @-search tagging and "Hide my name from tagged people", save draft, send, list with status tabs. **Profile:** read-only job details, change password with the auth-flow rules, 2FA card with confirm dialogs. **Leaderboards:** the Phase 4 podium and ranked table, KPI / Productivity, Weekly / Monthly / All-time, "Your position" card and highlighted own row. |
+| Key files | `frontend/src/features/me/*` (`logic.ts` holds every calculation), `features/shell/logic.ts`, `lib/api/me-types.ts`, `lib/api/mock/me-store.ts`, `lib/api/mock/phase6.test.ts`, nine routes under `app/(employee)/me/` |
+| API endpoints | None. Mock-only `me.get/execute` and `shell.markNotificationsRead`. |
+| Database tables | None. Complaint drafts, the password-changed date and read notification IDs are kept in tab sessionStorage under `ia.mock.me.v1`. No password is stored. |
+| Privacy | `MyData` holds one person's tasks, attendance, points, salary, reports and complaints. Colleagues and leaderboard rows carry only ID, name, department and avatar tone plus the ranking total; no salary, username or schedule. While an employee is signed in the mock adapter refuses `work`, `dashboard`, `employees` and the admin payload, and refuses another person's `salary`, `points` and `attendance`. Internal complaint notes are removed; a hidden author shows as "Anonymous" to tagged people. The route guard keeps employees out of `/admin/*`. This is still a frontend mock, not security. |
+| Mock clock | Employee screens use 11:30 AM on Tue 10 Nov 2026 (`MOCK_NOW_TIME` in `lib/clock.ts`), the time the PDF's employee pages were drawn at ("Worked so far 1h 38m", "6h 30m left"). |
+| Seed changes | So both panels agree: Rahim's seven open tasks from the PDF were added (board totals stay 14 / 11 / 9 / 4 with 4 overdue); his November report history was added and today's report starts unsubmitted; his in-review and two resolved complaints use the PDF's titles (inbox totals stay 4 / 3 / 18); his Aug–Oct point history is split into earned and deducted entries with the same monthly net. |
+| How to test | `cd frontend; npm.cmd run build; npm.cmd run typecheck; npm.cmd run lint; npm.cmd test`. Sign in as `rahim.uddin` / `Ember@Field9` with `739184` and open each `/me/*` route. Change a task status, submit a PDF, send a complaint, then sign in as `sadia.karim` and check Tasks, Daily reports (10 Nov) and the complaint inbox. |
+| PDF differences | Listed in the Phase 6 task log entry below. |
 
 ### Document-load Edge Sweep — implemented
 
@@ -271,6 +288,19 @@ The fixed 2FA code for every account is `739184`; the ten PDF backup codes still
 ## Task log
 
 > Note (2026-11-11): the short notes and the entries dated 2026-10-18 to 2026-10-21 below describe work (skeuomorphic frontend, attendance machines, Laravel scaffold) whose code is not in this repository. They are kept as history only.
+
+### 2026-11-11 — Frontend Phase 6: Employee panel
+
+- Branch / PR: `feature/frontend-phase-6`, from `feature/frontend-phase-5` at `0202d64`. One commit, pushed on the owner's instruction. No merge or PR.
+- Agent: Claude Code.
+- Summary: Built the nine employee routes, the notifications dropdown ("Mark all read", unread count) for both panels and an employee-scoped mock API. No Phase 7 work.
+- Files added/changed: `features/me/*`, `features/shell/logic.ts`, `lib/api/me-types.ts`, `lib/api/mock/me-store.ts`, `lib/api/mock/phase6.test.ts`, nine `/me/*` pages and the `me` messages. Earlier files touched: `lib/api/types.ts` and `mock-adapter.ts` (new methods, employee access checks), `admin-c-store.ts` (`writeAdmin` exported), `work-types.ts` (optional task fields, `PublicEmployee`), `admin-c-types.ts` (`hideName`), mock seeds `data/work.ts` and `data/admin-c.ts`, `lib/clock.ts` and `lib/format.ts` (additive helpers), `components/surface/leaderboards.tsx` (optional `highlightId`), `components/shell/topbar.tsx` and `app-shell.tsx` (Mark all read), `features/shell/hooks.ts`.
+- Database changes (migrations): None.
+- API changes: Mock-only `me.get/execute` and `shell.markNotificationsRead`. No network API, no new dependency.
+- How to test: Build, typecheck, lint and all 136 tests pass (26 new: employee-only data, the next-late warning, points totals and chart data, report file validation, complaint tagging and hidden names, notification read state). A scripted run in headless Microsoft Edge against the static export passed 22 checks with no console errors: Rahim login → 2FA → dashboard → logout, every new page at 1440px and 390px without horizontal overflow, `/admin/*` refused, task status change and Kanban, notifications, report upload, complaint draft/tag/send, password change, 2FA mocks, leaderboard tabs, payslip state, and the admin seeing the task, report and complaint. Scripts, PDF PNGs and screenshots are in the system temp folder only.
+- Docs updated: `CHANGELOG.md`, this file and `docs/frontend-build-plan.md`.
+- PDF differences: "Done this month" shows 1, not 9, because the admin board's Done column holds 9 for the whole company. The "Second monitor" open complaint is not seeded, because the admin inbox would show 5 open instead of the PDF's 4. Rank movement shows ▲ 7 (the Phase 4 seed has one previous-rank value) where the PDF shows ▲ 2. The chart shows +14/−2, +11/−4, +24/−3 for Aug–Oct (PDF: +16/−2, +14/−4, +20/−3) so the paid salaries stay 33,200 / 32,700 / 34,100. The tip line omits "rank #3" because +16 is still rank #4. Past reports read "6 of 7 submitted" (PDF: 7 of 8). Recent point activity follows the points page order. The leaderboard podium and table are the Phase 4 components, so medal colours, the points bar column and "Show all" differ; "Your position" also shows on the Productivity tab.
+- Follow-ups / open questions: Phase 7 (QA pass) is not started. The page loader blocks clicks for about a second after a hard navigation (Phase 5 behaviour, unchanged).
 
 ### 2026-11-11 — Document-load Edge Sweep
 

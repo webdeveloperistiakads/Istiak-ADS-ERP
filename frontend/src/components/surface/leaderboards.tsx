@@ -52,13 +52,16 @@ export function LeaderboardPodium({ rows, departments, productivity = false }: {
   </div>;
 }
 
-export function LeaderboardTable({ rows, departments, productivity = false }: {
-  rows: RankedEmployee[]; departments: Department[]; productivity?: boolean
+export function LeaderboardTable({ rows, departments, productivity = false, highlightId }: {
+  rows: RankedEmployee[]; departments: Department[]; productivity?: boolean;
+  /** Employee panel: highlights this person's row and marks it "You". */
+  highlightId?: string
 }) {
   return <DataTable
     caption={t("nav.leaderboards")}
     rows={rows}
     rowKey={(r) => r.employee.id}
+    selectedRowKey={highlightId}
     pageSize={10}
     summary={({ from, to, total }) => t("table.showing", {
       from: from + (rows[0]?.rank ?? 1) - 1,
@@ -84,6 +87,9 @@ export function LeaderboardTable({ rows, departments, productivity = false }: {
             </p>
             <p className="type-label text-xs">
               {departments.find((d) => d.id === r.employee.departmentId)?.name}
+              {r.employee.id === highlightId && <span className="text-sky-text">
+                {" · " + t("me.leaderboards.you")}
+              </span>}
             </p>
           </div>
         </div>

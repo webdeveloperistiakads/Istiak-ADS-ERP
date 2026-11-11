@@ -204,7 +204,7 @@ One commit per phase. Stop after each phase and report.
 | 3 | Admin A | First step: add the 16 missing employees (see section H). Then Dashboard, Employees, Create/Edit employee, Departments, Roles / Post | Done (11 Nov 2026) |
 | 4 | Admin B | Tasks (Kanban + Table), Attendance, Overtime, KPI rules (with rule builder), Points (+ manual points modal), Leaderboards | Done (11 Nov 2026) |
 | 5 | Admin C | Salary, Salary breakdown, Daily reports (PDF list + preview + AI summary), AI reports, Complaint inbox, Settings (all sub-sections) | Done (11 Nov 2026) |
-| 6 | Employee panel | All 9 employee routes, desktop + mobile (mobile dashboard per PDF) | Not started |
+| 6 | Employee panel | All 9 employee routes, desktop + mobile (mobile dashboard per PDF), notifications dropdown | Done (11 Nov 2026) |
 | 7 | QA pass | Responsive check at 1440 / 1024 / 768 / 390, keyboard focus, contrast, side-by-side comparison of every screen with the PDF. No new features. | Not started |
 
 ## F. Rules for every phase

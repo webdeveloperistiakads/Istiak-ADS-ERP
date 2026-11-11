@@ -10,7 +10,7 @@ import {
 import { isBackupCodeFormat, mockCheckOtp, normalizeBackupCode } from "@/lib/auth/otp";
 import { isPasswordValid } from "@/lib/auth/password-rules";
 import { sumPoints, isLate } from "@/lib/payroll";
-import type { AuthStep, SessionUser } from "@/types";
+import type { AppNotification, AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
 import { backupCodes, twoFactorSetup } from "./data/auth";
 import { demoOtp, findDemoAccount, type DemoAccount } from "./data/demo-accounts";
@@ -23,6 +23,8 @@ import { t } from "@/lib/i18n";
 import { readWork, executeWork } from "./work-store";
 import { readAdmin, executeAdmin, workWithHistory, needsTwoFactorSetup, finishTwoFactorReset, openComplaintCount, sessionEmployees } from "./admin-c-store";
 import { payrollRows, lateRecords } from "@/features/admin-c/logic";
+import { applyReadState, readIdsAfterMarkAll } from "@/features/shell/logic";
+import { executeMy, readMyData, readNotificationIds, writeNotificationIds } from "./me-store";
 
 /**
  * MOCK ADAPTER — NOT REAL AUTHENTICATION.
@@ -107,6 +109,46 @@ function currentUser(): SessionUser | null {
   return session && account ? toUser(account, session.step) : null;
 }
 
+/** The fully signed-in employee, or null (admins and half-finished sign-ins included). */
+function signedInEmployee(): (SessionUser & { employeeId: string }) | null {
+  const user = currentUser();
+  if (user?.role !== "employee" || user.authStep !== "done" || !user.employeeId) return null;
+  return user as SessionUser & { employeeId: string };
+}
+
+/**
+ * Company-wide data (everyone's salary, points, attendance) is refused while an
+ * employee is signed in. The employee panel uses `me` instead.
+ */
+function adminData<T>(read: () => Promise<T>): Promise<T> {
+  return currentUser()?.role === "employee" ? fail(forbidden()) : read();
+}
+
+/** Per-person records: an employee may read only their own. */
+function ownOrAdminData<T>(employeeId: string, read: () => Promise<T>): Promise<T> {
+  const user = currentUser();
+  const blocked = user?.role === "employee" && user.employeeId !== employeeId;
+  return blocked ? fail(forbidden()) : read();
+}
+
+/** Notifications for the signed-in person, before read state is applied. */
+function currentNotifications(): AppNotification[] {
+  const user = currentUser();
+  const pointAlerts = readAdmin().settings.notifications.points
+    ? readWork().points.filter((point) => point.notify && point.employeeId === user?.employeeId)
+    : [];
+  return [
+    ...pointAlerts.map((point) => ({
+      id: point.id,
+      title: String(point.points),
+      body: point.reason,
+      when: point.date,
+      read: false,
+    })),
+    ...notifications[user?.role ?? "employee"],
+  ];
+}
+
 /** Runs one sign-in step: checks the session is at `step`, then moves it to `next`. */
 function advance(step: AuthStep, next: AuthStep): Promise<SessionUser> {
   const session = readSession();
@@ -119,6 +161,7 @@ function advance(step: AuthStep, next: AuthStep): Promise<SessionUser> {
 }
 
 const unauthenticated = () => new ApiError("Please sign in again.", 401, "unauthenticated");
+const forbidden = () => new ApiError("You don't have access to this.", 403, "forbidden");
 
 const lockedError = (lock: LockState) =>
   new ApiError("Too many wrong attempts.", 423, "locked", {
@@ -148,8 +191,19 @@ export const mockAdapter: ApiClient = {
     execute: (command) => currentUser()?.role === "admin" ? executeAdmin(command) : fail(unauthenticated()),
   },
   work: {
-    get: () => delay(workWithHistory()),
-    execute: async (command) => workWithHistory(await executeWork(command)),
+    get: () => adminData(() => delay(workWithHistory())),
+    execute: (command) => adminData(async () => workWithHistory(await executeWork(command))),
+  },
+  me: {
+    get: () => {
+      const user = signedInEmployee();
+      const data = user ? readMyData(user.employeeId) : null;
+      return data ? delay(data) : fail(unauthenticated());
+    },
+    execute: (command) => {
+      const user = signedInEmployee();
+      return user ? executeMy(user.employeeId, user.username, command) : fail(unauthenticated());
+    },
   },
   auth: {
     me: () => delay(currentUser()),
@@ -229,7 +283,16 @@ export const mockAdapter: ApiClient = {
   } },
   shell: {
     status: () => delay({ ...shellStatus, lastSync: readWork().lastSync, openComplaints: openComplaintCount() }),
-    notifications: () => delay([...readWork().points.filter((p) => p.notify && readAdmin().settings.notifications.points && p.employeeId === currentUser()?.employeeId).map((p) => ({ id: p.id, title: String(p.points), body: p.reason, when: p.date, read: false })), ...notifications[currentUser()?.role ?? "employee"]]),
+    notifications: () =>
+      delay(applyReadState(currentNotifications(), readNotificationIds(currentUser()?.username ?? ""))),
+    markNotificationsRead: () => {
+      const user = currentUser();
+      if (!user) return fail(unauthenticated());
+      const items = currentNotifications();
+      const readIds = readIdsAfterMarkAll(items, readNotificationIds(user.username));
+      writeNotificationIds(user.username, readIds);
+      return delay(applyReadState(items, readIds));
+    },
   },
   departments: {
     list: () => delay(readPeople().departments),
@@ -263,7 +326,7 @@ export const mockAdapter: ApiClient = {
       return delay(saved);
     },
   },
-  dashboard: { get: () => {
+  dashboard: { get: () => adminData(() => {
     const result = dashboardData(sessionEmployees());
     const work = workWithHistory();
     const points = work.points;
@@ -290,10 +353,10 @@ export const mockAdapter: ApiClient = {
       status: readAdmin().complaints.find((complaint) => complaint.title === t(item.title))?.status ?? item.status,
     }));
     return delay(result);
-  } },
+  }) },
   employees: {
-    list: () => delay(sessionEmployees()),
-    get: (id) => delay(sessionEmployees().find((item) => item.id === id) ?? null),
+    list: () => adminData(() => delay(sessionEmployees())),
+    get: (id) => adminData(() => delay(sessionEmployees().find((item) => item.id === id) ?? null)),
     usernameAvailable: (username, excludeId) => delay(isUsernameAvailable(username, readPeople().employees, excludeId)),
     save: async (input, editingId) => {
       const value = employeeSchema.parse(input); // strips credentials and unknown fields
@@ -313,24 +376,29 @@ export const mockAdapter: ApiClient = {
   },
   points: {
     listForEmployee: (employeeId, month) =>
-      delay(
-        workWithHistory().points.filter(
-          (item) => item.employeeId === employeeId && item.date.startsWith(month),
+      ownOrAdminData(employeeId, () =>
+        delay(
+          workWithHistory().points.filter(
+            (item) => item.employeeId === employeeId && item.date.startsWith(month),
+          ),
         ),
       ),
   },
   attendance: {
     listForEmployee: (employeeId, month) =>
-      delay(
-        readWork().attendance.filter(
-          (item) => item.employeeId === employeeId && item.date.startsWith(month),
+      ownOrAdminData(employeeId, () =>
+        delay(
+          readWork().attendance.filter(
+            (item) => item.employeeId === employeeId && item.date.startsWith(month),
+          ),
         ),
       ),
   },
   salary: {
-    breakdown: (employeeId, month) => {
-      const row = payrollRows(readPeople().employees, workWithHistory(), readAdmin(), month).find((item) => item.employeeId === employeeId);
-      return delay(row ?? null);
-    },
+    breakdown: (employeeId, month) =>
+      ownOrAdminData(employeeId, () => {
+        const row = payrollRows(readPeople().employees, workWithHistory(), readAdmin(), month).find((item) => item.employeeId === employeeId);
+        return delay(row ?? null);
+      }),
   },
 };

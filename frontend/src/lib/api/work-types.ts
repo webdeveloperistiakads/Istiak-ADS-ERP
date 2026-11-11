@@ -3,7 +3,16 @@ import type { AttendanceRecord, Employee, PointEntry, TaskStatus } from "@/types
 export interface WorkTask {
   id: string; title: string; client: string; employeeId: string; due: string;
   priority: "low" | "medium" | "high"; status: TaskStatus; completed?: string;
+  /** Full name of the person who assigned the task. */
+  assignedBy?: string;
+  /** Short progress note shown to the assignee. */
+  note?: string;
+  /** Deadline time on the due date (`HH:mm`); end of day when missing. */
+  dueTime?: string;
 }
+
+/** The parts of an employee record that colleagues may see. */
+export type PublicEmployee = Pick<Employee, "id" | "fullName" | "departmentId" | "avatarTone">;
 
 export interface OvertimeEntry {
   id: string; employeeId: string; date: string; officeEnd: string; checkOut: string;
@@ -63,5 +72,5 @@ export type WorkCommand =
   };
 
 export interface RankedEmployee {
-  employee: Employee; rank: number; value: number; previousRank?: number; insight?: string
+  employee: PublicEmployee; rank: number; value: number; previousRank?: number; insight?: string
 }

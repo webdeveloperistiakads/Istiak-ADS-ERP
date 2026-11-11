@@ -59,6 +59,25 @@ export function formatDate(date: Date | DateString): string {
   return `${get("weekday")}, ${get("day")} ${get("month")} ${get("year")}`;
 }
 
+function dateParts(date: Date | DateString) {
+  const parts = shortDate.formatToParts(typeof date === "string" ? parseDate(date) : date);
+  // Some browsers shorten September to "Sept" in en-GB; the design uses "Sep".
+  return (type: string) =>
+    (parts.find((part) => part.type === type)?.value ?? "").replace(/^Sept$/, "Sep");
+}
+
+/** "Thu 12 Nov". */
+export function formatShortDate(date: Date | DateString): string {
+  const get = dateParts(date);
+  return `${get("weekday")} ${get("day")} ${get("month")}`;
+}
+
+/** "12 Nov". */
+export function formatDayMonth(date: Date | DateString): string {
+  const get = dateParts(date);
+  return `${get("day")} ${get("month")}`;
+}
+
 /** "Rahim Uddin" → "RU". */
 export function initials(fullName: string): string {
   const words = fullName.trim().split(/\s+/);

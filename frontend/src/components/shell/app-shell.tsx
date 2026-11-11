@@ -2,7 +2,11 @@
 
 import * as React from "react";
 import { useLogout, useSession } from "@/features/auth/hooks";
-import { useNotifications, useShellStatus } from "@/features/shell/hooks";
+import {
+  useMarkNotificationsRead,
+  useNotifications,
+  useShellStatus,
+} from "@/features/shell/hooks";
 import { t } from "@/lib/i18n";
 import type { UserRole } from "@/types";
 import { MobileBottomNav } from "./mobile-bottom-nav";
@@ -19,6 +23,7 @@ export function AppShell({ panel, children }: { panel: UserRole; children: React
   const user = data ?? undefined;
   const { data: status } = useShellStatus();
   const { data: notifications } = useNotifications(panel, Boolean(user));
+  const markRead = useMarkNotificationsRead(panel);
   const logout = useLogout();
   const onLogout = () => logout.mutate();
   const Sidebar = panel === "admin" ? AdminSidebar : EmployeeSidebar;
@@ -33,7 +38,13 @@ export function AppShell({ panel, children }: { panel: UserRole; children: React
       </a>
       <Sidebar status={status} onLogout={onLogout} />
       <div className="flex min-h-dvh flex-col lg:pl-64">
-        <Topbar panel={panel} user={user} notifications={notifications} onLogout={onLogout} />
+        <Topbar
+          panel={panel}
+          user={user}
+          notifications={notifications}
+          onMarkAllRead={() => markRead.mutate()}
+          onLogout={onLogout}
+        />
         <main
           id="content"
           tabIndex={-1}

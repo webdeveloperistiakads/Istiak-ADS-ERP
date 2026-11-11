@@ -92,6 +92,53 @@ const taskRows: [string, string, string, string, WorkTask["status"], WorkTask["p
     "medium"
   ],
 ];
+// Rahim Uddin's own list from the "My tasks" page of the PDF.
+taskRows.push(
+  ["Weekly performance report", "Padma Travels", "IA-1024", "2026-11-14", "pending", "medium"],
+  ["Budget reallocation proposal", "Shapla Foods", "IA-1024", "2026-11-15", "pending", "medium"],
+  ["Competitor ad library scan", "Meghna Textiles", "IA-1024", "2026-11-17", "pending", "low"],
+  ["Banner set — late fix", "Padma Travels", "IA-1024", "2026-11-08", "in_progress", "high"],
+);
+
+// Details the employee sees on a task: who assigned it, a short note, a deadline time.
+const taskDetails: Record<string, Partial<WorkTask>> = {
+  "Pixel event check": {
+    assignedBy: "Farhana Akter",
+    note: "Waiting for website admin access",
+    dueTime: "18:00",
+  },
+  "Winter campaign ad sets": {
+    assignedBy: "Farhana Akter",
+    note: "4 of 6 ad sets live",
+    dueTime: "18:00",
+  },
+  "Retargeting audience setup": {
+    assignedBy: "Farhana Akter",
+    note: "Lookalike + site visitors",
+  },
+  "Weekly performance report": {
+    assignedBy: "Sadia Karim",
+    note: "Template in Drive",
+  },
+  "Budget reallocation proposal": {
+    assignedBy: "Farhana Akter",
+    note: "Move 20% to reels",
+  },
+  "Competitor ad library scan": {
+    assignedBy: "Farhana Akter",
+    note: "10 brands",
+  },
+  "Banner set — late fix": {
+    assignedBy: "Nusrat Jahan",
+    note: "Overdue since 9 Nov · −1 point",
+  },
+  // Finished a day before the deadline ("Task done early" in Rahim's points).
+  "Carousel ad copy": {
+    assignedBy: "Farhana Akter",
+    completed: "2026-11-08",
+  },
+};
+
 const tasks: WorkTask[] = taskRows.map(([title, client, employeeId, due, status, priority], i) => ({
   id: `TASK-${i + 1}`,
   title,
@@ -100,36 +147,38 @@ const tasks: WorkTask[] = taskRows.map(([title, client, employeeId, due, status,
   due,
   status,
   priority,
-  ...(status === "done" ? {
-    completed: due
-  } : {
-  })
+  ...(status === "done" ? { completed: due } : {}),
+  ...taskDetails[title],
 }));
+
+// Filler rows complete the board totals from the admin PDF (14 / 11 / 9 / 4, 4 overdue).
+// Rahim's list is complete above, so fillers go to everyone else.
+const fillerAssignees = employees.filter((employee) => employee.id !== "IA-1024");
+const OVERDUE_TOTAL = 4;
+const isOverdue = (task: WorkTask) => task.status !== "done" && task.due < "2026-11-10";
+
 for (const [status, count] of [
   ["pending", 14],
   ["in_progress", 11],
   ["done", 9],
-  ["blocked", 4]
+  ["blocked", 4],
 ] as const) {
   while (tasks.filter((task) => task.status === status).length < count) {
     const i = tasks.length;
+    const needsOverdue = status !== "done" && tasks.filter(isOverdue).length < OVERDUE_TOTAL;
     tasks.push({
       id: `TASK-${i + 1}`,
       title: [
         "Monthly campaign review",
         "Product creative variants",
         "Client feedback revisions",
-        "Landing page QA"
+        "Landing page QA",
       ][i % 4],
-      client: [
-        "Padma Travels",
-        "Nodi Fashion",
-        "Meghna Textiles"
-      ][i % 3],
-      employeeId: employees[i % employees.length].id,
-      due: i < 14 ? "2026-11-09" : "2026-11-20",
+      client: ["Padma Travels", "Nodi Fashion", "Meghna Textiles"][i % 3],
+      employeeId: fillerAssignees[i % fillerAssignees.length].id,
+      due: needsOverdue ? "2026-11-09" : "2026-11-20",
       status,
-      priority: "medium"
+      priority: "medium",
     });
   }
 }
