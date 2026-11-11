@@ -52,10 +52,10 @@ npm run dev        # http://localhost:3000
 | `npm run build` | Static export into `frontend/out/` |
 | `npm run lint` | ESLint (also bans native `<select>` and native date/time inputs) |
 | `npm run typecheck` | TypeScript |
-| `npm test` | Vitest unit tests (salary, points, late rules, mock data consistency, password rules, OTP check, lock counter, route guard) |
+| `npm test` | Vitest unit tests (salary, points, late rules, mock data consistency, password rules, OTP check, lock counter, route guard, demo logins) |
 | `node scripts/resize-logo.mjs` | Regenerates `public/logo-256.png` and `logo-512.png` from `logo.png` |
 
-Start at `/login/`. Mock sign-in: `sadia.karim` opens the admin panel, `ayesha.siddika` the first-login flow, any other username the employee panel as Rahim Uddin. Any password works except `wrong`; any six digits work as the 2FA code except `000000`. `/dev/design-system/` needs no sign-in. `NEXT_PUBLIC_API_MODE` defaults to `mock`, the only adapter that exists; see `frontend/.env.example`.
+Start at `/login/`. Demo logins (mock only): `sadia.karim` / `Glass@Sky7` opens the admin panel, `rahim.uddin` / `Ember@Field9` the employee panel, and `ayesha.siddika` / `Willow@Tide3` the first-login flow. Every 2FA step uses the fixed code `739184`; the ten backup codes also work. Unknown usernames and wrong passwords are rejected, and five wrong attempts lock for 15 minutes. `/dev/design-system/` needs no sign-in. `NEXT_PUBLIC_API_MODE` defaults to `mock`, the only adapter that exists; `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the demo card on `/login`; see `frontend/.env.example`.
 
 There is nothing to set up for the backend yet.
 
@@ -107,12 +107,24 @@ There is nothing to set up for the backend yet.
 | --- | --- |
 | Purpose | One login for admins and employees, the first-login steps (new password, Google Authenticator 2FA, backup codes), the 2FA code on every later login, forgot password, and keeping each visitor on the pages they may see |
 | How it works | `SessionUser.authStep` says which sign-in step is still open (`new_password` → `two_factor_setup` → `backup_codes` → `done`, or `verify` → `done`). Each screen calls one `ApiClient.auth` method through a TanStack Query mutation; on success the session query is updated and the browser moves to `destinationFor(user)`. `RouteGuard` wraps the `(auth)`, `(admin)` and `(employee)` layouts and `/`, and redirects with `resolveRedirect(user, pathname)`. Forms use React Hook Form + Zod. Password rules: 8+ characters, 1 uppercase, 1 number, 1 symbol, with a four-bar strength meter. The OTP field has six boxes with auto-advance, backspace and paste. Wrong codes count down "N attempts left"; the fifth locks the form for 15 minutes. Logout clears the query cache; pages restored from the browser's Back/Forward cache reset their data so the guard decides again. On mobile the header sits on the page, the form has its own card and the footer is at the bottom of the screen. |
-| Key files | `frontend/src/lib/auth/` (`password-rules.ts`, `otp.ts`, `lockout.ts`, `guard.ts`, `auth.test.ts`), `features/auth/` (`hooks.ts`, `schemas.ts`, `route-guard.tsx`, `auth-screen.tsx`, `login-form.tsx`, `welcome-notice.tsx`, `new-password-form.tsx`, `two-factor-setup.tsx`, `mock-qr.tsx`, `backup-codes.tsx`, `verify-code-form.tsx`, `forgot-password-form.tsx`), `app/(auth)/layout.tsx`, `app/(auth)/login/**/page.tsx`, `app/page.tsx`, `app/providers.tsx`, `lib/api/mock/mock-adapter.ts`, `lib/api/mock/data/auth.ts`, `components/shell/brand-logo.tsx`, `scripts/resize-logo.mjs` |
+| Key files | `frontend/src/lib/auth/` (`password-rules.ts`, `otp.ts`, `lockout.ts`, `guard.ts`, `auth.test.ts`), `features/auth/` (`hooks.ts`, `schemas.ts`, `route-guard.tsx`, `auth-screen.tsx`, `login-form.tsx`, `demo-logins.tsx`, `welcome-notice.tsx`, `new-password-form.tsx`, `two-factor-setup.tsx`, `mock-qr.tsx`, `backup-codes.tsx`, `verify-code-form.tsx`, `forgot-password-form.tsx`), `app/(auth)/layout.tsx`, `app/(auth)/login/**/page.tsx`, `app/page.tsx`, `app/providers.tsx`, `lib/api/mock/mock-adapter.ts`, `lib/api/mock/data/auth.ts`, `lib/api/mock/data/demo-accounts.ts`, `components/shell/brand-logo.tsx`, `scripts/resize-logo.mjs` |
 | API endpoints | None. Mock adapter methods added: `auth.changePassword`, `twoFactorSetup`, `confirmTwoFactor`, `backupCodes`, `finishOnboarding`, `verifyCode`, `requestPasswordReset`; `ApiError` gained `details` (`attemptsLeft`, `lockedMinutes`) |
 | Database tables | None |
 | Permissions | None. The guard is client-side navigation convenience, not a security boundary. |
-| How to test | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build`. By hand from `/login/`: `rahim.uddin` → code → employee panel; `sadia.karim` → admin panel; `ayesha.siddika` → all first-login steps; code `000000` for the error state, five times for the lock; password `wrong` for the login error; Back and Log out at each stage. |
-| Known limitations | Mock only: no password is checked and codes are not real TOTP. The QR code is a placeholder that cannot be scanned. "Keep me signed in" and "Trust this device" are shown but have no effect. The lock is kept per browser tab session. The first-login flow restarts for `ayesha.siddika` on every sign-in because nothing is persisted. Forgot password has no design and only shows a confirmation. |
+| How to test | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build`. By hand from `/login/`: use the demo card's **Use** buttons (or type a demo account) and sign in with `sadia.karim` / `Glass@Sky7` (admin), `rahim.uddin` / `Ember@Field9` (employee) or `ayesha.siddika` / `Willow@Tide3` (first login). Enter `739184` at every 2FA step; a backup code also works. An unknown username or a wrong password shows the attempts-left error, and five wrong attempts lock the form. Code `000000` shows the error state. Check Back and Log out at each stage. |
+| Known limitations | Mock only: the demo passwords and OTP are fixed values in the source, not real authentication or TOTP. The QR code is a placeholder that cannot be scanned. "Keep me signed in" and "Trust this device" are shown but have no effect. The lock is kept per browser tab session. The first-login flow restarts for `ayesha.siddika` on every sign-in because nothing is persisted. Forgot password has no design and only shows a confirmation. |
+
+### Demo logins — mock only
+
+The mock adapter accepts only these accounts; each has one fixed password. They are fake development credentials in `frontend/src/lib/api/mock/data/demo-accounts.ts` and must be deleted, along with the `/login` demo card, when the real backend is connected.
+
+| Role | Username | Password |
+| --- | --- | --- |
+| Admin | `sadia.karim` | `Glass@Sky7` |
+| Employee | `rahim.uddin` | `Ember@Field9` |
+| First login | `ayesha.siddika` | `Willow@Tide3` |
+
+The fixed 2FA code for every account is `739184`; the ten PDF backup codes still work. Unknown usernames and wrong passwords return "Incorrect username or password. N attempts left." and the existing five-attempt / 15-minute lock applies. `/login` shows a glass-tint demo card (role, username, password, OTP) with a **Use** button per account that fills the form without signing in. It appears only in mock mode and is hidden when `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false`.
 
 ### Documentation and collaboration system — available
 
@@ -234,6 +246,18 @@ There is nothing to set up for the backend yet.
 ## Task log
 
 > Note (2026-11-11): the short notes and the entries dated 2026-10-18 to 2026-10-21 below describe work (skeuomorphic frontend, attendance machines, Laravel scaffold) whose code is not in this repository. They are kept as history only.
+
+### 2026-11-11 — Fixed demo logins for development
+
+- Branch / PR: `feature/frontend-phase-4`. Local only; no push, merge or PR.
+- Agent: OpenCode (Big Pickle).
+- Summary: Replaced the permissive mock sign-in with three fixed demo accounts and one demo OTP. Unknown usernames and wrong passwords are now rejected with the attempts-left error and the existing five-attempt / 15-minute lock. 2FA setup and every-login verify accept only the demo OTP or a valid backup code. Added a mock-only demo card under the login form whose **Use** buttons fill the form without signing in.
+- Files added/changed: Added `lib/api/mock/data/demo-accounts.ts`, `features/auth/demo-logins.tsx` and `lib/api/mock/auth.test.ts`; changed `lib/auth/otp.ts`, `lib/api/mock/mock-adapter.ts`, `features/auth/login-form.tsx`, `lib/auth/auth.test.ts`, `messages/en.json`, `.env.example`, `CHANGELOG.md`, this file and `docs/frontend-build-plan.md`.
+- Database changes (migrations): None.
+- API changes: None; mock-only auth behavior.
+- How to test: `cd frontend; npm run lint; npm run typecheck; npm test; npm run build`. By hand on `/login/`: use each demo account, `739184` for every 2FA step, a backup code, an unknown username, a wrong password and five wrong attempts for the lock; set `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` to hide the demo card.
+- Docs updated: `CHANGELOG.md`, this file and `docs/frontend-build-plan.md`.
+- Follow-ups / open questions: Delete `demo-accounts.ts` and the demo card when the real backend is connected. Phase 5 remains unstarted.
 
 ### 2026-11-11 — Frontend Phase 4: Admin B
 

@@ -118,6 +118,15 @@
       "invalid": "Incorrect username or password. {count} attempts left.",
       "invalidOne": "Incorrect username or password. 1 attempt left."
     },
+    "demo": {
+      "title": "Demo logins · under development",
+      "note": "Fake mock credentials. Use a button to fill the form; it does not sign in.",
+      "roleAdmin": "Admin",
+      "roleEmployee": "Employee",
+      "roleFirstLogin": "First login",
+      "use": "Use",
+      "otp": "2FA code"
+    },
     "welcome": {
       "title": "Welcome, {name}!",
       "body": "Welcome! Please change your temporary password to continue.",

@@ -6,11 +6,11 @@ export function isOtpFormat(code: string): boolean {
 }
 
 /**
- * MOCK check, not real TOTP: any six digits pass except 000000,
- * which is kept as the way to see the error state.
+ * MOCK check, not real TOTP: only the fixed demo code passes, and 000000
+ * stays rejected so the error state is easy to see.
  */
-export function mockCheckOtp(code: string): boolean {
-  return isOtpFormat(code) && code !== "000000";
+export function mockCheckOtp(code: string, expected: string): boolean {
+  return isOtpFormat(code) && code !== "000000" && code === expected;
 }
 
 /** Backup codes look like 4K7Q-9MZ2. Case and spaces are forgiven. */

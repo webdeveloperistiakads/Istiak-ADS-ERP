@@ -13,6 +13,7 @@ import { calculateSalary, sumPoints } from "@/lib/payroll";
 import type { AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
 import { backupCodes, twoFactorSetup } from "./data/auth";
+import { demoOtp, findDemoAccount, type DemoAccount } from "./data/demo-accounts";
 import { monthlySummaries, settings } from "./data/organization";
 import { rahimAttendance } from "./data/rahim";
 import { notifications, shellStatus } from "./data/shell";
@@ -25,23 +26,19 @@ import { readWork, executeWork } from "./work-store";
 
 /**
  * MOCK ADAPTER — NOT REAL AUTHENTICATION.
- * Nothing here is a security boundary. The username alone picks the panel so
- * the UI can be built before the backend exists:
+ * Nothing here is a security boundary. The demo accounts in
+ * `data/demo-accounts.ts` are the only logins; each has one fixed password:
  *   sadia.karim    → admin panel
- *   ayesha.siddika → employee, first-login flow (temporary password)
- *   anything else  → employee panel as Rahim Uddin
+ *   rahim.uddin    → employee panel
+ *   ayesha.siddika → employee, first-login flow
  * Mock checks:
- *   password "wrong"  → "Incorrect username or password" (any other password passes)
- *   6-digit code      → any six digits pass, except 000000
- *   5 wrong attempts  → locked for 15 minutes
+ *   unknown username or wrong password → "Incorrect username or password"
+ *   2FA code → only the fixed demo OTP or one of the ten backup codes passes
+ *   5 wrong attempts → locked for 15 minutes
  * Only the username and the sign-in step are kept (sessionStorage), so a reload
  * stays signed in. No password, code or token is ever stored.
  */
 const SESSION_KEY = "ia.mock.session";
-const ADMIN_USERNAME = "sadia.karim";
-const FIRST_LOGIN_USERNAME = "ayesha.siddika";
-const DEFAULT_EMPLOYEE_USERNAME = "rahim.uddin";
-const WRONG_PASSWORD = "wrong";
 
 interface MockSession {
   username: string;
@@ -75,10 +72,10 @@ function writeSession(session: MockSession | null) {
   else window.sessionStorage.removeItem(SESSION_KEY);
 }
 
-function toUser({ username, step }: MockSession): SessionUser {
-  if (username === ADMIN_USERNAME) {
+function toUser(account: DemoAccount, step: AuthStep): SessionUser {
+  if (account.role === "admin") {
     return {
-      username,
+      username: account.username,
       role: "admin",
       fullName: "Sadia Karim",
       subtitle: "Admin · HR & Operations",
@@ -87,11 +84,9 @@ function toUser({ username, step }: MockSession): SessionUser {
       authStep: step,
     };
   }
-  const employeeUsername =
-    username === FIRST_LOGIN_USERNAME ? FIRST_LOGIN_USERNAME : DEFAULT_EMPLOYEE_USERNAME;
   // Keep mock sign-in identities stable even when their username is edited.
   const store = readPeople();
-  const employee = store.employees.find((item) => item.id === (employeeUsername === FIRST_LOGIN_USERNAME ? "IA-1028" : "IA-1024"))!;
+  const employee = store.employees.find((item) => item.id === account.employeeId)!;
   const role = store.roles.find((item) => item.id === employee.roleId)!.name;
   const department = store.departments.find((item) => item.id === employee.departmentId)!.name;
   return {
@@ -108,16 +103,19 @@ function toUser({ username, step }: MockSession): SessionUser {
 
 function currentUser(): SessionUser | null {
   const session = readSession();
-  return session ? toUser(session) : null;
+  const account = session ? findDemoAccount(session.username) : undefined;
+  return session && account ? toUser(account, session.step) : null;
 }
 
 /** Runs one sign-in step: checks the session is at `step`, then moves it to `next`. */
 function advance(step: AuthStep, next: AuthStep): Promise<SessionUser> {
   const session = readSession();
   if (session?.step !== step) return fail(unauthenticated());
+  const account = findDemoAccount(session.username);
+  if (!account) return fail(unauthenticated());
   const updated: MockSession = { ...session, step: next, lock: initialLockState };
   writeSession(updated);
-  return delay(toUser(updated));
+  return delay(toUser(account, updated.step));
 }
 
 const unauthenticated = () => new ApiError("Please sign in again.", 401, "unauthenticated");
@@ -136,6 +134,14 @@ function wrongAttempt(lock: LockState, code: "invalid_code" | "invalid_credentia
   return { next, error };
 }
 
+/** Setup and every-login verify: the demo OTP or one of the ten PDF backup codes. */
+function isValidSecondFactor(code: string): boolean {
+  return (
+    mockCheckOtp(code, demoOtp) ||
+    (isBackupCodeFormat(code) && backupCodes.includes(normalizeBackupCode(code)))
+  );
+}
+
 export const mockAdapter: ApiClient = {
   work: { get: () => delay(readWork()), execute: executeWork },
   auth: {
@@ -148,19 +154,20 @@ export const mockAdapter: ApiClient = {
       }
       loginLock = currentLockState(loginLock, Date.now());
       if (isLocked(loginLock, Date.now())) return fail(lockedError(loginLock));
-      if (password === WRONG_PASSWORD) {
+      const account = findDemoAccount(name);
+      if (!account || account.password !== password) {
         const { next, error } = wrongAttempt(loginLock, "invalid_credentials");
         loginLock = next;
         return fail(error);
       }
       loginLock = initialLockState;
       const session: MockSession = {
-        username: name,
-        step: name === FIRST_LOGIN_USERNAME ? "new_password" : "verify",
+        username: account.username,
+        step: account.role === "first_login" ? "new_password" : "verify",
         lock: initialLockState,
       };
       writeSession(session);
-      return delay(toUser(session));
+      return delay(toUser(account, session.step));
     },
 
     logout: () => {
@@ -177,7 +184,7 @@ export const mockAdapter: ApiClient = {
       readSession()?.step === "two_factor_setup" ? delay(twoFactorSetup) : fail(unauthenticated()),
 
     confirmTwoFactor: (code) =>
-      mockCheckOtp(code)
+      isValidSecondFactor(code)
         ? advance("two_factor_setup", "backup_codes")
         : fail(new ApiError("That code didn't match.", 422, "invalid_code")),
 
@@ -191,9 +198,7 @@ export const mockAdapter: ApiClient = {
       if (session?.step !== "verify") return fail(unauthenticated());
       const lock = currentLockState(session.lock, Date.now());
       if (isLocked(lock, Date.now())) return fail(lockedError(lock));
-      const valid =
-        mockCheckOtp(code) ||
-        (isBackupCodeFormat(code) && backupCodes.includes(normalizeBackupCode(code)));
+      const valid = isValidSecondFactor(code);
       if (!valid) {
         const { next, error } = wrongAttempt(lock, "invalid_code");
         writeSession({ ...session, lock: next });

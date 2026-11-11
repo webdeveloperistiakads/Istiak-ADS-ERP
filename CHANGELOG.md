@@ -6,6 +6,7 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- Fixed demo logins for development (mock only): `sadia.karim` / `Glass@Sky7` (admin), `rahim.uddin` / `Ember@Field9` (employee) and `ayesha.siddika` / `Willow@Tide3` (first login), all with 2FA code `739184`. `/login` shows a demo card that fills the form; `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides it.
 - Frontend Phase 4 (Admin B): task Kanban/table with create modal, filters and status changes; attendance ranges, scanner flags and mock sync; overtime selection, approval/rejection and capped point awards; KPI rule builder and last-week preview; manual point changes with salary effect; shared podium/ranked table and admin KPI/productivity leaderboards.
 - Session-backed work fixtures and logic coverage for flags, overtime caps/idempotence, KPI matching/previews, task filters and manual points. Plain-static-host checks confirmed that missing RSC prefetch segment files recover without document reloads or JavaScript errors; no routing workaround was applied.
 
@@ -23,6 +24,7 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Changed
 
+- Mock sign-in now rejects unknown usernames and wrong passwords with "Incorrect username or password. N attempts left."; 2FA accepts only the demo OTP or a valid backup code, and the "anything else → Rahim" fallback is removed.
 - Opening a panel no longer signs in a mock user automatically; the route guard sends signed-out visitors to `/login`.
 - Pages restored by the browser's Back/Forward cache re-check the session, so Back after logout cannot show a signed-in page.
 - Frontend direction: the dark glass design, Google Authenticator 2FA flow, `/login/*`, `/admin/*` and `/me/*` routes and the wider module scope replace the skeuomorphic design, security-question flow and earlier routes. Older docs carry a "superseded" note and corrected lines.

@@ -154,24 +154,26 @@ First login: login → welcome → new password → 2FA setup → backup codes �
 
 ### Mock auth
 
-**This is a mock, not security.** No password is checked.
+**This is a mock, not security.** The demo accounts and their passwords live in `lib/api/mock/data/demo-accounts.ts`; delete that file and the `/login` demo card when the real backend is connected.
 
-| Username | Result |
-| --- | --- |
-| `sadia.karim` | Admin panel (Sadia Karim) |
-| `ayesha.siddika` | Employee, first-login flow |
-| anything else | Employee panel as Rahim Uddin |
+| Role | Username | Password |
+| --- | --- | --- |
+| Admin | `sadia.karim` | `Glass@Sky7` |
+| Employee | `rahim.uddin` | `Ember@Field9` |
+| First login | `ayesha.siddika` | `Willow@Tide3` |
 
 Mock checks (all in `lib/api/mock/mock-adapter.ts`, rules in `lib/auth/`):
 
 | Input | Result |
 | --- | --- |
-| Password `wrong` | "Incorrect username or password. N attempts left." Any other non-empty password passes. |
-| 6-digit code | Any six digits pass, except `000000`, which shows the error state |
+| Unknown username or wrong password | "Incorrect username or password. N attempts left." |
+| 6-digit code | Only the fixed demo OTP `739184` passes |
 | Backup code | Any of the ten codes from the PDF passes (for example `4K7Q-9MZ2`) |
 | 5 wrong attempts | Account locked for 15 minutes; the form is disabled and a correct code is refused until then |
 
 Only the username, the open sign-in step and the wrong-attempt counter are kept, in `sessionStorage`, so a reload stays signed in. No password, code or token is stored. Real auth (Sanctum session cookies) replaces this with the backend.
+
+`/login` shows a mock-only demo card listing the accounts and the OTP. Its **Use** buttons fill the form without signing in. `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the card, and it never appears outside mock mode.
 
 ### Route guard
 
