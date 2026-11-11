@@ -33,7 +33,7 @@ Do not add anything else without asking the owner.
 | Icons | `lucide-react` |
 | Accessible primitives | shadcn/ui pattern on Radix (`radix-ui`), `class-variance-authority`, `clsx`, `tailwind-merge`, `@daypicker/react` for the calendar. Fully restyled to the glass design. No second button/input/modal system. |
 | Server state | TanStack Query over the mock adapter |
-| Forms | React Hook Form + Zod (`@hookform/resolvers`). Installed in Phase 2 with the first form. |
+| Forms | React Hook Form + Zod (`@hookform/resolvers`) |
 | Charts | No chart library. Bar, line and progress charts are small SVG/CSS components. |
 | Tests | Vitest only. Unit tests for real logic (salary, points, late rules), not for markup. No UI or E2E tests yet. |
 
@@ -162,7 +162,27 @@ First login: login → welcome → new password → 2FA setup → backup codes �
 | `ayesha.siddika` | Employee, first-login flow |
 | anything else | Employee panel as Rahim Uddin |
 
-Only the username is kept, in `sessionStorage`, so a reload stays signed in. Real auth (Sanctum session cookies) replaces this with the backend.
+Mock checks (all in `lib/api/mock/mock-adapter.ts`, rules in `lib/auth/`):
+
+| Input | Result |
+| --- | --- |
+| Password `wrong` | "Incorrect username or password. N attempts left." Any other non-empty password passes. |
+| 6-digit code | Any six digits pass, except `000000`, which shows the error state |
+| Backup code | Any of the ten codes from the PDF passes (for example `4K7Q-9MZ2`) |
+| 5 wrong attempts | Account locked for 15 minutes; the form is disabled and a correct code is refused until then |
+
+Only the username, the open sign-in step and the wrong-attempt counter are kept, in `sessionStorage`, so a reload stays signed in. No password, code or token is stored. Real auth (Sanctum session cookies) replaces this with the backend.
+
+### Route guard
+
+`lib/auth/guard.ts` (`resolveRedirect`) decides, and `features/auth/route-guard.tsx` applies it in the `(auth)`, `(admin)` and `(employee)` layouts and on `/`:
+
+- Not signed in → `/login`.
+- Sign-in step still open → that step's page only. Back to an earlier step, or skipping ahead, returns to the current step.
+- Signed in → own panel only (admin ↔ `/admin`, employee ↔ `/me`); auth pages and `/` go to the dashboard.
+- `/dev/*` is public.
+
+It is navigation convenience, not security.
 
 ## D. Screens without a design
 
@@ -178,8 +198,8 @@ One commit per phase. Stop after each phase and report.
 | # | Phase | Contents | Status |
 | --- | --- | --- | --- |
 | 1 | Foundation | Tokens, global styles, all components in B, both app shells + mobile nav, mock data layer, `/dev/design-system` | Done (11 Nov 2026) |
-| 2 | Auth flow | All 7 auth routes incl. mobile layouts (PDF pages 4–6) | Not started |
-| 3 | Admin A | Dashboard, Employees, Create/Edit employee, Departments, Roles / Post | Not started |
+| 2 | Auth flow | All 7 auth routes incl. mobile layouts (PDF pages 4–6), route guard, resized logo copies | Done (11 Nov 2026) |
+| 3 | Admin A | First step: add the 16 missing employees (see section H). Then Dashboard, Employees, Create/Edit employee, Departments, Roles / Post | Not started |
 | 4 | Admin B | Tasks (Kanban + Table), Attendance, Overtime, KPI rules (with rule builder), Points (+ manual points modal), Leaderboards | Not started |
 | 5 | Admin C | Salary, Salary breakdown, Daily reports (PDF list + preview + AI summary), AI reports, Complaint inbox, Settings (all sub-sections) | Not started |
 | 6 | Employee panel | All 9 employee routes, desktop + mobile (mobile dashboard per PDF) | Not started |
@@ -190,7 +210,7 @@ One commit per phase. Stop after each phase and report.
 - Match the PDF pixel-close: spacing (content padding 28/32, gap 24), sizes, colors, copy text.
 - Desktop first at 1440px, but every page must work on mobile.
 - Use the mock data from the PDF: same names, numbers and dates. "Today" is Tue 10 Nov 2026 (`lib/clock.ts`).
-- Logo: use `frontend/public/logo.png` and `favicon.ico` as they are. Never recolor or redraw them.
+- Logo: `frontend/public/logo.png` and `favicon.ico` stay as uploaded. The UI loads `logo-256.png` / `logo-512.png`, resized copies made by `frontend/scripts/resize-logo.mjs` (resize only). Never recolor, crop or redraw.
 - Salary and points math lives in `lib/payroll.ts` and must follow:
   - net = base + bonus − point deductions − late deductions
   - 1 point = 100 BDT
@@ -225,6 +245,8 @@ frontend/
 │   ├── features/<feature>/  # screens' components, hooks, schemas
 │   ├── lib/
 │   │   ├── api/             # types.ts (interface), client.ts, mock/
+│   │   ├── auth/            # password rules, OTP check, lock counter, route guard (+ tests)
+│   │   ├── auth/            # password rules, OTP check, lock counter, route guard (+ tests)
 │   │   ├── payroll.ts       # salary / points / late helpers (+ tests)
 │   │   ├── format.ts, clock.ts, i18n.ts, query-client.ts, utils.ts
 │   ├── messages/en.json
@@ -236,10 +258,12 @@ frontend/
 - `lib/api/types.ts` defines `ApiClient`. UI code calls `api` from `lib/api/client.ts`, always through TanStack Query hooks in `features/`.
 - `lib/api/mock/` holds the mock adapter and data. Nothing outside that folder imports mock data.
 - `NEXT_PUBLIC_API_MODE` selects the adapter. Only `mock` exists; any other value fails fast.
-- Each phase adds the data and methods its screens need. Phase 1 covers settings, departments, roles, the employees fully described in the PDF, month-to-date payroll inputs, Rahim's points and attendance, notifications and shell status.
+- Each phase adds the data and methods its screens need. Phase 1 covers settings, departments, roles, the employees fully described in the PDF, month-to-date payroll inputs, Rahim's points and attendance, notifications and shell status. Phase 2 adds the sign-in steps.
+- **Employees (owner, 11 Nov 2026):** as the first step of Phase 3, add 16 people with realistic Bangladeshi names so the mock data has all 27. Department counts: Digital Marketing 7, Graphic Design 5, Video Editing 5, Web Development 4, Sales & Content 6; 25 active, 2 on leave. Do not change the 11 people from the PDF. Every total on screen (27 employees, 24/27 present and so on) must be calculated from the mock data, never hard-coded.
 
 ## I. Open questions
 
-- **Unnamed employees.** The PDF counts 27 employees but gives full records for 11. Phase 3 needs a decision: invent the remaining people, or show only the named ones and keep the PDF totals as fixed numbers.
-- **Logo file size.** `logo.png` is 7680×7680 px (4.5 MB) and is shown at about 28 px. It is used as uploaded. A smaller export of the same artwork would make every page load faster.
-- **Backend docs.** `backend.md` and `Database.md` still describe security-question onboarding and recovery. They were left unchanged (frontend-only scope) and need an owner decision before backend work starts.
+- **QR code.** The 2FA setup screen draws a QR-looking placeholder that cannot be scanned, because no QR library is in the stack. The real screen needs either a QR library or an image from the backend.
+- **"Keep me signed in" and "Trust this device for 30 days".** Both boxes are shown and sent to the API, but the mock ignores them. Their behavior is a backend decision.
+- **Forgot password.** No design exists. The screen sends a request to the admin, who hands over a new temporary password; the backend contract is not decided.
+- **Backend docs.** `backend.md` and `Database.md` still describe security-question onboarding and recovery. Left unchanged on the owner's instruction; the change to 2FA is handled when backend work starts.

@@ -7,11 +7,17 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 ### Added
 
 - Frontend Phase 1 (Foundation): Next.js static-export app in `frontend/` with the dark glass design tokens from the design PDF, shared UI components, admin and employee app shells, mobile bottom navigation, a typed mock data layer and the `/dev/design-system` page.
+- Frontend Phase 2 (Auth flow): `/login`, first-login notice, new password, 2FA setup, backup codes, 2FA code entry and forgot password, with the mobile layouts from the design. Forms use React Hook Form + Zod.
+- Route guard for the auth pages and both panels (signed out → `/login`, open sign-in step → that step, each role → its own panel), and `/` now redirects instead of showing links.
+- Mock sign-in checks: any six digits pass except `000000`; five wrong attempts lock for 15 minutes. Password rules, OTP check, lock counter and guard redirects have unit tests.
+- `logo-256.png` and `logo-512.png`, resized copies of the logo used by the UI (`frontend/scripts/resize-logo.mjs`); `logo.png` stays the original.
 - Salary, points and late-rule helpers (`frontend/src/lib/payroll.ts`) with Vitest unit tests.
 - `docs/frontend-build-plan.md` as the source of truth for the frontend (tokens, components, routes, phases, rules).
 - Root `.gitignore` (Node/Next defaults; the 25 MB design PDF stays local) and this changelog.
 
 ### Changed
 
+- Opening a panel no longer signs in a mock user automatically; the route guard sends signed-out visitors to `/login`.
+- Pages restored by the browser's Back/Forward cache re-check the session, so Back after logout cannot show a signed-in page.
 - Frontend direction: the dark glass design, Google Authenticator 2FA flow, `/login/*`, `/admin/*` and `/me/*` routes and the wider module scope replace the skeuomorphic design, security-question flow and earlier routes. Older docs carry a "superseded" note and corrected lines.
 - `docs/project-documentation.md` now describes only what exists in the repository.

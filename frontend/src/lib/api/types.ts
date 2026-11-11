@@ -10,6 +10,7 @@ import type {
   SalaryBreakdown,
   SessionUser,
   ShellStatus,
+  TwoFactorSetup,
 } from "@/types";
 
 /**
@@ -20,8 +21,20 @@ import type {
 export interface ApiClient {
   auth: {
     me(): Promise<SessionUser | null>;
-    login(username: string, password: string): Promise<SessionUser>;
+    login(username: string, password: string, remember?: boolean): Promise<SessionUser>;
     logout(): Promise<void>;
+    /** First login, step 1: replace the temporary password. */
+    changePassword(newPassword: string): Promise<SessionUser>;
+    /** First login, step 2: key and QR for the authenticator app. */
+    twoFactorSetup(): Promise<TwoFactorSetup>;
+    confirmTwoFactor(code: string): Promise<SessionUser>;
+    /** First login, step 3: the ten backup codes, shown once. */
+    backupCodes(): Promise<string[]>;
+    finishOnboarding(): Promise<SessionUser>;
+    /** Every later login. `code` is a 6-digit code or a backup code. */
+    verifyCode(code: string, trustDevice?: boolean): Promise<SessionUser>;
+    /** Asks the admin for a new temporary password. Never reveals whether the username exists. */
+    requestPasswordReset(username: string): Promise<void>;
   };
   settings: { get(): Promise<CompanySettings> };
   shell: {
@@ -41,11 +54,20 @@ export interface ApiClient {
   salary: { breakdown(employeeId: string, month: MonthString): Promise<SalaryBreakdown | null> };
 }
 
+export interface ApiErrorDetails {
+  /** Wrong attempts remaining before the account locks. */
+  attemptsLeft?: number;
+  /** Minutes until a locked account opens again. */
+  lockedMinutes?: number;
+}
+
+/** Codes used so far: "validation", "invalid_credentials", "invalid_code", "locked", "unauthenticated". */
 export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
     readonly code: string,
+    readonly details: ApiErrorDetails = {},
   ) {
     super(message);
     this.name = "ApiError";

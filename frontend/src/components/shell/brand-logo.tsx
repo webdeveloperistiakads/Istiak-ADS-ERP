@@ -3,8 +3,9 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
- * The logo file from public/, used exactly as uploaded: never recolored,
- * redrawn or cropped. Only the navy tile around it is ours.
+ * The uploaded logo, never recolored, redrawn or cropped. The UI loads the
+ * resized copies (logo-256 / logo-512, made by scripts/resize-logo.mjs);
+ * public/logo.png stays the original. Only the navy tile around it is ours.
  */
 export function BrandLogo({ size = 40, className }: { size?: number; className?: string }) {
   return (
@@ -16,7 +17,7 @@ export function BrandLogo({ size = 40, className }: { size?: number; className?:
       style={{ width: size, height: size }}
     >
       <Image
-        src="/logo.png"
+        src={size > 128 ? "/logo-512.png" : "/logo-256.png"}
         alt={t("app.logoAlt")}
         width={Math.round(size * 0.68)}
         height={Math.round(size * 0.68)}

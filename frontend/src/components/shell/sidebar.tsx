@@ -116,11 +116,10 @@ export function SidebarNav({ panel, status, onLogout, onNavigate, activeHref, cl
                 ? t("shell.fingerprintSynced")
                 : t(online ? "shell.scannerOnline" : "shell.scannerOffline")}
             </p>
-            {status && (
-              <p className="tabular text-xs leading-[18px] text-muted">
-                {t("shell.lastSync", { time: formatTime(status.lastSync) })}
-              </p>
-            )}
+            {/* Always rendered so the block keeps its height while the status loads. */}
+            <p className="tabular text-xs leading-[18px] text-muted">
+              {status ? t("shell.lastSync", { time: formatTime(status.lastSync) }) : " "}
+            </p>
           </div>
         </div>
         <button

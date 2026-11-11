@@ -11,21 +11,32 @@ interface OtpInputProps {
   /** Called once all boxes are filled. */
   onComplete?: (value: string) => void;
   length?: number;
+  /** "md" 44×48 boxes (forms); "lg" 52×60 boxes (the 2FA entry screen). */
+  size?: "md" | "lg";
   invalid?: boolean;
   disabled?: boolean;
   autoFocus?: boolean;
+  /** Id of the error text, announced with each box. */
+  describedBy?: string;
   className?: string;
 }
 
-/** Six single-digit boxes in two groups of three; supports paste and backspace. */
+const sizes = {
+  md: "h-12 max-w-11 text-lg",
+  lg: "h-[52px] max-w-11 rounded-xl text-xl sm:h-[60px] sm:max-w-[52px] sm:text-2xl",
+};
+
+/** Six single-digit boxes in two groups of three; auto-advance, paste and backspace. */
 export function OtpInput({
   value,
   onChange,
   onComplete,
   length = 6,
+  size = "md",
   invalid,
   disabled,
   autoFocus,
+  describedBy,
   className,
 }: OtpInputProps) {
   const inputs = React.useRef<(HTMLInputElement | null)[]>([]);
@@ -53,6 +64,7 @@ export function OtpInput({
           autoFocus={autoFocus && index === 0}
           aria-label={t("otp.digit", { index: index + 1, total: length })}
           aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
           onFocus={(event) => event.target.select()}
           onChange={(event) => {
             const digit = event.target.value.replace(/\D/g, "").slice(-1);
@@ -72,7 +84,8 @@ export function OtpInput({
             commit(value.slice(0, index) + pasted, index + pasted.length);
           }}
           className={cn(
-            "well tabular h-12 w-full min-w-0 max-w-11 text-center text-lg font-semibold text-white outline-none transition-[border-color,box-shadow] focus:border-sky focus:shadow-ring aria-invalid:border-danger aria-invalid:shadow-ring-danger disabled:opacity-50",
+            "well tabular w-full min-w-0 text-center font-semibold text-white outline-none transition-[border-color,box-shadow] focus:border-sky focus:shadow-ring aria-invalid:border-danger aria-invalid:shadow-ring-danger disabled:opacity-50",
+            sizes[size],
             index === length / 2 && "ml-2",
           )}
         />

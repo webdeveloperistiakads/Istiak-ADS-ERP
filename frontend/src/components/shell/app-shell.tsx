@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import * as React from "react";
-import { useLogout, useNotifications, useSessionUser, useShellStatus } from "@/features/shell/hooks";
+import { useLogout, useSession } from "@/features/auth/hooks";
+import { useNotifications, useShellStatus } from "@/features/shell/hooks";
 import { t } from "@/lib/i18n";
 import type { UserRole } from "@/types";
 import { MobileBottomNav } from "./mobile-bottom-nav";
@@ -14,11 +14,12 @@ import { Topbar } from "./topbar";
  * topbar, then the content area with padding 28/32 and gap 24.
  */
 export function AppShell({ panel, children }: { panel: UserRole; children: React.ReactNode }) {
-  const router = useRouter();
-  const { data: user } = useSessionUser(panel);
+  // The layout's RouteGuard has already checked that this user belongs here.
+  const { data } = useSession();
+  const user = data ?? undefined;
   const { data: status } = useShellStatus();
   const { data: notifications } = useNotifications(panel, Boolean(user));
-  const logout = useLogout(() => router.push("/"));
+  const logout = useLogout();
   const onLogout = () => logout.mutate();
   const Sidebar = panel === "admin" ? AdminSidebar : EmployeeSidebar;
 

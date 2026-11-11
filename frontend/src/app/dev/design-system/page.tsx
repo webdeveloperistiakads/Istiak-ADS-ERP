@@ -97,6 +97,7 @@ const sampleUser: SessionUser = {
   subtitle: "Admin · HR & Operations",
   avatarTone: "sky",
   firstLogin: false,
+  authStep: "done",
 };
 const sampleStatus: ShellStatus = { scannerOnline: true, lastSync: "17:20", openComplaints: 4 };
 const sampleNotifications: AppNotification[] = [

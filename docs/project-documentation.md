@@ -24,11 +24,12 @@ Task entries use the owner's `Asia/Dhaka` calendar date, newest first. Same-day 
 
 Checked against the repository on 2026-11-11.
 
-- **Frontend Phase 1 (Foundation) is built** in `frontend/`: design tokens, UI components, admin and employee app shells, mobile navigation, a typed mock data layer and the `/dev/design-system` page. See [Frontend foundation](#frontend-foundation--implemented-frontend-phase-1). Phases 2–7 in [frontend-build-plan](frontend-build-plan.md#e-phases) are not started.
-- The frontend runs on mock data only. There is no login screen yet, no real authentication and no network calls.
+- **Frontend Phase 1 (Foundation) is built** in `frontend/`: design tokens, UI components, admin and employee app shells, mobile navigation, a typed mock data layer and the `/dev/design-system` page. See [Frontend foundation](#frontend-foundation--implemented-frontend-phase-1).
+- **Frontend Phase 2 (Auth flow) is built:** the seven `/login/*` screens and the route guard. See [Sign-in flow and route guard](#sign-in-flow-and-route-guard--implemented-frontend-phase-2). Phases 3–7 in [frontend-build-plan](frontend-build-plan.md#e-phases) are not started.
+- The frontend runs on mock data only. Sign-in is a mock: there is no real authentication and no network calls.
 - **No backend exists in this repository.** `backend/` and `server/` contain only empty folders: no Laravel application, migrations, Docker files or CI workflow.
 - Root files present: `.gitignore`, `CHANGELOG.md`. The repository has no `README.md`, `AGENTS.md`, `CLAUDE.md` or `.github/` templates, although older docs link to them.
-- Branches: `main` (on `origin`), plus local `dev` and `feature/frontend-phase-1` created on 2026-11-11 and not pushed.
+- Branches: `main` (on `origin`), plus local `dev`, `feature/frontend-phase-1` and `feature/frontend-phase-2` (created from phase 1), none pushed.
 - The design PDF is kept locally at `docs/design-reference/Istiak Ads Management.pdf` and is ignored by Git (25 MB).
 - Earlier versions of this file described a skeuomorphic frontend, an attendance-machines screen and a Laravel scaffold as implemented. None of that code is in this repository, so those sections were removed.
 - Production is planned for cPanel shared hosting: Next.js static export served as files.
@@ -49,9 +50,10 @@ npm run dev        # http://localhost:3000
 | `npm run build` | Static export into `frontend/out/` |
 | `npm run lint` | ESLint (also bans native `<select>` and native date/time inputs) |
 | `npm run typecheck` | TypeScript |
-| `npm test` | Vitest unit tests (salary, points, late rules, mock data consistency) |
+| `npm test` | Vitest unit tests (salary, points, late rules, mock data consistency, password rules, OTP check, lock counter, route guard) |
+| `node scripts/resize-logo.mjs` | Regenerates `public/logo-256.png` and `logo-512.png` from `logo.png` |
 
-Pages to open: `/dev/design-system/` (design system), `/admin/dashboard/` (admin shell), `/me/dashboard/` (employee shell). `NEXT_PUBLIC_API_MODE` defaults to `mock`, the only adapter that exists; see `frontend/.env.example`.
+Start at `/login/`. Mock sign-in: `sadia.karim` opens the admin panel, `ayesha.siddika` the first-login flow, any other username the employee panel as Rahim Uddin. Any password works except `wrong`; any six digits work as the 2FA code except `000000`. `/dev/design-system/` needs no sign-in. `NEXT_PUBLIC_API_MODE` defaults to `mock`, the only adapter that exists; see `frontend/.env.example`.
 
 There is nothing to set up for the backend yet.
 
@@ -68,7 +70,20 @@ There is nothing to set up for the backend yet.
 | Database tables | None |
 | Permissions | None. Mock sign-in picks the panel from the username (`sadia.karim` → admin, `ayesha.siddika` → first login, anything else → Rahim Uddin). It is not a security boundary. |
 | How to test | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build`, then open the three pages listed under Setup & run and compare `/dev/design-system/` with page 1 of the PDF |
-| Known limitations | The two dashboard pages are placeholders. With no login screen yet, opening a panel signs in that panel's mock user automatically; Phase 2 replaces this with a route guard. Sidebar links to screens from later phases show the not-found page. Mock data covers only the 11 employees fully described in the PDF. `logo.png` is 7680×7680 px (4.5 MB) and is used as uploaded. No live API adapter. |
+| Known limitations | The two dashboard pages are placeholders. Sidebar links to screens from later phases show the not-found page. Mock data covers only the 11 employees fully described in the PDF (the other 16 are added at the start of Phase 3). No live API adapter. |
+
+### Sign-in flow and route guard — implemented (frontend Phase 2)
+
+| Field | Current description |
+| --- | --- |
+| Purpose | One login for admins and employees, the first-login steps (new password, Google Authenticator 2FA, backup codes), the 2FA code on every later login, forgot password, and keeping each visitor on the pages they may see |
+| How it works | `SessionUser.authStep` says which sign-in step is still open (`new_password` → `two_factor_setup` → `backup_codes` → `done`, or `verify` → `done`). Each screen calls one `ApiClient.auth` method through a TanStack Query mutation; on success the session query is updated and the browser moves to `destinationFor(user)`. `RouteGuard` wraps the `(auth)`, `(admin)` and `(employee)` layouts and `/`, and redirects with `resolveRedirect(user, pathname)`. Forms use React Hook Form + Zod. Password rules: 8+ characters, 1 uppercase, 1 number, 1 symbol, with a four-bar strength meter. The OTP field has six boxes with auto-advance, backspace and paste. Wrong codes count down "N attempts left"; the fifth locks the form for 15 minutes. Logout clears the query cache; pages restored from the browser's Back/Forward cache reset their data so the guard decides again. On mobile the header sits on the page, the form has its own card and the footer is at the bottom of the screen. |
+| Key files | `frontend/src/lib/auth/` (`password-rules.ts`, `otp.ts`, `lockout.ts`, `guard.ts`, `auth.test.ts`), `features/auth/` (`hooks.ts`, `schemas.ts`, `route-guard.tsx`, `auth-screen.tsx`, `login-form.tsx`, `welcome-notice.tsx`, `new-password-form.tsx`, `two-factor-setup.tsx`, `mock-qr.tsx`, `backup-codes.tsx`, `verify-code-form.tsx`, `forgot-password-form.tsx`), `app/(auth)/layout.tsx`, `app/(auth)/login/**/page.tsx`, `app/page.tsx`, `app/providers.tsx`, `lib/api/mock/mock-adapter.ts`, `lib/api/mock/data/auth.ts`, `components/shell/brand-logo.tsx`, `scripts/resize-logo.mjs` |
+| API endpoints | None. Mock adapter methods added: `auth.changePassword`, `twoFactorSetup`, `confirmTwoFactor`, `backupCodes`, `finishOnboarding`, `verifyCode`, `requestPasswordReset`; `ApiError` gained `details` (`attemptsLeft`, `lockedMinutes`) |
+| Database tables | None |
+| Permissions | None. The guard is client-side navigation convenience, not a security boundary. |
+| How to test | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build`. By hand from `/login/`: `rahim.uddin` → code → employee panel; `sadia.karim` → admin panel; `ayesha.siddika` → all first-login steps; code `000000` for the error state, five times for the lock; password `wrong` for the login error; Back and Log out at each stage. |
+| Known limitations | Mock only: no password is checked and codes are not real TOTP. The QR code is a placeholder that cannot be scanned. "Keep me signed in" and "Trust this device" are shown but have no effect. The lock is kept per browser tab session. The first-login flow restarts for `ayesha.siddika` on every sign-in because nothing is persisted. Forgot password has no design and only shows a confirmation. |
 
 ### Documentation and collaboration system — available
 
@@ -190,6 +205,18 @@ There is nothing to set up for the backend yet.
 ## Task log
 
 > Note (2026-11-11): the short notes and the entries dated 2026-10-18 to 2026-10-21 below describe work (skeuomorphic frontend, attendance machines, Laravel scaffold) whose code is not in this repository. They are kept as history only.
+
+### 2026-11-11 — Frontend Phase 2: auth flow and route guard
+
+- Branch / PR: `feature/frontend-phase-2`, created from `feature/frontend-phase-1` (Phase 1 is not merged into `dev` yet). Not pushed; no PR.
+- Agent: Claude Code.
+- Summary: Built the seven auth screens from the design (desktop and mobile), the mock sign-in steps, and the route guard that replaces the Phase 1 automatic sign-in. `/` now redirects. Added resized logo copies and switched the UI to them. Fixed a sidebar layout shift while the scanner status loads.
+- Files added/changed: `frontend/src/lib/auth/*`, `frontend/src/features/auth/*`, `frontend/src/app/(auth)/**`, `frontend/src/app/page.tsx`, `providers.tsx`, `globals.css` (hide Edge's password reveal button), `(admin)/layout.tsx`, `(employee)/layout.tsx`, `components/shell/app-shell.tsx`, `brand-logo.tsx`, `nav.ts`, `sidebar.tsx`, `components/surface/otp-input.tsx` (optional `size` and `describedBy`), `features/shell/hooks.ts`, `lib/api/types.ts`, `lib/api/mock/*`, `messages/en.json`, `types/index.ts`, `app/dev/design-system/page.tsx` (one field on the sample user), `frontend/scripts/resize-logo.mjs`, `frontend/public/logo-256.png`, `logo-512.png`, `frontend/package.json`, docs and changelog.
+- Database changes (migrations): None.
+- API changes: None (mock adapter only).
+- How to test: `npm run lint` (passed), `npm run typecheck` (passed), `npm test` (34 passed), `npm run build` (passed, 12 static routes). Browser: 44 scripted checks in Microsoft Edge (driven over the DevTools protocol against the static export) covering every step, validation, the `000000` error, the 15-minute lock, paste and auto-advance, backup-code sign-in, Back at each stage, both logout paths, mobile Back and bottom-nav logout: all passed, no console errors.
+- Docs updated: `docs/frontend-build-plan.md`, `docs/project-documentation.md`, `CHANGELOG.md`.
+- Follow-ups / open questions: see [frontend-build-plan](frontend-build-plan.md#i-open-questions) (QR placeholder, "keep me signed in" / "trust this device", forgot-password contract).
 
 ### 2026-11-11 — Frontend Phase 1: foundation (design tokens, UI kit, app shells)
 

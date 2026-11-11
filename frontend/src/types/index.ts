@@ -62,6 +62,21 @@ export interface SessionUser {
   employeeId?: string;
   /** True while the temporary password is still in use. */
   firstLogin: boolean;
+  /** Sign-in step still to complete; "done" once fully signed in. */
+  authStep: AuthStep;
+}
+
+/**
+ * First login: new_password → two_factor_setup → backup_codes → done.
+ * Every later login: verify → done.
+ */
+export type AuthStep = "new_password" | "two_factor_setup" | "backup_codes" | "verify" | "done";
+
+export interface TwoFactorSetup {
+  /** Shown grouped in fours, e.g. "JBSW Y3DP EHPK 3PXP". */
+  setupKey: string;
+  /** otpauth:// URI the QR code encodes. */
+  otpauthUri: string;
 }
 
 export type PointSource =

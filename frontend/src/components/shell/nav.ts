@@ -17,6 +17,7 @@ import {
   User,
   Users,
 } from "lucide-react";
+import { homeRoutes } from "@/lib/auth/guard";
 import type { MessageKey } from "@/lib/i18n";
 import type { UserRole } from "@/types";
 
@@ -128,10 +129,7 @@ export const bottomNav: Record<UserRole, NavItem[]> = {
   ],
 };
 
-export const homeRoute: Record<UserRole, string> = {
-  admin: admin.dashboard.href,
-  employee: me.dashboard.href,
-};
+export const homeRoute = homeRoutes;
 
 export function isActiveRoute(pathname: string, href: string): boolean {
   const path = pathname.endsWith("/") ? pathname : `${pathname}/`;
