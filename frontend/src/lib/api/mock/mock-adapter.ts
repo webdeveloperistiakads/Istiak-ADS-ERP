@@ -13,9 +13,14 @@ import { calculateSalary } from "@/lib/payroll";
 import type { AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
 import { backupCodes, twoFactorSetup } from "./data/auth";
-import { departments, employees, monthlySummaries, roles, settings } from "./data/organization";
+import { monthlySummaries, settings } from "./data/organization";
 import { rahimAttendance, rahimPoints } from "./data/rahim";
 import { notifications, shellStatus } from "./data/shell";
+import { readPeople, writePeople } from "./store";
+import { dashboardData } from "./data/dashboard";
+import { employeeSchema, departmentSchema, roleSchema } from "@/features/employees/schemas";
+import { isUsernameAvailable } from "@/lib/employees";
+import { t } from "@/lib/i18n";
 
 /**
  * MOCK ADAPTER — NOT REAL AUTHENTICATION.
@@ -83,9 +88,11 @@ function toUser({ username, step }: MockSession): SessionUser {
   }
   const employeeUsername =
     username === FIRST_LOGIN_USERNAME ? FIRST_LOGIN_USERNAME : DEFAULT_EMPLOYEE_USERNAME;
-  const employee = employees.find((item) => item.username === employeeUsername)!;
-  const role = roles.find((item) => item.id === employee.roleId)!.name;
-  const department = departments.find((item) => item.id === employee.departmentId)!.name;
+  // Keep mock sign-in identities stable even when their username is edited.
+  const store = readPeople();
+  const employee = store.employees.find((item) => item.id === (employeeUsername === FIRST_LOGIN_USERNAME ? "IA-1028" : "IA-1024"))!;
+  const role = store.roles.find((item) => item.id === employee.roleId)!.name;
+  const department = store.departments.find((item) => item.id === employee.departmentId)!.name;
   return {
     username: employee.username,
     role: "employee",
@@ -200,14 +207,61 @@ export const mockAdapter: ApiClient = {
   },
   settings: { get: () => delay(settings) },
   shell: {
-    status: () => delay(shellStatus),
+    status: () => delay({ ...shellStatus, openComplaints: dashboardData(readPeople().employees).complaints.filter((c) => c.status !== "resolved").length }),
     notifications: () => delay(notifications[currentUser()?.role ?? "employee"]),
   },
-  departments: { list: () => delay(departments) },
-  roles: { list: () => delay(roles) },
+  departments: {
+    list: () => delay(readPeople().departments),
+    save: async (input) => {
+      const value = departmentSchema.parse(input);
+      const store = readPeople();
+      if (store.departments.some((d) => d.id !== input.id && d.name.toLowerCase() === value.name.toLowerCase()))
+        throw new ApiError(t("people.duplicate"), 422, "validation");
+      const existing = store.departments.find((d) => d.id === input.id);
+      if (input.id && !existing) throw new ApiError(t("people.invalidReference"), 422, "validation");
+      const saved = { ...existing, id: existing?.id ?? crypto.randomUUID(), ...value };
+      store.departments = existing ? store.departments.map((d) => d.id === saved.id ? saved : d) : [...store.departments, saved];
+      writePeople(store);
+      return delay(saved);
+    },
+  },
+  roles: {
+    list: () => delay(readPeople().roles),
+    save: async (input) => {
+      const value = roleSchema.parse(input);
+      const store = readPeople();
+      if (!store.departments.some((d) => d.id === value.departmentId))
+        throw new ApiError(t("people.invalidReference"), 422, "validation");
+      if (store.roles.some((r) => r.id !== input.id && r.name.toLowerCase() === value.name.toLowerCase()))
+        throw new ApiError(t("people.duplicate"), 422, "validation");
+      const existing = store.roles.find((r) => r.id === input.id);
+      if (input.id && !existing) throw new ApiError(t("people.invalidReference"), 422, "validation");
+      const saved = { id: existing?.id ?? crypto.randomUUID(), ...value };
+      store.roles = existing ? store.roles.map((r) => r.id === saved.id ? saved : r) : [...store.roles, saved];
+      writePeople(store);
+      return delay(saved);
+    },
+  },
+  dashboard: { get: () => delay(dashboardData(readPeople().employees)) },
   employees: {
-    list: () => delay(employees),
-    get: (id) => delay(employees.find((item) => item.id === id) ?? null),
+    list: () => delay(readPeople().employees),
+    get: (id) => delay(readPeople().employees.find((item) => item.id === id) ?? null),
+    usernameAvailable: (username, excludeId) => delay(isUsernameAvailable(username, readPeople().employees, excludeId)),
+    save: async (input, editingId) => {
+      const value = employeeSchema.parse(input); // strips credentials and unknown fields
+      const store = readPeople();
+      const existing = store.employees.find((e) => e.id === editingId);
+      if (editingId && (!existing || value.id !== editingId)) throw new ApiError(t("people.missing"), 422, "validation");
+      if (store.employees.some((e) => e.id === value.id && e.id !== editingId) || !isUsernameAvailable(value.username, store.employees, editingId))
+        throw new ApiError(t("people.duplicate"), 422, "validation");
+      if (!store.departments.some((d) => d.id === value.departmentId) || !store.roles.some((r) => r.id === value.roleId) ||
+        (value.reportsTo && !store.employees.some((e) => e.id === value.reportsTo)))
+        throw new ApiError(t("people.invalidReference"), 422, "validation");
+      const saved = { todayStatus: "absent" as const, twoFactor: "not_set" as const, avatarTone: "sky" as const, ...existing, ...value };
+      store.employees = existing ? store.employees.map((e) => e.id === editingId ? saved : e) : [...store.employees, saved];
+      writePeople(store);
+      return delay(saved);
+    },
   },
   points: {
     listForEmployee: (employeeId, month) =>
@@ -227,7 +281,7 @@ export const mockAdapter: ApiClient = {
   },
   salary: {
     breakdown: (employeeId, month) => {
-      const employee = employees.find((item) => item.id === employeeId);
+      const employee = readPeople().employees.find((item) => item.id === employeeId);
       const summary = monthlySummaries.find(
         (item) => item.employeeId === employeeId && item.month === month,
       );

@@ -25,11 +25,12 @@ Task entries use the owner's `Asia/Dhaka` calendar date, newest first. Same-day 
 Checked against the repository on 2026-11-11.
 
 - **Frontend Phase 1 (Foundation) is built** in `frontend/`: design tokens, UI components, admin and employee app shells, mobile navigation, a typed mock data layer and the `/dev/design-system` page. See [Frontend foundation](#frontend-foundation--implemented-frontend-phase-1).
-- **Frontend Phase 2 (Auth flow) is built:** the seven `/login/*` screens and the route guard. See [Sign-in flow and route guard](#sign-in-flow-and-route-guard--implemented-frontend-phase-2). Phases 3–7 in [frontend-build-plan](frontend-build-plan.md#e-phases) are not started.
+- **Frontend Phase 2 (Auth flow) is built:** the seven `/login/*` screens and the route guard. See [Sign-in flow and route guard](#sign-in-flow-and-route-guard--implemented-frontend-phase-2). Phases 4–7 in [frontend-build-plan](frontend-build-plan.md#e-phases) are not started.
+- **Frontend Phase 3 (Admin A) is built:** dashboard, employees, create/edit employee, departments and Roles / Post. Phases 4–7 remain unimplemented.
 - The frontend runs on mock data only. Sign-in is a mock: there is no real authentication and no network calls.
 - **No backend exists in this repository.** `backend/` and `server/` contain only empty folders: no Laravel application, migrations, Docker files or CI workflow.
 - Root files present: `.gitignore`, `CHANGELOG.md`. The repository has no `README.md`, `AGENTS.md`, `CLAUDE.md` or `.github/` templates, although older docs link to them.
-- Branches: `main` (on `origin`), plus local `dev`, `feature/frontend-phase-1` and `feature/frontend-phase-2` (created from phase 1), none pushed.
+- Branches: `main` (on `origin`), plus local `dev`, `feature/frontend-phase-1` `feature/frontend-phase-2` (created from phase 1), and `feature/frontend-phase-3` (created from phase 2), none pushed.
 - The design PDF is kept locally at `docs/design-reference/Istiak Ads Management.pdf` and is ignored by Git (25 MB).
 - Earlier versions of this file described a skeuomorphic frontend, an attendance-machines screen and a Laravel scaffold as implemented. None of that code is in this repository, so those sections were removed.
 - Production is planned for cPanel shared hosting: Next.js static export served as files.
@@ -70,7 +71,20 @@ There is nothing to set up for the backend yet.
 | Database tables | None |
 | Permissions | None. Mock sign-in picks the panel from the username (`sadia.karim` → admin, `ayesha.siddika` → first login, anything else → Rahim Uddin). It is not a security boundary. |
 | How to test | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build`, then open the three pages listed under Setup & run and compare `/dev/design-system/` with page 1 of the PDF |
-| Known limitations | The two dashboard pages are placeholders. Sidebar links to screens from later phases show the not-found page. Mock data covers only the 11 employees fully described in the PDF (the other 16 are added at the start of Phase 3). No live API adapter. |
+| Known limitations | The employee dashboard remains a placeholder. Sidebar links to later-phase screens show the not-found page. Phase 3 completes the roster to 27 and implements the admin dashboard. No live API adapter. |
+
+### Admin A — implemented (frontend Phase 3)
+
+| Field | Current description |
+| --- | --- |
+| Purpose | Admin overview and employee, department and job-title management |
+| How it works | The roster contains 27 employees: Digital Marketing 7, Graphic Design 5, Video Editing 5, Web Development 4, Sales & Content 6; 25 active and 2 on leave. Original 11 records are unchanged. Dashboard totals, stacked SVG attendance, podium and employee counts derive from records. The employee table combines search, department, role and status filters with sorting, pagination and CSV export. Create/edit use RHF + Zod, account/job/schedule sections, live preview, generated temporary credentials, username availability and weekly-off controls. Catalogs use shared list and modal patterns. All reads/mutations pass through the mock API and TanStack Query. |
+| Key files | `frontend/src/features/dashboard/*`, `features/employees/*`, `lib/employees.ts`, `lib/api/admin-types.ts`, `lib/api/mock/store.ts`, `lib/api/mock/data/dashboard.ts`, `lib/api/mock/phase3.test.ts`, `components/surface/time-picker.tsx`, six admin route pages |
+| API endpoints | None. Added mock `dashboard.get`, `employees.save/usernameAvailable`, `departments.save`, `roles.save`. |
+| Database tables | None. People records persist in sessionStorage under `ia.mock.people`; closing the tab ends the session. No password is persisted. |
+| Permissions | Existing admin route guard; mock navigation convenience only. |
+| How to test | Run lint, typecheck, Vitest and static build. Sign in as `sadia.karim`, use any non-`wrong` password and six-digit code except `000000`. Open dashboard, employees, new/edit employee, departments and roles. Save and reload to verify session edits. |
+| Known limitations | Frontend mock only. New employee credentials do not extend Phase 2 sign-in behavior. Slip expiry text is from the PDF and is explicitly labeled unenforced mock behavior. Create starts blank at IA-1029 since Ayesha already exists. Active filters exclude leave records despite the PDF's inconsistent sample. Attendance totals follow the records and differ from contradictory PDF totals; leave is shown separately. Seven-day chart only; 30-day mode and comparison trends are omitted. Time picker uses shared popover/select controls. Future-phase dashboard links still lead to not-found pages. |
 
 ### Sign-in flow and route guard — implemented (frontend Phase 2)
 
@@ -205,6 +219,18 @@ There is nothing to set up for the backend yet.
 ## Task log
 
 > Note (2026-11-11): the short notes and the entries dated 2026-10-18 to 2026-10-21 below describe work (skeuomorphic frontend, attendance machines, Laravel scaffold) whose code is not in this repository. They are kept as history only.
+
+### 2026-11-11 — Frontend Phase 3: Admin A
+
+- Branch / PR: `feature/frontend-phase-3`, from `feature/frontend-phase-2` as explicitly requested. Local only; no push, merge or PR.
+- Agent: Codex.
+- Summary: Completed 27-person mock roster, dashboard, employee list/create/edit, department and role lists with add/edit modals. Totals derive from records; edits persist for the tab session without storing passwords.
+- Files added/changed: Six admin routes; `features/dashboard/*`, `features/employees/*`; shared `surface/time-picker.tsx`; employee logic, API contracts, mock fixtures/store/adapter, messages, employee type fields and logic tests; build-plan phase status and living docs/changelog.
+- Database changes (migrations): None.
+- API changes: Mock-only dashboard, employee-save/availability and catalog-save methods. No network endpoints.
+- How to test: `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test` (59 tests), `npm.cmd run build` (18 static routes). Headless Chromium against the static export: login/verification/dashboard/logout; employee status/search filters, edit/save, create/save/reload; department and role add/edit; 390px create-page overflow check. Passed with no page errors. Screenshots inspected at 1440px and 390px. No UI/E2E tests added to the repository.
+- Docs updated: `CHANGELOG.md`, this file and `docs/frontend-build-plan.md`.
+- Follow-ups / open questions: None blocking Phase 3. PDF differences and mock limitations are recorded in the Admin A feature section. No extra features or Phase 4 implementation. Temporary PDF tooling and screenshots are untracked/ignored. Dependencies were already installed; no npm install or app dependency change.
 
 ### 2026-11-11 — Frontend Phase 2: auth flow and route guard
 

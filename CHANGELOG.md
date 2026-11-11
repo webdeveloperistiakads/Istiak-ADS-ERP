@@ -6,6 +6,9 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- Frontend Phase 3 (Admin A): dashboard with calculated stats, attendance chart, KPI podium, deadlines, point activity and complaints; employee filters, sorting, pagination and mock CSV export; create/edit forms with validation, preview and login slip; department and role add/edit modals.
+- Completed the mock roster with 16 fictional Bangladeshi employees (27 total, 25 active and 2 on leave). People edits persist in tab session storage; temporary passwords are never stored. Added logic tests and a shared time picker using existing primitives.
+
 - Frontend Phase 1 (Foundation): Next.js static-export app in `frontend/` with the dark glass design tokens from the design PDF, shared UI components, admin and employee app shells, mobile bottom navigation, a typed mock data layer and the `/dev/design-system` page.
 - Frontend Phase 2 (Auth flow): `/login`, first-login notice, new password, 2FA setup, backup codes, 2FA code entry and forgot password, with the mobile layouts from the design. Forms use React Hook Form + Zod.
 - Route guard for the auth pages and both panels (signed out → `/login`, open sign-in step → that step, each role → its own panel), and `/` now redirects instead of showing links.

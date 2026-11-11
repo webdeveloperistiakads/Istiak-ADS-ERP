@@ -1,8 +1,7 @@
 import type { CompanySettings, Department, Employee, JobRole, MonthlySummary } from "@/types";
 
 // Mock data copied from the design PDF (docs/design-reference). "Today" is Tue 10 Nov 2026.
-// Only people whose full record appears in the PDF are listed; the PDF counts 27
-// employees but names fewer, so the rest are added when the Employees screen is built.
+// The original 11 PDF records are preserved; 16 fictional colleagues complete the roster.
 
 export const settings: CompanySettings = {
   name: "Istiak Ads",
@@ -68,6 +67,22 @@ const rows: Row[] = [
   ["IA-1024", "Rahim Uddin", "rahim.uddin", "digital-marketing", "media-buyer", 32000, "10:00", "19:00", "on_time", "peach", { joiningDate: "2025-01-12" }],
   // New hire from the Create employee screen; still on a temporary password.
   ["IA-1028", "Ayesha Siddika", "ayesha.siddika", "graphic-design", "junior-graphic-designer", 22000, "10:00", "19:00", "on_time", "pink", { twoFactor: "not_set", fingerprintId: "STL-0428" }],
+  ["IA-1004", "Rafiul Islam", "rafiul.islam", "digital-marketing", "seo-specialist", 30000, "10:00", "19:00", "on_time", "sky"],
+  ["IA-1005", "Samiha Rahman", "samiha.rahman", "digital-marketing", "media-buyer", 28000, "10:00", "19:00", "on_time", "mint"],
+  ["IA-1006", "Fahim Ahmed", "fahim.ahmed", "digital-marketing", "campaign-manager", 35000, "10:00", "19:00", "on_time", "slate"],
+  ["IA-1008", "Nabila Islam", "nabila.islam", "digital-marketing", "team-lead", 40000, "10:00", "19:00", "on_time", "lavender"],
+  ["IA-1010", "Shakib Hasan", "shakib.hasan", "digital-marketing", "seo-specialist", 27000, "10:00", "19:00", "on_time", "peach"],
+  ["IA-1012", "Maliha Tasnim", "maliha.tasnim", "graphic-design", "graphic-designer", 28000, "10:00", "19:00", "on_time", "pink"],
+  ["IA-1014", "Rakibul Hasan", "rakibul.hasan", "graphic-design", "graphic-designer", 26000, "10:00", "19:00", "on_time", "sky"],
+  ["IA-1016", "Tasnim Rahman", "tasnim.rahman", "video-editing", "video-editor", 30000, "10:00", "19:00", "on_time", "mint"],
+  ["IA-1017", "Saiful Islam", "saiful.islam", "video-editing", "motion-designer", 32000, "10:00", "19:00", "on_time", "slate"],
+  ["IA-1018", "Sumaiya Akter", "sumaiya.akter", "video-editing", "video-editor", 28000, "10:00", "19:00", "leave", "lavender", { status: "on_leave" }],
+  ["IA-1020", "Mahmudul Hasan", "mahmudul.hasan", "web-development", "laravel-developer", 42000, "11:00", "20:00", "on_time", "peach"],
+  ["IA-1021", "Fariha Ahmed", "fariha.ahmed", "web-development", "front-end-developer", 36000, "11:00", "20:00", "on_time", "pink"],
+  ["IA-1022", "Rashed Khan", "rashed.khan", "sales-content", "sales-executive", 25000, "09:30", "18:30", "on_time", "sky"],
+  ["IA-1023", "Sadia Afrin", "sadia.afrin", "sales-content", "content-writer", 26000, "10:00", "19:00", "on_time", "mint"],
+  ["IA-1025", "Hasibul Islam", "hasibul.islam", "sales-content", "sales-executive", 24000, "09:30", "18:30", "on_time", "slate"],
+  ["IA-1026", "Nafisa Tabassum", "nafisa.tabassum", "sales-content", "content-writer", 27000, "10:00", "19:00", "absent", "lavender"],
 ];
 
 export const employees: Employee[] = rows.map(
