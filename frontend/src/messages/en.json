@@ -603,6 +603,12 @@
     "settingsSaved": "Settings saved",
     "mockOnly": "Mock only"
   },
+  "loader": {
+    "loading": "Loading",
+    "logo": "Istiak Ads",
+    "istiak": "Istiak",
+    "ads": "Ads"
+  },
   "placeholder": {
     "notBuiltTitle": "This screen is not built yet",
     "adminDashboardBody": "The admin dashboard arrives in Phase 3. The shell, navigation and components are ready.",

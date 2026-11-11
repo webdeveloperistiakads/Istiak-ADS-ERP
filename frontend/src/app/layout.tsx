@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import { t } from "@/lib/i18n";
 import "./globals.css";
 import { Providers } from "./providers";
+import { PageLoader } from "@/components/shell/page-loader";
 
 // Inter is the only font (design system, section 02).
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={inter.variable}>
       <body>
+        <PageLoader />
         <Providers>{children}</Providers>
       </body>
     </html>

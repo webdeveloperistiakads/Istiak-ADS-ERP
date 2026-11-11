@@ -6,6 +6,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- Document-load Edge Sweep overlay on every route: a stationary logo with traced outline glints, load/minimum-time gating, React-managed fade, reduced-motion support and an eight-second safety timeout. Includes an optimized 640×640 transparent derivative; original logo files remain unchanged.
+
 - Frontend Phase 5 (Admin C): calculated salary totals, employee increment history and four-month pay charts, query-parameter salary breakdowns with grouped late deductions, daily report previews, mock AI reports, complaint threads and all settings sections.
 - Session-wide late policy and point-value settings, closed-month payroll snapshots, reasoned employee 2FA resets with setup at next login, and logic tests covering payroll, policy propagation, report counts and admin-only notes. Downloads, scanner connection checks, logo replacement and login-slip resend remain mock actions.
 

@@ -29,6 +29,7 @@ Checked against the repository on 2026-11-11.
 - **Frontend Phase 3 (Admin A) is built:** dashboard, employees, create/edit employee, departments and Roles / Post. Phases 6–7 remain unimplemented.
 - **Frontend Phase 4 (Admin B) is built:** tasks, attendance, overtime, KPI rules, points and admin leaderboards. Phases 6–7 remain unimplemented.
 - **Frontend Phase 5 (Admin C) is built:** salary and breakdown, daily/AI reports, complaints and settings. Phases 6–7 remain unimplemented.
+- **Document-load Edge Sweep is built:** the root layout initially paints the stationary logo overlay on all routes, including sign-in. Client navigation does not restart it.
 - The frontend runs on mock data only. Sign-in is a mock: there is no real authentication and no network calls.
 - **No backend exists in this repository.** `backend/` and `server/` contain only empty folders: no Laravel application, migrations, Docker files or CI workflow.
 - Root files present: `.gitignore`, `CHANGELOG.md`. The repository has no `README.md`, `AGENTS.md`, `CLAUDE.md` or `.github/` templates, although older docs link to them.
@@ -74,6 +75,14 @@ There is nothing to set up for the backend yet.
 | Permissions | None. Mock sign-in picks the panel from the username (`sadia.karim` → admin, `ayesha.siddika` → first login, anything else → Rahim Uddin). It is not a security boundary. |
 | How to test | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build`, then open the three pages listed under Setup & run and compare `/dev/design-system/` with page 1 of the PDF |
 | Known limitations | The employee dashboard remains a placeholder. Sidebar links to later-phase screens show the not-found page. Phase 3 completes the roster to 27 and implements the admin dashboard. No live API adapter. |
+
+### Document-load Edge Sweep — implemented
+
+- `components/shell/page-loader.tsx` is rendered once by the root layout, before the providers. Its initial React markup is included in exported HTML; React state handles fading and unmounting without scripted DOM removal. A top-of-file config controls background, glint/glow colours, loop duration, minimum time and the optional wordmark (off).
+- The overlay waits for document load and 1.2 seconds from navigation start, fades for 0.6 seconds, and stops intercepting pointers during the fade. An eight-second safety timer starts dismissal if load stalls. Reduced motion hides the glints and dismisses almost immediately after load. The root layout persists across client navigation, keeping the dismissed state.
+- `page-loader.css` scopes all selectors and keyframes with `page-loader-`. Only outline dash offsets animate (2.16 seconds, linear, infinite); the image remains still. Scoped CSS is used because the existing Tailwind Turbopack rule did not export CSS-module class names correctly; build configuration is unchanged.
+- `public/logo-loader.png` is a 640×640, 59,195-byte transparent derivative of `logo.png`, which already had transparency. The derivative uses a square crop with a small even margin, mild colour-noise smoothing and alpha quantization for compression. Original assets are unchanged. OpenCV alpha > 0.5 contours, simplified at 1.5px, supply one closed body path and one dot path. Maximum contour deviation is under 1.5px at source scale. Image-processing tools, outline overlays and browser captures remain in system temp; no npm dependency was added.
+- Browser verification on the plain static export covers `/login/` and `/admin/dashboard/` at 390px and 1440px, normal/reduced motion, sampled loop frames, stationary image bounds and identical 0%/100% pixels. Delayed-load gating, click-through fading, safety dismissal and client navigation are also checked. Login → 2FA → dashboard, refresh, Employees navigation and logout pass without JavaScript errors. All 110 existing tests, lint, typecheck and the 30-route static build pass.
 
 ### Admin C — implemented (frontend Phase 5)
 
@@ -262,6 +271,18 @@ The fixed 2FA code for every account is `739184`; the ten PDF backup codes still
 ## Task log
 
 > Note (2026-11-11): the short notes and the entries dated 2026-10-18 to 2026-10-21 below describe work (skeuomorphic frontend, attendance machines, Laravel scaffold) whose code is not in this repository. They are kept as history only.
+
+### 2026-11-11 — Document-load Edge Sweep
+
+- Branch / PR: `feature/frontend-phase-5`, initially clean; the owner explicitly requested this branch, one commit and a push. No merge requested.
+- Agent: Codex.
+- Summary: Added the requested full-screen, stationary-logo loader for hard document loads, with moving outline glints, accessible status, reduced motion, load/minimum-time gating and a safety timeout. No later-phase work.
+- Files added/changed: loader component and scoped CSS, optimized logo derivative, root layout integration and translated loader labels; changelog and this reference.
+- Database changes (migrations): None.
+- API changes: None; no dependency or network API added.
+- How to test: `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd test` (110 passing) and `npm.cmd run build` (30 routes). Chromium checks on the plain static export capture 0/25/50/75/99% frames at 390/1440px on login/dashboard, compare the loop seam, verify reduced motion, delayed load, pointer-free fade and safety timeout. Open or refresh either route to see the overlay; navigate with app links to confirm it stays dismissed.
+- Docs updated: `CHANGELOG.md` and this file, including current state and the feature reference.
+- Follow-ups / open questions: None for this task. Original logo files are unchanged; temporary scripts/captures are not committed. Publication is reported with the commit hash in the delivery.
 
 ### 2026-11-11 — Frontend Phase 5 and Phase 4 formatting
 
