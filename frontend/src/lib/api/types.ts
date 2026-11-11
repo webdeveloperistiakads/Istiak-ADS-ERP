@@ -12,6 +12,8 @@ import type {
   ShellStatus,
   TwoFactorSetup,
 } from "@/types";
+import type { EmployeeInput } from "@/features/employees/schemas";
+import type { DashboardData } from "./admin-types";
 
 /**
  * The only door between the UI and data. Feature code calls this interface;
@@ -41,11 +43,14 @@ export interface ApiClient {
     status(): Promise<ShellStatus>;
     notifications(): Promise<AppNotification[]>;
   };
-  departments: { list(): Promise<Department[]> };
-  roles: { list(): Promise<JobRole[]> };
+  departments: { list(): Promise<Department[]>; save(value: Pick<Department, "name"> & { id?: string }): Promise<Department> };
+  roles: { list(): Promise<JobRole[]>; save(value: Omit<JobRole, "id"> & { id?: string }): Promise<JobRole> };
+  dashboard: { get(): Promise<DashboardData> };
   employees: {
     list(): Promise<Employee[]>;
     get(id: string): Promise<Employee | null>;
+    save(value: EmployeeInput, editingId?: string): Promise<Employee>;
+    usernameAvailable(username: string, excludeId?: string): Promise<boolean>;
   };
   points: { listForEmployee(employeeId: string, month: MonthString): Promise<PointEntry[]> };
   attendance: {

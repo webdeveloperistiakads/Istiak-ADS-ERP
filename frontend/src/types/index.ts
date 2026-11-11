@@ -49,6 +49,9 @@ export interface Employee {
   twoFactor: "on" | "not_set";
   todayStatus: AttendanceStatus;
   avatarTone: AvatarTone;
+  workingHours?: number;
+  graceMinutes?: number;
+  reportsTo?: string;
 }
 
 export interface SessionUser {

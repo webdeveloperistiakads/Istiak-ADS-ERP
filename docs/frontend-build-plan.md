@@ -199,7 +199,7 @@ One commit per phase. Stop after each phase and report.
 | --- | --- | --- | --- |
 | 1 | Foundation | Tokens, global styles, all components in B, both app shells + mobile nav, mock data layer, `/dev/design-system` | Done (11 Nov 2026) |
 | 2 | Auth flow | All 7 auth routes incl. mobile layouts (PDF pages 4–6), route guard, resized logo copies | Done (11 Nov 2026) |
-| 3 | Admin A | First step: add the 16 missing employees (see section H). Then Dashboard, Employees, Create/Edit employee, Departments, Roles / Post | Not started |
+| 3 | Admin A | First step: add the 16 missing employees (see section H). Then Dashboard, Employees, Create/Edit employee, Departments, Roles / Post | Done (11 Nov 2026) |
 | 4 | Admin B | Tasks (Kanban + Table), Attendance, Overtime, KPI rules (with rule builder), Points (+ manual points modal), Leaderboards | Not started |
 | 5 | Admin C | Salary, Salary breakdown, Daily reports (PDF list + preview + AI summary), AI reports, Complaint inbox, Settings (all sub-sections) | Not started |
 | 6 | Employee panel | All 9 employee routes, desktop + mobile (mobile dashboard per PDF) | Not started |
