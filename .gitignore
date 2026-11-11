@@ -1,28 +1,52 @@
-# dependencies
+# Dependencies and package managers
 node_modules/
 .pnp
 .pnp.*
 
-# next.js
+# Next.js and build outputs
 .next/
 out/
 build/
+dist/
 next-env.d.ts
 *.tsbuildinfo
 
-# testing
+# Testing, coverage, and test reports
 coverage/
+.nyc_output/
+playwright-report/
+test-results/
 
-# env files (templates stay tracked)
-.env*
+# Environment variables and secrets (templates stay tracked)
+.env
+.env.*
+.env*.local
 !.env.example
+!.env.*.example
 
-# logs and OS files
+# Logs
 npm-debug.log*
 yarn-debug.log*
+yarn-error.log*
 .pnpm-debug.log*
+*.log
+
+# Operating system and editor files
 .DS_Store
 Thumbs.db
+desktop.ini
+.idea/
+.vscode/
 
-# design source (25 MB, kept locally only)
+# Local agent, QA, and temporary tooling folders
+/temp/
+/tmp/
+/temp-qa/
+/screenshots/
+/pdf-renders/
+.gemini/
+.claude/
+.cursor/
+
+# Design reference (25 MB, kept locally only)
 docs/design-reference/*.pdf
