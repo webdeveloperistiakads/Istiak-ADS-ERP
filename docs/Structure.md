@@ -1,5 +1,7 @@
 # Planned repository structure and naming
 
+> Frontend parts superseded by docs/frontend-build-plan.md (11 Nov 2026).
+
 This document maps the planned monorepo and assigns responsibility to each directory. Trees below are design targets for later phases, not a claim that applications or infrastructure already exist; Phase 0 creates only documentation, root pointers, README, and ignore rules.
 
 Last updated: 2026-10-17
@@ -73,73 +75,7 @@ These files exist in Phase 0. Every task updates the living feature reference/ta
 
 ## Frontend tree
 
-```text
-frontend/
-├── src/
-│   ├── app/
-│   │   ├── layout.tsx
-│   │   ├── page.tsx                 # Client redirect using verified identity
-│   │   ├── globals.css              # Design tokens from projectDesign.md
-│   │   ├── providers.tsx
-│   │   ├── not-found.tsx
-│   │   ├── (auth)/
-│   │   │   ├── layout.tsx
-│   │   │   ├── login/page.tsx
-│   │   │   ├── first-login/
-│   │   │   │   ├── password/page.tsx
-│   │   │   │   └── security-questions/page.tsx
-│   │   │   └── forgot-password/page.tsx
-│   │   ├── (admin)/
-│   │   │   ├── layout.tsx
-│   │   │   └── admin/
-│   │   │       ├── page.tsx
-│   │   │       ├── employees/
-│   │   │       │   ├── page.tsx
-│   │   │       │   ├── new/page.tsx
-│   │   │       │   ├── view/page.tsx    # ?id= query parameter (static export)
-│   │   │       │   └── edit/page.tsx    # ?id= query parameter
-│   │   │       ├── departments/page.tsx
-│   │   │       └── designations/page.tsx
-│   │   └── (employee)/
-│   │       ├── layout.tsx
-│   │       └── employee/page.tsx
-│   ├── components/
-│   │   ├── ui/                     # shadcn primitives
-│   │   └── layout/                 # Sidebar, top bar, role shells, route guards
-│   ├── features/
-│   │   ├── auth/                   # Login, onboarding, recovery
-│   │   ├── dashboard/
-│   │   ├── employees/
-│   │   │   ├── components/
-│   │   │   ├── hooks/
-│   │   │   ├── api.ts
-│   │   │   ├── schemas.ts
-│   │   │   └── types.ts
-│   │   ├── departments/
-│   │   └── designations/           # Same feature conventions as employees
-│   ├── hooks/                      # Shared non-feature hooks
-│   ├── lib/
-│   │   ├── api/
-│   │   │   ├── types.ts            # API interface and shared contracts
-│   │   │   ├── client.ts           # Adapter selection by NEXT_PUBLIC_API_MODE
-│   │   │   ├── live/               # Fetch wrapper for Laravel
-│   │   │   ├── mock/               # Synthetic data, latency, simulated errors
-│   │   │   └── api-error.ts
-│   │   ├── query-client.ts
-│   │   ├── i18n.ts
-│   │   ├── format.ts
-│   │   └── utils.ts
-│   ├── messages/en.json
-│   └── types/                      # Shared contracts, no duplicated feature types
-├── public/                         # Logo, favicon
-├── tests/                          # Browser and cross-feature tests
-├── .env.example
-├── components.json                 # shadcn configuration
-├── next.config.ts                  # output: 'export', trailingSlash: true
-├── tsconfig.json
-├── package.json
-└── <dependency lockfile>            # Commit one ecosystem's lockfile
-```
+The current frontend tree is in [frontend-build-plan](frontend-build-plan.md#g-folder-structure). In short: `frontend/src/app` holds `(auth)/login/...`, `(admin)/admin/...`, `(employee)/me/...` and `dev/design-system`; `components/ui` holds restyled shadcn/Radix primitives, `components/surface` app-level components, `components/shell` the shells; `features/<feature>` holds screen code; `lib/api` holds the API interface and the mock adapter; `messages/en.json` holds UI strings.
 
 Only feature code imports from `lib/api` through its `api.ts`; nothing outside `lib/api/mock/` imports mock data. Keep focused component tests next to the component if supported by the chosen runner. Avoid multiple competing test folder conventions. Reserved Next.js files follow the stable version's requirements; verify version-specific configuration when scaffolding.
 
@@ -224,7 +160,7 @@ Frontend owns presentation, accessible interaction, client validation, client-si
 
 | Area | Convention / example |
 | --- | --- |
-| Frontend files/folders | kebab-case: `employee-table.tsx`, `security-questions/` |
+| Frontend files/folders | kebab-case: `employee-table.tsx`, `design-system/` |
 | React symbols / types | PascalCase: `EmployeeTable`, `EmployeeSummary` |
 | JS/TS functions and hooks | camelCase: `formatOfficeHours`, `useEmployees` |
 | PHP files/classes | PSR-4 PascalCase: `IssueTemporaryPassword.php` |

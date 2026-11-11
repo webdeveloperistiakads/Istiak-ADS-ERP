@@ -1,0 +1,144 @@
+// Shared frontend contracts. Feature-specific view models live in features/<feature>.
+
+export type UserRole = "admin" | "employee";
+export type Weekday = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
+
+export type TaskStatus = "pending" | "in_progress" | "done" | "blocked";
+export type ComplaintStatus = "open" | "in_review" | "resolved";
+export type AttendanceStatus = "on_time" | "late" | "absent" | "leave";
+/** Daily record status also covers days nobody is expected in. */
+export type DayStatus = AttendanceStatus | "weekly_off";
+
+export type AvatarTone = "sky" | "lavender" | "mint" | "peach" | "pink" | "slate" | "gold";
+
+/** Calendar date `YYYY-MM-DD` and 24-hour local time `HH:mm` (Asia/Dhaka). */
+export type DateString = string;
+export type TimeString = string;
+/** Payroll month `YYYY-MM`. */
+export type MonthString = string;
+
+export interface Department {
+  id: string;
+  name: string;
+  /** Short name used where space is tight, e.g. "Digital Mktg". */
+  shortName?: string;
+  leadId?: string;
+}
+
+/** Job title, shown as "Role / Post". Not a permission role. */
+export interface JobRole {
+  id: string;
+  name: string;
+  departmentId: string;
+}
+
+export interface Employee {
+  /** Employee ID, e.g. "IA-1024". */
+  id: string;
+  fullName: string;
+  username: string;
+  departmentId: string;
+  roleId: string;
+  joiningDate?: DateString;
+  baseSalary: number;
+  officeStart: TimeString;
+  officeEnd: TimeString;
+  weeklyOff: Weekday[];
+  fingerprintId?: string;
+  status: "active" | "on_leave";
+  twoFactor: "on" | "not_set";
+  todayStatus: AttendanceStatus;
+  avatarTone: AvatarTone;
+}
+
+export interface SessionUser {
+  username: string;
+  role: UserRole;
+  fullName: string;
+  /** Line under the name in the user menu. */
+  subtitle: string;
+  avatarTone: AvatarTone;
+  /** Set for employees; admins have no employee record. */
+  employeeId?: string;
+  /** True while the temporary password is still in use. */
+  firstLogin: boolean;
+}
+
+export type PointSource =
+  | { kind: "rule"; ruleName: string }
+  | { kind: "manual"; by: string };
+
+export interface PointEntry {
+  id: string;
+  employeeId: string;
+  date: DateString;
+  time?: TimeString;
+  /** Positive = reward, negative = deduction. Never zero. */
+  points: number;
+  reason: string;
+  source: PointSource;
+}
+
+export interface AttendanceRecord {
+  employeeId: string;
+  date: DateString;
+  checkIn?: TimeString;
+  checkOut?: TimeString;
+  status: DayStatus;
+  overtimeMinutes?: number;
+}
+
+/** Month-to-date inputs for payroll. */
+export interface MonthlySummary {
+  employeeId: string;
+  month: MonthString;
+  pointsEarned: number;
+  /** Stored as a positive count of deducted points. */
+  pointsDeducted: number;
+  lateDays: number;
+}
+
+export interface SalaryPolicy {
+  /** BDT per point. */
+  pointValue: number;
+  /** Late days that cost one day's salary. */
+  latesPerDeduction: number;
+  /** One day's salary = base ÷ this. */
+  salaryDayDivisor: number;
+  /** Minutes after office start before a check-in counts as late. */
+  graceMinutes: number;
+}
+
+export interface SalaryBreakdown {
+  base: number;
+  bonus: number;
+  pointDeductions: number;
+  lateDeductionDays: number;
+  lateDeductions: number;
+  dayRate: number;
+  net: number;
+}
+
+export interface CompanySettings extends SalaryPolicy {
+  name: string;
+  timezone: string;
+  currency: string;
+  officeStart: TimeString;
+  officeEnd: TimeString;
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  body: string;
+  /** Short relative label, e.g. "35 min ago". */
+  when: string;
+  read: boolean;
+}
+
+/** Small live facts the app shell shows on every page. */
+export interface ShellStatus {
+  scannerOnline: boolean;
+  lastSync: TimeString;
+  openComplaints: number;
+}

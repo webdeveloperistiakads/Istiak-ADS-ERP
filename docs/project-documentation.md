@@ -2,7 +2,7 @@
 
 This file records what Istiak Ads Management actually contains, how implemented features work, and what changed in each task. Update it at the end of **every task**, including documentation, maintenance, tests, and fixes: refresh the current state where necessary, update each affected feature subsection, and prepend a task-log entry. Architecture documents remain the design contracts; this file distinguishes implemented behavior from planned behavior.
 
-Last updated: 2026-10-17
+Last updated: 2026-11-11
 
 ## Table of contents
 
@@ -22,89 +22,53 @@ Task entries use the owner's `Asia/Dhaka` calendar date, newest first. Same-day 
 
 ## Current state of the project
 
-- **Phase 0 — Documentation.** Product, frontend/backend architecture, design, schema, runtime, contributor, and agent specifications exist.
-- Branching strategy, this living documentation system, root changelog, and GitHub PR/issue templates are authored. Repository entry points link these resources.
-- The initial foundation commit is `fc13bbd` (`docs: add initial project documentation and agent rules`), preserved from `main`/`dev` history. The follow-up task is authored on `docs/branching-and-dev-docs` from `dev`.
-- No Next.js, Laravel, Python service, Docker configuration, migrations, installed dependencies, application tests, CI workflow, or deployed application exists. GitHub protection instructions are guidance, not applied settings.
-- The product roadmap was replaced on 2026-10-17: Phase 1 auth and accounts, Phase 2 fingerprint attendance, Phase 3 points and leaderboard, Phase 4 WhatsApp, Phase 5 desktop agent ([Project](Project.md#phase-roadmap)). The KPI performance review module is dropped and listed only as a possible future module.
-- Production is planned for cPanel shared hosting (pending confirmation): Next.js static export, Laravel with database-backed queue and cron, no Docker or Redis in production. Docker remains for local development.
-- All features below are **planned, not implemented**. Nine `Decision pending` callouts are open across Project, Database, and Server (owner answers of 2026-10-17 recorded); pending decisions #4 (palette) and #5 (typography) were resolved earlier by the brand design system.
-- The checkout's configured `origin` is `https://github.com/webdeveloperistiakads/Istiak-Ads-Web-APP.git`; it has not been renamed by this task. Confirm actual remote refs when checking publication. Do not assume the differently named `istiak-ads-management` repository was created.
+Checked against the repository on 2026-11-11.
+
+- **Frontend Phase 1 (Foundation) is built** in `frontend/`: design tokens, UI components, admin and employee app shells, mobile navigation, a typed mock data layer and the `/dev/design-system` page. See [Frontend foundation](#frontend-foundation--implemented-frontend-phase-1). Phases 2–7 in [frontend-build-plan](frontend-build-plan.md#e-phases) are not started.
+- The frontend runs on mock data only. There is no login screen yet, no real authentication and no network calls.
+- **No backend exists in this repository.** `backend/` and `server/` contain only empty folders: no Laravel application, migrations, Docker files or CI workflow.
+- Root files present: `.gitignore`, `CHANGELOG.md`. The repository has no `README.md`, `AGENTS.md`, `CLAUDE.md` or `.github/` templates, although older docs link to them.
+- Branches: `main` (on `origin`), plus local `dev` and `feature/frontend-phase-1` created on 2026-11-11 and not pushed.
+- The design PDF is kept locally at `docs/design-reference/Istiak Ads Management.pdf` and is ignored by Git (25 MB).
+- Earlier versions of this file described a skeuomorphic frontend, an attendance-machines screen and a Laravel scaffold as implemented. None of that code is in this repository, so those sections were removed.
+- Production is planned for cPanel shared hosting: Next.js static export served as files.
 
 ## Setup & run
 
-**Placeholder until application code exists.** Clone the owner-confirmed repository and read the documentation; there are no package-install, migration, dev-server, or app-test commands to run yet. Do not infer setup commands from an absent package manifest.
+Frontend (Node.js 20.19+ and npm):
 
-When scaffolding is authorized, replace this section with tested prerequisites, environment-template locations, local Docker startup, initial admin setup, URLs, lint/test commands, and troubleshooting. The planned topology and example sequence are in [Server](Server.md#local-development); its future commands do not work yet.
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:3000
+```
 
-Current documentation verification: inspect relative links and headings, check branch/merge rules across docs, check required task-log fields and template sections, and run `git diff --check` (plus `git diff --cached --check` before committing). No Markdown renderer or Mermaid renderer is installed; diagram rendering must be checked in a supporting viewer.
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Dev server |
+| `npm run build` | Static export into `frontend/out/` |
+| `npm run lint` | ESLint (also bans native `<select>` and native date/time inputs) |
+| `npm run typecheck` | TypeScript |
+| `npm test` | Vitest unit tests (salary, points, late rules, mock data consistency) |
+
+Pages to open: `/dev/design-system/` (design system), `/admin/dashboard/` (admin shell), `/me/dashboard/` (employee shell). `NEXT_PUBLIC_API_MODE` defaults to `mock`, the only adapter that exists; see `frontend/.env.example`.
+
+There is nothing to set up for the backend yet.
 
 ## Modules / features
 
-### Attendance machines and connection testing — implemented (Phase 2 UI + mock)
+### Frontend foundation — implemented (frontend Phase 1)
 
 | Field | Current description |
 | --- | --- |
-| Purpose | Connect organization's Stellar RAMS cloud attendance account, inspect automatically imported machines, and monitor real-time sync status |
-| How it works | Split layout featuring a "Sync status" strip at the top (last/next sync times, punches today, unmatched punches, and 10-minute refresh note), a "Stellar account" card on the left, and imported machine cards on the right. Stellar account card displays read-only provider ("Stellar RAMS") and API endpoint (`https://rumytechnologies.com/rams/json_api`), username (`auth_user`), and password auth code with show/hide toggle and write-only masked display (`••••last4`). Machine cards render device name, device ID, editable location, relative last connected time, status LED (Online <15m, Offline older, Disabled), and a tactile ⋯ menu (Edit location, Disable/Enable with confirm). The "Test connection" dialog runs an animated 4-step check (1. Reach Stellar server, 2. Sign in, 3. Read machines count + names, 4. Check machine status with amber warning for >15m stale devices) protected by a 5-minute rate limit countdown guard. Mock adapter provides deterministic testing and seed data. |
-| Key files | `frontend/src/app/(admin)/admin/attendance/machines/page.tsx`, `frontend/src/features/attendance-machines/stellar-account-card.tsx`, `frontend/src/features/attendance-machines/sync-status-strip.tsx`, `frontend/src/features/attendance-machines/machine-card.tsx`, `frontend/src/features/attendance-machines/machine-row-actions.tsx`, `frontend/src/features/attendance-machines/test-connection-dialog.tsx`, `frontend/src/features/attendance-machines/schema.ts`, `frontend/src/features/attendance-machines/hooks.ts`, `frontend/src/components/shell/sidebar.tsx`, `frontend/src/lib/api/types.ts`, `frontend/src/lib/api/mock/mock-adapter.ts`, `frontend/src/lib/api/live/live-adapter.ts`, `docs/integrations/stellar-rams.md` |
-| API endpoints | `GET, PUT /attendance/provider`, `POST /attendance/provider/test`, `GET /attendance/devices`, `PATCH /attendance/devices/{id}`, `GET /attendance/sync-status` |
-| Database tables | `attendance_devices`, `attendance_providers` (Phase 2) |
-| Permissions | `attendance.manage` |
-| How to test | `cd frontend; npm run typecheck; npm test; npx playwright test e2e/attendance-machines.spec.ts`. Verify auth code masking, blank-keeps-existing validation, online/offline calculation, countdown formatting, and complete e2e account save, test connection, and disable flow. |
-| Known limitations | Frontend UI and mock adapter implementation with simulated latency; live backend endpoints documented in `docs/backend.md` and `docs/integrations/stellar-rams.md` pending server-side implementation. |
-
-### Frontend navigation and loading states — implemented (Phase 1 frontend)
-
-| Field | Current description |
-| --- | --- |
-| Purpose | Tactile navigation feedback and accessible placeholders while frontend queries initially load |
-| How it works | Sidebar links use ink tokens independently of global links, pathname matching including nested routes, an active recessed well/LED, and one springy shared hover/focus blob. Touch uses press feedback; reduced motion uses an instant background. Shared query boundaries delay skeletons by 150ms and retain visible skeletons for at least 300ms, with error states taking priority. Only content loads during navigation; initial identity loading has a shell placeholder. |
-| Key files | `frontend/src/components/shell/sidebar.tsx`, `route-guard.tsx`, `frontend/src/components/skeleton/`, `frontend/src/app/globals.css`, admin/employee/security-question pages, employee list and entity manager, `frontend/src/lib/api/mock/mock-adapter.ts`, `frontend/.env.local.example` |
-| API endpoints | Existing auth, dashboard, employees, departments, designations, own employee and security-question queries; no contract changes |
-| Database tables | None changed |
-| Permissions | Existing route guards and API permissions; no authorization changes |
-| How to test | `cd frontend`; run `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test`, `npm.cmd run build`, and `npm.cmd run test:e2e`. Set mock latency to `2000` to inspect loading states; unset it to preserve original delays. Verify keyboard, mobile drawer, both themes and reduced motion. |
-| Known limitations | Frontend mock verification only; backend remains separate. Existing profile/schedule information shares a details card, which the skeleton preserves. Placeholders use the requested representative row counts; actual result counts can differ. |
-
-### Employee row actions menu & confirmations — implemented (Phase 1 frontend)
-
-| Field | Current description |
-| --- | --- |
-| Purpose | Compact, tactile row-level management actions (Edit, Deactivate/Activate, Issue temporary password, Delete) with confirmation modals on the Employees list |
-| How it works | Replaces the table "Edit" link with a 36px round raised icon button (⋯ MoreHorizontal) with ARIA popup/expanded attributes. Clicking opens a 320px portalled menu panel aligned to the button's right edge (flips upward near screen bottom, auto-clamps to 100vw - 16px on mobile). Panel displays employee avatar, name, and code in header, followed by a 2×2 grid of tactile action cards: Edit (direct navigation), Deactivate/Activate (toggles depending on active state; activate executes immediately, deactivate prompts confirmation), Issue temporary password (prompts confirmation, shows single-use TemporaryPasswordCard with handoff notice on success), and Delete (destructive confirmation modal). Self-protection hides Deactivate and Delete for the signed-in user. Action mutations invalidate query caches for instant UI updates. WAI-ARIA menu/menuitem roles with 2D arrow key navigation, Escape to close and refocus trigger, and scroll/outside-click dismiss. |
-| Key files | `frontend/src/features/employees/employee-row-actions.tsx`, `frontend/src/features/employees/confirm-dialog.tsx`, `frontend/src/features/employees/employees-list.tsx`, `frontend/src/features/employees/hooks.ts`, `frontend/src/lib/api/types.ts`, `frontend/src/lib/api/mock/mock-adapter.ts`, `frontend/src/lib/api/live/live-adapter.ts`, `frontend/src/app/globals.css`, `docs/backend.md` |
-| API endpoints | `POST /api/v1/employees/{employee}/deactivate`, `POST /api/v1/employees/{employee}/activate`, `POST /api/v1/employees/{employee}/temporary-password`, `DELETE /api/v1/employees/{employee}` |
-| Database tables | `employees`, `users` |
-| Permissions | `employees.update`, `employees.deactivate`, `employees.issue-temporary-password`, `employees.delete` |
-| How to test | `cd frontend; npm run lint; npm run typecheck; npm test; npx playwright test e2e/employee-row-actions.spec.ts`. Verify 4 unit tests in `employee-row-actions.test.tsx` and full e2e scenario in Chromium. Inspect screenshot `docs/screenshots/frontend-skeuomorphic/row-actions-dark.png`. |
-| Known limitations | Frontend mock and live adapter implementation; backend Laravel endpoints documented in docs/backend.md pending server-side integration. |
-
-### Roles / Posts naming and auto-growing textareas — implemented (Phase 1 frontend)
-
-| Field | Current description |
-| --- | --- |
-| Purpose | Update job title terminology to "Roles / Posts" across all UI surfaces and provide auto-growing multiline inputs |
-| How it works | Designation is shown in the UI as 'Role / Post' (job title), NOT a permission role. All internal symbols, schemas, database columns, and API routes retain their existing `designation` names. `RecessedTextarea` auto-grows (max 240px) and must be used for all multi-line text fields; smoothly resizes on content change, caps at 240px with vertical scroll, disables manual resize handle, supports ref forwarding for React Hook Form, and renders without initial layout jump. |
-| Key files | `frontend/src/components/surface/inputs.tsx`, `frontend/src/app/globals.css`, `frontend/src/components/shell/sidebar.tsx`, `frontend/src/app/(admin)/admin/designations/page.tsx`, `frontend/src/features/master-data/entity-manager.tsx`, `frontend/src/features/employees/employees-list.tsx`, `frontend/src/features/employees/employee-form.tsx`, `frontend/src/features/employees/schema.ts`, `frontend/src/app/(admin)/admin/employees/view/page.tsx`, `frontend/src/app/(employee)/employee/page.tsx`, `frontend/src/app/(admin)/admin/page.tsx` |
-| API endpoints | None changed |
-| Database tables | None changed |
-| Permissions | None changed |
-| How to test | `cd frontend; npm run lint; npm run typecheck; npm test; npx playwright test`. Verify 3 unit tests in `inputs.test.tsx` and all E2E specs pass. |
-| Known limitations | UI-only text change; backend API contracts remain `designations`. |
-
-### Dropdown select component — implemented (Phase 1 frontend)
-
-| Field | Current description |
-| --- | --- |
-| Purpose | One reusable dark skeuomorphic dropdown for every select-style choice; native `<select>` is banned |
-| How it works | `<Select>` renders a recessed 44px trigger (same metrics as `RecessedInput`) and a panel portalled to `document.body`, positioned from the trigger rect with scroll/resize repositioning and upward flip. WAI-ARIA select-only combobox: trigger button with `aria-haspopup`/`aria-expanded`/`aria-controls`/`aria-activedescendant`, `role="listbox"` panel, `role="option"` rows with `aria-selected`, search box when there are more than six options (or `searchable` is set), letter type-ahead otherwise, arrow/Home/End navigation skipping disabled rows, Enter selects, Escape closes and refocuses, Tab and outside click close. Staggered 240ms open / 160ms close motion with `prefers-reduced-motion` fallback. Supports badges, `invalid` styling, optional plural `searchPlaceholder` prop, and a hidden `name` input; works with `useState` and React Hook Form `<Controller>`. Scoped light-theme selectors to `:root:not(.dark)` so the portalled panel receives proper dark styling (`rgba(12, 26, 48, 0.97)` + 16px blur) in dark mode, option contrast satisfies WCAG AA (>= 4.5:1), and horizontal overflow is eliminated with reserved padding. Consumers: employees list filters (department, designation), employee create/edit form (`department_id`, `designation_id`), security-questions page (three question fields with used options disabled). The former `RecessedSelect` was removed. ESLint `no-restricted-syntax` fails on any other `<select>`. |
-| Key files | `frontend/src/components/surface/select.tsx`, `select.test.tsx`, `frontend/src/components/surface/inputs.tsx`, `frontend/src/app/globals.css`, `frontend/eslint.config.mjs`, `frontend/src/features/employees/employees-list.tsx`, `employee-form.tsx`, `frontend/src/app/(auth)/first-login/security-questions/page.tsx` |
-| API endpoints | None; presentation only |
-| Database tables | None changed |
-| Permissions | None; existing forms and filters unchanged in behavior |
-| How to test | `cd frontend`; run `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test`, `npm.cmd run build`, and `npx playwright test`. Visual regression suite in `frontend/e2e/select-theme.spec.ts` verifies both dark and light modes, option contrast >= 4.5:1, searchPlaceholder hints, zero horizontal scrollbar, employee search leading icon, and saves screenshots to `docs/screenshots/frontend-skeuomorphic/`. |
-| Known limitations | Department/designation options carry no badges because the API types expose no related name; date/time inputs intentionally remain native and may show white pickers (out of scope). |
+| Purpose | Shared base for every later screen: the dark glass design system from the PDF, the app shells and the mock data layer |
+| How it works | Tokens and surface utilities (`glass`, `glass-strong`, `glass-tint`, `well`, `gloss`, `type-*`) are defined once in `globals.css`. Restyled shadcn/Radix primitives sit in `components/ui`, app-level components in `components/surface`, shells in `components/shell`. `AppShell` renders the sidebar from 1024px up and the bottom navigation below it, the topbar (search focused by `/`, date, notifications popover, user menu) and the content area. Data flows through `ApiClient` (`lib/api/types.ts`) into TanStack Query hooks; only the mock adapter exists. Salary, points and late rules are pure functions in `lib/payroll.ts`. In mock mode "today" is fixed to Tue 10 Nov 2026 (`lib/clock.ts`). UI strings come from `messages/en.json` through `t()`. |
+| Key files | `frontend/src/app/globals.css`, `layout.tsx`, `providers.tsx`, `app/dev/design-system/page.tsx`, `app/(admin)/layout.tsx`, `app/(employee)/layout.tsx`, `components/ui/*`, `components/surface/*`, `components/shell/*`, `features/shell/hooks.ts`, `lib/payroll.ts`, `lib/format.ts`, `lib/clock.ts`, `lib/i18n.ts`, `lib/api/*`, `messages/en.json`, `types/index.ts`, `next.config.ts`, `eslint.config.mjs` |
+| API endpoints | None. Mock adapter methods: `auth.me/login/logout`, `settings.get`, `shell.status/notifications`, `departments.list`, `roles.list`, `employees.list/get`, `points.listForEmployee`, `attendance.listForEmployee`, `salary.breakdown` |
+| Database tables | None |
+| Permissions | None. Mock sign-in picks the panel from the username (`sadia.karim` → admin, `ayesha.siddika` → first login, anything else → Rahim Uddin). It is not a security boundary. |
+| How to test | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build`, then open the three pages listed under Setup & run and compare `/dev/design-system/` with page 1 of the PDF |
+| Known limitations | The two dashboard pages are placeholders. With no login screen yet, opening a panel signs in that panel's mock user automatically; Phase 2 replaces this with a route guard. Sidebar links to screens from later phases show the not-found page. Mock data covers only the 11 employees fully described in the PDF. `logo.png` is 7680×7680 px (4.5 MB) and is used as uploaded. No live API adapter. |
 
 ### Documentation and collaboration system — available
 
@@ -118,19 +82,6 @@ Current documentation verification: inspect relative links and headings, check b
 | Permissions | Repository access controls; no application permissions implemented |
 | How to test | Follow entry-point links, inspect the templates, validate Markdown links/headings/fences and task fields, run Git whitespace checks, and review diagram in a Mermaid-capable viewer |
 | Known limitations | Templates require publication to appear on GitHub; CI and protection are not configured; no runnable app or rendered-diagram verification yet |
-
-### Brand design system — specified
-
-| Field | Current description |
-| --- | --- |
-| Purpose | Make the web app match the Istiak Ads website (istiakads.com) while meeting WCAG 2.2 AA in a dense dashboard |
-| How it works | Website brand colors kept exactly, plus dashboard shades (`brand-blue-strong`/hover/active), a neutral gray scale, and danger/warning/success-text functional colors; light and navy-based dark themes; Montserrat UI type with Hind Siliguri reserved for Bangla; 4px spacing grid, 4/8px/pill radii, soft card shadow, 0.15s/0.3s motion; mapped to Tailwind theme and shadcn/ui CSS variables; component state rules |
-| Key files | [projectDesign](projectDesign.md); no CSS or Tailwind configuration exists yet |
-| API endpoints | None |
-| Database tables | None |
-| Permissions | None |
-| How to test | Later: render components in both themes, measure contrast with a checker, verify focus-visible rings, reduced motion, and self-hosted fonts. Now: recompute documented ratios from the WCAG luminance formula |
-| Known limitations | Specification only; ratios calculated, not measured in rendered UI. Danger/warning roles for points and attendance apply only once those future modules are approved |
 
 ### Authentication, onboarding, and company isolation — planned (Phase 1)
 
@@ -237,6 +188,20 @@ Current documentation verification: inspect relative links and headings, check b
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+> Note (2026-11-11): the short notes and the entries dated 2026-10-18 to 2026-10-21 below describe work (skeuomorphic frontend, attendance machines, Laravel scaffold) whose code is not in this repository. They are kept as history only.
+
+### 2026-11-11 — Frontend Phase 1: foundation (design tokens, UI kit, app shells)
+
+- Branch / PR: `feature/frontend-phase-1`, created from a new local `dev` (from `main`). Not pushed; no PR.
+- Agent: Claude Code.
+- Summary: Scaffolded the Next.js static-export app in `frontend/` and built the foundation from the design PDF: tokens and global styles, all shared components, admin and employee shells with mobile bottom navigation, the typed mock data layer behind `ApiClient`, salary/points/late helpers, and `/dev/design-system`. Wrote [frontend-build-plan](frontend-build-plan.md) as the frontend source of truth and marked the superseded parts of older docs.
+- Files added/changed: `frontend/` (app, components, features, lib, messages, types, config), `docs/frontend-build-plan.md`, `docs/project-documentation.md`, `docs/projectDesign.md`, `docs/frontend.md`, `docs/Project.md`, `docs/Structure.md`, `docs/Agents.md`, `CHANGELOG.md`, `.gitignore`.
+- Database changes (migrations): None.
+- API changes: None (mock adapter only).
+- How to test: `cd frontend; npm run lint` (passed), `npm run typecheck` (passed), `npm test` (15 passed), `npm run build` (static export, passed). Pages checked in headless Edge at 1440, 768 and 390 px.
+- Docs updated: listed above.
+- Follow-ups / open questions: see [frontend-build-plan](frontend-build-plan.md#i-open-questions) (unnamed employees, logo file size, backend docs still describing security questions).
 
 - 2026-10-21: Fixed the flaky onboarding security-questions e2e failure — a closing `<Select>` panel stayed exposed in the accessibility tree for its 160 ms close animation, so its options collided with the next open listbox; the collapsing panel is now hidden from assistive technology immediately and the e2e option locators are scoped to the field's own listbox.
 
