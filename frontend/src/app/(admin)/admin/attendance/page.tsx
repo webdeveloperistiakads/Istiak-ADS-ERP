@@ -1,2 +1,5 @@
 import { AttendanceScreen } from "@/features/work/attendance-screen";
-export default function Page(){return <AttendanceScreen/>;}
+
+export default function Page() {
+  return <AttendanceScreen />;
+}
