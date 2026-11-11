@@ -9,13 +9,11 @@ import {
 } from "@/lib/auth/lockout";
 import { isBackupCodeFormat, mockCheckOtp, normalizeBackupCode } from "@/lib/auth/otp";
 import { isPasswordValid } from "@/lib/auth/password-rules";
-import { calculateSalary, sumPoints } from "@/lib/payroll";
+import { sumPoints, isLate } from "@/lib/payroll";
 import type { AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
 import { backupCodes, twoFactorSetup } from "./data/auth";
 import { demoOtp, findDemoAccount, type DemoAccount } from "./data/demo-accounts";
-import { monthlySummaries, settings } from "./data/organization";
-import { rahimAttendance } from "./data/rahim";
 import { notifications, shellStatus } from "./data/shell";
 import { readPeople, writePeople } from "./store";
 import { dashboardData } from "./data/dashboard";
@@ -23,6 +21,8 @@ import { employeeSchema, departmentSchema, roleSchema } from "@/features/employe
 import { isUsernameAvailable } from "@/lib/employees";
 import { t } from "@/lib/i18n";
 import { readWork, executeWork } from "./work-store";
+import { readAdmin, executeAdmin, workWithHistory, needsTwoFactorSetup, finishTwoFactorReset, openComplaintCount, sessionEmployees } from "./admin-c-store";
+import { payrollRows, lateRecords } from "@/features/admin-c/logic";
 
 /**
  * MOCK ADAPTER — NOT REAL AUTHENTICATION.
@@ -143,7 +143,14 @@ function isValidSecondFactor(code: string): boolean {
 }
 
 export const mockAdapter: ApiClient = {
-  work: { get: () => delay(readWork()), execute: executeWork },
+  admin: {
+    get: () => currentUser()?.role === "admin" ? delay(readAdmin()) : fail(unauthenticated()),
+    execute: (command) => currentUser()?.role === "admin" ? executeAdmin(command) : fail(unauthenticated()),
+  },
+  work: {
+    get: () => delay(workWithHistory()),
+    execute: async (command) => workWithHistory(await executeWork(command)),
+  },
   auth: {
     me: () => delay(currentUser()),
 
@@ -163,7 +170,8 @@ export const mockAdapter: ApiClient = {
       loginLock = initialLockState;
       const session: MockSession = {
         username: account.username,
-        step: account.role === "first_login" ? "new_password" : "verify",
+        step: account.role === "first_login" ? "new_password" :
+          account.employeeId && needsTwoFactorSetup(account.employeeId) ? "two_factor_setup" : "verify",
         lock: initialLockState,
       };
       writeSession(session);
@@ -183,10 +191,13 @@ export const mockAdapter: ApiClient = {
     twoFactorSetup: () =>
       readSession()?.step === "two_factor_setup" ? delay(twoFactorSetup) : fail(unauthenticated()),
 
-    confirmTwoFactor: (code) =>
-      isValidSecondFactor(code)
-        ? advance("two_factor_setup", "backup_codes")
-        : fail(new ApiError("That code didn't match.", 422, "invalid_code")),
+    confirmTwoFactor: (code) => {
+      if (!isValidSecondFactor(code)) return fail(new ApiError("That code didn't match.", 422, "invalid_code"));
+      const user = currentUser();
+      if (user?.authStep !== "two_factor_setup") return fail(unauthenticated());
+      if (user.employeeId) finishTwoFactorReset(user.employeeId);
+      return advance("two_factor_setup", "backup_codes");
+    },
 
     backupCodes: () =>
       readSession()?.step === "backup_codes" ? delay(backupCodes) : fail(unauthenticated()),
@@ -212,10 +223,13 @@ export const mockAdapter: ApiClient = {
         ? delay(undefined, 400)
         : fail(new ApiError("Username is required.", 422, "validation")),
   },
-  settings: { get: () => delay(settings) },
+  settings: { get: () => {
+    const { name, timezone, currency, officeStart, officeEnd, pointValue, latesPerDeduction, salaryDayDivisor, graceMinutes } = readAdmin().settings;
+    return delay({ name, timezone, currency, officeStart, officeEnd, pointValue, latesPerDeduction, salaryDayDivisor, graceMinutes });
+  } },
   shell: {
-    status: () => delay({ ...shellStatus, lastSync: readWork().lastSync, openComplaints: dashboardData(readPeople().employees).complaints.filter((c) => c.status !== "resolved").length }),
-    notifications: () => delay([...readWork().points.filter((p) => p.notify && p.employeeId === currentUser()?.employeeId).map((p) => ({ id: p.id, title: String(p.points), body: p.reason, when: p.date, read: false })), ...notifications[currentUser()?.role ?? "employee"]]),
+    status: () => delay({ ...shellStatus, lastSync: readWork().lastSync, openComplaints: openComplaintCount() }),
+    notifications: () => delay([...readWork().points.filter((p) => p.notify && readAdmin().settings.notifications.points && p.employeeId === currentUser()?.employeeId).map((p) => ({ id: p.id, title: String(p.points), body: p.reason, when: p.date, read: false })), ...notifications[currentUser()?.role ?? "employee"]]),
   },
   departments: {
     list: () => delay(readPeople().departments),
@@ -250,17 +264,36 @@ export const mockAdapter: ApiClient = {
     },
   },
   dashboard: { get: () => {
-    const result = dashboardData(readPeople().employees);
-    const points = readWork().points;
+    const result = dashboardData(sessionEmployees());
+    const work = workWithHistory();
+    const points = work.points;
+    const policy = readAdmin().settings;
+    const people = readPeople().employees;
+    result.attendance = result.attendance.map((day) => ({
+      ...day,
+      records: day.weeklyOff ? [] : work.attendance.filter((record) => record.date === day.date).flatMap((record) => {
+        const employee = people.find((item) => item.id === record.employeeId);
+        if (!employee || record.status === "weekly_off") return [];
+        return [{
+          employeeId: employee.id,
+          status: record.status === "leave" ? "leave" as const : !record.checkIn ? "absent" as const :
+            isLate(record.checkIn, employee.officeStart, policy.graceMinutes) ? "late" as const : "on_time" as const,
+        }];
+      }),
+    }));
     result.summaries = readPeople().employees.map((employee) => {
       const totals = sumPoints(points.filter((p) => p.employeeId === employee.id && p.date.startsWith("2026-11")));
-      return { employeeId: employee.id, month: "2026-11", pointsEarned: totals.earned, pointsDeducted: totals.deducted, lateDays: monthlySummaries.find((s) => s.employeeId === employee.id)?.lateDays ?? 0 };
+      return { employeeId: employee.id, month: "2026-11", pointsEarned: totals.earned, pointsDeducted: totals.deducted, lateDays: lateRecords(work.attendance, employee, "2026-11", readAdmin().settings).length };
     });
+    result.complaints = result.complaints.map((item) => ({
+      ...item,
+      status: readAdmin().complaints.find((complaint) => complaint.title === t(item.title))?.status ?? item.status,
+    }));
     return delay(result);
   } },
   employees: {
-    list: () => delay(readPeople().employees),
-    get: (id) => delay(readPeople().employees.find((item) => item.id === id) ?? null),
+    list: () => delay(sessionEmployees()),
+    get: (id) => delay(sessionEmployees().find((item) => item.id === id) ?? null),
     usernameAvailable: (username, excludeId) => delay(isUsernameAvailable(username, readPeople().employees, excludeId)),
     save: async (input, editingId) => {
       const value = employeeSchema.parse(input); // strips credentials and unknown fields
@@ -281,7 +314,7 @@ export const mockAdapter: ApiClient = {
   points: {
     listForEmployee: (employeeId, month) =>
       delay(
-        readWork().points.filter(
+        workWithHistory().points.filter(
           (item) => item.employeeId === employeeId && item.date.startsWith(month),
         ),
       ),
@@ -289,20 +322,15 @@ export const mockAdapter: ApiClient = {
   attendance: {
     listForEmployee: (employeeId, month) =>
       delay(
-        rahimAttendance.filter(
+        readWork().attendance.filter(
           (item) => item.employeeId === employeeId && item.date.startsWith(month),
         ),
       ),
   },
   salary: {
     breakdown: (employeeId, month) => {
-      const employee = readPeople().employees.find((item) => item.id === employeeId);
-      const summary = monthlySummaries.find(
-        (item) => item.employeeId === employeeId && item.month === month,
-      );
-      if (!employee || !summary) return delay(null);
-      const totals = sumPoints(readWork().points.filter((p) => p.employeeId === employeeId && p.date.startsWith(month)));
-      return delay(calculateSalary({ base: employee.baseSalary, ...summary, pointsEarned: totals.earned, pointsDeducted: totals.deducted }, settings));
+      const row = payrollRows(readPeople().employees, workWithHistory(), readAdmin(), month).find((item) => item.employeeId === employeeId);
+      return delay(row ?? null);
     },
   },
 };

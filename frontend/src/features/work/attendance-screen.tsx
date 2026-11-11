@@ -24,14 +24,14 @@ export function AttendanceScreen() {
   const [flagsOnly, setFlagsOnly] = useState(false);
   const sync = useWorkCommand();
   return <WorkBoundary>
-    {({ data, employees, departments }) => {
+    {({ data, employees, departments, settings }) => {
       const enriched = data.attendance.flatMap((r) => {
         const employee = employees.find((e) => e.id === r.employeeId);
         return employee ? [
           {
             ...r,
             employee,
-            flags: attendanceFlags(r, employee)
+            flags: attendanceFlags(r, employee, settings)
           }
         ] : [];
       });
@@ -237,9 +237,9 @@ export function AttendanceScreen() {
                   const count = enriched.filter((d) => d.employeeId === r.employeeId && d.date.startsWith("2026-11") && d.flags.late).length;
                   return <div>
                     {count}
-                    {latesTowardNextCut(count) > 0 && <p className="type-label text-xs text-warning-text">
+                    {latesTowardNextCut(count, settings) > 0 && <p className="type-label text-xs text-warning-text">
                       {t("work.nextCut", {
-                        count: 2 - latesTowardNextCut(count)
+                        count: settings.latesPerDeduction - latesTowardNextCut(count, settings)
                       })}
                     </p>}
                   </div>;
@@ -248,7 +248,7 @@ export function AttendanceScreen() {
               {
                 key: "deducted",
                 header: t("work.daysDeducted"),
-                cell: (r) => lateDeductionDays(enriched.filter((d) => d.employeeId === r.employeeId && d.date.startsWith("2026-11") && d.flags.late).length)
+                cell: (r) => lateDeductionDays(enriched.filter((d) => d.employeeId === r.employeeId && d.date.startsWith("2026-11") && d.flags.late).length, settings)
               }
             ]}
           />

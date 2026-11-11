@@ -1,5 +1,5 @@
-import { isLate, minutesAfterStart, toMinutes, pointsToBdt } from "@/lib/payroll";
-import type { AttendanceRecord, Employee } from "@/types";
+import { isLate, minutesAfterStart, toMinutes, pointsToBdt, DEFAULT_SALARY_POLICY } from "@/lib/payroll";
+import type { AttendanceRecord, Employee, SalaryPolicy } from "@/types";
 import type { KpiRule, MockEvent, OvertimeEntry, RankedEmployee, WorkData, WorkTask } from "@/lib/api/work-types";
 
 export const statuses = [
@@ -23,8 +23,8 @@ export function filterTasks(tasks: WorkTask[], employees: Employee[], filter: {
     (!filter.overdue || task.status !== "done" && task.due < today));
 }
 
-export function attendanceFlags(record: AttendanceRecord, employee: Employee) {
-  const late = record.checkIn && isLate(record.checkIn, employee.officeStart, employee.graceMinutes ?? 10) ? minutesAfterStart(record.checkIn, employee.officeStart) : 0;
+export function attendanceFlags(record: AttendanceRecord, employee: Employee, policy?: SalaryPolicy) {
+  const late = record.checkIn && isLate(record.checkIn, employee.officeStart, policy?.graceMinutes ?? employee.graceMinutes ?? 10) ? minutesAfterStart(record.checkIn, employee.officeStart) : 0;
   const early = record.checkOut ? Math.max(0, toMinutes(employee.officeEnd) - toMinutes(record.checkOut)) : 0;
   const overtime = record.checkOut ? Math.max(0, toMinutes(record.checkOut) - toMinutes(employee.officeEnd)) : 0;
   return {
@@ -56,7 +56,7 @@ export function ruleMatches(rule: KpiRule, event: MockEvent, employees: Employee
 }
 /** Preview only: deduplicate event IDs, sort chronologically, apply each employee/day cap. */
 
-export function previewRules(rules: KpiRule[], events: MockEvent[], employees: Employee[], from = "2026-10-31", to = "2026-11-06") {
+export function previewRules(rules: KpiRule[], events: MockEvent[], employees: Employee[], from = "2026-10-31", to = "2026-11-06", policy: SalaryPolicy = DEFAULT_SALARY_POLICY) {
   const used = new Map<string, number>();
   const seen = new Set<string>();
   const rows: {
@@ -88,7 +88,7 @@ export function previewRules(rules: KpiRule[], events: MockEvent[], employees: E
     fires: rows.length,
     people: new Set(rows.map((r) => r.employeeId)).size,
     points: rows.reduce((sum, r) => sum + r.points, 0),
-    salary: pointsToBdt(rows.reduce((sum, r) => sum + r.points, 0))
+    salary: pointsToBdt(rows.reduce((sum, r) => sum + r.points, 0), policy)
   };
 }
 

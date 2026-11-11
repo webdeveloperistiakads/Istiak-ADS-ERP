@@ -24,17 +24,21 @@ import { generateTempPassword, generateUsername, nextEmployeeId } from "@/lib/em
 import { formatBdt, formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import type { Department, Employee, JobRole, Weekday } from "@/types";
+import type { CompanySettings, Department, Employee, JobRole, Weekday } from "@/types";
+import { toMinutes } from "@/lib/payroll";
+import { useCompanySettings } from "@/features/settings/hooks";
 import { usePeople, useSaveEmployee } from "./hooks";
 import { createEmployeeSchema, editEmployeeSchema, type EmployeeValues } from "./schemas";
 import { QueryState } from "./query-state";
 import { LoginSlip } from "./login-slip";
 
-function initialValues(employees: Employee[], employee?: Employee): EmployeeValues {
+function initialValues(employees: Employee[], employee?: Employee, settings?: CompanySettings): EmployeeValues {
   return {
     id: nextEmployeeId(employees), fullName: "", username: "", tempPassword: "", departmentId: "", roleId: "",
-    joiningDate: "", baseSalary: 0, fingerprintId: "", reportsTo: "", workingHours: 9,
-    officeStart: "10:00", officeEnd: "19:00", graceMinutes: 10, weeklyOff: ["fri"], status: "active",
+    joiningDate: "", baseSalary: 0, fingerprintId: "", reportsTo: "",
+    workingHours: settings ? (toMinutes(settings.officeEnd) - toMinutes(settings.officeStart)) / 60 : 9,
+    officeStart: settings?.officeStart ?? "10:00", officeEnd: settings?.officeEnd ?? "19:00",
+    graceMinutes: settings?.graceMinutes ?? 10, weeklyOff: ["fri"], status: "active",
     ...employee,
   };
 }
@@ -43,21 +47,22 @@ export function EmployeeEditor({ editing = false }: { editing?: boolean }) {
   const params = useSearchParams();
   const id = params.get("id");
   const people = usePeople();
-  if (people.error) return <QueryState error={people.error} retry={people.retry} />;
-  if (people.loading) return <QueryState />;
+  const settings = useCompanySettings();
+  if (people.error || settings.error) return <QueryState error={people.error || settings.error} retry={() => { people.retry(); void settings.refetch(); }} />;
+  if (people.loading || !settings.data) return <QueryState />;
   const employee = people.employees.data!.find((e) => e.id === id);
   if (editing && !employee) return <EmptyState icon={<Users />} title={t("people.missing")} action={<Button asChild><Link href="/admin/employees/">{t("people.back")}</Link></Button>} />;
-  return <EmployeeForm key={editing ? id : "new"} employees={people.employees.data!} departments={people.departments.data!} roles={people.roles.data!} employee={editing ? employee : undefined} />;
+  return <EmployeeForm key={editing ? id : "new"} employees={people.employees.data!} departments={people.departments.data!} roles={people.roles.data!} employee={editing ? employee : undefined} companySettings={settings.data} />;
 }
 
-function EmployeeForm({ employees, departments, roles, employee }: { employees: Employee[]; departments: Department[]; roles: JobRole[]; employee?: Employee }) {
+function EmployeeForm({ employees, departments, roles, employee, companySettings }: { employees: Employee[]; departments: Department[]; roles: JobRole[]; employee?: Employee; companySettings: CompanySettings }) {
   const router = useRouter();
   const toast = useToast();
   const save = useSaveEmployee();
   const [saveError, setSaveError] = useState("");
   const form = useForm<EmployeeValues>({
     resolver: zodResolver(employee ? editEmployeeSchema : createEmployeeSchema),
-    defaultValues: initialValues(employees, employee),
+    defaultValues: initialValues(employees, employee, companySettings),
   });
   const values = useWatch({ control: form.control }) as EmployeeValues;
   const errors = form.formState.errors;
@@ -82,7 +87,7 @@ function EmployeeForm({ employees, departments, roles, employee }: { employees: 
       const saved = await save.mutateAsync({ value, editingId: employee?.id });
       toast({ title: t(employee ? "people.saved" : "employeeForm.created"), tone: "success" });
       if (another) {
-        form.reset({ ...initialValues([...employees.filter((e) => e.id !== saved.id), saved]), tempPassword: generateTempPassword() });
+        form.reset({ ...initialValues([...employees.filter((e) => e.id !== saved.id), saved], undefined, companySettings), tempPassword: generateTempPassword() });
         window.scrollTo({ top: 0, behavior: "smooth" });
       } else router.push("/admin/employees/");
     } catch (error) { setSaveError(error instanceof Error ? error.message : t("auth.genericError")); }

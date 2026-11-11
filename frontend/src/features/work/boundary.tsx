@@ -1,12 +1,16 @@
 "use client";
 import type { WorkData } from "@/lib/api/work-types";
-import type { Department, Employee } from "@/types";
+import type { CompanySettings, Department, Employee } from "@/types";
 import { usePeople } from "@/features/employees/hooks";
 import { QueryState } from "@/features/employees/query-state";
 import { useWork } from "./hooks";
+import { useCompanySettings } from "@/features/settings/hooks";
 
 export interface WorkView {
-  data: WorkData; employees: Employee[]; departments: Department[]
+  data: WorkData;
+  employees: Employee[];
+  departments: Department[];
+  settings: CompanySettings;
 }
 
 export function WorkBoundary({ children }: {
@@ -14,16 +18,19 @@ export function WorkBoundary({ children }: {
 }) {
   const people = usePeople();
   const work = useWork();
-  if (people.error || work.error)
-    return <QueryState error={people.error || work.error} retry={() => {
+  const settings = useCompanySettings();
+  if (people.error || work.error || settings.error)
+    return <QueryState error={people.error || work.error || settings.error} retry={() => {
       people.retry();
       void work.refetch();
+      void settings.refetch();
     }} />;
-  if (people.loading || !work.data)
+  if (people.loading || !work.data || !settings.data)
     return <QueryState />;
   return children({
     data: work.data,
     employees: people.employees.data!,
-    departments: people.departments.data!
+    departments: people.departments.data!,
+    settings: settings.data,
   });
 }

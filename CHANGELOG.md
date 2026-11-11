@@ -6,6 +6,9 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- Frontend Phase 5 (Admin C): calculated salary totals, employee increment history and four-month pay charts, query-parameter salary breakdowns with grouped late deductions, daily report previews, mock AI reports, complaint threads and all settings sections.
+- Session-wide late policy and point-value settings, closed-month payroll snapshots, reasoned employee 2FA resets with setup at next login, and logic tests covering payroll, policy propagation, report counts and admin-only notes. Downloads, scanner connection checks, logo replacement and login-slip resend remain mock actions.
+
 - Fixed demo logins for development (mock only): `sadia.karim` / `Glass@Sky7` (admin), `rahim.uddin` / `Ember@Field9` (employee) and `ayesha.siddika` / `Willow@Tide3` (first login), all with 2FA code `739184`. `/login` shows a demo card that fills the form; `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides it.
 - Frontend Phase 4 (Admin B): task Kanban/table with create modal, filters and status changes; attendance ranges, scanner flags and mock sync; overtime selection, approval/rejection and capped point awards; KPI rule builder and last-week preview; manual point changes with salary effect; shared podium/ranked table and admin KPI/productivity leaderboards.
 - Session-backed work fixtures and logic coverage for flags, overtime caps/idempotence, KPI matching/previews, task filters and manual points. Plain-static-host checks confirmed that missing RSC prefetch segment files recover without document reloads or JavaScript errors; no routing workaround was applied.
@@ -23,6 +26,9 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 - Root `.gitignore` (Node/Next defaults; the 25 MB design PDF stays local) and this changelog.
 
 ### Changed
+
+- Reformatted the Phase 4 files in a separate formatting-only commit, with unchanged compiled behavior and all 93 baseline tests passing.
+- Attendance flags, employee “today” states, dashboard attendance and salary calculations now share the session late policy. The existing manual points modal is reused for salary adjustments.
 
 - Mock sign-in now rejects unknown usernames and wrong passwords with "Incorrect username or password. N attempts left."; 2FA accepts only the demo OTP or a valid backup code, and the "anything else → Rahim" fallback is removed.
 - Opening a panel no longer signs in a mock user automatically; the route guard sends signed-out visitors to `/login`.

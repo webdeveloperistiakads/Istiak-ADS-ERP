@@ -18,6 +18,7 @@ import { sumPoints, pointsToBdt } from "@/lib/payroll";
 import { formatBdt, formatSigned, formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import type { Employee } from "@/types";
+import { useCompanySettings } from "@/features/settings/hooks";
 import { WorkBoundary } from "./boundary";
 import { useWorkCommand } from "./hooks";
 import { manualPointsSchema } from "./schemas";
@@ -27,7 +28,7 @@ export function PointsScreen() {
   const [tab, setTab] = useState("all");
   const [modal, setModal] = useState<"reward" | "deduct" | null>(null);
   return <WorkBoundary>
-    {({ data, employees }) => {
+    {({ data, employees, settings }) => {
       const points = data.points.filter((r) => r.date.startsWith("2026-11"));
       const totals = sumPoints(points),
         manual = points.filter((p) => p.source.kind === "manual");
@@ -59,14 +60,14 @@ export function PointsScreen() {
             tone="success"
             label={t("work.given")}
             value={"+" + totals.earned}
-            hint={formatBdt(pointsToBdt(totals.earned), true)}
+            hint={formatBdt(pointsToBdt(totals.earned, settings), true)}
           />
           <StatCard
             icon={<Minus />}
             tone="danger"
             label={t("work.deducted")}
             value={formatSigned(-totals.deducted)}
-            hint={formatBdt(pointsToBdt(-totals.deducted), true)}
+            hint={formatBdt(pointsToBdt(-totals.deducted, settings), true)}
           />
           <StatCard
             icon={<History />}
@@ -150,7 +151,7 @@ export function PointsScreen() {
                 header: t("work.salaryEffect"),
                 sortValue: (r) => r.points,
                 cell: (r) => <span className={r.points > 0 ? "text-success-text" : "text-danger-text"}>
-                  {formatBdt(pointsToBdt(r.points), true)}
+                  {formatBdt(pointsToBdt(r.points, settings), true)}
                 </span>
               }
             ]}
@@ -171,14 +172,15 @@ export function PointsScreen() {
   </WorkBoundary>;
 }
 
-function ManualPointsForm({ direction, employees, close }: {
-  direction: "reward" | "deduct"; employees: Employee[]; close: () => void
+export function ManualPointsForm({ direction, employees, close, employeeId = "" }: {
+  direction: "reward" | "deduct"; employees: Employee[]; close: () => void; employeeId?: string
 }) {
   const save = useWorkCommand();
+  const settings = useCompanySettings();
   const form = useForm<z.infer<typeof manualPointsSchema>>({
     resolver: zodResolver(manualPointsSchema),
     defaultValues: {
-      employeeId: "",
+      employeeId,
       direction,
       points: 2,
       reason: "",
@@ -289,7 +291,7 @@ function ManualPointsForm({ direction, employees, close }: {
           {t("work.salaryEffect")}
         </span>
         <strong className={signed >= 0 ? "text-success-text" : "text-danger-text"}>
-          {formatBdt(pointsToBdt(signed), true)}
+          {formatBdt(pointsToBdt(signed, settings.data), true)}
         </strong>
       </GlassCard>
       <Controller

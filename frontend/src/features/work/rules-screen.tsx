@@ -44,7 +44,7 @@ export function RulesScreen() {
     {(view) => {
       const { data, employees } = view;
       const rule = selected ?? data.rules[0] ?? blank;
-      const result = previewRules(data.rules, data.events, employees);
+      const result = previewRules(data.rules, data.events, employees, undefined, undefined, view.settings);
       return <>
         <PageHeader
           breadcrumb={t("work.performance")}
@@ -232,7 +232,7 @@ function RuleBuilder({ view, initial, onSave, onDelete }: {
   const [confirm, setConfirm] = useState(false);
   const save = useWorkCommand();
   const valid = ruleSchema.safeParse(values);
-  const result = previewRules(valid.success ? [valid.data] : [], view.data.events, view.employees);
+  const result = previewRules(valid.success ? [valid.data] : [], view.data.events, view.employees, undefined, undefined, view.settings);
   return <GlassCard className="min-w-0">
     <p className="type-eyebrow">
       {t("work.builder")}
