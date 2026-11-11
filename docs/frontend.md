@@ -1,5 +1,7 @@
 # Frontend architecture
 
+> Frontend parts superseded by docs/frontend-build-plan.md (11 Nov 2026).
+
 This document defines how the Next.js frontend is structured and how it interacts with the Laravel API. It establishes consistent boundaries for rendering, authentication, forms, server state, accessibility, and localization. The frontend ships as a static export for cPanel shared hosting.
 
 Last updated: 2026-10-18
@@ -30,31 +32,15 @@ Route groups organize layouts without adding URL segments. Explicit `admin/` and
 
 | Route | Source under `src/app` | Access |
 | --- | --- | --- |
-| `/login` | `(auth)/login/page.tsx` | Public; authenticated users redirected by role or onboarding step |
-| `/first-login/password` | `(auth)/first-login/password/page.tsx` | Signed in with `must_change_password` |
-| `/first-login/security-questions` | `(auth)/first-login/security-questions/page.tsx` | Signed in, password changed, questions not set |
-| `/forgot-password` | `(auth)/forgot-password/page.tsx` | Public; three in-page steps: email → answers → new password |
-| `/admin` | `(admin)/admin/page.tsx` | Company Admin dashboard |
-| `/admin/employees` | `(admin)/admin/employees/page.tsx` | Company Admin |
-| `/admin/employees/new` | `(admin)/admin/employees/new/page.tsx` | Company Admin |
-| `/admin/employees/view?id=` | `(admin)/admin/employees/view/page.tsx` | Company Admin |
-| `/admin/employees/edit?id=` | `(admin)/admin/employees/edit/page.tsx` | Company Admin |
-| `/admin/departments` | `(admin)/admin/departments/page.tsx` | Company Admin |
-| `/admin/designations` | `(admin)/admin/designations/page.tsx` | Company Admin |
-| `/admin/attendance/machines` | `(admin)/admin/attendance/machines/page.tsx` | Company Admin |
-| `/employee` | `(employee)/employee/page.tsx` | Employee own profile and schedule |
+| `/login`, `/login/welcome`, `/login/new-password`, `/login/2fa-setup`, `/login/backup-codes`, `/login/verify`, `/login/forgot` | `(auth)/login/...` | Public / first-login steps |
+| `/admin/...` | `(admin)/admin/...` | Admin panel; see the route map |
+| `/admin/employees/edit?id=`, `/admin/salary/breakdown?id=` | `(admin)/admin/...` | Record pages by query parameter |
+| `/me/...` | `(employee)/me/...` | Employee panel; see the route map |
 
-Later phases add `/admin/attendance`, `/admin/points`, `/leaderboard`, `/admin/whatsapp`, `/admin/agent-reports`, and matching `/employee/...` pages when they are authorized. Do not add placeholder pages for them.
+The full list is in [frontend-build-plan](frontend-build-plan.md#c-route-map).
 
-### Attendance machines components
-- `frontend/src/app/(admin)/admin/attendance/machines/page.tsx`: Attendance machines admin page with sync status strip, Stellar account card, and machine cards list.
-- `frontend/src/features/attendance-machines/stellar-account-card.tsx`: Card for viewing provider, read-only endpoint, username, password auth code with show/hide and save/test actions.
-- `frontend/src/features/attendance-machines/sync-status-strip.tsx`: Status strip displaying last/next sync times, punches today, unmatched punches, and refresh interval.
-- `frontend/src/features/attendance-machines/machine-card.tsx`: Card rendering device name, device ID, editable location, relative last connected time, status LED, and actions menu.
-- `frontend/src/features/attendance-machines/machine-row-actions.tsx`: Tactile ⋯ menu for machine location edit and enable/disable toggle with confirm dialog.
-- `frontend/src/features/attendance-machines/test-connection-dialog.tsx`: Diagnostic modal executing a 4-step sequential check (reach, auth, read machines, machine status) with rate-limit countdown.
-- `frontend/src/features/attendance-machines/schema.ts`: Zod schema and validators for Stellar RAMS account, location update, auth code masking, countdown, and online status.
-- `frontend/src/features/attendance-machines/hooks.ts`: TanStack Query hooks for Stellar provider settings, devices list, location/status mutation, and test execution.
+Routes are built phase by phase as listed in [frontend-build-plan](frontend-build-plan.md#e-phases). Do not add placeholder pages for later phases beyond what a phase needs.
+
 
 Each group has a layout. The root layout owns theme, locale, and shared providers. Admin layout owns sidebar and top bar; employee layout offers simplified navigation. Add `loading.tsx`, `error.tsx`, and `not-found.tsx` where useful (the exported `404.html` is the hosting fallback). Permission-sensitive views must wait for verified identity; never flash cached data from a prior login.
 
@@ -63,7 +49,7 @@ Each group has a layout. The root layout owns theme, locale, and shared provider
 - Component symbols use PascalCase (`EmployeeTable`). Files and folders use kebab-case (`employee-table.tsx`, `use-employees.ts`), except Next.js reserved filenames and route syntax. Non-component functions use camelCase; type names use PascalCase.
 - Server Components render only at build time in a static export, so they suit static shells and markup. Add `"use client"` at the smallest interactive boundary for forms, query consumers, dialogs, and browser APIs; all authenticated data is fetched client-side.
 - Start from shadcn/ui primitives; adapt through design tokens. Do not create competing button, input, or modal systems. Keep generated primitives generic and business behavior in features.
-- The skeuomorphic layer in [projectDesign](projectDesign.md#skeuomorphic-layer) is built as shared tactile primitives (`Surface` with `raised`/`well` variants, `TactileButton` with hover lift and active press, `RecessedInput`, `RecessedTextarea`, `Select`, `Toggle`, `SegmentedControl`, `TemporaryPasswordCard`, `PageHeader`, `EmptyState`) located in `frontend/src/components/surface/`, driven entirely by CSS custom properties in `globals.css`. Shell components in `components/shell/` include the fixed tactile `Sidebar` (real 40px logo, active well with glowing LED dot, live Asia/Dhaka time card) and frosted glass `TopBar` (recessed search, DEV MODE role switch in mock mode, profile pill with sliding theme toggle). Feature screens compose these primitives without hard-coded shadows or gradients.
+- App-level components (`GlassCard`, `StatCard`, `Badge`, `Select`, `DatePicker`, `DataTable`, `SegmentedControl`, `EmptyState` and others) live in `frontend/src/components/surface/`, restyled shadcn/Radix primitives in `components/ui/`, and the shells (`AdminSidebar`, `EmployeeSidebar`, `Topbar`, `MobileBottomNav`, `AppShell`) in `components/shell/`. All of them are driven by the tokens in `globals.css`; see [frontend-build-plan](frontend-build-plan.md#b-component-list).
 - Designation is shown in the UI as 'Role / Post' (job title), NOT a permission role.
 - RecessedTextarea auto-grows (max 240px) and must be used for all multi-line text fields.
 - `<Select>` (`components/surface/select.tsx`) is the only dropdown. Native `<select>` is banned by ESLint and [rules](rules.md#ui-rule-dropdowns); the former `RecessedSelect` was removed. It takes `options: { value, label, badge?, disabled? }[]`, a `value: string`, and `onChange(value: string)`; `placeholder`, `label`/`aria-label`, `id`, `name` (hidden input), `disabled`, `invalid`, and `searchable` (defaults to `true` above six options) are optional. It renders a portalled panel with a search box, full keyboard support, and the skeuomorphic styling specified in [projectDesign](projectDesign.md#dropdown). Use it with plain state or with React Hook Form:
@@ -126,7 +112,7 @@ React Hook Form manages field state; Zod describes client validation and inferre
 
 Use controlled primitives consistently with RHF adapters, visible labels, helper text, required indicators, and accessible descriptions. Prevent duplicate submits, show pending status, and preserve entered data on failure. Confirm deactivation and temporary-password reissue with the affected employee and consequences. Initial password inputs must never be logged, persisted to storage, or returned by employee API resources.
 
-Password fields show the policy as live checklist feedback (length, letter, number, differs from temporary password, confirmation matches) and never prevent paste. Security-question selects disallow choosing the same question twice. Office times use time inputs in `HH:MM`; working hours accepts decimals between 0 and 24. Show temporary passwords only in the one-time confirmation after creation or reissue, with a copy action so the admin can hand them over in person, and never keep them in query cache or storage.
+Password fields show the policy as live checklist feedback (length, letter, number, differs from temporary password, confirmation matches) and never prevent paste. Office times use time inputs in `HH:MM`; working hours accepts decimals between 0 and 24. Show temporary passwords only in the one-time confirmation after creation or reissue, with a copy action so the admin can hand them over in person, and never keep them in query cache or storage.
 
 ## Authentication and authorization
 
@@ -134,9 +120,9 @@ Use Sanctum's stateful first-party session cookies through a single browser orig
 
 Do not issue browser personal access tokens or store authentication tokens in localStorage/sessionStorage. The session cookie is HttpOnly and Secure in HTTPS environments; the XSRF cookie is intentionally readable for CSRF headers. Handle `401` by clearing cached private data and returning to login, `403` by showing access denied, and `419` by refreshing CSRF state with at most one safe retry. Do not blindly replay a business mutation whose completion is uncertain.
 
-Route protection is client-side only: group layouts call `auth/me` and redirect by role and onboarding state (`must_change_password` → `/first-login/password`, questions not set → `/first-login/security-questions`, then `/admin` or `/employee`). This is navigation convenience, not security: Laravel policies and the onboarding middleware enforce access on every request. There is no Next.js middleware or proxy. Do not query PostgreSQL directly from Next.js or duplicate Laravel business logic. Recovery tokens live only in component state for the duration of the forgot-password flow.
+Route protection is client-side only: group layouts call `auth/me` and redirect by role and onboarding state (temporary password → `/login/welcome` and the first-login steps, otherwise `/login/verify`, then `/admin/dashboard` or `/me/dashboard`). This is navigation convenience, not security: Laravel policies and the onboarding middleware enforce access on every request. There is no Next.js middleware or proxy. Do not query PostgreSQL directly from Next.js or duplicate Laravel business logic. Recovery tokens live only in component state for the duration of the forgot-password flow.
 
-> Resolved (owner, 2026-10-18): Login is temporarily bypassed in local development through `NEXT_PUBLIC_DEV_AUTH_BYPASS` with values `off` (default), `admin`, or `employee`. The bypass works only with `NEXT_PUBLIC_API_MODE=mock`; in live mode the variable is ignored, an `admin`/`employee` value fails the production build with a clear error, and it is never a security boundary. Implementation is in one place: when the QueryClient is created, the `auth/me` query is seeded with the mock admin or mock employee — no conditional hooks. While active, `/` opens the correct dashboard, login and first-login onboarding are skipped, guards treat the user as signed in, sign out returns to the bypassed home, and the top bar shows a small `DEV MODE` badge with an admin/employee switch. Auth screens stay fully built and work when the bypass is `off`.
+> Superseded (11 Nov 2026): the `NEXT_PUBLIC_DEV_AUTH_BYPASS` switch is not built. Mock sign-in is by username; see [frontend-build-plan](frontend-build-plan.md#mock-auth).
 
 ## Quality and localization
 
@@ -144,7 +130,7 @@ Route protection is client-side only: group layouts call `auth/me` and redirect 
 - Target WCAG 2.2 AA: semantic landmarks, logical headings, skip link, visible focus, sufficient contrast, labeled icon buttons, correct dialog focus trapping, and text equivalents for status and charts.
 - Support reduced motion; do not communicate errors or statuses using color alone. Announce async completion and errors appropriately.
 - Keep route bundles small; avoid making the entire shell a Client Component unnecessarily. Use pagination, optimize images when introduced, and lazy-load heavy charts only when required.
-- Use semantic CSS variables from shadcn theming for light/dark mode; prevent theme flashes. See [projectDesign](projectDesign.md).
+- Single dark theme driven by the CSS tokens in `globals.css`; there is no light mode. See [frontend-build-plan](frontend-build-plan.md#a-design-tokens).
 - Store English UI strings in namespaced message keys from the start. Use an app-owned message/formatting layer; translation-library choice needs justification when added. Set document language, avoid concatenated translatable fragments, and use `Intl` for numbers, currency, and dates with company settings.
 - Treat API date-only strings as dates, without a UTC conversion that can change the calendar day. Format timestamp strings in the company timezone.
 

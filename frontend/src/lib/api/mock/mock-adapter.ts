@@ -1,0 +1,238 @@
+import {
+  attemptsLeft,
+  currentLockState,
+  initialLockState,
+  isLocked,
+  type LockState,
+  minutesUntilUnlock,
+  registerFailure,
+} from "@/lib/auth/lockout";
+import { isBackupCodeFormat, mockCheckOtp, normalizeBackupCode } from "@/lib/auth/otp";
+import { isPasswordValid } from "@/lib/auth/password-rules";
+import { calculateSalary } from "@/lib/payroll";
+import type { AuthStep, SessionUser } from "@/types";
+import { ApiError, type ApiClient } from "../types";
+import { backupCodes, twoFactorSetup } from "./data/auth";
+import { departments, employees, monthlySummaries, roles, settings } from "./data/organization";
+import { rahimAttendance, rahimPoints } from "./data/rahim";
+import { notifications, shellStatus } from "./data/shell";
+
+/**
+ * MOCK ADAPTER — NOT REAL AUTHENTICATION.
+ * Nothing here is a security boundary. The username alone picks the panel so
+ * the UI can be built before the backend exists:
+ *   sadia.karim    → admin panel
+ *   ayesha.siddika → employee, first-login flow (temporary password)
+ *   anything else  → employee panel as Rahim Uddin
+ * Mock checks:
+ *   password "wrong"  → "Incorrect username or password" (any other password passes)
+ *   6-digit code      → any six digits pass, except 000000
+ *   5 wrong attempts  → locked for 15 minutes
+ * Only the username and the sign-in step are kept (sessionStorage), so a reload
+ * stays signed in. No password, code or token is ever stored.
+ */
+const SESSION_KEY = "ia.mock.session";
+const ADMIN_USERNAME = "sadia.karim";
+const FIRST_LOGIN_USERNAME = "ayesha.siddika";
+const DEFAULT_EMPLOYEE_USERNAME = "rahim.uddin";
+const WRONG_PASSWORD = "wrong";
+
+interface MockSession {
+  username: string;
+  step: AuthStep;
+  /** Wrong 2FA codes for this sign-in. */
+  lock: LockState;
+}
+
+// Wrong passwords are counted before a session exists, so they live in memory.
+let loginLock: LockState = initialLockState;
+
+function delay<T>(value: T, ms = 120): Promise<T> {
+  return new Promise((resolve) => setTimeout(() => resolve(structuredClone(value)), ms));
+}
+
+function fail(error: ApiError, ms = 120): Promise<never> {
+  return new Promise((_, reject) => setTimeout(() => reject(error), ms));
+}
+
+function readSession(): MockSession | null {
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_KEY);
+    return raw ? (JSON.parse(raw) as MockSession) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSession(session: MockSession | null) {
+  if (session) window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  else window.sessionStorage.removeItem(SESSION_KEY);
+}
+
+function toUser({ username, step }: MockSession): SessionUser {
+  if (username === ADMIN_USERNAME) {
+    return {
+      username,
+      role: "admin",
+      fullName: "Sadia Karim",
+      subtitle: "Admin · HR & Operations",
+      avatarTone: "sky",
+      firstLogin: false,
+      authStep: step,
+    };
+  }
+  const employeeUsername =
+    username === FIRST_LOGIN_USERNAME ? FIRST_LOGIN_USERNAME : DEFAULT_EMPLOYEE_USERNAME;
+  const employee = employees.find((item) => item.username === employeeUsername)!;
+  const role = roles.find((item) => item.id === employee.roleId)!.name;
+  const department = departments.find((item) => item.id === employee.departmentId)!.name;
+  return {
+    username: employee.username,
+    role: "employee",
+    fullName: employee.fullName,
+    subtitle: `${role} · ${department}`,
+    avatarTone: employee.avatarTone,
+    employeeId: employee.id,
+    firstLogin: step === "new_password",
+    authStep: step,
+  };
+}
+
+function currentUser(): SessionUser | null {
+  const session = readSession();
+  return session ? toUser(session) : null;
+}
+
+/** Runs one sign-in step: checks the session is at `step`, then moves it to `next`. */
+function advance(step: AuthStep, next: AuthStep): Promise<SessionUser> {
+  const session = readSession();
+  if (session?.step !== step) return fail(unauthenticated());
+  const updated: MockSession = { ...session, step: next, lock: initialLockState };
+  writeSession(updated);
+  return delay(toUser(updated));
+}
+
+const unauthenticated = () => new ApiError("Please sign in again.", 401, "unauthenticated");
+
+const lockedError = (lock: LockState) =>
+  new ApiError("Too many wrong attempts.", 423, "locked", {
+    lockedMinutes: minutesUntilUnlock(lock, Date.now()),
+  });
+
+/** Records a wrong attempt and returns the error to show. */
+function wrongAttempt(lock: LockState, code: "invalid_code" | "invalid_credentials") {
+  const next = registerFailure(lock, Date.now());
+  const error = isLocked(next, Date.now())
+    ? lockedError(next)
+    : new ApiError("That didn't match.", 422, code, { attemptsLeft: attemptsLeft(next) });
+  return { next, error };
+}
+
+export const mockAdapter: ApiClient = {
+  auth: {
+    me: () => delay(currentUser()),
+
+    login: (username, password) => {
+      const name = username.trim().toLowerCase();
+      if (!name || !password) {
+        return fail(new ApiError("Username and password are required.", 422, "validation"));
+      }
+      loginLock = currentLockState(loginLock, Date.now());
+      if (isLocked(loginLock, Date.now())) return fail(lockedError(loginLock));
+      if (password === WRONG_PASSWORD) {
+        const { next, error } = wrongAttempt(loginLock, "invalid_credentials");
+        loginLock = next;
+        return fail(error);
+      }
+      loginLock = initialLockState;
+      const session: MockSession = {
+        username: name,
+        step: name === FIRST_LOGIN_USERNAME ? "new_password" : "verify",
+        lock: initialLockState,
+      };
+      writeSession(session);
+      return delay(toUser(session));
+    },
+
+    logout: () => {
+      writeSession(null);
+      return delay(undefined);
+    },
+
+    changePassword: (newPassword) =>
+      isPasswordValid(newPassword)
+        ? advance("new_password", "two_factor_setup")
+        : fail(new ApiError("Password does not meet the rules.", 422, "validation")),
+
+    twoFactorSetup: () =>
+      readSession()?.step === "two_factor_setup" ? delay(twoFactorSetup) : fail(unauthenticated()),
+
+    confirmTwoFactor: (code) =>
+      mockCheckOtp(code)
+        ? advance("two_factor_setup", "backup_codes")
+        : fail(new ApiError("That code didn't match.", 422, "invalid_code")),
+
+    backupCodes: () =>
+      readSession()?.step === "backup_codes" ? delay(backupCodes) : fail(unauthenticated()),
+
+    finishOnboarding: () => advance("backup_codes", "done"),
+
+    verifyCode: (code) => {
+      const session = readSession();
+      if (session?.step !== "verify") return fail(unauthenticated());
+      const lock = currentLockState(session.lock, Date.now());
+      if (isLocked(lock, Date.now())) return fail(lockedError(lock));
+      const valid =
+        mockCheckOtp(code) ||
+        (isBackupCodeFormat(code) && backupCodes.includes(normalizeBackupCode(code)));
+      if (!valid) {
+        const { next, error } = wrongAttempt(lock, "invalid_code");
+        writeSession({ ...session, lock: next });
+        return fail(error);
+      }
+      return advance("verify", "done");
+    },
+
+    requestPasswordReset: (username) =>
+      username.trim()
+        ? delay(undefined, 400)
+        : fail(new ApiError("Username is required.", 422, "validation")),
+  },
+  settings: { get: () => delay(settings) },
+  shell: {
+    status: () => delay(shellStatus),
+    notifications: () => delay(notifications[currentUser()?.role ?? "employee"]),
+  },
+  departments: { list: () => delay(departments) },
+  roles: { list: () => delay(roles) },
+  employees: {
+    list: () => delay(employees),
+    get: (id) => delay(employees.find((item) => item.id === id) ?? null),
+  },
+  points: {
+    listForEmployee: (employeeId, month) =>
+      delay(
+        rahimPoints.filter(
+          (item) => item.employeeId === employeeId && item.date.startsWith(month),
+        ),
+      ),
+  },
+  attendance: {
+    listForEmployee: (employeeId, month) =>
+      delay(
+        rahimAttendance.filter(
+          (item) => item.employeeId === employeeId && item.date.startsWith(month),
+        ),
+      ),
+  },
+  salary: {
+    breakdown: (employeeId, month) => {
+      const employee = employees.find((item) => item.id === employeeId);
+      const summary = monthlySummaries.find(
+        (item) => item.employeeId === employeeId && item.month === month,
+      );
+      if (!employee || !summary) return delay(null);
+      return delay(calculateSalary({ base: employee.baseSalary, ...summary }, settings));
+    },
+  },
+};

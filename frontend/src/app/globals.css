@@ -1,0 +1,219 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens — exact values from page 1 of the design PDF
+ * (docs/frontend-build-plan.md, section A). Single dark theme.
+ * Components use these tokens and the surface utilities below; no raw
+ * colors, shadows or gradients in feature code.
+ */
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --color-navy: #0b1a37;
+  --color-navy-light: #13254a;
+  --color-sky: #47ace4;
+  --color-sky-soft: rgba(71, 172, 228, 0.18);
+  --color-sky-text: #a9dbf6;
+  --color-muted: #9fb0cc;
+  --color-body: #c9d5e8;
+
+  --color-success: #22c55e;
+  --color-success-text: #86efac;
+  --color-warning: #f59e0b;
+  --color-warning-text: #fcd34d;
+  --color-danger: #ef4444;
+  --color-danger-text: #fca5a5;
+  /* "Leave" badge. Not named on page 1; sampled from the badge row. */
+  --color-violet: #818cf8;
+  --color-violet-text: #c7d2fe;
+
+  --color-line: rgba(255, 255, 255, 0.16);
+  --color-line-soft: rgba(255, 255, 255, 0.08);
+  --color-well: rgba(6, 14, 32, 0.6);
+
+  --radius-card: 16px;
+  --radius-button: 10px;
+  --radius-strong: 20px;
+
+  --shadow-glass:
+    0 1px 2px rgba(2, 8, 24, 0.45), 0 10px 28px -8px rgba(4, 16, 48, 0.65),
+    0 28px 64px -28px rgba(71, 172, 228, 0.28);
+  --shadow-gloss:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -1px 0 rgba(11, 26, 55, 0.25),
+    0 1px 2px rgba(2, 8, 24, 0.45), 0 8px 22px -6px rgba(71, 172, 228, 0.55);
+  --shadow-ring: 0 0 0 4px rgba(71, 172, 228, 0.18);
+  --shadow-ring-danger: 0 0 0 4px rgba(239, 68, 68, 0.18);
+}
+
+/* Type scale: size/line · weight · tracking */
+@utility type-display {
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+@utility type-title {
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+@utility type-section {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  color: #fff;
+}
+@utility type-card {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: #fff;
+}
+@utility type-body {
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 400;
+  color: var(--color-body);
+}
+@utility type-label {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+@utility type-eyebrow {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+/* Surfaces */
+@utility glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    var(--shadow-glass);
+  backdrop-filter: blur(18px);
+}
+@utility glass-strong {
+  background: linear-gradient(180deg, rgba(19, 37, 74, 0.9), rgba(11, 26, 55, 0.9));
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-strong);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    var(--shadow-glass);
+  backdrop-filter: blur(24px);
+}
+@utility glass-tint {
+  background: linear-gradient(180deg, rgba(71, 172, 228, 0.2), rgba(71, 172, 228, 0.08));
+  border: 1px solid rgba(71, 172, 228, 0.4);
+  border-radius: var(--radius-card);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    var(--shadow-glass);
+  backdrop-filter: blur(18px);
+}
+/* Recessed field background shared by inputs, select triggers and wells. */
+@utility well {
+  background: var(--color-well);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-button);
+  box-shadow: inset 0 1px 2px rgba(2, 8, 24, 0.5);
+}
+/* Sky gloss: primary buttons and "selected" states. Navy text on sky (7:1). */
+@utility gloss {
+  background: linear-gradient(180deg, #9bd6f7 0%, #47ace4 48%, #3a98d0 100%);
+  color: var(--color-navy);
+  box-shadow: var(--shadow-gloss);
+}
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-navy);
+  }
+
+  body {
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--color-body);
+    /* Page gradient #13254A → #0B1A37 with soft sky glows */
+    background:
+      radial-gradient(900px 520px at 88% -8%, rgba(71, 172, 228, 0.22), transparent 62%),
+      radial-gradient(760px 520px at 12% 4%, rgba(71, 172, 228, 0.1), transparent 60%),
+      radial-gradient(900px 600px at 50% 110%, rgba(71, 172, 228, 0.08), transparent 60%),
+      linear-gradient(180deg, var(--color-navy-light) 0%, var(--color-navy) 55%);
+    background-attachment: fixed;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-sky);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: rgba(71, 172, 228, 0.35);
+    color: #fff;
+  }
+
+  ::placeholder {
+    color: rgba(159, 176, 204, 0.75);
+  }
+
+  /* Password fields have their own Show / Hide control. */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(159, 176, 204, 0.35) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@utility animate-pop {
+  animation: pop-in 160ms ease-out;
+}
+@utility animate-fade {
+  animation: fade-in 160ms ease-out;
+}

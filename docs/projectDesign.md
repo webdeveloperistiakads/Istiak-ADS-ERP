@@ -1,5 +1,7 @@
 # Product design system
 
+> Frontend parts superseded by docs/frontend-build-plan.md (11 Nov 2026).
+
 This document describes a premium, modern, clean, and trustworthy interface for Istiak Ads Management. It applies the Istiak Ads brand from the company website (istiakads.com), adapted for a dense administrative dashboard, and defines Phase 1 screen behavior so future implementation remains coherent across administrative and employee workflows.
 
 Last updated: 2026-10-18
@@ -26,6 +28,8 @@ All text meets WCAG 2.2 AA: at least 4.5:1 for normal text and 3:1 for large tex
 
 ## Brand palette
 
+> Superseded: see [frontend-build-plan](frontend-build-plan.md#a-design-tokens).
+
 > Resolved (pending decision #4, brand palette): The owner approved the Istiak Ads website palette below. Brand values are kept exactly; dashboard-specific shades and functional colors are additions, not replacements.
 
 | Token | Value | Dashboard role | Contrast rule |
@@ -44,6 +48,8 @@ All text meets WCAG 2.2 AA: at least 4.5:1 for normal text and 3:1 for large tex
 `brand-blue-strong`, `brand-blue-hover`, and `brand-blue-active` are darker dashboard shades of `brand-blue` added so white button text and link text reach AA. Links therefore use `brand-blue-strong` in light mode, not `brand-blue`. `brand-green` is a background color with navy text only; use `success-text` for green text.
 
 ## Functional colors
+
+> Superseded: see [frontend-build-plan](frontend-build-plan.md#a-design-tokens).
 
 A dashboard needs colors the marketing site does not define. These are additions; use them through semantic tokens, never raw values in feature components.
 
@@ -81,6 +87,8 @@ A dashboard needs colors the marketing site does not define. These are additions
 Phase 1 roles: `danger` covers errors, failed actions, destructive actions, and the Inactive status; `warning` covers warnings, items needing attention, and Onboarding pending; `success` covers Active, Onboarded, and completed actions. The owner also reserved `danger` for negative points and absence, and `warning` for late arrival; apply them when Phase 2 attendance and Phase 3 points are built (see [Project](Project.md#phase-roadmap)). Status colors describe state, not employee worth. Never communicate status by color alone: always pair it with a text label or icon.
 
 ## Theme tokens
+
+> Superseded: see [frontend-build-plan](frontend-build-plan.md#a-design-tokens).
 
 Implement these as CSS custom properties on `:root` (light) with a `.dark` override, compatible with the selected shadcn/Tailwind versions. Feature components use the semantic tokens only.
 
@@ -146,6 +154,8 @@ Dark status colors: text uses `#4ADE80` (success, 8.62:1 on card), `#FCD34D` (wa
 
 ## Skeuomorphic layer
 
+> Superseded: see [frontend-build-plan](frontend-build-plan.md#a-design-tokens).
+
 > Resolved (owner, 2026-10-18): The Phase 1 dashboard uses a premium, modern **skeuomorphic** UI on the Istiak Ads deep-blue (navy) base: physical depth, light, and material that stays clean, professional, and readable in a dense admin dashboard. It is not flat, not cartoonish, and not low-contrast neumorphism. **Dark deep-blue is the default theme**; light mode stays available through the theme toggle as the secondary theme. Skeuomorphism is an addition on top of the approved brand palette, functional/status colors, typography, and every WCAG contrast rule — never a replacement for them.
 
 > Resolved (owner, 2026-10-18): Login is temporarily bypassed in local development through `NEXT_PUBLIC_DEV_AUTH_BYPASS` (`off` | `admin` | `employee`); see [frontend](frontend.md#authentication-and-authorization). Auth screens remain fully built and tested.
@@ -209,6 +219,8 @@ Hover and press transitions use 150ms; elevation changes use 250–300ms. `prefe
 
 ## Typography
 
+> Superseded: see [frontend-build-plan](frontend-build-plan.md#a-design-tokens).
+
 > Resolved (pending decision #5, typography): The owner approved Montserrat for English headings and UI and reserved Hind Siliguri for Bangla. Times New Roman is not used anywhere in the product.
 
 | Family | Use | Weights | Fallback stack |
@@ -231,6 +243,8 @@ Size scale: **13 / 14 / 16 / 18 / 20 / 24 / 30 px**. Do not introduce other size
 | Metadata, captions, badges | 13px / 18px | 500 for badges, 400 otherwise |
 
 ## Spacing, radius, shadow, and motion
+
+> Superseded: see [frontend-build-plan](frontend-build-plan.md#a-design-tokens).
 
 **Spacing.** Use the default Tailwind 4px scale: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64px. Do not reproduce the irregular values found in the website extraction (3, 5, 7, 13, 273, 293, 447px). Page gutters are 16px mobile, 24px tablet, and 32px desktop. Form sections use 24px gaps; related fields use 16px. Aim for 44px touch targets and 40px desktop controls. Keep long prose to a readable line length.
 
@@ -366,7 +380,7 @@ Tailwind's default `text-xs` is 12px; the override to 13px keeps the scale above
 
 ## Navigation and screens
 
-Desktop layout: approximately 256px sidebar, 64px top bar, flexible main content with sensible maximum widths. The sidebar uses the navy sidebar tokens: company identity at the top, white/gray-200 items, a `brand-sky` background with navy text on the active item, and a lighter navy hover. In Phase 1 it includes Dashboard, Employees, Departments, and Designations for Admin; Attendance (Phase 2), Points and Leaderboard (Phase 3), WhatsApp (Phase 4), and Activity Reports (Phase 5) appear only when those phases ship. Top bar includes page context, theme control, and account/logout menu. Avoid nonfunctional placeholder navigation for future modules.
+Desktop layout: 256px sidebar, 80px top bar, content padding 28/32 and gap 24. Navigation groups and items for the Admin and Employee panels are listed in [frontend-build-plan](frontend-build-plan.md#c-route-map). Single dark glass theme; there is no theme control.
 
 At small sizes, collapse the sidebar into an accessible drawer with focus management. Keep primary actions visible and allow tables to scroll within a labeled region rather than causing page-wide overflow. Employee navigation contains only own profile and schedule in Phase 1, later adding own attendance, own points, the leaderboard, and own activity reports.
 
@@ -374,7 +388,7 @@ At small sizes, collapse the sidebar into an accessible drawer with focus manage
 | --- | --- |
 | Login | Company/product identity, email, password, show/hide password, submit status, generic credential errors, and a "Forgot password?" link to recovery. No signup. |
 | First login: change password | Explains that the temporary password must be replaced; current (temporary) password, new password with live policy checklist, confirmation. Cannot be skipped; only logout is available. |
-| First login: security questions | Three question selects (no duplicates) with answer fields, a note that answers are not case-sensitive and are used for recovery. Cannot be skipped. |
+| First login: 2FA | Google Authenticator setup (QR, setup key, 6-digit code), then 10 backup codes shown once. Every later login asks for a 6-digit code. Cannot be skipped. |
 | Forgot password | Step 1 email; step 2 the three questions with answer fields; step 3 new password with policy checklist. Generic errors that never confirm whether an email exists; lockout message with retry time. Success returns to login. |
 | Admin dashboard | Company-scoped active employee count, department count, employees with onboarding pending, and links to employee actions. No fabricated sample metrics. |
 | Employee list | Search, active/inactive and onboarding filters, department/designation filters, paginated table, create action, row detail/edit actions. Show employee code, name, email, department, designation, office hours, onboarding and account status. Confirm deactivation. |

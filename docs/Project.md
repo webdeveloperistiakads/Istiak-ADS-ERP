@@ -1,5 +1,7 @@
 # Project vision and scope
 
+> Frontend parts superseded by docs/frontend-build-plan.md (11 Nov 2026).
+
 This document defines the product purpose, users, boundaries, and phased roadmap for Istiak Ads Management. It is the product source of truth for implementation planning. Each product phase is implemented only after its own owner-authorized task; later phases are described so that earlier data models leave room for them.
 
 Last updated: 2026-10-17
@@ -51,16 +53,16 @@ The owner approved this order. Each phase needs its own authorized implementatio
 | 4 | WhatsApp: welcome message to the employee on login; daily 12:00 PM message with admin-editable text, through the WhatsApp Business Cloud API |
 | 5 | Desktop agent (separate application, later): mouse and keyboard active time only (never keystroke content), screenshots with an admin-set daily count; daily/hourly, weekly, monthly, and yearly reports and summary; employee consent and a visible tray icon required |
 
-The earlier monthly KPI performance review module is dropped from the roadmap. It is listed only under [Possible future modules](#possible-future-modules).
+Frontend scope (owner, 11 Nov 2026): Tasks, KPI rules and points, Leaderboards, Overtime, Salary, Daily reports, AI reports and Complaints are committed and are built with mock data as listed in [frontend-build-plan](frontend-build-plan.md#e-phases). They are no longer "possible" or "dropped". Backend work for them still needs its own authorized task.
 
 ## Phase 1 scope
 
 - **Authentication:** login, logout, current user, CSRF protection, rate limiting, and session invalidation. No public registration.
 - **Employee accounts:** admin creates a linked login account and employee profile atomically with a temporary password; lists, searches, views, edits, and deactivates employees; can issue a new temporary password.
-- **First-login onboarding:** an account with a temporary password must change it before any other action, then choose three different security questions and answer them. Until both steps are complete, the account can reach only the onboarding endpoints.
-- **Password recovery:** email → answer the three security questions → set a new password. Answers are normalized and hashed with the framework password hasher; plaintext answers are never stored or logged.
+- **First-login onboarding:** an account with a temporary password must change it, then turn on Google Authenticator 2FA and save 10 backup codes. Every later login asks for a 6-digit code. (Frontend mock only for now.)
+- **Password recovery:** the `/login/forgot` screen; an admin can reset a person's 2FA from Settings. The backend recovery contract is not decided yet.
 - **Office schedule:** admin sets each employee's office start time, office end time, and total working hours; the employee sees their own schedule. Phase 2 attendance uses it to evaluate arrivals.
-- **Organization:** company-scoped departments and designations (owner confirmed for Phase 1 on 2026-10-17); assign either to an employee. Protect referenced records from deletion.
+- **Organization:** company-scoped departments and designations (shown in the UI as "Roles / Post", `/admin/roles`) (owner confirmed for Phase 1 on 2026-10-17); assign either to an employee. Protect referenced records from deletion.
 - **Employee portal:** the signed-in employee's own profile and schedule.
 - **Admin dashboard (owner confirmed for Phase 1):** basic active-employee, department, and onboarding-status counts derived from authorized company data.
 - **Audit:** record security and material business changes (account creation, temporary-password issue, password change and recovery, security-question changes, schedule edits, deactivation) without storing passwords, answers, session identifiers, or recovery tokens.
@@ -105,15 +107,15 @@ All items below are **possible, not committed**. Their inclusion, order, and acc
 
 | Module | Possible scope |
 | --- | --- |
-| KPI performance reviews | Periodic scored reviews against company criteria (dropped from the approved roadmap) |
+| KPI performance reviews | Committed for the frontend (see frontend-build-plan). Periodic scored reviews against company criteria (dropped from the approved roadmap) |
 | Leave management | Requests, balances, approval workflows |
-| Task management | Assignments, status, due dates |
-| Daily work reports | Employee updates and manager review |
-| Payroll / salary | Salary records and calculations, including applying point totals, after financial requirements are agreed |
+| Task management | Committed for the frontend (see frontend-build-plan). Assignments, status, due dates |
+| Daily work reports | Committed for the frontend (see frontend-build-plan). Employee updates and manager review |
+| Payroll / salary | Committed for the frontend (see frontend-build-plan). Salary records and calculations, including applying point totals, after financial requirements are agreed |
 | Intern program and exams | Cohorts, exams, assessment workflows |
-| In-app notifications | Notification center beyond WhatsApp |
+| In-app notifications | Committed for the frontend (see frontend-build-plan). Notification center beyond WhatsApp |
 | Analytics dashboard | Trends and company-level reporting |
-| AI insights | Optional FastAPI service, with separately approved privacy and model requirements |
+| AI insights | Committed for the frontend (see frontend-build-plan). Optional FastAPI service, with separately approved privacy and model requirements |
 | Bangla language | Translated UI and localized formatting |
 | Multi-company SaaS billing | Tenant onboarding, plans, subscriptions, platform administration |
 
