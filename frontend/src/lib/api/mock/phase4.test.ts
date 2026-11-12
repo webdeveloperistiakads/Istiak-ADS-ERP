@@ -114,8 +114,9 @@ describe("approved overtime awards", () => {
       ],
       status: "approved"
     });
-    const ids = first.points.filter((p) => p.overtimeId);
-    expect(ids.map((p) => p.points)).toEqual([1]);
+    const ids = first.kpiCandidates?.filter((candidate) => candidate.eventId.startsWith("overtime:"));
+    expect(ids?.map((candidate) => candidate.proposedPoints)).toEqual([1]);
+    expect(first.points.filter((point) => point.overtimeId)).toHaveLength(0);
     await executeWork({
       kind: "overtime",
       ids: ["OT-1"],
@@ -126,7 +127,7 @@ describe("approved overtime awards", () => {
       ids: ["OT-2"],
       status: "rejected"
     });
-    expect(readWork().points.filter((p) => p.overtimeId)).toHaveLength(1);
+    expect(readWork().kpiCandidates?.filter((candidate) => candidate.eventId.startsWith("overtime:"))).toHaveLength(1);
     expect(readWork().overtime.find((r) => r.id === "OT-2")).toMatchObject({
       status: "rejected",
       awarded: 0

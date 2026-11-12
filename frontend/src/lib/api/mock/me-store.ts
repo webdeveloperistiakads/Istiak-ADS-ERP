@@ -14,6 +14,9 @@ import { backupCodes } from "./data/auth";
 import { findDemoAccount } from "./data/demo-accounts";
 import { readPeople } from "./store";
 import { setOwnTaskStatus } from "./task-store";
+import { readWork } from "./work-store";
+import { commitMockRecords } from "./transaction";
+import { queueAutomaticEvent } from "@/lib/logic/kpi";
 
 /**
  * MOCK ONLY. Small per-person state that belongs to no admin screen:
@@ -146,7 +149,12 @@ export async function executeMy(
       admin.reports = existing
         ? admin.reports.map((item) => (item.id === id ? report : item))
         : [...admin.reports, report];
-      writeAdmin(admin);
+      const work = readWork();
+      queueAutomaticEvent(work, {
+        id: `report-submitted:${id}`, employeeId, date: MOCK_TODAY,
+        event: "report_submitted", condition: "report_on_time", value: 1,
+      }, people.employees);
+      commitMockRecords({ "ia.mock.admin-c.v1": admin, "ia.mock.work.v1": work });
       break;
     }
 

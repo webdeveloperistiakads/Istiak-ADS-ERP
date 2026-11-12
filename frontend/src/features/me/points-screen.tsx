@@ -23,6 +23,7 @@ import {
   SALARY_HISTORY_MONTHS,
 } from "./logic";
 import { currentMoment, monthName, MyBoundary } from "./shared";
+import { KpiReview } from "@/components/surface/kpi-review";
 
 type HistoryFilter = "all" | "earned" | "deducted";
 
@@ -67,6 +68,7 @@ function Points({ data }: { data: MyData }) {
           />
         }
       />
+      <KpiReview viewerId={employee.id} pointValue={settings.pointValue} />
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4 xl:gap-6">
         <GlassCard surface="tint" padding="sm">

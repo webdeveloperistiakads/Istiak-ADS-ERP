@@ -22,7 +22,7 @@ Task entries use the owner's `Asia/Dhaka` calendar date, newest first. Same-day 
 
 ## Current state of the project
 
-- **Phase 8A is in progress:** C-5 employee-owned tasks, C-8 monthly late policy and C-10 immutable manual KPI adjustments are implemented on `feature/frontend-phase-8`; C-1, C-2, C-11, C-12 and C-13 remain pending. The [Phase 8 spec](phase-8-spec.md) defines the remaining contracts. No 8B behavior has changed.
+- **Phase 8A is in progress:** C-5 tasks, C-8 late policy, C-10 manual adjustments and C-11 KPI approvals are implemented on `feature/frontend-phase-8`; C-1, C-2, C-12 and C-13 remain pending. The [Phase 8 spec](phase-8-spec.md) defines the remaining contracts. No 8B behavior has changed.
 
 Checked against the repository on 2026-11-12.
 
@@ -75,17 +75,26 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 
 ## Modules / features
 
+### KPI approval queue — implemented (Phase 8A, C-11)
+
+- `/admin/points/` switches between Applied points and KPI Approve list; a desktop table and mobile cards show employee, date, rule snapshot, signed points, BDT impact and Approve/Reject confirmation. Rejection requires a written reason. `/me/points/` shows only the employee's proposals, including pending and decided history; pending/rejected values never feed totals, salary or rankings.
+- `ApiClient.kpi.candidates/decide` require admin (401 signed out, 403 employee). `mine` requires employee and derives ownership. Decision audit and an approved ledger entry share one work-store write; identical retries apply once, conflicting decisions return 409. Finalized payroll blocks approval but permits rejection/current-month manual correction. Notifications are generated once per decision for the affected employee only.
+- New event evaluation snapshots rules/versions and caps proposals per day. Rejected/processed events are never recreated on rule edits, refresh or task toggles. Task completion, overtime time approval and existing report upload submission queue proposals. Scanner Sync evaluates new attendance/checkout/overdue/missing-report sources; legacy source IDs are consumed during migration to avoid duplicating past awards. Off/PL days are excluded from attendance/report-missing events. Rule previews remain read-only.
+- Existing automatic work/historical points remain applied with deterministic approved audit records. Positive/negative pending demos support review. Overtime tracks proposed and actually applied points separately; approval of time alone awards no KPI. The report upload layout/format remains unchanged for 8B, with a rollback-capable mock transaction for its submission/KPI stores.
+- Key files: `lib/api/phase8-types.ts`, `lib/logic/kpi.ts`, `lib/hooks/use-kpi.ts`, mock kpi/work/me/adapter stores, `components/surface/kpi-review.tsx`, Points/Overtime screens and messages. No backend/table/dependency change; future Laravel contracts remain in the spec.
+- Build, typecheck, lint and 195 tests pass (14 new KPI tests). Tests cover every new method's access, own-data projection, +/- exclusion, salary/rank changes, concurrent/repeated decisions, rejection, snapshots/caps, overtime stages, historical migration, finalized payroll, notifications and report rollback. Browser verification is recorded in this item's task log.
+
 ### Employee-owned tasks — implemented (Phase 8A, C-5)
 
 - `/me/tasks/` has Today's Task and Upcoming Task cards, employee-only creation with optional client/note, upcoming-date validation, Change date and own status controls. Overdue open tasks remain in Today; completed history remains available. Existing admin Kanban/Table/filter views remain on `/admin/tasks/` with no creation/status/assignment controls.
 - `ApiClient.tasks.mine/create/reschedule/setStatus` require a completed employee session and derive ownership. Foreign/missing IDs return 404. Removed admin commands are rejected even via direct calls. Legacy `me.execute(taskStatus)` delegates to the owner-checked service. Admin reads the shared canonical store.
 - `lib/schemas/tasks.ts`, `lib/logic/tasks.ts`, `lib/hooks/use-tasks.ts`, `lib/api/phase8-types.ts` and `mock/task-store.ts` follow Phase 7A import direction. New task audit fields are optional on legacy-compatible WorkTask; read migration fills them deterministically. Existing assignment information is retained as legacyAssignedBy. No dependency/backend/database changes.
-- Completion writes one event per task, retaining original due date through reschedules/toggles. It does not apply points; C-11 connects events to approval candidates. Ten tests add method access, validation, ownership, rollover and deduplication coverage (181 total).
+- Completion writes one event per task, retaining original due date through reschedules/toggles. It does not apply points; C-11 connects events to pending approval candidates. Ten tests add method access, validation, ownership, rollover and deduplication coverage (181 total).
 
 ### Immutable manual KPI adjustments — implemented (Phase 8A, C-10)
 
 - Admin Points and salary-breakdown reuse the reasoned manual adjustment modal; existing entries/totals have no edit/delete endpoint. Each new signed entry stores the actual session admin and timestamp. “Correct entry” creates a linked opposite adjustment with a fresh written reason and locked employee selection; employee history displays the correction reference.
-- `work.execute(manual)` now requires a request idempotency key. Identical retries return the prior ledger; conflicting key reuse returns 409, invalid reasons/magnitudes return 422. Signed-out sessions receive 401 and employees 403 before input processing. Manual points apply immediately as explicit admin decisions; automatic KPI approval is still pending C-11.
+- `work.execute(manual)` now requires a request idempotency key. Identical retries return the prior ledger; conflicting key reuse returns 409, invalid reasons/magnitudes return 422. Signed-out sessions receive 401 and employees 403 before input processing. Manual points apply immediately as explicit admin decisions; automatic KPI proposals require C-11 review.
 - The active date is derived, never writable; finalized-current-month writes are denied. No new backend/table/dependency. Key files: shared manual-points modal, work store/types/schema/adapter, PointEntry audit fields, shared work query hook and admin/employee Points screens. Legacy records retain their existing optional audit fields.
 - Logic/access coverage adds 11 tests (171 total). Browser checks at 1440/390 verify empty reason rejection, successful addition, opposite linked correction, actual admin audit and employee reason visibility; no JavaScript page exceptions or page-width overflow. Screenshots remain in system temp. Required build/typecheck/lint/tests pass.
 
@@ -319,6 +328,13 @@ The fixed 2FA code for every account is `739184`; the ten PDF backup codes still
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-12 — Phase 8A C-11: KPI approval queue
+
+- Branch: `feature/frontend-phase-8`, after C-5 `59477d6`; no PR/merge. Agent: Codex.
+- Implemented admin approval/decision history, employee own pending/decided view, applied-only ledger/salary/rank, event deduplication/rule snapshots, legacy audit migration, two-stage overtime and decision notifications. Report upload UI remains for 8B; its KPI side effect now queues atomically with the report record. No backend/database/new dependency.
+- Validation: build → typecheck → lint → 195 tests pass (181 after C-5). Fourteen KPI tests include new-method access and real salary/ranking effects, finalized snapshots, report rollback and concurrent approval. Browser: real Sadia/Rahim login/OTP with installed Chromium/CDP at 1440/390; approve adds one entry, reject requires reason and adds none, employee All decisions shows the result. Desktop table/mobile cards and salary detail screenshots remain in system temp; no page exceptions or overflow. UTF-8/BOM/mojibake audit passes across 49 Phase 8 files. Required docs updated.
+- Routes: `/admin/points/`, `/me/points/`, `/admin/overtime/`; salary, dashboards and KPI leaderboards read applied entries. C-1/C-2/C-12/C-13 remain pending; 8B untouched.
 
 ### 2026-11-12 — Phase 8A C-5: employee-owned tasks
 

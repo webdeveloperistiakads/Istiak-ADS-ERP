@@ -21,12 +21,14 @@ import { dashboardData } from "./data/dashboard";
 import { employeeSchema, departmentSchema, roleSchema } from "@/lib/schemas/people";
 import { isUsernameAvailable } from "@/lib/employees";
 import { t } from "@/lib/i18n";
-import { readWork, executeWork } from "./work-store";
+import { readWork, executeWork, writeWork } from "./work-store";
+import { operationalEvents, queueAutomaticEvent } from "@/lib/logic/kpi";
 import { readAdmin, executeAdmin, workWithHistory, needsTwoFactorSetup, finishTwoFactorReset, openComplaintCount, sessionEmployees } from "./admin-c-store";
 import { payrollRows, lateRecords } from "@/lib/logic/admin-c";
 import { applyReadState, readIdsAfterMarkAll } from "@/lib/logic/shell";
 import { executeMy, readMyData, readNotificationIds, writeNotificationIds } from "./me-store";
 import { createOwnTask, rescheduleOwnTask, setOwnTaskStatus } from "./task-store";
+import { listKpiCandidates, decideKpiCandidate } from "./kpi-store";
 
 /**
  * MOCK ADAPTER — NOT REAL AUTHENTICATION.
@@ -138,6 +140,15 @@ function currentNotifications(): AppNotification[] {
     ? readWork().points.filter((point) => point.notify && point.employeeId === user?.employeeId)
     : [];
   return [
+    ...(readWork().kpiCandidates ?? []).filter((candidate) =>
+      candidate.employeeId === user?.employeeId && candidate.status !== "pending" &&
+      candidate.decidedBy && candidate.decidedBy !== "legacy-migration",
+    ).map((candidate) => ({
+      id: `kpi-decision:${candidate.id}`,
+      title: t(candidate.status === "approved" ? "phase8.kpi.approvedNotification" : "phase8.kpi.rejectedNotification"),
+      body: candidate.reason + (candidate.decisionReason ? " · " + candidate.decisionReason : ""),
+      when: candidate.decidedAt ?? candidate.eventDate, read: false,
+    })),
     ...pointAlerts.map((point) => ({
       id: point.id,
       title: t("shell.pointAlert", {
@@ -197,6 +208,11 @@ function isValidSecondFactor(code: string): boolean {
 }
 
 export const mockAdapter: ApiClient = {
+  kpi: {
+    candidates: (query) => adminData(async () => listKpiCandidates(query)),
+    mine: (query) => employeeData((id) => listKpiCandidates({ month: query?.month, employeeId: id })),
+    decide: (id, input) => adminData(async () => decideKpiCandidate(id, input, currentUser()!.username)),
+  },
   tasks: {
     mine: () => employeeData((id) => readWork().tasks.filter((task) => task.employeeId === id)),
     create: (input) => employeeData((id) => createOwnTask(id, input)),
@@ -214,10 +230,18 @@ export const mockAdapter: ApiClient = {
       if (command.kind === "manual" && readAdmin().finalized.some((month) => month.month === MOCK_MONTH)) {
         throw new ApiError(t("work.payrollFinalized"), 409, "conflict");
       }
-      return workWithHistory(await executeWork(command, {
+      const data = await executeWork(command, {
         username: actor.username,
         fullName: actor.fullName,
-      }));
+      });
+      if (command.kind === "sync") {
+        const employees = readPeople().employees;
+        for (const event of operationalEvents(data, employees, readAdmin().reports)) {
+          queueAutomaticEvent(data, event, employees);
+        }
+        writeWork(data);
+      }
+      return workWithHistory(data);
     }),
   },
   me: {

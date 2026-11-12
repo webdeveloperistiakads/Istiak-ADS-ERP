@@ -37,7 +37,7 @@ export function OvertimeScreen() {
         <PageHeader
           breadcrumb={t("work.breadcrumb")}
           title={t("nav.overtime")}
-          subtitle={t("work.overtimeIntro")}
+          subtitle={t("phase8.kpi.overtimeNote")}
           actions={<SegmentedControl
             aria-label={t("work.period")}
             value={period}
@@ -179,7 +179,10 @@ export function OvertimeScreen() {
               {
                 key: "points",
                 header: t("work.count"),
-                cell: (r) => <PointsBadge points={r.status === "pending" ? overtimePoints(overtimeMinutes(r), data.overtime.filter((a) => a.employeeId === r.employeeId && a.date === r.date && a.status === "approved").reduce((sum, a) => sum + overtimeMinutes(a), 0)) : r.awarded} />
+                cell: (r) => r.kpiStatus === "rejected" ? <Badge tone="danger">{t("phase8.kpi.rejected")}</Badge>
+                : r.proposedPoints && !r.awarded ? <span className="type-label">
+                  {t("phase8.kpi.proposed", { count: r.proposedPoints })}
+                </span> : <PointsBadge points={r.status === "pending" ? overtimePoints(overtimeMinutes(r), data.overtime.filter((a) => a.employeeId === r.employeeId && a.date === r.date && a.status === "approved").reduce((sum, a) => sum + overtimeMinutes(a), 0)) : r.awarded} />
               },
               {
                 key: "approval",

@@ -6,11 +6,31 @@ import { t } from "@/lib/i18n";
 import { ApiError } from "../types";
 import { readPeople } from "./store";
 import { initialWork } from "./data/work";
+import { legacyCandidate, queueAutomaticEvent, operationalEvents } from "@/lib/logic/kpi";
 const key = "ia.mock.work.v1";
 
 export function readWork(): WorkData {
   const raw = typeof window === "undefined" ? null : window.sessionStorage.getItem(key);
   const data = raw ? JSON.parse(raw) as WorkData : initialWork();
+  if (!data.kpiCandidates) {
+    data.kpiCandidates = data.points.filter((point) => point.source.kind === "rule").map(legacyCandidate);
+    data.points = data.points.map((point) => point.source.kind === "rule"
+      ? { ...point, candidateId: `legacy:${point.id}` } : point);
+    // Existing fixture events describe past previews, not new awards.
+    data.processedAutoEventIds = initialWork().events.map((event) => event.id);
+    data.processedAutoEventIds.push(...operationalEvents(initialWork(), readPeople().employees, []).map((event) => event.id));
+    data.kpiCandidates.push({
+      id: "demo-kpi-positive", employeeId: "IA-1024", eventId: "demo-task-completion",
+      ruleId: "R4", ruleVersion: "1", ruleName: "Task done early", eventDate: MOCK_TODAY,
+      proposedPoints: 2, reason: "Retargeting task delivered before deadline", status: "pending",
+      createdAt: `${MOCK_TODAY}T04:30:00.000Z`,
+    }, {
+      id: "demo-kpi-negative", employeeId: "IA-1024", eventId: "demo-late-review",
+      ruleId: "R1", ruleVersion: "1", ruleName: "Late check-in", eventDate: MOCK_TODAY,
+      proposedPoints: -1, reason: "Late check-in awaiting review", status: "pending",
+      createdAt: `${MOCK_TODAY}T04:40:00.000Z`,
+    });
+  }
   data.tasks = data.tasks.map((task) => ({
     ...task,
     createdBy: task.createdBy ?? task.employeeId,
@@ -19,6 +39,7 @@ export function readWork(): WorkData {
     originalDue: task.originalDue ?? task.due,
     legacyAssignedBy: task.legacyAssignedBy ?? task.assignedBy,
   }));
+  for (const event of data.events) queueAutomaticEvent(data, event, readPeople().employees);
   return data;
 }
 
@@ -56,21 +77,16 @@ export async function executeWork(
             if (row!.status !== "pending")
               continue;
             const approved = data.overtime.filter((r) => r.employeeId === row!.employeeId && r.date === row!.date && r.status === "approved").reduce((sum, r) => sum + overtimeMinutes(r), 0);
-            row!.awarded = command.status === "approved" ? overtimePoints(overtimeMinutes(row!), approved) : 0;
+            row!.proposedPoints = command.status === "approved" ? overtimePoints(overtimeMinutes(row!), approved) : 0;
+            row!.awarded = 0;
+            row!.kpiStatus = row!.proposedPoints ? "pending" : undefined;
             row!.status = command.status;
-            if (row!.awarded)
-              data.points.unshift({
-                id: crypto.randomUUID(),
-                employeeId: row!.employeeId,
-                date: row!.date,
-                points: row!.awarded,
-                reason: row!.reason,
-                source: {
-                  kind: "rule",
-                  ruleName: "Overtime approved"
-                },
-                overtimeId: row!.id
-              });
+            if (row!.proposedPoints) {
+              queueAutomaticEvent(data, {
+                id: `overtime:${row!.id}`, employeeId: row!.employeeId, date: row!.date,
+                event: "overtime_approved", condition: "approved_hours", value: row!.proposedPoints,
+              }, employees);
+            }
           }
         }
         else
@@ -85,7 +101,7 @@ export async function executeWork(
                 id: crypto.randomUUID()
               });
             else
-              data.rules[index] = value;
+              data.rules[index] = { ...value, version: (data.rules[index].version ?? 1) + 1 };
           }
           else
             if (command.kind === "deleteRule") {

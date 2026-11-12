@@ -6,9 +6,11 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- C-11 KPI Approve list on admin Points, with pending/approved/rejected history, required rejection reason, immutable rule snapshots and exactly-once approved ledger entries. Employees see their own proposals separately from applied totals. Task/report/overtime/scanner events queue proposals; manual adjustments remain immediate, reasoned admin actions. Historical paid points retain approved migration audits.
+
 - C-5 employee-owned tasks: Today/Upcoming creation, required upcoming date, own status/date changes and completed history. Admin task Kanban/Table is read-only, including removal of API writes. Legacy ownership metadata migrates without replacing task data; stable completion events await the C-11 approval implementation.
 
-- Frontend Phase 8A checkpoints: imported the Phase 8 specification; implemented C-8 late policy and C-10 immutable manual adjustments, with 23 additional logic/access tests (171 total). Other 8A features remain pending; no 8B changes.
+- Frontend Phase 8A checkpoints: imported the specification and implemented C-5 tasks, C-8 late policy, C-10 manual adjustments and C-11 KPI approvals. There are 47 additional logic/access tests (195 total). C-1/C-2 leave/calendars, C-12 meetings and C-13 breaks remain pending; no 8B changes.
 - Manual KPI adjustments record session admin/date, require a written reason, deduplicate retried requests and support linked opposite corrections. Admin Points exposes “Correct entry”; employee history shows correction references. Existing entries cannot be edited or deleted.
 
 - Frontend Phase 7A (Review fixes & architectural hardening):

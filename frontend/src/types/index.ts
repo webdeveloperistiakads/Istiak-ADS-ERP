@@ -99,6 +99,7 @@ export interface PointEntry {
   createdAt?: string;
   createdBy?: string;
   adjustsEntryId?: string;
+  candidateId?: string;
 }
 
 export interface AttendanceRecord {

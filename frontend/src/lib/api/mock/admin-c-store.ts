@@ -41,7 +41,8 @@ export function writeAdmin(data: AdminData) {
 export function workWithHistory(data = readWork()): WorkData {
   return {
     ...data,
-    points: [...data.points, ...readAdmin().historicalPoints]
+    points: [...data.points, ...readAdmin().historicalPoints.map((point) => point.source.kind === "rule"
+      ? { ...point, candidateId: `legacy:${point.id}` } : point)]
   };
 }
 

@@ -16,8 +16,10 @@ import { ManualPointsForm } from "@/components/surface/manual-points-modal";
 import { WorkBoundary } from "./boundary";
 import { Person } from "./shared";
 import type { WorkPoint } from "@/lib/api/work-types";
+import { KpiReview } from "@/components/surface/kpi-review";
 
 export function PointsScreen() {
+  const [panel, setPanel] = useState("applied");
   const [tab, setTab] = useState("all");
   const [modal, setModal] = useState<"reward" | "deduct" | null>(null);
   const [correction, setCorrection] = useState<WorkPoint | null>(null);
@@ -54,6 +56,13 @@ export function PointsScreen() {
             </Button>
           </>}
         />
+        <SegmentedControl aria-label={t("nav.points")} value={panel} onChange={setPanel}
+          options={[
+            { value: "applied", label: t("phase8.kpi.applied") },
+            { value: "queue", label: t("phase8.kpi.queue") },
+          ]} />
+        {panel === "queue" && <KpiReview admin viewerId="admin" employees={employees} pointValue={settings.pointValue} />}
+        <div className={panel === "applied" ? "contents" : "hidden"}>
         <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
             icon={<Plus />}
@@ -171,6 +180,7 @@ export function PointsScreen() {
             ]}
           />
         </GlassCard>
+        </div>
         <Dialog open={modal !== null} onOpenChange={(open) => {
           if (!open)
             setModal(null);

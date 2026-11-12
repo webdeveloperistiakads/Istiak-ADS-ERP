@@ -1,4 +1,5 @@
 import type { AttendanceRecord, Employee, PointEntry, TaskStatus } from "@/types";
+import type { KpiCandidate } from "./phase8-types";
 
 export interface WorkTask {
   id: string; title: string; client: string; employeeId: string; due: string;
@@ -20,6 +21,8 @@ export interface WorkTask {
 export type PublicEmployee = Pick<Employee, "id" | "fullName" | "departmentId" | "avatarTone">;
 
 export interface OvertimeEntry {
+  proposedPoints?: number;
+  kpiStatus?: "pending" | "approved" | "rejected";
   id: string; employeeId: string; date: string; officeEnd: string; checkOut: string;
   reason: string; status: "pending" | "approved" | "rejected"; awarded: number;
 }
@@ -29,6 +32,7 @@ export type RuleEvent = "check_in" | "check_out" | "task_completed" | "task_over
 export type RuleCondition = "late_minutes" | "early_minutes" | "on_time_days" | "hours_early" | "overdue_days" | "report_on_time" | "report_missing" | "approved_hours" | "first_review";
 
 export interface KpiRule {
+  version?: number;
   id: string; name: string; event: RuleEvent; condition: RuleCondition; threshold: number;
   direction: "reward" | "deduct"; points: number; departmentIds: string[]; maxPerDay: number; enabled: boolean;
 }
@@ -48,6 +52,8 @@ export interface WorkPoint extends PointEntry {
 }
 
 export interface WorkData {
+  kpiCandidates?: KpiCandidate[];
+  processedAutoEventIds?: string[];
   tasks: WorkTask[]; attendance: AttendanceRecord[]; overtime: OvertimeEntry[];
   rules: KpiRule[]; events: MockEvent[]; points: WorkPoint[]; productivity: ProductivityRecord[];
   lastSync: string;
