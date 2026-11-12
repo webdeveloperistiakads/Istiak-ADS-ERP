@@ -2,6 +2,7 @@ import type { WorkData, WorkTask, KpiRule, OvertimeEntry } from "@/lib/api/work-
 import { employees, monthlySummaries } from "./organization";
 import { rahimAttendance, rahimPoints } from "./rahim";
 import { toMinutes } from "@/lib/payroll";
+import { MOCK_SYNC_TIME } from "@/lib/clock";
 const taskRows: [string, string, string, string, WorkTask["status"], WorkTask["priority"]][] = [
   [
     "Retargeting audience setup",
@@ -621,7 +622,7 @@ export function initialWork(): WorkData {
     overtime: seededOvertime,
     rules,
     points: points.filter((p) => p.points !== 0),
-    lastSync: "17:20",
+    lastSync: MOCK_SYNC_TIME,
     events: [
       ...Array.from({
         length: 13

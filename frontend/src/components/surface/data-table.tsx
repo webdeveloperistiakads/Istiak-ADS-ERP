@@ -186,7 +186,7 @@ const pageButton =
   "tabular flex size-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-[13px] font-semibold text-body transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-40";
 
 /** Shows first, last and the pages around the current one: 1 2 3 … 26. */
-export function Pagination({ page, pageCount, onChange }: PaginationProps) {
+function Pagination({ page, pageCount, onChange }: PaginationProps) {
   const pages = Array.from({ length: pageCount }, (_, index) => index + 1).filter(
     (item) => item === 1 || item === pageCount || Math.abs(item - page) <= 1 || (page <= 2 && item <= 3),
   );

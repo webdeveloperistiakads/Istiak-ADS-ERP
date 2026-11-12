@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { sumPoints, pointsToBdt } from "@/lib/payroll";
 import { formatBdt, formatSigned, formatTime } from "@/lib/format";
+import { MOCK_MONTH } from "@/lib/clock";
 import { t } from "@/lib/i18n";
 import { ManualPointsForm } from "@/components/surface/manual-points-modal";
 import { WorkBoundary } from "./boundary";
@@ -20,7 +21,7 @@ export function PointsScreen() {
   const [modal, setModal] = useState<"reward" | "deduct" | null>(null);
   return <WorkBoundary>
     {({ data, employees, settings }) => {
-      const points = data.points.filter((r) => r.date.startsWith("2026-11"));
+      const points = data.points.filter((r) => r.date.startsWith(MOCK_MONTH));
       const totals = sumPoints(points),
         manual = points.filter((p) => p.source.kind === "manual");
       const frequency = new Map<string, number>();

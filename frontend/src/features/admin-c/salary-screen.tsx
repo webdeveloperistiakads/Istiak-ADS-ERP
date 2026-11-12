@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { formatBdt, formatNumber, formatSigned } from "@/lib/format";
-import { MOCK_TODAY } from "@/lib/clock";
+import { MOCK_MONTH, MOCK_TODAY } from "@/lib/clock";
 import { t } from "@/lib/i18n";
 import type { Employee } from "@/types";
 import type { PayrollRow } from "@/lib/api/admin-c-types";
@@ -27,7 +27,7 @@ import { isMonthClosed, monthLabel, payrollRows, payrollTotals } from "./logic";
 import { incrementSchema } from "./schemas";
 import type { z } from "zod";
 
-export function recentMonths(month = "2026-11", count = 12) {
+export function recentMonths(month: string = MOCK_MONTH, count = 12) {
   const start = new Date(month + "-01T00:00:00Z");
   return Array.from({
     length: count
@@ -39,7 +39,7 @@ export function recentMonths(month = "2026-11", count = 12) {
 }
 
 export function SalaryScreen() {
-  const [month, setMonth] = useState("2026-11");
+  const [month, setMonth] = useState(MOCK_MONTH);
   const [department, setDepartment] = useState("all");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState("IA-1024");

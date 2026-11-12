@@ -10,6 +10,7 @@ import {
 import { isBackupCodeFormat, mockCheckOtp, normalizeBackupCode } from "@/lib/auth/otp";
 import { isPasswordValid } from "@/lib/auth/password-rules";
 import { sumPoints, isLate } from "@/lib/payroll";
+import { MOCK_MONTH } from "@/lib/clock";
 import type { AppNotification, AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
 import { backupCodes, twoFactorSetup } from "./data/auth";
@@ -188,7 +189,7 @@ function isValidSecondFactor(code: string): boolean {
 export const mockAdapter: ApiClient = {
   admin: {
     get: () => adminData(() => delay(readAdmin())),
-    execute: (command) => adminData(() => executeAdmin(command)),
+    execute: (command) => adminData(() => executeAdmin(command, currentUser()?.fullName ?? "Sadia Karim")),
   },
   work: {
     get: () => adminData(() => delay(workWithHistory())),
@@ -337,12 +338,20 @@ export const mockAdapter: ApiClient = {
       adminData(async () => {
         const value = departmentSchema.parse(input);
         const store = readPeople();
-        if (store.departments.some((d) => d.id !== input.id && d.name.toLowerCase() === value.name.toLowerCase()))
+        const duplicate = store.departments.some(
+          (d) => d.id !== input.id && d.name.toLowerCase() === value.name.toLowerCase(),
+        );
+        if (duplicate) {
           throw new ApiError(t("people.duplicate"), 422, "validation");
+        }
         const existing = store.departments.find((d) => d.id === input.id);
-        if (input.id && !existing) throw new ApiError(t("people.invalidReference"), 422, "validation");
+        if (input.id && !existing) {
+          throw new ApiError(t("people.invalidReference"), 422, "validation");
+        }
         const saved = { ...existing, id: existing?.id ?? crypto.randomUUID(), ...value };
-        store.departments = existing ? store.departments.map((d) => (d.id === saved.id ? saved : d)) : [...store.departments, saved];
+        store.departments = existing
+          ? store.departments.map((d) => (d.id === saved.id ? saved : d))
+          : [...store.departments, saved];
         writePeople(store);
         return delay(saved);
       }),
@@ -353,46 +362,86 @@ export const mockAdapter: ApiClient = {
       adminData(async () => {
         const value = roleSchema.parse(input);
         const store = readPeople();
-        if (!store.departments.some((d) => d.id === value.departmentId))
+        if (!store.departments.some((d) => d.id === value.departmentId)) {
           throw new ApiError(t("people.invalidReference"), 422, "validation");
-        if (store.roles.some((r) => r.id !== input.id && r.name.toLowerCase() === value.name.toLowerCase()))
+        }
+        const duplicate = store.roles.some(
+          (r) => r.id !== input.id && r.name.toLowerCase() === value.name.toLowerCase(),
+        );
+        if (duplicate) {
           throw new ApiError(t("people.duplicate"), 422, "validation");
+        }
         const existing = store.roles.find((r) => r.id === input.id);
-        if (input.id && !existing) throw new ApiError(t("people.invalidReference"), 422, "validation");
+        if (input.id && !existing) {
+          throw new ApiError(t("people.invalidReference"), 422, "validation");
+        }
         const saved = { id: existing?.id ?? crypto.randomUUID(), ...value };
-        store.roles = existing ? store.roles.map((r) => (r.id === saved.id ? saved : r)) : [...store.roles, saved];
+        store.roles = existing
+          ? store.roles.map((r) => (r.id === saved.id ? saved : r))
+          : [...store.roles, saved];
         writePeople(store);
         return delay(saved);
       }),
   },
-  dashboard: { get: () => adminData(() => {
-    const result = dashboardData(sessionEmployees());
-    const work = workWithHistory();
-    const points = work.points;
-    const policy = readAdmin().settings;
-    const people = readPeople().employees;
-    result.attendance = result.attendance.map((day) => ({
-      ...day,
-      records: day.weeklyOff ? [] : work.attendance.filter((record) => record.date === day.date).flatMap((record) => {
-        const employee = people.find((item) => item.id === record.employeeId);
-        if (!employee || record.status === "weekly_off") return [];
-        return [{
-          employeeId: employee.id,
-          status: record.status === "leave" ? "leave" as const : !record.checkIn ? "absent" as const :
-            isLate(record.checkIn, employee.officeStart, policy.graceMinutes) ? "late" as const : "on_time" as const,
-        }];
+  dashboard: {
+    get: () =>
+      adminData(() => {
+        const result = dashboardData(sessionEmployees());
+        const work = workWithHistory();
+        const points = work.points;
+        const policy = readAdmin().settings;
+        const people = readPeople().employees;
+        result.attendance = result.attendance.map((day) => ({
+          ...day,
+          records: day.weeklyOff
+            ? []
+            : work.attendance
+                .filter((record) => record.date === day.date)
+                .flatMap((record) => {
+                  const employee = people.find((item) => item.id === record.employeeId);
+                  if (!employee || record.status === "weekly_off") return [];
+                  return [
+                    {
+                      employeeId: employee.id,
+                      status:
+                        record.status === "leave"
+                          ? ("leave" as const)
+                          : !record.checkIn
+                            ? ("absent" as const)
+                            : isLate(record.checkIn, employee.officeStart, policy.graceMinutes)
+                              ? ("late" as const)
+                              : ("on_time" as const),
+                    },
+                  ];
+                }),
+        }));
+        result.summaries = readPeople().employees.map((employee) => {
+          const totals = sumPoints(
+            points.filter((p) => p.employeeId === employee.id && p.date.startsWith(MOCK_MONTH)),
+          );
+          const lateDays = lateRecords(
+            work.attendance,
+            employee,
+            MOCK_MONTH,
+            readAdmin().settings,
+          ).length;
+          return {
+            employeeId: employee.id,
+            month: MOCK_MONTH,
+            pointsEarned: totals.earned,
+            pointsDeducted: totals.deducted,
+            lateDays,
+          };
+        });
+        result.complaints = result.complaints.map((item) => ({
+          ...item,
+          status:
+            readAdmin().complaints.find((complaint) => complaint.title === t(item.title))?.status ??
+            item.status,
+        }));
+        return delay(result);
       }),
-    }));
-    result.summaries = readPeople().employees.map((employee) => {
-      const totals = sumPoints(points.filter((p) => p.employeeId === employee.id && p.date.startsWith("2026-11")));
-      return { employeeId: employee.id, month: "2026-11", pointsEarned: totals.earned, pointsDeducted: totals.deducted, lateDays: lateRecords(work.attendance, employee, "2026-11", readAdmin().settings).length };
-    });
-    result.complaints = result.complaints.map((item) => ({
-      ...item,
-      status: readAdmin().complaints.find((complaint) => complaint.title === t(item.title))?.status ?? item.status,
-    }));
-    return delay(result);
-  }) },
+  },
   employees: {
     list: () => adminData(() => delay(sessionEmployees())),
     get: (id) => adminData(() => delay(sessionEmployees().find((item) => item.id === id) ?? null)),
@@ -403,14 +452,30 @@ export const mockAdapter: ApiClient = {
         const value = employeeSchema.parse(input); // strips credentials and unknown fields
         const store = readPeople();
         const existing = store.employees.find((e) => e.id === editingId);
-        if (editingId && (!existing || value.id !== editingId)) throw new ApiError(t("people.missing"), 422, "validation");
-        if (store.employees.some((e) => e.id === value.id && e.id !== editingId) || !isUsernameAvailable(value.username, store.employees, editingId))
+        if (editingId && (!existing || value.id !== editingId)) {
+          throw new ApiError(t("people.missing"), 422, "validation");
+        }
+        const duplicateUsername = !isUsernameAvailable(value.username, store.employees, editingId);
+        const duplicateId = store.employees.some((e) => e.id === value.id && e.id !== editingId);
+        if (duplicateId || duplicateUsername) {
           throw new ApiError(t("people.duplicate"), 422, "validation");
-        if (!store.departments.some((d) => d.id === value.departmentId) || !store.roles.some((r) => r.id === value.roleId) ||
-          (value.reportsTo && !store.employees.some((e) => e.id === value.reportsTo)))
+        }
+        const validDept = store.departments.some((d) => d.id === value.departmentId);
+        const validRole = store.roles.some((r) => r.id === value.roleId);
+        const validReport = !value.reportsTo || store.employees.some((e) => e.id === value.reportsTo);
+        if (!validDept || !validRole || !validReport) {
           throw new ApiError(t("people.invalidReference"), 422, "validation");
-        const saved = { todayStatus: "absent" as const, twoFactor: "not_set" as const, avatarTone: "sky" as const, ...existing, ...value };
-        store.employees = existing ? store.employees.map((e) => e.id === editingId ? saved : e) : [...store.employees, saved];
+        }
+        const saved = {
+          todayStatus: "absent" as const,
+          twoFactor: "not_set" as const,
+          avatarTone: "sky" as const,
+          ...existing,
+          ...value,
+        };
+        store.employees = existing
+          ? store.employees.map((e) => (e.id === editingId ? saved : e))
+          : [...store.employees, saved];
         writePeople(store);
         return delay(saved);
       }),

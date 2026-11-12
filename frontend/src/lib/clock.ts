@@ -6,7 +6,16 @@ import { parseDate } from "@/lib/format";
  */
 export const MOCK_TODAY = "2026-11-10";
 
-export const isMockMode = (process.env.NEXT_PUBLIC_API_MODE ?? "mock") === "mock";
+/** The current month for mock payroll and records. */
+export const MOCK_MONTH = "2026-11";
+
+/** The standard sync time for scanner and system events in mock mode. */
+export const MOCK_SYNC_TIME = "17:20";
+
+/** Default fallback date for employee password change history in mock mode. */
+export const MOCK_PASSWORD_CHANGED_FALLBACK = "2026-08-10";
+
+const isMockMode = (process.env.NEXT_PUBLIC_API_MODE ?? "mock") === "mock";
 
 /**
  * Mock time of day for the employee screens. The design's employee pages were

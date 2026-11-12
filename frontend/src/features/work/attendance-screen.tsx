@@ -11,6 +11,7 @@ import { SegmentedControl } from "@/components/surface/segmented-control";
 import { Button } from "@/components/ui/button";
 import { formatDuration, formatTime } from "@/lib/format";
 import { lateDeductionDays, latesTowardNextCut } from "@/lib/payroll";
+import { MOCK_MONTH } from "@/lib/clock";
 import { t } from "@/lib/i18n";
 import { WorkBoundary } from "./boundary";
 import { useWorkCommand } from "./hooks";
@@ -35,7 +36,7 @@ export function AttendanceScreen() {
           }
         ] : [];
       });
-      const rows = enriched.filter((r) => (department === "all" || r.employee.departmentId === department) && (period === "week" ? r.date >= "2026-11-07" && r.date <= "2026-11-10" : period === "month" ? r.date.startsWith("2026-11") : r.date === date));
+      const rows = enriched.filter((r) => (department === "all" || r.employee.departmentId === department) && (period === "week" ? r.date >= "2026-11-07" && r.date <= "2026-11-10" : period === "month" ? r.date.startsWith(MOCK_MONTH) : r.date === date));
       const filtered = rows.filter((r) => !flagsOnly || r.flags.late || r.flags.early || r.flags.overtime || r.flags.noPunch);
       const present = rows.filter((r) => r.checkIn).length,
         late = rows.filter((r) => r.flags.late).length,
@@ -232,9 +233,9 @@ export function AttendanceScreen() {
               {
                 key: "lates",
                 header: t("work.lateCount"),
-                sortValue: (r) => enriched.filter((d) => d.employeeId === r.employeeId && d.date.startsWith("2026-11") && d.flags.late).length,
+                sortValue: (r) => enriched.filter((d) => d.employeeId === r.employeeId && d.date.startsWith(MOCK_MONTH) && d.flags.late).length,
                 cell: (r) => {
-                  const count = enriched.filter((d) => d.employeeId === r.employeeId && d.date.startsWith("2026-11") && d.flags.late).length;
+                  const count = enriched.filter((d) => d.employeeId === r.employeeId && d.date.startsWith(MOCK_MONTH) && d.flags.late).length;
                   return <div>
                     {count}
                     {latesTowardNextCut(count, settings) > 0 && <p className="type-label text-xs text-warning-text">
@@ -248,7 +249,7 @@ export function AttendanceScreen() {
               {
                 key: "deducted",
                 header: t("work.daysDeducted"),
-                cell: (r) => lateDeductionDays(enriched.filter((d) => d.employeeId === r.employeeId && d.date.startsWith("2026-11") && d.flags.late).length, settings)
+                cell: (r) => lateDeductionDays(enriched.filter((d) => d.employeeId === r.employeeId && d.date.startsWith(MOCK_MONTH) && d.flags.late).length, settings)
               }
             ]}
           />

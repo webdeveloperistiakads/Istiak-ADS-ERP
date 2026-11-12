@@ -26,46 +26,199 @@ export function CatalogScreen({ kind }: { kind: "departments" | "roles" }) {
   const people = usePeople();
   const [selected, setSelected] = useState<Department | JobRole | null | undefined>(undefined);
   const isRoles = kind === "roles";
+
   if (people.error) return <QueryState error={people.error} retry={people.retry} />;
   if (people.loading) return <QueryState />;
+
   const departments = people.departments.data!;
   const rows = isRoles ? people.roles.data! : departments;
   const counts = employeeCounts(people.employees.data!, isRoles ? "roleId" : "departmentId");
-  return <>
-    <PageHeader breadcrumb={t("people.breadcrumb")} title={t(isRoles ? "nav.roles" : "nav.departments")} subtitle={t(isRoles ? "people.roleHelp" : "people.departmentHelp")} actions={<Button onClick={() => setSelected(null)}><Plus />{t(isRoles ? "people.addRole" : "people.addDepartment")}</Button>} />
-    <GlassCard padding="none">
-      <DataTable caption={t(isRoles ? "nav.roles" : "nav.departments")} rows={rows} rowKey={(row) => row.id} columns={[
-        { key: "name", header: t("people.name"), sortValue: (row) => row.name, cell: (row) => <span className="font-semibold text-white">{row.name}</span> },
-        ...(isRoles ? [{ key: "department", header: t("people.department"), cell: (row: Department | JobRole) => departments.find((d) => d.id === ("departmentId" in row ? row.departmentId : ""))?.name }] : []),
-        { key: "count", header: t("nav.employees"), sortValue: (row) => counts[row.id] ?? 0, cell: (row) => t("people.count", { count: counts[row.id] ?? 0 }) },
-        { key: "edit", header: t("people.actions"), align: "right", cell: (row) => <Button variant="secondary" size="icon-sm" aria-label={t("people.edit", { name: row.name })} onClick={() => setSelected(row)}><Pencil /></Button> },
-      ]} />
-    </GlassCard>
-    <Dialog open={selected !== undefined} onOpenChange={(open) => { if (!open) setSelected(undefined); }}>
-      {selected !== undefined && <CatalogForm kind={kind} selected={selected} departments={departments} close={() => setSelected(undefined)} />}
-    </Dialog>
-  </>;
+
+  return (
+    <>
+      <PageHeader
+        breadcrumb={t("people.breadcrumb")}
+        title={t(isRoles ? "nav.roles" : "nav.departments")}
+        subtitle={t(isRoles ? "people.roleHelp" : "people.departmentHelp")}
+        actions={
+          <Button onClick={() => setSelected(null)}>
+            <Plus />
+            {t(isRoles ? "people.addRole" : "people.addDepartment")}
+          </Button>
+        }
+      />
+      <GlassCard padding="none">
+        <DataTable
+          caption={t(isRoles ? "nav.roles" : "nav.departments")}
+          rows={rows}
+          rowKey={(row) => row.id}
+          columns={[
+            {
+              key: "name",
+              header: t("people.name"),
+              sortValue: (row) => row.name,
+              cell: (row) => <span className="font-semibold text-white">{row.name}</span>,
+            },
+            ...(isRoles
+              ? [
+                  {
+                    key: "department",
+                    header: t("people.department"),
+                    cell: (row: Department | JobRole) =>
+                      departments.find(
+                        (d) => d.id === ("departmentId" in row ? row.departmentId : ""),
+                      )?.name,
+                  },
+                ]
+              : []),
+            {
+              key: "count",
+              header: t("nav.employees"),
+              sortValue: (row) => counts[row.id] ?? 0,
+              cell: (row) => t("people.count", { count: counts[row.id] ?? 0 }),
+            },
+            {
+              key: "edit",
+              header: t("people.actions"),
+              align: "right",
+              cell: (row) => (
+                <Button
+                  variant="secondary"
+                  size="icon-sm"
+                  aria-label={t("people.edit", { name: row.name })}
+                  onClick={() => setSelected(row)}
+                >
+                  <Pencil />
+                </Button>
+              ),
+            },
+          ]}
+        />
+      </GlassCard>
+      <Dialog
+        open={selected !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setSelected(undefined);
+        }}
+      >
+        {selected !== undefined && (
+          <CatalogForm
+            kind={kind}
+            selected={selected}
+            departments={departments}
+            close={() => setSelected(undefined)}
+          />
+        )}
+      </Dialog>
+    </>
+  );
 }
 
-function CatalogForm({ kind, selected, departments, close }: { kind: "departments" | "roles"; selected: Department | JobRole | null; departments: Department[]; close: () => void }) {
+function CatalogForm({
+  kind,
+  selected,
+  departments,
+  close,
+}: {
+  kind: "departments" | "roles";
+  selected: Department | JobRole | null;
+  departments: Department[];
+  close: () => void;
+}) {
   const client = useQueryClient();
   const toast = useToast();
   const isRoles = kind === "roles";
-  const form = useForm<{ name: string; departmentId: string }>({ resolver: zodResolver(roleSchema), defaultValues: { name: selected?.name ?? "", departmentId: selected && "departmentId" in selected ? selected.departmentId : isRoles ? "" : "none" } });
+  const form = useForm<{ name: string; departmentId: string }>({
+    resolver: zodResolver(roleSchema),
+    defaultValues: {
+      name: selected?.name ?? "",
+      departmentId:
+        selected && "departmentId" in selected
+          ? selected.departmentId
+          : isRoles
+            ? ""
+            : "none",
+    },
+  });
+
   const save = useMutation({
-    mutationFn: (values: { name: string; departmentId: string }) => isRoles ? api.roles.save({ ...values, id: selected?.id }) : api.departments.save({ name: values.name, id: selected?.id }),
+    mutationFn: (values: { name: string; departmentId: string }) =>
+      isRoles
+        ? api.roles.save({ ...values, id: selected?.id })
+        : api.departments.save({ name: values.name, id: selected?.id }),
     onSuccess: async () => {
-      await Promise.all([client.invalidateQueries({ queryKey: ["people"] }), client.invalidateQueries({ queryKey: ["auth", "me"] })]);
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ["people"] }),
+        client.invalidateQueries({ queryKey: ["auth", "me"] }),
+      ]);
       toast({ title: t("people.saved"), tone: "success" });
       close();
     },
   });
-  return <DialogContent title={t(isRoles ? selected ? "people.editRole" : "people.addRole" : selected ? "people.editDepartment" : "people.addDepartment")}>
-    <form onSubmit={form.handleSubmit((values) => save.mutate(values))} className="flex flex-col gap-4" noValidate>
-      <Field htmlFor="catalog-name" label={t("people.name")} required error={form.formState.errors.name?.message}><Input id="catalog-name" autoFocus {...form.register("name")} aria-invalid={Boolean(form.formState.errors.name)} aria-describedby="catalog-name-note" /></Field>
-      {isRoles && <Field htmlFor="catalog-department" label={t("people.department")} required error={form.formState.errors.departmentId?.message}><Controller control={form.control} name="departmentId" render={({ field }) => <Select id="catalog-department" value={field.value} onChange={field.onChange} invalid={Boolean(form.formState.errors.departmentId)} options={departments.map((d) => ({ value: d.id, label: d.name }))} />} /></Field>}
-      {save.error && <p role="alert" className="text-sm text-danger-text">{save.error.message}</p>}
-      <DialogFooter><Button variant="secondary" onClick={close}>{t("common.cancel")}</Button><Button type="submit" disabled={save.isPending}>{t("people.save")}</Button></DialogFooter>
-    </form>
-  </DialogContent>;
+
+  const modalTitle = t(
+    isRoles
+      ? selected
+        ? "people.editRole"
+        : "people.addRole"
+      : selected
+        ? "people.editDepartment"
+        : "people.addDepartment",
+  );
+
+  return (
+    <DialogContent title={modalTitle}>
+      <form
+        onSubmit={form.handleSubmit((values) => save.mutate(values))}
+        className="flex flex-col gap-4"
+        noValidate
+      >
+        <Field
+          htmlFor="catalog-name"
+          label={t("people.name")}
+          required
+          error={form.formState.errors.name?.message}
+        >
+          <Input
+            id="catalog-name"
+            autoFocus
+            {...form.register("name")}
+            aria-invalid={Boolean(form.formState.errors.name)}
+            aria-describedby="catalog-name-note"
+          />
+        </Field>
+        {isRoles && (
+          <Field
+            htmlFor="catalog-department"
+            label={t("people.department")}
+            required
+            error={form.formState.errors.departmentId?.message}
+          >
+            <Controller
+              control={form.control}
+              name="departmentId"
+              render={({ field }) => (
+                <Select
+                  id="catalog-department"
+                  value={field.value}
+                  onChange={field.onChange}
+                  invalid={Boolean(form.formState.errors.departmentId)}
+                  options={departments.map((d) => ({ value: d.id, label: d.name }))}
+                />
+              )}
+            />
+          </Field>
+        )}
+        {save.error && <p role="alert" className="text-sm text-danger-text">{save.error.message}</p>}
+        <DialogFooter>
+          <Button variant="secondary" onClick={close}>
+            {t("common.cancel")}
+          </Button>
+          <Button type="submit" disabled={save.isPending}>
+            {t("people.save")}
+          </Button>
+        </DialogFooter>
+      </form>
+    </DialogContent>
+  );
 }

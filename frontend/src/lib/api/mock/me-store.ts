@@ -5,7 +5,7 @@ import {
   passwordChangeSchema,
   reportNoteSchema,
 } from "@/lib/schemas/me";
-import { MOCK_NOW_TIME, MOCK_TODAY } from "@/lib/clock";
+import { MOCK_NOW_TIME, MOCK_PASSWORD_CHANGED_FALLBACK, MOCK_TODAY } from "@/lib/clock";
 import { t } from "@/lib/i18n";
 import type { ComplaintInput, MyCommand, MyCommandResult, MyData } from "../me-types";
 import { ApiError } from "../types";
@@ -61,6 +61,16 @@ export function writeNotificationIds(username: string, ids: string[]) {
 
 const invalid = (message = t("work.invalid")) => new ApiError(message, 422, "validation");
 
+const authenticatorDevices: Record<string, string> = {
+  "IA-1001": "Pixel 7",
+  "IA-1002": "iPhone 14",
+  "IA-1003": "Galaxy S23",
+  "IA-1004": "iPhone 13",
+  "IA-1005": "Pixel 6a",
+  "IA-1006": "Galaxy S22",
+  "IA-1016": "Galaxy A54",
+};
+
 /** Everything the employee panel shows for one person, or null for an unknown ID. */
 export function readMyData(employeeId: string): MyData | null {
   const people = readPeople();
@@ -81,9 +91,9 @@ export function readMyData(employeeId: string): MyData | null {
     security: {
       backupCodesLeft: security?.backupCodesLeft ?? 0,
       lastLogin: security?.lastLogin,
-      passwordChangedOn: readMe().passwordChangedOn[employeeId] ?? "2026-08-10",
+      passwordChangedOn: readMe().passwordChangedOn[employeeId] ?? MOCK_PASSWORD_CHANGED_FALLBACK,
       twoFactorSetOn: employee?.twoFactor === "on" ? employee.joiningDate : undefined,
-      authenticatorDevice: "Pixel 7",
+      authenticatorDevice: authenticatorDevices[employeeId] ?? "Pixel 7",
     },
   });
 }

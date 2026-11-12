@@ -1,0 +1,23 @@
+# Istiak Ads Management - Apache/cPanel static hosting configuration
+Options -Indexes
+DirectoryIndex index.html
+
+ErrorDocument 404 /404.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /
+
+  # Serve existing files or directories directly
+  RewriteCond %{REQUEST_FILENAME} -f [OR]
+  RewriteCond %{REQUEST_FILENAME} -d
+  RewriteRule ^ - [L]
+
+  # If a directory without a trailing slash is requested, redirect to trailing slash
+  RewriteCond %{REQUEST_FILENAME}/ -d
+  RewriteRule ^(.*[^/])$ $1/ [L,R=301]
+
+  # If route has a corresponding directory with index.html, serve it
+  RewriteCond %{DOCUMENT_ROOT}/$1/index.html -f
+  RewriteRule ^(.*)/?$ $1/index.html [L]
+</IfModule>

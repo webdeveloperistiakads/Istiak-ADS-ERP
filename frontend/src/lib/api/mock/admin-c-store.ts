@@ -6,7 +6,7 @@ import { readPeople, writePeople } from "./store";
 import { readWork, executeWork } from "./work-store";
 import { incrementSchema, replySchema, resetSchema, settingsSchema } from "@/lib/schemas/admin-c";
 import { isMonthClosed, payrollRows, complaintCounts } from "@/lib/logic/admin-c";
-import { MOCK_TODAY } from "@/lib/clock";
+import { MOCK_SYNC_TIME, MOCK_TODAY } from "@/lib/clock";
 import { isLate } from "@/lib/payroll";
 import { t } from "@/lib/i18n";
 const key = "ia.mock.admin-c.v1";
@@ -64,7 +64,7 @@ export function finishTwoFactorReset(employeeId: string) {
   data.security = data.security.map((item) => item.employeeId === employeeId ? {
     ...item,
     backupCodesLeft: 10,
-    lastLogin: MOCK_TODAY + "T17:20"
+    lastLogin: `${MOCK_TODAY}T${MOCK_SYNC_TIME}`,
   } : item);
   const people = readPeople();
   people.employees = people.employees.map((employee) => employee.id === employeeId ? {
@@ -75,7 +75,7 @@ export function finishTwoFactorReset(employeeId: string) {
   writeAdmin(data);
 }
 
-export async function executeAdmin(command: AdminCommand): Promise<AdminData> {
+export async function executeAdmin(command: AdminCommand, adminName = "Sadia Karim"): Promise<AdminData> {
   const data = readAdmin();
   const people = readPeople();
   const invalid = () => {
@@ -142,10 +142,10 @@ export async function executeAdmin(command: AdminCommand): Promise<AdminData> {
           invalid();
         complaint!.messages.push({
           id: crypto.randomUUID(),
-          author: "Sadia Karim",
+          author: adminName,
           body: value.body,
           internal: value.internal,
-          time: "17:20",
+          time: MOCK_SYNC_TIME,
         });
         break;
       }
@@ -175,7 +175,7 @@ export async function executeAdmin(command: AdminCommand): Promise<AdminData> {
         data.resets.push({
           employeeId: value.employeeId,
           reason: value.reason,
-          by: "Sadia Karim",
+          by: adminName,
           pending: true
         });
         writePeople(people);

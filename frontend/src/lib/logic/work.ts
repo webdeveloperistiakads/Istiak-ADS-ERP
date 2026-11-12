@@ -1,4 +1,5 @@
 import { isLate, minutesAfterStart, toMinutes, pointsToBdt, DEFAULT_SALARY_POLICY } from "@/lib/payroll";
+import { MOCK_MONTH } from "@/lib/clock";
 import type { AttendanceRecord, Employee, SalaryPolicy } from "@/types";
 import type { KpiRule, MockEvent, OvertimeEntry, RankedEmployee, WorkData, WorkTask } from "@/lib/api/work-types";
 
@@ -45,7 +46,7 @@ export function overtimePoints(minutes: number, alreadyApprovedMinutes = 0) {
 }
 
 export function periodContains(date: string, period: string) {
-  return period === "all" || (period === "weekly" ? date >= "2026-11-07" && date <= "2026-11-13" : date.startsWith("2026-11"));
+  return period === "all" || (period === "weekly" ? date >= "2026-11-07" && date <= "2026-11-13" : date.startsWith(MOCK_MONTH));
 }
 
 export function ruleMatches(rule: KpiRule, event: MockEvent, employees: Employee[]) {

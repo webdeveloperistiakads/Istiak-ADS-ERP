@@ -322,7 +322,6 @@
     "saveAnother": "Save & add another",
     "preview": "Preview",
     "previewName": "Employee name",
-    "previewJob": "Department and role / post",
     "baseSalary": "Base salary",
     "fingerprintShort": "Fingerprint",
     "firstLogin": "Set up at first login",
@@ -483,8 +482,6 @@
     "addIncrement": "Add increment",
     "incrementAmount": "Increment amount (BDT)",
     "effectiveDate": "Effective date",
-    "incrementSaved": "Increment saved",
-    "incrementDateError": "Choose an open payroll month.",
     "joined": "Joined",
     "startingBase": "Starting base",
     "fourMonths": "Net pay, last 4 months",
@@ -493,7 +490,6 @@
     "dayRate": "Day rate {rate} · base ÷ {divisor}",
     "payslip": "Payslip PDF",
     "manualAdjustment": "Manual adjustment",
-    "fixedMonthly": "Fixed monthly",
     "bonusSection": "1 · Bonus",
     "pointSection": "2 · Point deductions",
     "lateSection": "3 · Late deductions",
@@ -626,13 +622,9 @@
     "istiak": "Istiak",
     "ads": "Ads"
   },
-  "placeholder": {
-    "notBuiltTitle": "This screen is not built yet",
-    "adminDashboardBody": "The admin dashboard arrives in Phase 3. The shell, navigation and components are ready.",
-    "employeeDashboardBody": "The employee dashboard arrives in Phase 6. The shell, navigation and components are ready.",
-    "openDesignSystem": "Open design system",
-    "notFoundTitle": "Page not found",
-    "notFoundBody": "This page doesn't exist, or it belongs to a later build phase.",
+  "notFound": {
+    "title": "Page not found",
+    "body": "This page doesn't exist, or it belongs to a later build phase.",
     "backHome": "Back to start"
   },
   "me": {

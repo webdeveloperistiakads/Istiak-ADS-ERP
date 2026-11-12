@@ -1,10 +1,10 @@
 import { t } from "@/lib/i18n";
-import type { AppNotification, ShellStatus, UserRole } from "@/types";
+import { MOCK_SYNC_TIME } from "@/lib/clock";
+import type { AppNotification, UserRole } from "@/types";
 
-export const shellStatus: ShellStatus = {
+export const shellStatus = {
   scannerOnline: true,
-  lastSync: "17:20",
-  openComplaints: 4,
+  lastSync: MOCK_SYNC_TIME,
 };
 
 // The PDF shows only the unread counts (admin 3, employee 2). The items below

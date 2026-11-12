@@ -1,5 +1,3 @@
-export const OTP_LENGTH = 6;
-
 /** Exactly six digits. */
 export function isOtpFormat(code: string): boolean {
   return /^\d{6}$/.test(code);

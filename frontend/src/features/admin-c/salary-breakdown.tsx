@@ -14,6 +14,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { ManualPointsForm } from "@/components/surface/manual-points-modal";
 import { formatBdt, formatNumber, formatSigned, formatTime } from "@/lib/format";
 import { pointsToBdt, latesTowardNextCut } from "@/lib/payroll";
+import { MOCK_MONTH } from "@/lib/clock";
 import { t } from "@/lib/i18n";
 import { AdminBoundary } from "./boundary";
 import { lateGroups, lateRecords, monthLabel, payrollRows } from "./logic";
@@ -21,8 +22,8 @@ import { lateGroups, lateRecords, monthLabel, payrollRows } from "./logic";
 export function SalaryBreakdown() {
   const params = useSearchParams();
   const id = params.get("id");
-  const value = params.get("month") ?? "2026-11";
-  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : "2026-11";
+  const value = params.get("month") ?? MOCK_MONTH;
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : MOCK_MONTH;
   const [adjusting, setAdjusting] = useState(false);
   const toast = useToast();
   return <AdminBoundary>
@@ -91,7 +92,7 @@ export function SalaryBreakdown() {
               <Download />
               {t("adminC.payslip")}
             </Button>
-            <Button disabled={month !== "2026-11" || Boolean(finalized)} onClick={() => setAdjusting(true)}>
+            <Button disabled={month !== MOCK_MONTH || Boolean(finalized)} onClick={() => setAdjusting(true)}>
               <Plus />
               {t("adminC.manualAdjustment")}
             </Button>
