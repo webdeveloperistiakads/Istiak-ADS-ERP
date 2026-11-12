@@ -22,7 +22,7 @@ Task entries use the owner's `Asia/Dhaka` calendar date, newest first. Same-day 
 
 ## Current state of the project
 
-- **Phase 8A is in progress:** C-8 monthly late policy is implemented on `feature/frontend-phase-8`; C-1, C-2, C-5, C-10, C-11, C-12 and C-13 remain pending. The [Phase 8 spec](phase-8-spec.md) defines the remaining contracts. No 8B behavior has changed.
+- **Phase 8A is in progress:** C-8 monthly late policy and C-10 immutable manual KPI adjustments are implemented on `feature/frontend-phase-8`; C-1, C-2, C-5, C-11, C-12 and C-13 remain pending. The [Phase 8 spec](phase-8-spec.md) defines the remaining contracts. No 8B behavior has changed.
 
 Checked against the repository on 2026-11-12.
 
@@ -74,6 +74,13 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 - Simply upload the contents of `frontend/out/` (including `.htaccess`) to your cPanel `public_html/` or document root.
 
 ## Modules / features
+
+### Immutable manual KPI adjustments — implemented (Phase 8A, C-10)
+
+- Admin Points and salary-breakdown reuse the reasoned manual adjustment modal; existing entries/totals have no edit/delete endpoint. Each new signed entry stores the actual session admin and timestamp. “Correct entry” creates a linked opposite adjustment with a fresh written reason and locked employee selection; employee history displays the correction reference.
+- `work.execute(manual)` now requires a request idempotency key. Identical retries return the prior ledger; conflicting key reuse returns 409, invalid reasons/magnitudes return 422. Signed-out sessions receive 401 and employees 403 before input processing. Manual points apply immediately as explicit admin decisions; automatic KPI approval is still pending C-11.
+- The active date is derived, never writable; finalized-current-month writes are denied. No new backend/table/dependency. Key files: shared manual-points modal, work store/types/schema/adapter, PointEntry audit fields, shared work query hook and admin/employee Points screens. Legacy records retain their existing optional audit fields.
+- Logic/access coverage adds 11 tests (171 total). Browser checks at 1440/390 verify empty reason rejection, successful addition, opposite linked correction, actual admin audit and employee reason visibility; no JavaScript page exceptions or page-width overflow. Screenshots remain in system temp. Required build/typecheck/lint/tests pass.
 
 ### Monthly late salary policy — implemented (Phase 8A, C-8)
 
@@ -305,6 +312,17 @@ The fixed 2FA code for every account is `739184`; the ten PDF backup codes still
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-12 — Phase 8A checkpoint: C-10 immutable manual points
+
+- Branch / PR: `feature/frontend-phase-8`; no PR/merge. Previous C-8 checkpoint `ea15d34` and spec import `240f1aa` already pushed.
+- Agent: Codex.
+- Summary: explicit signed manual adjustments only, required reasons, real admin audit, retry protection, linked opposite corrections and cross-screen query invalidation. C-1/C-2/C-5/C-11/C-12/C-13 remain pending; 8B untouched.
+- Files changed: manual-points modal, admin/employee Points, work store/types/schema/adapter/query hook, PointEntry type, messages, phase4 compatibility test and new manual-points tests; three required docs.
+- API/database: extended existing admin work.execute manual command with idempotencyKey and optional correction reference; no backend/migrations/dependencies.
+- Validation: build first, typecheck, lint, 171 Vitest tests (baseline 148); 11 new tests exercise access, invalid input, audit, idempotency/conflicts, immutable correction, spoofed backdating, notification preference and finalized-month denial. Earlier lint detected a ref used through handleSubmit; replaced with a stable state request key and reran checks.
+- Browser: static export, installed Chromium/CDP, Sadia and Rahim real demo login/OTP at 1440/390. Empty reason refused, add/correct succeeds, employee sees reason, zero page exceptions. Screenshots in system temp, no generated browser artifacts in repo.
+- Docs updated: current state/feature/task log here, Phase 8 table, changelog. Later work must still replace automatic award paths under C-11.
 
 ### 2026-11-12 — Phase 8A checkpoint: C-8 monthly late policy
 

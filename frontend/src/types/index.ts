@@ -95,6 +95,10 @@ export interface PointEntry {
   points: number;
   reason: string;
   source: PointSource;
+  /** New entries are immutable and retain the responsible account. */
+  createdAt?: string;
+  createdBy?: string;
+  adjustsEntryId?: string;
 }
 
 export interface AttendanceRecord {

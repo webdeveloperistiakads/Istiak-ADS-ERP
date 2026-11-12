@@ -15,10 +15,12 @@ import { t } from "@/lib/i18n";
 import { ManualPointsForm } from "@/components/surface/manual-points-modal";
 import { WorkBoundary } from "./boundary";
 import { Person } from "./shared";
+import type { WorkPoint } from "@/lib/api/work-types";
 
 export function PointsScreen() {
   const [tab, setTab] = useState("all");
   const [modal, setModal] = useState<"reward" | "deduct" | null>(null);
+  const [correction, setCorrection] = useState<WorkPoint | null>(null);
   return <WorkBoundary>
     {({ data, employees, settings }) => {
       const points = data.points.filter((r) => r.date.startsWith(MOCK_MONTH));
@@ -36,11 +38,17 @@ export function PointsScreen() {
           title={t("nav.points")}
           subtitle={t("work.pointsIntro")}
           actions={<>
-            <Button variant="secondary" onClick={() => setModal("deduct")}>
+            <Button variant="secondary" onClick={() => {
+              setCorrection(null);
+              setModal("deduct");
+            }}>
               <Minus />
               {t("work.deductPoints")}
             </Button>
-            <Button onClick={() => setModal("reward")}>
+            <Button onClick={() => {
+              setCorrection(null);
+              setModal("reward");
+            }}>
               <Plus />
               {t("work.givePoints")}
             </Button>
@@ -145,6 +153,20 @@ export function PointsScreen() {
                 cell: (r) => <span className={r.points > 0 ? "text-success-text" : "text-danger-text"}>
                   {formatBdt(pointsToBdt(r.points, settings), true)}
                 </span>
+              },
+              {
+                key: "correction",
+                header: t("people.actions"),
+                cell: (entry) => entry.source.kind === "manual" && <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setCorrection(entry);
+                    setModal(entry.points > 0 ? "deduct" : "reward");
+                  }}
+                >
+                  {t("work.correctEntry")}
+                </Button>,
               }
             ]}
           />
@@ -156,6 +178,8 @@ export function PointsScreen() {
           {modal && <ManualPointsForm
             direction={modal}
             employees={employees}
+            employeeId={correction?.employeeId}
+            adjustsEntryId={correction?.id}
             close={() => setModal(null)}
           />}
         </Dialog>

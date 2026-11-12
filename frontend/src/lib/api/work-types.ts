@@ -37,7 +37,9 @@ export interface ProductivityRecord {
 }
 
 export interface WorkPoint extends PointEntry {
-  notify?: boolean; overtimeId?: string
+  notify?: boolean; overtimeId?: string;
+  idempotencyKey?: string;
+  requestFingerprint?: string;
 }
 
 export interface WorkData {
@@ -66,8 +68,9 @@ export type WorkCommand =
     kind: "deleteRule"; id: string
   }
   | {
-    kind: "manual"; value: {
-      employeeId: string; direction: "reward" | "deduct"; points: number; reason: string; notify: boolean
+    kind: "manual"; idempotencyKey: string; value: {
+      employeeId: string; direction: "reward" | "deduct"; points: number; reason: string; notify: boolean;
+      adjustsEntryId?: string
     }
   };
 

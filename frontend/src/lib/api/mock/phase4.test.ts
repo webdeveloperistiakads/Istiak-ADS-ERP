@@ -302,6 +302,7 @@ describe("manual points and task logic", () => {
     const before = initialWork().points.filter((p) => p.employeeId === "IA-1024").reduce((sum, p) => sum + p.points, 0);
     const data = await executeWork({
       kind: "manual",
+      idempotencyKey: "phase4-client-file",
       value: {
         employeeId: "IA-1024",
         direction: "deduct",
@@ -309,7 +310,7 @@ describe("manual points and task logic", () => {
         reason: "  Client file issue  ",
         notify: true
       }
-    });
+    }, { username: "sadia.karim", fullName: "Sadia Karim" });
     expect(data.points[0]).toMatchObject({
       points: -2,
       reason: "Client file issue",

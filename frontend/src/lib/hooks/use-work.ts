@@ -20,6 +20,9 @@ export function useWorkCommand() {
       await Promise.all([
         client.invalidateQueries({ queryKey: ["shell"] }),
         client.invalidateQueries({ queryKey: ["dashboard"] }),
+        client.invalidateQueries({ queryKey: ["my-data"] }),
+        client.invalidateQueries({ queryKey: ["admin-c"] }),
+        client.invalidateQueries({ queryKey: ["salary"] }),
       ]);
     },
   });

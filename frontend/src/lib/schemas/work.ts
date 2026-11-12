@@ -59,7 +59,8 @@ export const manualPointsSchema = z.object({
   direction: z.enum(["reward", "deduct"]),
   points: z.number().int().min(1).max(100),
   reason: required.max(200, t("work.reasonMax")),
-  notify: z.boolean()
+  notify: z.boolean(),
+  adjustsEntryId: required.optional(),
 });
 
 export const ruleSchema = z.object({

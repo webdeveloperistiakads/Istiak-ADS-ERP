@@ -193,7 +193,16 @@ export const mockAdapter: ApiClient = {
   },
   work: {
     get: () => adminData(() => delay(workWithHistory())),
-    execute: (command) => adminData(async () => workWithHistory(await executeWork(command))),
+    execute: (command) => adminData(async () => {
+      const actor = currentUser()!;
+      if (command.kind === "manual" && readAdmin().finalized.some((month) => month.month === MOCK_MONTH)) {
+        throw new ApiError(t("work.payrollFinalized"), 409, "conflict");
+      }
+      return workWithHistory(await executeWork(command, {
+        username: actor.username,
+        fullName: actor.fullName,
+      }));
+    }),
   },
   me: {
     get: () => {

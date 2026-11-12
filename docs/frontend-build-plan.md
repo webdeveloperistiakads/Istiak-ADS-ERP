@@ -206,7 +206,7 @@ One commit per phase. Stop after each phase and report.
 | 5 | Admin C | Salary, Salary breakdown, Daily reports (PDF list + preview + AI summary), AI reports, Complaint inbox, Settings (all sub-sections) | Done (11 Nov 2026) |
 | 6 | Employee panel | All 9 employee routes, desktop + mobile (mobile dashboard per PDF), notifications dropdown | Done (11 Nov 2026) |
 | 7 | QA pass | Responsive check at 1440 / 1024 / 768 / 390, keyboard focus, contrast, side-by-side comparison of every screen with the PDF. No new features. | In progress (Phase 7A review fixes done) |
-| 8 | Owner changes | [Phase 8 spec](phase-8-spec.md); 8A foundations followed by 8B reports, complaints, onboarding and productivity | In progress: C-8 monthly late policy implemented; other 8A items pending |
+| 8 | Owner changes | [Phase 8 spec](phase-8-spec.md); 8A foundations followed by 8B reports, complaints, onboarding and productivity | In progress: C-8 monthly late policy and C-10 immutable manual points implemented; other 8A items pending |
 
 ## F. Rules for every phase
 

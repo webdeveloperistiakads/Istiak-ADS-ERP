@@ -6,7 +6,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
-- Frontend Phase 8A checkpoint: imported the Phase 8 specification and added 12 late-policy tests (160 tests total). Other 8A features remain pending; no 8B changes.
+- Frontend Phase 8A checkpoints: imported the Phase 8 specification; implemented C-8 late policy and C-10 immutable manual adjustments, with 23 additional logic/access tests (171 total). Other 8A features remain pending; no 8B changes.
+- Manual KPI adjustments record session admin/date, require a written reason, deduplicate retried requests and support linked opposite corrections. Admin Points exposes “Correct entry”; employee history shows correction references. Existing entries cannot be edited or deleted.
 
 - Frontend Phase 7A (Review fixes & architectural hardening):
   - Access checks: strict 401 unauthenticated and 403 forbidden enforcement for all company-wide, per-person, and employee-specific mock methods; added `access.test.ts` (12 unit tests); disabled `useShellStatus` for employee panel to prevent 403 errors.

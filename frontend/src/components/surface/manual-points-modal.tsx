@@ -18,18 +18,22 @@ import { formatBdt, formatSigned } from "@/lib/format";
 import { pointsToBdt } from "@/lib/payroll";
 import { t } from "@/lib/i18n";
 import type { Employee } from "@/types";
+import { useState } from "react";
 
 export function ManualPointsForm({
   direction,
   employees,
   close,
   employeeId = "",
+  adjustsEntryId,
 }: {
   direction: "reward" | "deduct";
   employees: Employee[];
   close: () => void;
   employeeId?: string;
+  adjustsEntryId?: string;
 }) {
+  const [requestKey] = useState(() => crypto.randomUUID());
   const save = useWorkCommand();
   const settings = useCompanySettings();
   const form = useForm<z.infer<typeof manualPointsSchema>>({
@@ -40,6 +44,7 @@ export function ManualPointsForm({
       points: 2,
       reason: "",
       notify: true,
+      adjustsEntryId,
     },
   });
   const values = useWatch({
@@ -52,18 +57,21 @@ export function ManualPointsForm({
       <form
         noValidate
         className="flex flex-col gap-4"
-        onSubmit={form.handleSubmit((value) =>
+        onSubmit={form.handleSubmit((value) => {
           save.mutate(
             {
               kind: "manual",
+              idempotencyKey: requestKey,
               value,
             },
             {
               onSuccess: close,
             },
-          ),
-        )}
+          );
+        })}
       >
+        <p className="type-label">{t("work.additiveOnly")}</p>
+        {adjustsEntryId && <p className="type-label">{t("work.correctionFor", { id: adjustsEntryId })}</p>}
         <Field
           htmlFor="manual-employee"
           label={t("people.employee")}
@@ -78,6 +86,7 @@ export function ManualPointsForm({
                 id="manual-employee"
                 value={field.value}
                 onChange={field.onChange}
+                disabled={Boolean(adjustsEntryId)}
                 options={employees.map((e) => ({
                   value: e.id,
                   label: e.fullName + " · " + e.id,
