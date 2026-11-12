@@ -249,7 +249,6 @@ frontend/
 │   ├── lib/
 │   │   ├── api/             # types.ts (interface), client.ts, mock/
 │   │   ├── auth/            # password rules, OTP check, lock counter, route guard (+ tests)
-│   │   ├── auth/            # password rules, OTP check, lock counter, route guard (+ tests)
 │   │   ├── payroll.ts       # salary / points / late helpers (+ tests)
 │   │   ├── format.ts, clock.ts, i18n.ts, query-client.ts, utils.ts
 │   ├── messages/en.json

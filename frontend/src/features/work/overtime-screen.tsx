@@ -26,6 +26,13 @@ export function OvertimeScreen() {
       const rows = data.overtime.filter((r) => periodContains(r.date, period) && (employee === "all" || r.employeeId === employee));
       const pending = rows.filter((r) => r.status === "pending");
       const ids = selected.filter((id) => pending.some((r) => r.id === id));
+      // Points a still-pending row would propose, after the day's approved overtime.
+      const pendingPoints = (row: (typeof rows)[number]) => {
+        const approvedMinutes = data.overtime
+          .filter((other) => other.employeeId === row.employeeId && other.date === row.date && other.status === "approved")
+          .reduce((sum, other) => sum + overtimeMinutes(other), 0);
+        return overtimePoints(overtimeMinutes(row), approvedMinutes);
+      };
       const decide = (rowIds: string[], status: "approved" | "rejected") => save.mutate({
         kind: "overtime",
         ids: rowIds,
@@ -182,7 +189,7 @@ export function OvertimeScreen() {
                 cell: (r) => r.kpiStatus === "rejected" ? <Badge tone="danger">{t("phase8.kpi.rejected")}</Badge>
                 : r.proposedPoints && !r.awarded ? <span className="type-label">
                   {t("phase8.kpi.proposed", { count: r.proposedPoints })}
-                </span> : <PointsBadge points={r.status === "pending" ? overtimePoints(overtimeMinutes(r), data.overtime.filter((a) => a.employeeId === r.employeeId && a.date === r.date && a.status === "approved").reduce((sum, a) => sum + overtimeMinutes(a), 0)) : r.awarded} />
+                </span> : <PointsBadge points={r.status === "pending" ? pendingPoints(r) : r.awarded} />
               },
               {
                 key: "approval",

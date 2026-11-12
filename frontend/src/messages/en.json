@@ -36,7 +36,6 @@
       "selfOwned": "Your tasks, planned by you. Automatic points require admin approval.",
       "readOnly": "Employee-owned tasks. Admin access is view only.",
       "legacy": "Originally assigned by {name}",
-      "saved": "Task saved",
       "save": "Save task",
       "doneHistory": "Completed task history"
     }
@@ -618,7 +617,6 @@
     "lateAfter": "Late after (minutes)",
     "latesPerCut": "Late days per deduction",
     "fixedDayRate": "Day rate = base ÷ 30. Leftover lates reset every month.",
-    "dayDivisor": "One day's salary · base ÷",
     "lateKpi": "Also propose KPI points",
     "lateKpiHint": "Controls the Late check-in KPI rule. Proposals require admin approval; existing point history is retained.",
     "policyPreview": "Check-in after {time} counts as late. Every {lates} lates in a month = 1 day's salary deducted. Employees see a warning when they're 1 late away.",
@@ -967,6 +965,7 @@
     "usernameAndPasswordRequired": "Username and password are required.",
     "passwordRules": "Password does not meet the rules.",
     "codeMismatch": "That code didn't match.",
-    "usernameRequired": "Username is required."
+    "usernameRequired": "Username is required.",
+    "notFound": "We couldn't find that."
   }
 }

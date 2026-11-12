@@ -45,6 +45,13 @@ export function toDateString(date: Date): DateString {
   return `${date.getFullYear()}-${month}-${day}`;
 }
 
+/** "2026-11-10", 3 → "2026-11-13". Negative `days` go back. */
+export function addDays(date: DateString, days: number): DateString {
+  const value = parseDate(date);
+  value.setDate(value.getDate() + days);
+  return toDateString(value);
+}
+
 const shortDate = new Intl.DateTimeFormat("en-GB", {
   weekday: "short",
   day: "numeric",

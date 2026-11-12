@@ -1,7 +1,7 @@
 import type { WorkCommand, WorkData } from "@/lib/api/work-types";
 import { manualPointsSchema, ruleSchema } from "@/lib/schemas/work";
 import { overtimeMinutes, overtimePoints } from "@/lib/logic/work";
-import { MOCK_TODAY } from "@/lib/clock";
+import { MOCK_TODAY, nowInstant } from "@/lib/clock";
 import { t } from "@/lib/i18n";
 import { ApiError } from "../types";
 import { readPeople } from "./store";
@@ -134,6 +134,11 @@ export async function executeWork(
                 const original = data.points.find((point) => point.id === value.adjustsEntryId);
                 const signed = value.points * (value.direction === "reward" ? 1 : -1);
                 if (!original || original.employeeId !== value.employeeId || original.points * signed >= 0) invalid();
+                // Corrections may undo an entry, never more than the entry itself.
+                const corrected = data.points
+                  .filter((point) => point.adjustsEntryId === value.adjustsEntryId)
+                  .reduce((sum, point) => sum + Math.abs(point.points), 0);
+                if (corrected + value.points > Math.abs(original!.points)) invalid();
               }
               data.points.unshift({
                 id: crypto.randomUUID(),
@@ -142,7 +147,7 @@ export async function executeWork(
                 points: value.points * (value.direction === "reward" ? 1 : -1),
                 reason: value.reason,
                 notify: value.notify,
-                createdAt: MOCK_TODAY + "T11:30:00+06:00",
+                createdAt: nowInstant(),
                 createdBy: actor.username,
                 adjustsEntryId: value.adjustsEntryId,
                 idempotencyKey: command.idempotencyKey,

@@ -33,3 +33,17 @@ export function nowTime(): string {
 export function today(): Date {
   return isMockMode ? parseDate(MOCK_TODAY) : new Date();
 }
+
+/** The instant the mock dataset is frozen at: 11:30 AM in Dhaka on the mock date. */
+const MOCK_NOW_INSTANT = new Date(`${MOCK_TODAY}T${MOCK_NOW_TIME}:00+06:00`).toISOString();
+
+/** The current moment as a UTC ISO instant, e.g. "2026-11-10T05:30:00.000Z". */
+export function nowInstant(): string {
+  return isMockMode ? MOCK_NOW_INSTANT : new Date().toISOString();
+}
+
+/** Today's calendar date in Asia/Dhaka as `YYYY-MM-DD`. */
+export function todayDate(): string {
+  if (isMockMode) return MOCK_TODAY;
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date());
+}

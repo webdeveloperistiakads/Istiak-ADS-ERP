@@ -129,8 +129,9 @@ function adminData<T>(read: () => Promise<T>): Promise<T> {
 function ownOrAdminData<T>(employeeId: string, read: () => Promise<T>): Promise<T> {
   const user = currentUser();
   if (!user || user.authStep !== "done") return fail(unauthenticated());
+  // Another person's ID looks exactly like a missing one, so IDs cannot be probed.
   const blocked = user.role === "employee" && user.employeeId !== employeeId;
-  return blocked ? fail(forbidden()) : read();
+  return blocked ? fail(notFound()) : read();
 }
 
 /** Notifications for the signed-in person, before read state is applied. */
@@ -175,6 +176,7 @@ function advance(step: AuthStep, next: AuthStep): Promise<SessionUser> {
 
 const unauthenticated = () => new ApiError(t("api.unauthenticated"), 401, "unauthenticated");
 const forbidden = () => new ApiError(t("api.forbidden"), 403, "forbidden");
+const notFound = () => new ApiError(t("api.notFound"), 404, "not_found");
 
 async function employeeData<T>(action: (employeeId: string) => T | Promise<T>): Promise<T> {
   const user = currentUser();

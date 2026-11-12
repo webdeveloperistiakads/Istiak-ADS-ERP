@@ -48,11 +48,17 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 - `docs/frontend-build-plan.md` as the source of truth for the frontend (tokens, components, routes, phases, rules).
 - Root `.gitignore` (Node/Next defaults; the 25 MB design PDF stays local) and this changelog.
 
+### Fixed
+
+- Phase 8A review fixes: a shared clock (`nowInstant()`, `todayDate()` in `lib/clock.ts`) replaces hard-coded dates on the admin Tasks and Attendance screens. An employee asking for another employee's points, attendance or salary now gets 404 not_found, the same as a missing ID. Manual point entries are stamped with a UTC ISO instant, and the corrections to one entry can never exceed its original amount (422). The hidden day-divisor field is gone from the Settings form, with two unused messages.
+
 ### Changed
 
 - Audited Phase 8 files and UI messages as UTF-8 without BOM; restored the salary policy's division glyph. Existing middle dots, arrows, dashes and apostrophes are correctly encoded; Windows readers must explicitly select UTF-8.
 
 - Late salary policy now defaults to three late dates per cut, with a fixed base/30 day rate and a monthly remainder reset. Settings permits thresholds 1–31. Duplicate late punches count once per date; admin attendance uses each displayed record's month. Existing default policy migrates once while customized thresholds and finalized payroll snapshots are retained. Updated payroll expectations, warning copy and Settings query invalidation.
+
+- Late-policy v2 migration tradeoff: the one-time mock migration cannot tell an old default of two lates from a threshold an admin deliberately set to two before the migration ran, so both become three once. A threshold of two saved afterwards is kept, and finalized payroll snapshots are never rewritten.
 
 - Reformatted the Phase 4 files in a separate formatting-only commit, with unchanged compiled behavior and all 93 baseline tests passing.
 - Attendance flags, employee “today” states, dashboard attendance and salary calculations now share the session late policy. The existing manual points modal is reused for salary adjustments.

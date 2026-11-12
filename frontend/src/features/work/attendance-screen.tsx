@@ -9,9 +9,9 @@ import { DatePicker } from "@/components/surface/date-picker";
 import { Select } from "@/components/surface/select";
 import { SegmentedControl } from "@/components/surface/segmented-control";
 import { Button } from "@/components/ui/button";
-import { formatDuration, formatTime } from "@/lib/format";
+import { addDays, formatDuration, formatTime } from "@/lib/format";
 import { lateDeductionDays, latesTowardNextCut } from "@/lib/payroll";
-import { MOCK_MONTH } from "@/lib/clock";
+import { MOCK_MONTH, todayDate } from "@/lib/clock";
 import { t } from "@/lib/i18n";
 import { WorkBoundary } from "./boundary";
 import { useWorkCommand } from "./hooks";
@@ -21,7 +21,7 @@ import { CheckField, Person } from "./shared";
 
 export function AttendanceScreen() {
   const [period, setPeriod] = useState("yesterday");
-  const [date, setDate] = useState("2026-11-09");
+  const [date, setDate] = useState(() => addDays(todayDate(), -1));
   const [department, setDepartment] = useState("all");
   const [flagsOnly, setFlagsOnly] = useState(false);
   const sync = useWorkCommand();
@@ -37,7 +37,14 @@ export function AttendanceScreen() {
           }
         ] : [];
       });
-      const rows = enriched.filter((r) => (department === "all" || r.employee.departmentId === department) && (period === "week" ? r.date >= "2026-11-07" && r.date <= "2026-11-10" : period === "month" ? r.date.startsWith(MOCK_MONTH) : r.date === date));
+      const today = todayDate();
+      const inPeriod = (recordDate: string) => {
+        if (period === "week") return recordDate >= addDays(today, -3) && recordDate <= today;
+        if (period === "month") return recordDate.startsWith(MOCK_MONTH);
+        return recordDate === date;
+      };
+      const rows = enriched.filter((r) =>
+        (department === "all" || r.employee.departmentId === department) && inPeriod(r.date));
       const filtered = rows.filter((r) => !flagsOnly || r.flags.late || r.flags.early || r.flags.overtime || r.flags.noPunch);
       const present = rows.filter((r) => r.checkIn).length,
         late = rows.filter((r) => r.flags.late).length,

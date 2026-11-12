@@ -100,6 +100,29 @@ describe("Phase 8 immutable manual points", () => {
     await expect(mockAdapter.work.execute(wrongDirection)).rejects.toMatchObject({ status: 422 });
   });
 
+  it("never lets the corrections to one entry exceed its original amount", async () => {
+    await signIn();
+    const original = (await mockAdapter.work.execute(command({ points: 3 }))).points[0];
+    const correct = (key: string, points: number) => mockAdapter.work.execute({
+      kind: "manual",
+      idempotencyKey: key,
+      value: { ...input, direction: "deduct", points, reason: "Partial correction", adjustsEntryId: original.id },
+    });
+    await expect(correct("too-much", 4)).rejects.toMatchObject({ status: 422 });
+    await correct("first-part", 2);
+    await expect(correct("over-total", 2)).rejects.toMatchObject({ status: 422 });
+    const data = await correct("rest", 1);
+    const linked = data.points.filter((point) => point.adjustsEntryId === original.id);
+    expect(linked.reduce((sum, point) => sum + point.points, 0)).toBe(-3);
+    await expect(correct("nothing-left", 1)).rejects.toMatchObject({ status: 422 });
+  });
+
+  it("stamps new entries with a UTC ISO instant", async () => {
+    await signIn();
+    const data = await mockAdapter.work.execute(command());
+    expect(data.points[0].createdAt).toBe("2026-11-10T05:30:00.000Z");
+  });
+
   it("uses the current date and ignores attempted backdating or audit spoofing", async () => {
     await signIn();
     const value = { ...input, date: "2026-10-01", createdBy: "other.admin", pointsTotal: 9999 };

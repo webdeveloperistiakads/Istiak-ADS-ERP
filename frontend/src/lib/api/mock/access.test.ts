@@ -131,20 +131,21 @@ describe("access checks: signed-out, employee and admin calls for each method", 
       await expect(mockAdapter.salary.breakdown(RAHIM, "2026-11")).rejects.toMatchObject(unauth);
     });
 
-    it("allows employees to read only their own data and forbids another person's", async () => {
+    it("allows employees to read only their own data and hides another person's as 404", async () => {
       session();
       await signInRahim();
-      const forbidden = { status: 403, code: "forbidden" };
+      const missing = { status: 404, code: "not_found" };
 
       // Own data succeeds
       await expect(mockAdapter.points.listForEmployee(RAHIM, "2026-11")).resolves.toBeDefined();
       await expect(mockAdapter.attendance.listForEmployee(RAHIM, "2026-11")).resolves.toBeDefined();
       await expect(mockAdapter.salary.breakdown(RAHIM, "2026-11")).resolves.toBeDefined();
 
-      // Another person's data is forbidden
-      await expect(mockAdapter.points.listForEmployee(OTHER, "2026-11")).rejects.toMatchObject(forbidden);
-      await expect(mockAdapter.attendance.listForEmployee(OTHER, "2026-11")).rejects.toMatchObject(forbidden);
-      await expect(mockAdapter.salary.breakdown(OTHER, "2026-11")).rejects.toMatchObject(forbidden);
+      // Another person's data answers exactly like an ID that does not exist
+      await expect(mockAdapter.points.listForEmployee(OTHER, "2026-11")).rejects.toMatchObject(missing);
+      await expect(mockAdapter.attendance.listForEmployee(OTHER, "2026-11")).rejects.toMatchObject(missing);
+      await expect(mockAdapter.salary.breakdown(OTHER, "2026-11")).rejects.toMatchObject(missing);
+      await expect(mockAdapter.points.listForEmployee("IA-0000", "2026-11")).rejects.toMatchObject(missing);
     });
 
     it("allows admin to read any employee's data", async () => {

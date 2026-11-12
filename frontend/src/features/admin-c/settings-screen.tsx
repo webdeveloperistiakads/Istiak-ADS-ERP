@@ -66,7 +66,6 @@ function SettingsForm({ view }: {
     if (!await form.trigger([
       "graceMinutes",
       "latesPerDeduction",
-      "salaryDayDivisor",
       "lateKpiEnabled"
     ]))
       return;
@@ -76,14 +75,13 @@ function SettingsForm({ view }: {
         ...view.admin.settings,
         graceMinutes: form.getValues("graceMinutes"),
         latesPerDeduction: form.getValues("latesPerDeduction"),
-        salaryDayDivisor: form.getValues("salaryDayDivisor"),
         lateKpiEnabled: form.getValues("lateKpiEnabled"),
       },
     }, {
       onSuccess: notifySaved
     });
   }
-  const numeric = (name: "graceMinutes" | "latesPerDeduction" | "salaryDayDivisor" | "pointValue", label: string) =>
+  const numeric = (name: "graceMinutes" | "latesPerDeduction" | "pointValue", label: string) =>
     <Field
       htmlFor={name}
       label={label}
@@ -256,7 +254,6 @@ function SettingsForm({ view }: {
             <Button variant="secondary" onClick={() => {
               form.setValue("graceMinutes", DEFAULT_SALARY_POLICY.graceMinutes);
               form.setValue("latesPerDeduction", DEFAULT_SALARY_POLICY.latesPerDeduction);
-              form.setValue("salaryDayDivisor", 30);
               form.setValue("lateKpiEnabled", true);
             }}>
               {t("adminC.resetDefault")}

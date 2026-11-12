@@ -11,6 +11,8 @@ import { SegmentedControl } from "@/components/surface/segmented-control";
 import { Select } from "@/components/surface/select";
 import { Input } from "@/components/ui/input";
 import { t } from "@/lib/i18n";
+import { todayDate } from "@/lib/clock";
+import { addDays } from "@/lib/format";
 import { WorkBoundary } from "./boundary";
 import { taskCounts, filterTasks, statuses } from "./logic";
 import { Person } from "@/components/surface/person";
@@ -40,14 +42,15 @@ export function TasksScreen() {
           label: e.fullName
         }))
       ];
+      const today = todayDate();
       return <>
         <PageHeader
           breadcrumb={t("work.breadcrumb")}
           title={t("nav.tasks")}
           subtitle={t("work.taskSummary", {
             count: data.tasks.filter((r) => r.status !== "done").length,
-            overdue: data.tasks.filter((r) => r.status !== "done" && r.due < "2026-11-10").length,
-            due: data.tasks.filter((r) => r.status !== "done" && r.due >= "2026-11-10" && r.due <= "2026-11-13").length
+            overdue: data.tasks.filter((r) => r.status !== "done" && r.due < today).length,
+            due: data.tasks.filter((r) => r.status !== "done" && r.due >= today && r.due <= addDays(today, 3)).length
           })}
           actions={<>
             <SegmentedControl
