@@ -575,7 +575,7 @@
     "latePolicyHint": "Changes update attendance flags and unfinalized salary calculations for this session.",
     "lateAfter": "Late after (minutes)",
     "latesPerCut": "Late days per deduction",
-    "fixedDayRate": "Day rate = base / 30. Leftover lates reset every month.",
+    "fixedDayRate": "Day rate = base ÷ 30. Leftover lates reset every month.",
     "dayDivisor": "One day's salary · base ÷",
     "lateKpi": "Also give KPI point",
     "lateKpiHint": "Controls the Late check-in KPI rule. Existing point history is retained.",

@@ -313,6 +313,13 @@ The fixed 2FA code for every account is `739184`; the ten PDF backup codes still
 
 ## Task log
 
+### 2026-11-12 — Phase 8 encoding audit
+
+- Branch: `feature/frontend-phase-8`, verified clean at `74d9ba3` matching origin. No PR or merge.
+- Agent: Codex. Scanned `en.json` and every file changed since Phase 7 for UTF-8 decoding, BOMs and common mojibake/replacement characters. No persisted mojibake/BOM was found; earlier Windows terminal rendering used the wrong decoding. Restored the salary policy division glyph from `/` to `÷`.
+- Files: `frontend/src/messages/en.json`, changelog and this log. No API/database/dependency changes.
+- Validation: build, typecheck, lint and 171 tests passed before work; same checks required before this commit. Read text explicitly as UTF-8 and write UTF-8 without BOM. Phase 8A remaining items unchanged by this audit.
+
 ### 2026-11-12 — Phase 8A checkpoint: C-10 immutable manual points
 
 - Branch / PR: `feature/frontend-phase-8`; no PR/merge. Previous C-8 checkpoint `ea15d34` and spec import `240f1aa` already pushed.
