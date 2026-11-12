@@ -34,7 +34,7 @@ describe("access checks: signed-out, employee and admin calls for each method", 
       const unauth = { status: 401, code: "unauthenticated" };
 
       await expect(mockAdapter.admin.get()).rejects.toMatchObject(unauth);
-      await expect(mockAdapter.admin.execute({ kind: "complaintStatus", id: "C-1001", status: "open" })).rejects.toMatchObject(unauth);
+      await expect(mockAdapter.admin.execute({ kind: "reply", id: "C-1001", body: "Hi", internal: false })).rejects.toMatchObject(unauth);
       await expect(mockAdapter.work.get()).rejects.toMatchObject(unauth);
       await expect(mockAdapter.work.execute({ kind: "sync" })).rejects.toMatchObject(unauth);
       await expect(mockAdapter.settings.get()).rejects.toMatchObject(unauth);
@@ -72,7 +72,7 @@ describe("access checks: signed-out, employee and admin calls for each method", 
       const forbidden = { status: 403, code: "forbidden" };
 
       await expect(mockAdapter.admin.get()).rejects.toMatchObject(forbidden);
-      await expect(mockAdapter.admin.execute({ kind: "complaintStatus", id: "C-1001", status: "open" })).rejects.toMatchObject(forbidden);
+      await expect(mockAdapter.admin.execute({ kind: "reply", id: "C-1001", body: "Hi", internal: false })).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.work.get()).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.work.execute({ kind: "sync" })).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.settings.get()).rejects.toMatchObject(forbidden);

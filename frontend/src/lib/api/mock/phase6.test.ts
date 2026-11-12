@@ -2,8 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { payrollRows } from "@/lib/logic/admin-c";
 import {
   attendanceSummary,
-  cleanComplaint,
-  complaintForViewer,
   dashboardTasks,
   dueState,
   lateNote,
@@ -16,7 +14,6 @@ import {
   REPORT_MAX_BYTES,
   reportFileName,
   reportTotals,
-  searchColleagues,
   tasksDueSummary,
   toPublicEmployee,
   validateReportFile,
@@ -24,7 +21,7 @@ import {
 import { applyReadState, readIdsAfterMarkAll, unreadCount } from "@/lib/logic/shell";
 import { DEFAULT_SALARY_POLICY } from "@/lib/payroll";
 import type { AppNotification } from "@/types";
-import type { Complaint } from "../admin-c-types";
+import { cleanComplaint } from "@/lib/logic/complaints";
 import { readAdmin, workWithHistory } from "./admin-c-store";
 import { employees } from "./data/organization";
 import { executeMy, readMyData } from "./me-store";
@@ -76,10 +73,14 @@ describe("employee-only data", () => {
   it("never sends another person's salary, username or schedule", () => {
     session();
     const data = readMyData(RAHIM)!;
-    const shared = JSON.stringify([data.colleagues, data.leaderboard, data.complaints]);
+    const shared = JSON.stringify([data.colleagues, data.leaderboard]);
 
     for (const field of ["baseSalary", "username", "officeStart", "fingerprintId"]) {
       expect(shared).not.toContain(field);
+    }
+    // Shared complaints may name tagged usernames (owner decision), never salary or schedule.
+    for (const field of ["baseSalary", "officeStart", "fingerprintId", "employeeId", "internal"]) {
+      expect(JSON.stringify(data.complaints)).not.toContain(field);
     }
     expect(Object.keys(toPublicEmployee(employees[0])).sort()).toEqual([
       "avatarTone",
@@ -341,18 +342,6 @@ describe("daily report", () => {
 });
 
 describe("complaint tagging and hidden names", () => {
-  const colleagues = employees.filter((person) => person.id !== RAHIM).map(toPublicEmployee);
-
-  it("finds colleagues by the start of a name, with or without @", () => {
-    expect(searchColleagues("@sab", colleagues, []).map((person) => person.fullName)).toEqual([
-      "Sabbir Hossain",
-    ]);
-    expect(searchColleagues("akter", colleagues, []).map((person) => person.id)).toContain("IA-1003");
-    expect(searchColleagues("sab", colleagues, ["IA-1007"])).toEqual([]);
-    expect(searchColleagues("  @ ", colleagues, [])).toEqual([]);
-    expect(searchColleagues("s", colleagues, [], 3)).toHaveLength(3);
-  });
-
   it("keeps each real colleague once and never tags the author", () => {
     const cleaned = cleanComplaint(
       {
@@ -372,35 +361,6 @@ describe("complaint tagging and hidden names", () => {
       taggedIds: ["IA-1003"],
       hideName: true,
     });
-  });
-
-  it("hides the author from tagged people only, and shows nothing to anyone else", () => {
-    const complaint: Complaint = {
-      id: "C-1",
-      title: "Access",
-      category: "Tools & access",
-      employeeId: RAHIM,
-      taggedIds: ["IA-1003"],
-      hideName: true,
-      raisedAt: "2026-11-10T11:30",
-      status: "open",
-      messages: [
-        { id: "1", author: "Rahim Uddin", body: "Expired again", time: "11:30", internal: false },
-        { id: "2", author: "Sadia Karim", body: "On it", time: "12:00", internal: false },
-        { id: "3", author: "Sadia Karim", body: "Private note", time: "12:05", internal: true },
-      ],
-    };
-    const people = employees.map(toPublicEmployee);
-    const view = (viewerId: string) => complaintForViewer(complaint, viewerId, people, "Anonymous");
-
-    expect(view(RAHIM)).toMatchObject({ mine: true, authorName: "Rahim Uddin" });
-    expect(view("IA-1003")).toMatchObject({ mine: false, authorName: "Anonymous" });
-    expect(view("IA-1001")).toBeNull();
-    expect(view("IA-1003")?.lastReply).toEqual({ author: "Sadia Karim", body: "On it" });
-    expect(JSON.stringify(view("IA-1003"))).not.toContain("Private note");
-
-    const named = complaintForViewer({ ...complaint, hideName: false }, "IA-1003", people, "Anonymous");
-    expect(named?.authorName).toBe("Rahim Uddin");
   });
 
   it("saves a draft, then sends the complaint to the admin inbox with the real name", async () => {
@@ -432,17 +392,18 @@ describe("complaint tagging and hidden names", () => {
       employeeId: RAHIM,
       taggedIds: ["IA-1003", "IA-1007"],
       hideName: true,
-      status: "open",
+      resolution: "review",
+      validity: "unassessed",
     });
     expect(inbox[0].messages[0].author).toBe("Rahim Uddin");
     expect(sent.data.complaintDraft).toBeNull();
-    expect(sent.data.complaints[0]).toMatchObject({ mine: true, title: value.subject });
-    // The tagged colleague sees it without Rahim's name.
-    expect(readMyData("IA-1003")?.complaints[0]).toMatchObject({
-      mine: false,
-      authorName: "Anonymous",
-    });
-    expect(readMyData("IA-1001")?.complaints.some((item) => item.title === value.subject)).toBe(false);
+    const sentTo = (viewer: string) =>
+      readMyData(viewer)?.complaints.find((item) => item.title === value.subject);
+    expect(sentTo(RAHIM)).toMatchObject({ mine: true, authorLabel: "You (hidden)" });
+    // Everyone else, tagged or not, sees it without Rahim's name.
+    for (const viewer of ["IA-1003", "IA-1001"]) {
+      expect(sentTo(viewer)).toMatchObject({ mine: false, authorLabel: "Anonymous" });
+    }
   });
 });
 

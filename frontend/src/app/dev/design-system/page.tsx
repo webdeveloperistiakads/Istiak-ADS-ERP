@@ -396,7 +396,7 @@ export default function DesignSystemPage() {
           <div>
             <p className="type-label mb-3">Complaint status</p>
             <div className="flex flex-wrap gap-2">
-              {(["open", "in_review", "resolved"] as const).map((status) => (
+              {(["review", "resolved", "unsolved"] as const).map((status) => (
                 <StatusBadge key={status} kind="complaint" status={status} />
               ))}
             </div>

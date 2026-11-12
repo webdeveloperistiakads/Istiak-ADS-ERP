@@ -1,4 +1,28 @@
-import type { AttendanceRecord, CompanySettings, ComplaintStatus, PointEntry, SalaryBreakdown, SalaryPolicy } from "@/types";
+import type {
+  AttendanceRecord,
+  CompanySettings,
+  ComplaintResolution,
+  ComplaintValidity,
+  PointEntry,
+  SalaryBreakdown,
+  SalaryPolicy,
+} from "@/types";
+
+/** The single status complaints had before Phase 8; migrated on read. */
+export type LegacyComplaintStatus = "open" | "in_review" | "resolved";
+
+/** Audit entry for one admin status change. */
+export interface ComplaintStatusEvent {
+  id: string;
+  complaintId: string;
+  by: string;
+  /** UTC ISO instant. */
+  at: string;
+  fromResolution: ComplaintResolution;
+  toResolution: ComplaintResolution;
+  fromValidity: ComplaintValidity;
+  toValidity: ComplaintValidity;
+}
 
 export interface AdminSettings extends CompanySettings {
   phone: string;
@@ -51,11 +75,14 @@ export interface Complaint {
   title: string;
   category: string;
   employeeId?: string;
+  /** Tagged account IDs: employee IDs, or an admin's username. */
   taggedIds: string[];
-  /** Tagged people see "Anonymous"; the admin still sees the name. */
+  /** Every other employee sees "Anonymous"; the admin still sees the name. */
   hideName?: boolean;
   raisedAt: string;
-  status: ComplaintStatus;
+  resolution: ComplaintResolution;
+  validity: ComplaintValidity;
+  events?: ComplaintStatusEvent[];
   messages: ComplaintMessage[];
 }
 
@@ -117,9 +144,6 @@ export type AdminCommand =
   }
   | {
     kind: "finalize"; month: string
-  }
-  | {
-    kind: "complaintStatus"; id: string; status: ComplaintStatus
   }
   | {
     kind: "reply"; id: string; body: string; internal: boolean

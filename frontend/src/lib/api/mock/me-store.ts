@@ -1,4 +1,7 @@
-import { cleanComplaint, bytesToMb, selectMyData, validateReportFile } from "@/lib/logic/me";
+import { bytesToMb, selectMyData, validateReportFile } from "@/lib/logic/me";
+import { cleanComplaint, mentionRecipients } from "@/lib/logic/complaints";
+import { mentionDirectory } from "./complaint-store";
+import { addNotice, PHASE8_KEY, readPhase8 } from "./phase8-store";
 import {
   complaintDraftSchema,
   complaintSchema,
@@ -9,7 +12,7 @@ import { MOCK_NOW_TIME, MOCK_PASSWORD_CHANGED_FALLBACK, MOCK_TODAY } from "@/lib
 import { t } from "@/lib/i18n";
 import type { ComplaintInput, MyCommand, MyCommandResult, MyData } from "../me-types";
 import { ApiError } from "../types";
-import { readAdmin, workWithHistory, writeAdmin } from "./admin-c-store";
+import { readAdmin, workWithHistory } from "./admin-c-store";
 import { codesLeft, regenerateCodes } from "./backup-code-store";
 import { findDemoAccount } from "./data/demo-accounts";
 import { readPeople } from "./store";
@@ -90,7 +93,12 @@ export function readMyData(employeeId: string): MyData | null {
     admin,
     today: MOCK_TODAY,
     complaintDraft: readMe().drafts[employeeId] ?? null,
-    anonymousLabel: t("dashboard.anonymous"),
+    accounts: mentionDirectory(),
+    complaintLabels: {
+      anonymous: t("dashboard.anonymous"),
+      you: t("phase8.complaints.you"),
+      youHidden: t("phase8.complaints.youHidden"),
+    },
     security: {
       backupCodesLeft: codesLeft(employeeId),
       lastLogin: security?.lastLogin,
@@ -167,18 +175,21 @@ export async function executeMy(
     }
 
     case "sendComplaint": {
-      const knownIds = people.employees.map((item) => item.id);
+      const accounts = mentionDirectory();
+      const knownIds = accounts.map((item) => item.id);
       const value = complaintSchema.parse(cleanComplaint(command.value, employeeId, knownIds));
       const admin = readAdmin();
+      const complaintId = nextComplaintId(admin.complaints.map((item) => item.id));
       admin.complaints.unshift({
-        id: nextComplaintId(admin.complaints.map((item) => item.id)),
+        id: complaintId,
         title: value.subject,
         category: value.category,
         employeeId,
         taggedIds: value.taggedIds,
         hideName: value.hideName,
         raisedAt: MOCK_TODAY + "T" + MOCK_NOW_TIME,
-        status: "open",
+        resolution: "review",
+        validity: "unassessed",
         messages: [
           {
             id: crypto.randomUUID(),
@@ -189,7 +200,26 @@ export async function executeMy(
           },
         ],
       });
-      writeAdmin(admin);
+      // Only a sent complaint notifies people; drafts and typing never do.
+      const phase8 = readPhase8();
+      const authorLabel = value.hideName ? t("dashboard.anonymous") : employee.fullName;
+      addNotice(phase8, {
+        id: `complaint-new:${complaintId}`,
+        to: "admin",
+        title: t("phase8.complaints.notice.new", { category: value.category }),
+        body: value.subject,
+      });
+      // A tagged admin already gets the inbox alert above, so only employees are told here.
+      for (const account of mentionRecipients(value.taggedIds, employeeId, accounts)) {
+        if (account.role !== "employee") continue;
+        addNotice(phase8, {
+          id: `complaint-tag:${complaintId}:${account.id}`,
+          to: account.id,
+          title: t("phase8.complaints.notice.tagged"),
+          body: `${value.subject} · ${authorLabel}`,
+        });
+      }
+      commitMockRecords({ "ia.mock.admin-c.v1": admin, [PHASE8_KEY]: phase8 });
       const store = readMe();
       delete store.drafts[employeeId];
       writeMe(store);

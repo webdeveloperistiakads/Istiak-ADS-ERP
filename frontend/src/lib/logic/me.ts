@@ -1,11 +1,12 @@
-import { lateRecords, payrollRows, reportStatus, visibleMessages } from "@/lib/logic/admin-c";
+import { lateRecords, payrollRows, reportStatus } from "@/lib/logic/admin-c";
+import { type ComplaintLabels, publicComplaint } from "@/lib/logic/complaints";
+import type { MentionAccount } from "@/lib/api/phase8-types";
 import { periodContains, rankEmployees } from "@/lib/logic/work";
-import type { AdminData, Complaint, DailyReport } from "@/lib/api/admin-c-types";
+import type { AdminData, DailyReport } from "@/lib/api/admin-c-types";
 import type {
   ComplaintInput,
   LeaderboardMetric,
   LeaderboardPeriod,
-  MyComplaint,
   MyData,
   MySecurity,
 } from "@/lib/api/me-types";
@@ -86,44 +87,6 @@ export function toPublicEmployee(employee: PublicEmployee): PublicEmployee {
   };
 }
 
-/**
- * What one person may see of a complaint: only the author and tagged people
- * see it at all, internal notes are removed, and a hidden author shows as
- * "Anonymous" to tagged people.
- */
-export function complaintForViewer(
-  complaint: Complaint,
-  viewerId: string,
-  employees: PublicEmployee[],
-  anonymousLabel: string,
-): MyComplaint | null {
-  const mine = complaint.employeeId === viewerId;
-  const tagged = complaint.taggedIds.includes(viewerId);
-  if (!mine && !tagged) return null;
-
-  const nameOf = (id?: string) => employees.find((employee) => employee.id === id)?.fullName;
-  const realAuthor = nameOf(complaint.employeeId);
-  const hidden = !mine && (complaint.hideName || !realAuthor);
-  const viewerName = nameOf(viewerId);
-
-  const replies = visibleMessages(complaint.messages, "employee").filter(
-    (message) => message.author !== realAuthor && message.author !== viewerName,
-  );
-  const lastReply = replies.at(-1);
-
-  return {
-    id: complaint.id,
-    title: complaint.title,
-    category: complaint.category,
-    status: complaint.status,
-    raisedAt: complaint.raisedAt,
-    mine,
-    authorName: hidden ? anonymousLabel : (realAuthor ?? anonymousLabel),
-    taggedNames: complaint.taggedIds.flatMap((id) => nameOf(id) ?? []),
-    lastReply: lastReply ? { author: lastReply.author, body: lastReply.body } : undefined,
-  };
-}
-
 interface MyDataInput {
   employeeId: string;
   employees: Employee[];
@@ -135,7 +98,9 @@ interface MyDataInput {
   today: DateString;
   complaintDraft: ComplaintInput | null;
   security: MySecurity;
-  anonymousLabel: string;
+  /** Accounts used to label complaint authors and tags. */
+  accounts: MentionAccount[];
+  complaintLabels: ComplaintLabels;
 }
 
 const periods: LeaderboardPeriod[] = ["weekly", "monthly", "all"];
@@ -175,10 +140,7 @@ export function selectMyData(input: MyDataInput): MyData | null {
   });
 
   const complaints = admin.complaints
-    .flatMap(
-      (complaint) =>
-        complaintForViewer(complaint, employeeId, publicEmployees, input.anonymousLabel) ?? [],
-    )
+    .map((complaint) => publicComplaint(complaint, employeeId, input.accounts, input.complaintLabels))
     .sort((a, b) => b.raisedAt.localeCompare(a.raisedAt));
 
   const earlyRule = work.rules.find((rule) => rule.condition === "hours_early" && rule.enabled);
@@ -533,45 +495,5 @@ export function reportTotals(rows: MyReportRow[]) {
   return {
     required: required.length,
     submitted: required.filter((row) => row.status !== "missing").length,
-  };
-}
-
-// ─────────────────────── Complaints ───────────────────────
-
-/** "@sab" or "sab" → colleagues whose name matches, minus those already tagged. */
-export function searchColleagues(
-  query: string,
-  colleagues: PublicEmployee[],
-  taggedIds: string[],
-  limit = 5,
-): PublicEmployee[] {
-  const text = query.trim().replace(/^@/, "").toLowerCase();
-  if (!text) return [];
-  return colleagues
-    .filter((person) => !taggedIds.includes(person.id))
-    .filter((person) =>
-      person.fullName
-        .toLowerCase()
-        .split(/\s+/)
-        .some((word) => word.startsWith(text)),
-    )
-    .slice(0, limit);
-}
-
-/** Trims the text and keeps only real colleagues as tags, each once, never the author. */
-export function cleanComplaint(
-  input: ComplaintInput,
-  authorId: string,
-  knownIds: string[],
-): ComplaintInput {
-  const taggedIds = [...new Set(input.taggedIds)].filter(
-    (id) => id !== authorId && knownIds.includes(id),
-  );
-  return {
-    subject: input.subject.trim(),
-    category: input.category,
-    body: input.body.trim(),
-    taggedIds,
-    hideName: input.hideName,
   };
 }

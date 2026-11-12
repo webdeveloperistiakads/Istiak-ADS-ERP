@@ -1,4 +1,22 @@
-import type { AdminData, AiReport, Complaint } from "@/lib/api/admin-c-types";
+import type { AdminData, AiReport, Complaint, LegacyComplaintStatus } from "@/lib/api/admin-c-types";
+import { migrateComplaint } from "@/lib/logic/complaints";
+
+/** Fixture rows keep the PDF's single status; `demoStatus` turns it into the Phase 8 model. */
+type LegacyComplaint = Omit<Complaint, "resolution" | "validity"> & { status: LegacyComplaintStatus };
+
+// Demo coverage of both status dimensions (progress and validity).
+const demoStatus: Record<string, Partial<Pick<Complaint, "resolution" | "validity" | "hideName" | "taggedIds">>> = {
+  "C-0142": { validity: "valid" },
+  "C-0141": { resolution: "unsolved", validity: "valid" },
+  "C-0140": { validity: "invalid" },
+  "C-0139": { hideName: true, taggedIds: ["sadia.karim", "IA-1024"] },
+  "C-0138": { validity: "valid" },
+  "C-0137": { validity: "invalid" },
+};
+
+function toComplaint(legacy: LegacyComplaint): Complaint {
+  return { ...migrateComplaint(legacy as unknown as Complaint), ...demoStatus[legacy.id] };
+}
 import { employees, settings } from "./organization";
 
 export function initialAdmin(): AdminData {
@@ -97,7 +115,7 @@ export function initialAdmin(): AdminData {
     if (index < 0) reports.push(row);
     else reports[index] = row;
   }
-  const complaints: Complaint[] = [
+  const complaints: LegacyComplaint[] = [
     {
       id: "C-0142",
       title: "AC in editing room not working",
@@ -187,7 +205,7 @@ export function initialAdmin(): AdminData {
       ["Overtime hours not counted on 7 Nov", "IA-1015"],
       ["Need second monitor for design work", "IA-1013"],
       ["Overtime on 4 Nov shows 0 points", "IA-1024"],
-    ].map(([title, employeeId], index): Complaint => ({
+    ].map(([title, employeeId], index): LegacyComplaint => ({
       id: "C-01" + (41 - index),
       title,
       category: index === 1 ? "Facilities" : "Salary",
@@ -268,7 +286,7 @@ export function initialAdmin(): AdminData {
     },
     ...Array.from({
       length: 18
-    }, (_, index): Complaint => ({
+    }, (_, index): LegacyComplaint => ({
       id: "C-0" + (138 - index),
       title: index === 0 ? "Wi-Fi drops on 3rd floor" : [
         "Desk chair repair",
@@ -486,7 +504,7 @@ export function initialAdmin(): AdminData {
       },
     ]),
     reports,
-    complaints,
+    complaints: complaints.map(toComplaint),
     aiReports,
     resets: [],
     finalized: [],

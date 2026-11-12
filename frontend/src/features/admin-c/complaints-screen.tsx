@@ -20,28 +20,28 @@ import { formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { Complaint } from "@/lib/api/admin-c-types";
-import type { ComplaintStatus } from "@/types";
+import type { ComplaintResolution, ComplaintValidity } from "@/types";
+import { complaintCounts, resolutions, validities } from "@/lib/logic/complaints";
+import { ValidityBadge } from "@/components/surface/complaint-badges";
+import { useComplaintStatus } from "@/lib/hooks/use-complaints";
 import { AdminBoundary } from "./boundary";
 import { useAdminCommand } from "./hooks";
-import { complaintCounts, visibleMessages } from "./logic";
+import { visibleMessages } from "./logic";
 import { replySchema } from "./schemas";
 import { useSession } from "@/lib/auth/session";
-const statuses: ComplaintStatus[] = [
-  "open",
-  "in_review",
-  "resolved"
-];
 
 export function ComplaintsScreen() {
   const session = useSession();
-  const [tab, setTab] = useState<ComplaintStatus>("open");
+  const [tab, setTab] = useState<ComplaintResolution>("review");
+  const [validity, setValidity] = useState<ComplaintValidity | "all">("all");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState("C-0142");
   const save = useAdminCommand();
   return <AdminBoundary>
     {({ admin, employees }) => {
       const counts = complaintCounts(admin.complaints);
-      const filtered = admin.complaints.filter((complaint) => complaint.status === tab &&
+      const filtered = admin.complaints.filter((complaint) => complaint.resolution === tab &&
+        (validity === "all" || complaint.validity === validity) &&
         (complaint.title + " " + complaint.category + " " + (employees.find((employee) => employee.id === complaint.employeeId)?.fullName ?? t("dashboard.anonymous")))
           .toLowerCase().includes(search.trim().toLowerCase()));
       const selected = admin.complaints.find((item) => item.id === selectedId) ?? filtered[0];
@@ -66,10 +66,22 @@ export function ComplaintsScreen() {
                   setTab(value);
                   setSelectedId("");
                 }}
-                options={statuses.map((status) => ({
+                options={resolutions.map((status) => ({
                   value: status,
                   label: t(`status.complaint.${status}`) + " · " + counts[status]
                 }))}
+              />
+              <Select
+                aria-label={t("phase8.complaints.validityLabel")}
+                value={validity}
+                onChange={(value) => {
+                  setValidity(value as ComplaintValidity | "all");
+                  setSelectedId("");
+                }}
+                options={[
+                  { value: "all", label: t("phase8.complaints.allValidity") },
+                  ...validities.map((item) => ({ value: item, label: t(`phase8.complaints.validity.${item}`) })),
+                ]}
               />
               <Input
                 icon={<Search />}
@@ -99,6 +111,7 @@ export function ComplaintsScreen() {
                   <Badge dot={false} tone="info">
                     {complaint.category}
                   </Badge>
+                  <ValidityBadge validity={complaint.validity} />
                   <span className="type-label text-xs">
                     {complaint.employeeId ? employees.find((employee) => employee.id === complaint.employeeId)?.fullName : t("dashboard.anonymous")}
                   </span>
@@ -111,29 +124,17 @@ export function ComplaintsScreen() {
             {selected ? <>
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex flex-wrap items-center gap-2">
-                  <StatusBadge kind="complaint" status={selected.status} />
+                  <StatusBadge kind="complaint" status={selected.resolution} />
+                  <ValidityBadge validity={selected.validity} />
                   <Badge dot={false}>
                     {selected.category}
                   </Badge>
+                  {selected.hideName && <Badge dot={false} tone="violet">{t("phase8.complaints.hidden")}</Badge>}
                   <span className="type-label">#{selected.id}
                   </span>
                 </div>
-                <Select
-                  className="w-40"
-                  aria-label={t("adminC.status")}
-                  value={selected.status}
-                  disabled={save.isPending}
-                  onChange={(value) => save.mutate({
-                    kind: "complaintStatus",
-                    id: selected.id,
-                    status: value as ComplaintStatus
-                  })}
-                  options={statuses.map((status) => ({
-                    value: status,
-                    label: t(`status.complaint.${status}`)
-                  }))}
-                />
               </div>
+              <StatusForm key={selected.id + selected.resolution + selected.validity} complaint={selected} />
               <h2 className="type-section mt-4">
                 {selected.title}
               </h2>
@@ -151,11 +152,11 @@ export function ComplaintsScreen() {
                   tone="info"
                   dot={false}
                 >
-                  {employees.find((employee) => employee.id === id)?.fullName}
+                  {employees.find((employee) => employee.id === id)?.fullName ?? session.data?.fullName}
                 </Badge>)}
-                <Badge tone="info" dot={false}>
+                {!selected.taggedIds.includes(session.data?.username ?? "") && <Badge tone="info" dot={false}>
                   {session.data?.fullName}
-                </Badge>
+                </Badge>}
               </div>
               <div className="my-6 space-y-5">
                 {visibleMessages(selected.messages, "admin").map((message) => <div key={message.id} className={cn("flex items-start gap-3", message.internal && "pl-6")}>
@@ -185,6 +186,42 @@ export function ComplaintsScreen() {
       </>;
     }}
   </AdminBoundary>;
+}
+
+/** Progress and validity are set together; only the admin can change them. */
+function StatusForm({ complaint }: { complaint: Complaint }) {
+  const save = useComplaintStatus();
+  const toast = useToast();
+  const [resolution, setResolution] = useState(complaint.resolution);
+  const [validity, setValidity] = useState(complaint.validity);
+  const unchanged = resolution === complaint.resolution && validity === complaint.validity;
+  return <div className="mt-4 flex flex-wrap items-end gap-3 rounded-button border border-line-soft p-3">
+    <Field htmlFor="complaint-resolution" label={t("phase8.complaints.resolution")} className="min-w-40 flex-1">
+      <Select
+        id="complaint-resolution"
+        value={resolution}
+        onChange={(value) => setResolution(value as ComplaintResolution)}
+        options={resolutions.map((item) => ({ value: item, label: t(`status.complaint.${item}`) }))}
+      />
+    </Field>
+    <Field htmlFor="complaint-validity" label={t("phase8.complaints.validityLabel")} className="min-w-40 flex-1">
+      <Select
+        id="complaint-validity"
+        value={validity}
+        onChange={(value) => setValidity(value as ComplaintValidity)}
+        options={validities.map((item) => ({ value: item, label: t(`phase8.complaints.validity.${item}`) }))}
+      />
+    </Field>
+    <Button
+      disabled={save.isPending || unchanged}
+      onClick={() => save.mutate({ id: complaint.id, resolution, validity }, {
+        onSuccess: () => toast({ title: t("phase8.complaints.statusSaved"), tone: "success" }),
+      })}
+    >
+      {t("phase8.complaints.saveStatus")}
+    </Button>
+    {save.error && <p role="alert" className="w-full text-sm text-danger-text">{save.error.message}</p>}
+  </div>;
 }
 
 function ReplyForm({ complaint }: {
@@ -245,17 +282,6 @@ function ReplyForm({ complaint }: {
         />}
       />
       <div className="flex flex-wrap gap-2">
-        <Button
-          variant="secondary"
-          disabled={save.isPending || complaint.status === "in_review"}
-          onClick={() => save.mutate({
-            kind: "complaintStatus",
-            id: complaint.id,
-            status: "in_review"
-          })}
-        >
-          {t("adminC.markReview")}
-        </Button>
         <Button type="submit" disabled={save.isPending}>
           <Send />
           {t("adminC.sendReply")}

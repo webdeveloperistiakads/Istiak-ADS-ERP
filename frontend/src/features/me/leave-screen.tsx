@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Palmtree } from "lucide-react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { PageHeader } from "@/components/shell/app-shell";
 import { DatePicker } from "@/components/surface/date-picker";
 import { DecisionBadge } from "@/components/surface/decision-badge";
@@ -39,6 +39,7 @@ function Leave({ employee }: { employee: Employee }) {
     defaultValues: { from: "", to: "", reason: "" },
   });
   const errors = form.formState.errors;
+  const from = useWatch({ control: form.control, name: "from" });
 
   function submit(values: LeaveValues) {
     apply.mutate(values, {
@@ -73,7 +74,7 @@ function Leave({ employee }: { employee: Employee }) {
                   render={({ field }) => (
                     <DatePicker
                       id="leave-to"
-                      min={form.watch("from") || undefined}
+                      min={from || undefined}
                       value={field.value}
                       onChange={field.onChange}
                       invalid={Boolean(errors.to)}

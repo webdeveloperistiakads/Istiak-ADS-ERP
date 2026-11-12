@@ -1,7 +1,7 @@
 import { calculateSalary, isLate, sumPoints, lateDeduction } from "@/lib/payroll";
 import { MOCK_TODAY } from "@/lib/clock";
 import type { AttendanceRecord, Employee, SalaryPolicy, UserRole } from "@/types";
-import type { AdminData, Complaint, ComplaintMessage, DailyReport, PayrollRow, SalaryIncrement } from "@/lib/api/admin-c-types";
+import type { AdminData, ComplaintMessage, DailyReport, PayrollRow, SalaryIncrement } from "@/lib/api/admin-c-types";
 import type { WorkData } from "@/lib/api/work-types";
 import { paidLeaveDays } from "./leave";
 
@@ -112,14 +112,6 @@ export function reportCounts(reports: DailyReport[]) {
     submitted: reports.filter((report) => Boolean(report.submittedAt)).length,
     late: reports.filter((report) => reportStatus(report) === "late").length,
     missing: reports.filter((report) => reportStatus(report) === "missing").length,
-  };
-}
-
-export function complaintCounts(complaints: Complaint[]) {
-  return {
-    open: complaints.filter((item) => item.status === "open").length,
-    in_review: complaints.filter((item) => item.status === "in_review").length,
-    resolved: complaints.filter((item) => item.status === "resolved").length,
   };
 }
 

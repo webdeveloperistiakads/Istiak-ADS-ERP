@@ -211,9 +211,39 @@
     opacity: 0;
   }
 }
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
 @utility animate-pop {
   animation: pop-in 160ms ease-out;
 }
 @utility animate-fade {
   animation: fade-in 160ms ease-out;
+}
+/* Modal: 160ms fade + scale in, reversed on close (Radix waits for the exit animation). */
+@utility animate-dialog {
+  animation: dialog-in 160ms ease-out;
+  &[data-state="closed"] {
+    animation: dialog-out 160ms ease-in forwards;
+  }
+}
+@utility animate-overlay {
+  animation: fade-in 160ms ease-out;
+  &[data-state="closed"] {
+    animation: fade-out 160ms ease-in forwards;
+  }
 }

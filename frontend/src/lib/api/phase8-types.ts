@@ -1,4 +1,5 @@
-import type { AttendanceRecord, Employee, TaskStatus } from "@/types";
+import type { AttendanceRecord, ComplaintResolution, ComplaintValidity, Employee, TaskStatus } from "@/types";
+import type { Complaint } from "./admin-c-types";
 import type { PublicEmployee, WorkTask } from "./work-types";
 
 export interface TaskInput {
@@ -231,6 +232,59 @@ export interface DailyReportV2 {
   submittedAt?: ISOInstant;
   sourceVersion: string;
   pdf?: PdfMetadata;
+}
+
+// ───────────────────────── C-6 / C-7 Complaints ─────────────────────────
+
+/** An account that can be @-tagged. Never carries salary, schedule or contact details. */
+export interface MentionAccount {
+  /** Employee ID, or the username for an admin. */
+  id: string;
+  username: string;
+  displayName: string;
+  role: "admin" | "employee";
+  active: boolean;
+}
+
+export interface PublicComplaintMessage {
+  id: string;
+  /** "Anonymous" (or "You (hidden)") when the complaint's author hid their name. */
+  authorLabel: string;
+  body: string;
+  time: string;
+  /** True when the complaint's author wrote it. */
+  fromAuthor: boolean;
+}
+
+/** A complaint as every employee may see it: no author ID, no internal notes. */
+export interface PublicComplaint {
+  id: string;
+  title: string;
+  category: string;
+  body: string;
+  raisedAt: string;
+  resolution: ComplaintResolution;
+  validity: ComplaintValidity;
+  mine: boolean;
+  authorLabel: string;
+  tagged: { id: string; username: string }[];
+  messages: PublicComplaintMessage[];
+}
+
+export interface ComplaintQuery {
+  filter?: "all" | "mine" | "tagged";
+  search?: string;
+  page?: number;
+}
+
+export interface ComplaintsApi {
+  /** Employee: every company complaint, sanitized. */
+  listPublic(query?: ComplaintQuery): Promise<Page<PublicComplaint>>;
+  getPublic(id: string): Promise<PublicComplaint>;
+  /** Any signed-in user: the accounts that can be @-tagged. */
+  mentionAccounts(): Promise<MentionAccount[]>;
+  /** Admin only. */
+  setStatus(id: string, input: { resolution: ComplaintResolution; validity: ComplaintValidity }): Promise<Complaint>;
 }
 
 /** A notification written by a Phase 8 workflow for one recipient. */

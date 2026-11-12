@@ -142,7 +142,7 @@ function CatalogForm({
   });
 
   const save = useMutation({
-    mutationFn: (values: { name: string; departmentId: string }) =>
+    mutationFn: (values: { name: string; departmentId: string }): Promise<Department | JobRole> =>
       isRoles
         ? api.roles.save({ ...values, id: selected?.id })
         : api.departments.save({ name: values.name, id: selected?.id }),

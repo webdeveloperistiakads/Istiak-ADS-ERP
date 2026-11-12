@@ -1,5 +1,46 @@
 {
   "phase8": {
+    "complaints": {
+      "intro": "Everyone can read every complaint. Only the admin sets a status, and internal notes stay with the admin.",
+      "new": "New complaint",
+      "newHint": "Tag people with @, and hide your name if you prefer.",
+      "everyone": "Everyone's complaints",
+      "count": "{count} complaints",
+      "filter": "Show",
+      "all": "All",
+      "mine": "Mine",
+      "tagged": "Tagged me",
+      "search": "Search complaints",
+      "you": "You",
+      "youHidden": "You (hidden)",
+      "hideName": "Hide my name (everyone except the admin sees Anonymous)",
+      "bodyHint": "Type @ to tag someone by username.",
+      "taggedPeople": "Tagged",
+      "noTags": "Nobody tagged yet.",
+      "mentionList": "People matching @{query}",
+      "admin": "Admin",
+      "send": "Send complaint",
+      "open": "Open complaint: {title}",
+      "messages": "Messages",
+      "noReply": "No reply yet.",
+      "resolution": "Progress",
+      "validityLabel": "Validity",
+      "saveStatus": "Save status",
+      "statusSaved": "Status saved",
+      "allValidity": "Any validity",
+      "hidden": "Name hidden",
+      "notFound": "Complaint not found.",
+      "validity": {
+        "unassessed": "Not assessed",
+        "valid": "Valid",
+        "invalid": "Invalid"
+      },
+      "notice": {
+        "new": "New complaint · {category}",
+        "tagged": "You were tagged in a complaint",
+        "status": "Your complaint has a new status"
+      }
+    },
     "lunch": {
       "intro": "Start a break when you step away. The app locks until you stop it, and break time is subtracted from your working time.",
       "start": "Start break",
@@ -309,7 +350,7 @@
   },
   "status": {
     "task": { "pending": "Pending", "in_progress": "In Progress", "done": "Done", "blocked": "Blocked" },
-    "complaint": { "open": "Open", "in_review": "In review", "resolved": "Resolved" },
+    "complaint": { "review": "Review", "resolved": "Resolved", "unsolved": "Unsolved" },
     "attendance": { "on_time": "On time", "late": "Late", "absent": "Absent", "leave": "PL — Paid Leave" }
   },
   "auth": {

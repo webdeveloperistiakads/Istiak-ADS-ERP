@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { lateGroups, lateRecords, payrollRows, payrollTotals, baseForMonth, isMonthClosed, reportStatus, reportCounts, complaintCounts, visibleMessages } from "@/lib/logic/admin-c";
+import { lateGroups, lateRecords, payrollRows, payrollTotals, baseForMonth, isMonthClosed, reportStatus, reportCounts, visibleMessages } from "@/lib/logic/admin-c";
 import { settingsSchema, incrementSchema, resetSchema, replySchema } from "@/lib/schemas/admin-c";
 import { attendanceFlags } from "@/lib/logic/work";
 import { initialAdmin } from "./data/admin-c";
@@ -7,6 +7,8 @@ import { initialWork } from "./data/work";
 import { employees } from "./data/organization";
 import { executeAdmin, readAdmin, workWithHistory, needsTwoFactorSetup, finishTwoFactorReset, sessionEmployees } from "./admin-c-store";
 import { readPeople } from "./store";
+import { complaintCounts } from "@/lib/logic/complaints";
+import { setComplaintStatus } from "./complaint-store";
 import { mockAdapter } from "./mock-adapter";
 
 function session() {
@@ -196,23 +198,19 @@ describe("report and complaint logic", () => {
     session();
     const initial = readAdmin();
     expect(complaintCounts(initial.complaints)).toEqual({
-      open: 4,
-      in_review: 3,
-      resolved: 18
+      review: 6,
+      resolved: 18,
+      unsolved: 1
     });
     const complaint = initial.complaints[0];
     expect(visibleMessages(complaint.messages, "employee")).toHaveLength(2);
     expect(visibleMessages(complaint.messages, "admin")).toHaveLength(3);
     expect(initial.complaints.find((item) => !item.employeeId)?.messages[0].author).toBe("Anonymous");
-    const changed = await executeAdmin({
-      kind: "complaintStatus",
-      id: complaint.id,
-      status: "in_review"
-    });
-    expect(complaintCounts(changed.complaints)).toEqual({
-      open: 3,
-      in_review: 4,
-      resolved: 18
+    setComplaintStatus(complaint.id, { resolution: "resolved", validity: "valid" }, "sadia.karim");
+    expect(complaintCounts(readAdmin().complaints)).toEqual({
+      review: 5,
+      resolved: 19,
+      unsolved: 1
     });
     await executeAdmin({
       kind: "reply",

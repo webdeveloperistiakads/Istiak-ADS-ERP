@@ -38,14 +38,14 @@ function DialogContent({
 }: DialogContentProps) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="animate-fade fixed inset-0 z-50 bg-navy/70 backdrop-blur-sm" />
+      <DialogPrimitive.Overlay className="animate-overlay fixed inset-0 z-50 bg-navy/70 backdrop-blur-sm" />
       <DialogPrimitive.Content
         {...(description ? {} : { "aria-describedby": undefined })}
         className={cn(
-          "glass-strong animate-pop fixed z-50 flex max-h-[calc(100dvh-32px)] flex-col overflow-y-auto p-6 outline-none",
+          "glass-strong fixed z-50 flex max-h-[calc(100dvh-32px)] flex-col overflow-y-auto p-6 outline-none",
           variant === "modal"
-            ? "left-1/2 top-1/2 w-[calc(100vw-32px)] max-w-[504px] -translate-x-1/2 -translate-y-1/2"
-            : "inset-x-0 bottom-0 max-h-[85dvh] rounded-b-none border-b-0 pb-[max(24px,env(safe-area-inset-bottom))]",
+            ? "animate-dialog left-1/2 top-1/2 w-[calc(100vw-32px)] max-w-[504px] -translate-x-1/2 -translate-y-1/2"
+            : "animate-pop inset-x-0 bottom-0 max-h-[85dvh] rounded-b-none border-b-0 pb-[max(24px,env(safe-area-inset-bottom))]",
           className,
         )}
         {...props}

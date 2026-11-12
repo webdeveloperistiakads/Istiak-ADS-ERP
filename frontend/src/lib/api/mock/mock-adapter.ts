@@ -32,6 +32,7 @@ import { createOwnTask, rescheduleOwnTask, setOwnTaskStatus } from "./task-store
 import { listKpiCandidates, decideKpiCandidate } from "./kpi-store";
 import { applyForLeave, decideLeave, listLeave } from "./leave-store";
 import { listMeetings, saveMeeting } from "./meeting-store";
+import { getPublicComplaint, listPublicComplaints, mentionDirectory, setComplaintStatus } from "./complaint-store";
 import { activeBreak, endBreak, listActiveBreaks, listBreaks, startBreak, stopBreak } from "./break-store";
 import { noticesFor, readPhase8 } from "./phase8-store";
 import { approvedLeaveInMonth } from "@/lib/logic/leave";
@@ -259,6 +260,16 @@ export const mockAdapter: ApiClient = {
       if (!known) throw notFound();
       return structuredClone(listMeetings(query.employeeId, query));
     }),
+  },
+  complaints: {
+    listPublic: (query) => employeeData((id) => listPublicComplaints(id, query)),
+    getPublic: (complaintId) => employeeData((id) => getPublicComplaint(id, complaintId)),
+    mentionAccounts: () => {
+      const user = currentUser();
+      if (!user || user.authStep !== "done") return fail(unauthenticated());
+      return delay(mentionDirectory());
+    },
+    setStatus: (id, input) => adminData(async () => setComplaintStatus(id, input, currentUser()!.username)),
   },
   breaks: {
     mine: (range) => employeeData((id) => listBreaks(range, id)),
@@ -593,7 +604,7 @@ export const mockAdapter: ApiClient = {
         result.complaints = result.complaints.map((item) => ({
           ...item,
           status:
-            readAdmin().complaints.find((complaint) => complaint.title === t(item.title))?.status ??
+            readAdmin().complaints.find((complaint) => complaint.title === t(item.title))?.resolution ??
             item.status,
         }));
         return delay(result);

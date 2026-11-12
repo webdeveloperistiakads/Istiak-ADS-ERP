@@ -5,7 +5,8 @@ import { initialAdmin } from "./data/admin-c";
 import { readPeople, writePeople } from "./store";
 import { readWork, executeWork } from "./work-store";
 import { incrementSchema, replySchema, resetSchema, settingsSchema } from "@/lib/schemas/admin-c";
-import { isMonthClosed, payrollRows, complaintCounts } from "@/lib/logic/admin-c";
+import { isMonthClosed, payrollRows } from "@/lib/logic/admin-c";
+import { migrateComplaint, unresolvedCount } from "@/lib/logic/complaints";
 import { MOCK_SYNC_TIME, MOCK_TODAY } from "@/lib/clock";
 import { isLate } from "@/lib/payroll";
 import { t } from "@/lib/i18n";
@@ -29,6 +30,8 @@ export function readAdmin(): AdminData {
     return initialAdmin();
   const raw = window.sessionStorage.getItem(key);
   const data = raw ? JSON.parse(raw) as AdminData : initialAdmin();
+  // Complaints saved before Phase 8 had one status; read them in the new model.
+  data.complaints = data.complaints.map(migrateComplaint);
   if (!window.sessionStorage.getItem(latePolicyMigrationKey)) {
     // Migrate the old default once. Explicitly customized thresholds and all
     // finalized payroll policies remain intact.
@@ -110,6 +113,10 @@ export async function executeAdmin(command: AdminCommand, adminName = "Sadia Kar
     throw new ApiError(t("work.invalid"), 422, "validation");
   };
   switch (command.kind) {
+    default:
+      // Unknown or retired commands (for example the old "complaintStatus") are refused.
+      invalid();
+      break;
     case "settings":
       {
         data.settings = settingsSchema.parse(command.value);
@@ -177,18 +184,6 @@ export async function executeAdmin(command: AdminCommand, adminName = "Sadia Kar
         });
         break;
       }
-    case "complaintStatus":
-      {
-        const complaint = data.complaints.find((item) => item.id === command.id);
-        if (!complaint || ![
-          "open",
-          "in_review",
-          "resolved"
-        ].includes(command.status))
-          invalid();
-        complaint!.status = command.status;
-        break;
-      }
     case "reset2fa":
       {
         const value = resetSchema.parse(command);
@@ -215,6 +210,7 @@ export async function executeAdmin(command: AdminCommand, adminName = "Sadia Kar
   return structuredClone(data);
 }
 
+/** Sidebar badge: complaints in Review or Unsolved, whatever their validity. */
 export function openComplaintCount() {
-  return complaintCounts(readAdmin().complaints).open;
+  return unresolvedCount(readAdmin().complaints);
 }

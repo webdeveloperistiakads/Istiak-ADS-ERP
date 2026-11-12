@@ -40,10 +40,10 @@ export function dashboardData(employees: Employee[]): DashboardData {
       { employeeId: "IA-1007", points: -1, reason: "dashboard.reason6", when: "mon" },
     ],
     complaints: [
-      { employeeId: "IA-1016", title: "dashboard.complaint1", when: "dashboard.ago35", status: "open" },
-      { employeeId: "IA-1015", title: "dashboard.complaint2", when: "dashboard.ago2h", status: "in_review" },
-      { title: "dashboard.complaint3", when: "dashboard.yesterday", status: "open" },
-      { employeeId: "IA-1013", title: "dashboard.complaint4", when: "dashboard.mon", status: "in_review" },
+      { employeeId: "IA-1016", title: "dashboard.complaint1", when: "dashboard.ago35", status: "review" },
+      { employeeId: "IA-1015", title: "dashboard.complaint2", when: "dashboard.ago2h", status: "review" },
+      { title: "dashboard.complaint3", when: "dashboard.yesterday", status: "review" },
+      { employeeId: "IA-1013", title: "dashboard.complaint4", when: "dashboard.mon", status: "review" },
       { employeeId: "IA-1011", title: "dashboard.complaint5", when: "dashboard.nov6", status: "resolved" },
     ],
   };

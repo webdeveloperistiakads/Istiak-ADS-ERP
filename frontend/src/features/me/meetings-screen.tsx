@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Pencil, Presentation } from "lucide-react";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { PageHeader } from "@/components/shell/app-shell";
 import { Badge } from "@/components/surface/badge";
 import { DatePicker } from "@/components/surface/date-picker";
@@ -54,7 +54,7 @@ function Meetings({ lockedDates }: { lockedDates: string[] }) {
   });
   const form = useForm<MeetingValues>({ resolver: zodResolver(meetingSchema), defaultValues: blank() });
   const errors = form.formState.errors;
-  const values = form.watch();
+  const values = { ...blank(), ...useWatch({ control: form.control }) };
 
   const dayMeetings = meetingsOn(meetings.data ?? [], date);
   const clashes = values.date === date ? overlappingMeetings(dayMeetings, { ...values, id: editing?.id }) : [];

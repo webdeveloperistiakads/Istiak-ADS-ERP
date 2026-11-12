@@ -44,9 +44,9 @@ const taskTones: Record<TaskStatus, BadgeTone> = {
   blocked: "danger",
 };
 const complaintTones: Record<ComplaintStatus, BadgeTone> = {
-  open: "info",
-  in_review: "warning",
+  review: "warning",
   resolved: "success",
+  unsolved: "danger",
 };
 const attendanceTones: Record<AttendanceStatus, BadgeTone> = {
   on_time: "success",
