@@ -138,7 +138,9 @@ function currentNotifications(): AppNotification[] {
   return [
     ...pointAlerts.map((point) => ({
       id: point.id,
-      title: String(point.points),
+      title: t("shell.pointAlert", {
+        points: point.points > 0 ? `+${point.points}` : String(point.points),
+      }),
       body: point.reason,
       when: point.date,
       read: false,
@@ -158,11 +160,11 @@ function advance(step: AuthStep, next: AuthStep): Promise<SessionUser> {
   return delay(toUser(account, updated.step));
 }
 
-const unauthenticated = () => new ApiError("Please sign in again.", 401, "unauthenticated");
-const forbidden = () => new ApiError("You don't have access to this.", 403, "forbidden");
+const unauthenticated = () => new ApiError(t("api.unauthenticated"), 401, "unauthenticated");
+const forbidden = () => new ApiError(t("api.forbidden"), 403, "forbidden");
 
 const lockedError = (lock: LockState) =>
-  new ApiError("Too many wrong attempts.", 423, "locked", {
+  new ApiError(t("api.locked"), 423, "locked", {
     lockedMinutes: minutesUntilUnlock(lock, Date.now()),
   });
 
@@ -171,7 +173,7 @@ function wrongAttempt(lock: LockState, code: "invalid_code" | "invalid_credentia
   const next = registerFailure(lock, Date.now());
   const error = isLocked(next, Date.now())
     ? lockedError(next)
-    : new ApiError("That didn't match.", 422, code, { attemptsLeft: attemptsLeft(next) });
+    : new ApiError(t("api.invalidCredentials"), 422, code, { attemptsLeft: attemptsLeft(next) });
   return { next, error };
 }
 
@@ -213,7 +215,7 @@ export const mockAdapter: ApiClient = {
     login: (username, password) => {
       const name = username.trim().toLowerCase();
       if (!name || !password) {
-        return fail(new ApiError("Username and password are required.", 422, "validation"));
+        return fail(new ApiError(t("api.usernameAndPasswordRequired"), 422, "validation"));
       }
       loginLock = currentLockState(loginLock, Date.now());
       if (isLocked(loginLock, Date.now())) return fail(lockedError(loginLock));
@@ -242,13 +244,13 @@ export const mockAdapter: ApiClient = {
     changePassword: (newPassword) =>
       isPasswordValid(newPassword)
         ? advance("new_password", "two_factor_setup")
-        : fail(new ApiError("Password does not meet the rules.", 422, "validation")),
+        : fail(new ApiError(t("api.passwordRules"), 422, "validation")),
 
     twoFactorSetup: () =>
       readSession()?.step === "two_factor_setup" ? delay(twoFactorSetup) : fail(unauthenticated()),
 
     confirmTwoFactor: (code) => {
-      if (!isValidSecondFactor(code)) return fail(new ApiError("That code didn't match.", 422, "invalid_code"));
+      if (!isValidSecondFactor(code)) return fail(new ApiError(t("api.codeMismatch"), 422, "invalid_code"));
       const user = currentUser();
       if (user?.authStep !== "two_factor_setup") return fail(unauthenticated());
       if (user.employeeId) finishTwoFactorReset(user.employeeId);
@@ -277,7 +279,7 @@ export const mockAdapter: ApiClient = {
     requestPasswordReset: (username) =>
       username.trim()
         ? delay(undefined, 400)
-        : fail(new ApiError("Username is required.", 422, "validation")),
+        : fail(new ApiError(t("api.usernameRequired"), 422, "validation")),
   },
   settings: {
     get: () =>

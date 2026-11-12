@@ -62,7 +62,22 @@
     "settings": "Settings",
     "skipToContent": "Skip to content",
     "unreadCount": "{count} unread",
-    "markAllRead": "Mark all read"
+    "markAllRead": "Mark all read",
+    "pointAlert": "{points} points",
+    "notificationComplaintTitle": "New complaint · Facilities",
+    "notificationComplaintBody": "AC in editing room not working — Tasnim Rahman",
+    "notificationOvertimeTitle": "Overtime waiting approval",
+    "notificationOvertimeBody": "4 entries need a decision before points are awarded",
+    "notificationTwoFactorTitle": "2FA not set",
+    "notificationTwoFactorBody": "Jannatul Ferdous has not turned on 2-step verification",
+    "notificationReportsTitle": "Daily reports · Mon 9 Nov",
+    "notificationReportsBody": "22 of 27 submitted, 5 missing",
+    "notificationPointsTitle": "+3 points",
+    "notificationPointsBody": "Client praised monthly report — Padma Travels",
+    "notificationTaskTitle": "Task due today",
+    "notificationTaskBody": "Pixel event check — Nodi Fashion, 6:00 PM",
+    "notificationLateTitle": "Late check-in",
+    "notificationLateBody": "9 Nov, 10:12 AM · 1 more late = 1 day salary cut"
   },
   "common": {
     "show": "Show",
@@ -903,5 +918,15 @@
       "first": "You're at the top. Keep it up.",
       "seeMyPoints": "See my points"
     }
+  },
+  "api": {
+    "unauthenticated": "Please sign in again.",
+    "forbidden": "You don't have access to this.",
+    "locked": "Too many wrong attempts.",
+    "invalidCredentials": "That didn't match.",
+    "usernameAndPasswordRequired": "Username and password are required.",
+    "passwordRules": "Password does not meet the rules.",
+    "codeMismatch": "That code didn't match.",
+    "usernameRequired": "Username is required."
   }
 }
