@@ -109,25 +109,23 @@ function currentUser(): SessionUser | null {
   return session && account ? toUser(account, session.step) : null;
 }
 
-/** The fully signed-in employee, or null (admins and half-finished sign-ins included). */
-function signedInEmployee(): (SessionUser & { employeeId: string }) | null {
-  const user = currentUser();
-  if (user?.role !== "employee" || user.authStep !== "done" || !user.employeeId) return null;
-  return user as SessionUser & { employeeId: string };
-}
 
 /**
  * Company-wide data (everyone's salary, points, attendance) is refused while an
  * employee is signed in. The employee panel uses `me` instead.
  */
 function adminData<T>(read: () => Promise<T>): Promise<T> {
-  return currentUser()?.role === "employee" ? fail(forbidden()) : read();
+  const user = currentUser();
+  if (!user || user.authStep !== "done") return fail(unauthenticated());
+  if (user.role !== "admin") return fail(forbidden());
+  return read();
 }
 
 /** Per-person records: an employee may read only their own. */
 function ownOrAdminData<T>(employeeId: string, read: () => Promise<T>): Promise<T> {
   const user = currentUser();
-  const blocked = user?.role === "employee" && user.employeeId !== employeeId;
+  if (!user || user.authStep !== "done") return fail(unauthenticated());
+  const blocked = user.role === "employee" && user.employeeId !== employeeId;
   return blocked ? fail(forbidden()) : read();
 }
 
@@ -187,8 +185,8 @@ function isValidSecondFactor(code: string): boolean {
 
 export const mockAdapter: ApiClient = {
   admin: {
-    get: () => currentUser()?.role === "admin" ? delay(readAdmin()) : fail(unauthenticated()),
-    execute: (command) => currentUser()?.role === "admin" ? executeAdmin(command) : fail(unauthenticated()),
+    get: () => adminData(() => delay(readAdmin())),
+    execute: (command) => adminData(() => executeAdmin(command)),
   },
   work: {
     get: () => adminData(() => delay(workWithHistory())),
@@ -196,13 +194,17 @@ export const mockAdapter: ApiClient = {
   },
   me: {
     get: () => {
-      const user = signedInEmployee();
-      const data = user ? readMyData(user.employeeId) : null;
+      const user = currentUser();
+      if (!user || user.authStep !== "done") return fail(unauthenticated());
+      if (user.role !== "employee" || !user.employeeId) return fail(forbidden());
+      const data = readMyData(user.employeeId);
       return data ? delay(data) : fail(unauthenticated());
     },
     execute: (command) => {
-      const user = signedInEmployee();
-      return user ? executeMy(user.employeeId, user.username, command) : fail(unauthenticated());
+      const user = currentUser();
+      if (!user || user.authStep !== "done") return fail(unauthenticated());
+      if (user.role !== "employee" || !user.employeeId) return fail(forbidden());
+      return executeMy(user.employeeId, user.username, command);
     },
   },
   auth: {
@@ -277,17 +279,50 @@ export const mockAdapter: ApiClient = {
         ? delay(undefined, 400)
         : fail(new ApiError("Username is required.", 422, "validation")),
   },
-  settings: { get: () => {
-    const { name, timezone, currency, officeStart, officeEnd, pointValue, latesPerDeduction, salaryDayDivisor, graceMinutes } = readAdmin().settings;
-    return delay({ name, timezone, currency, officeStart, officeEnd, pointValue, latesPerDeduction, salaryDayDivisor, graceMinutes });
-  } },
+  settings: {
+    get: () =>
+      adminData(() => {
+        const {
+          name,
+          timezone,
+          currency,
+          officeStart,
+          officeEnd,
+          pointValue,
+          latesPerDeduction,
+          salaryDayDivisor,
+          graceMinutes,
+        } = readAdmin().settings;
+        return delay({
+          name,
+          timezone,
+          currency,
+          officeStart,
+          officeEnd,
+          pointValue,
+          latesPerDeduction,
+          salaryDayDivisor,
+          graceMinutes,
+        });
+      }),
+  },
   shell: {
-    status: () => delay({ ...shellStatus, lastSync: readWork().lastSync, openComplaints: openComplaintCount() }),
-    notifications: () =>
-      delay(applyReadState(currentNotifications(), readNotificationIds(currentUser()?.username ?? ""))),
+    status: () =>
+      adminData(() =>
+        delay({
+          ...shellStatus,
+          lastSync: readWork().lastSync,
+          openComplaints: openComplaintCount(),
+        }),
+      ),
+    notifications: () => {
+      const user = currentUser();
+      if (!user || user.authStep !== "done") return fail(unauthenticated());
+      return delay(applyReadState(currentNotifications(), readNotificationIds(user.username)));
+    },
     markNotificationsRead: () => {
       const user = currentUser();
-      if (!user) return fail(unauthenticated());
+      if (!user || user.authStep !== "done") return fail(unauthenticated());
       const items = currentNotifications();
       const readIds = readIdsAfterMarkAll(items, readNotificationIds(user.username));
       writeNotificationIds(user.username, readIds);
@@ -295,36 +330,38 @@ export const mockAdapter: ApiClient = {
     },
   },
   departments: {
-    list: () => delay(readPeople().departments),
-    save: async (input) => {
-      const value = departmentSchema.parse(input);
-      const store = readPeople();
-      if (store.departments.some((d) => d.id !== input.id && d.name.toLowerCase() === value.name.toLowerCase()))
-        throw new ApiError(t("people.duplicate"), 422, "validation");
-      const existing = store.departments.find((d) => d.id === input.id);
-      if (input.id && !existing) throw new ApiError(t("people.invalidReference"), 422, "validation");
-      const saved = { ...existing, id: existing?.id ?? crypto.randomUUID(), ...value };
-      store.departments = existing ? store.departments.map((d) => d.id === saved.id ? saved : d) : [...store.departments, saved];
-      writePeople(store);
-      return delay(saved);
-    },
+    list: () => adminData(() => delay(readPeople().departments)),
+    save: (input) =>
+      adminData(async () => {
+        const value = departmentSchema.parse(input);
+        const store = readPeople();
+        if (store.departments.some((d) => d.id !== input.id && d.name.toLowerCase() === value.name.toLowerCase()))
+          throw new ApiError(t("people.duplicate"), 422, "validation");
+        const existing = store.departments.find((d) => d.id === input.id);
+        if (input.id && !existing) throw new ApiError(t("people.invalidReference"), 422, "validation");
+        const saved = { ...existing, id: existing?.id ?? crypto.randomUUID(), ...value };
+        store.departments = existing ? store.departments.map((d) => (d.id === saved.id ? saved : d)) : [...store.departments, saved];
+        writePeople(store);
+        return delay(saved);
+      }),
   },
   roles: {
-    list: () => delay(readPeople().roles),
-    save: async (input) => {
-      const value = roleSchema.parse(input);
-      const store = readPeople();
-      if (!store.departments.some((d) => d.id === value.departmentId))
-        throw new ApiError(t("people.invalidReference"), 422, "validation");
-      if (store.roles.some((r) => r.id !== input.id && r.name.toLowerCase() === value.name.toLowerCase()))
-        throw new ApiError(t("people.duplicate"), 422, "validation");
-      const existing = store.roles.find((r) => r.id === input.id);
-      if (input.id && !existing) throw new ApiError(t("people.invalidReference"), 422, "validation");
-      const saved = { id: existing?.id ?? crypto.randomUUID(), ...value };
-      store.roles = existing ? store.roles.map((r) => r.id === saved.id ? saved : r) : [...store.roles, saved];
-      writePeople(store);
-      return delay(saved);
-    },
+    list: () => adminData(() => delay(readPeople().roles)),
+    save: (input) =>
+      adminData(async () => {
+        const value = roleSchema.parse(input);
+        const store = readPeople();
+        if (!store.departments.some((d) => d.id === value.departmentId))
+          throw new ApiError(t("people.invalidReference"), 422, "validation");
+        if (store.roles.some((r) => r.id !== input.id && r.name.toLowerCase() === value.name.toLowerCase()))
+          throw new ApiError(t("people.duplicate"), 422, "validation");
+        const existing = store.roles.find((r) => r.id === input.id);
+        if (input.id && !existing) throw new ApiError(t("people.invalidReference"), 422, "validation");
+        const saved = { id: existing?.id ?? crypto.randomUUID(), ...value };
+        store.roles = existing ? store.roles.map((r) => (r.id === saved.id ? saved : r)) : [...store.roles, saved];
+        writePeople(store);
+        return delay(saved);
+      }),
   },
   dashboard: { get: () => adminData(() => {
     const result = dashboardData(sessionEmployees());
@@ -357,22 +394,24 @@ export const mockAdapter: ApiClient = {
   employees: {
     list: () => adminData(() => delay(sessionEmployees())),
     get: (id) => adminData(() => delay(sessionEmployees().find((item) => item.id === id) ?? null)),
-    usernameAvailable: (username, excludeId) => delay(isUsernameAvailable(username, readPeople().employees, excludeId)),
-    save: async (input, editingId) => {
-      const value = employeeSchema.parse(input); // strips credentials and unknown fields
-      const store = readPeople();
-      const existing = store.employees.find((e) => e.id === editingId);
-      if (editingId && (!existing || value.id !== editingId)) throw new ApiError(t("people.missing"), 422, "validation");
-      if (store.employees.some((e) => e.id === value.id && e.id !== editingId) || !isUsernameAvailable(value.username, store.employees, editingId))
-        throw new ApiError(t("people.duplicate"), 422, "validation");
-      if (!store.departments.some((d) => d.id === value.departmentId) || !store.roles.some((r) => r.id === value.roleId) ||
-        (value.reportsTo && !store.employees.some((e) => e.id === value.reportsTo)))
-        throw new ApiError(t("people.invalidReference"), 422, "validation");
-      const saved = { todayStatus: "absent" as const, twoFactor: "not_set" as const, avatarTone: "sky" as const, ...existing, ...value };
-      store.employees = existing ? store.employees.map((e) => e.id === editingId ? saved : e) : [...store.employees, saved];
-      writePeople(store);
-      return delay(saved);
-    },
+    usernameAvailable: (username, excludeId) =>
+      adminData(() => delay(isUsernameAvailable(username, readPeople().employees, excludeId))),
+    save: (input, editingId) =>
+      adminData(async () => {
+        const value = employeeSchema.parse(input); // strips credentials and unknown fields
+        const store = readPeople();
+        const existing = store.employees.find((e) => e.id === editingId);
+        if (editingId && (!existing || value.id !== editingId)) throw new ApiError(t("people.missing"), 422, "validation");
+        if (store.employees.some((e) => e.id === value.id && e.id !== editingId) || !isUsernameAvailable(value.username, store.employees, editingId))
+          throw new ApiError(t("people.duplicate"), 422, "validation");
+        if (!store.departments.some((d) => d.id === value.departmentId) || !store.roles.some((r) => r.id === value.roleId) ||
+          (value.reportsTo && !store.employees.some((e) => e.id === value.reportsTo)))
+          throw new ApiError(t("people.invalidReference"), 422, "validation");
+        const saved = { todayStatus: "absent" as const, twoFactor: "not_set" as const, avatarTone: "sky" as const, ...existing, ...value };
+        store.employees = existing ? store.employees.map((e) => e.id === editingId ? saved : e) : [...store.employees, saved];
+        writePeople(store);
+        return delay(saved);
+      }),
   },
   points: {
     listForEmployee: (employeeId, month) =>

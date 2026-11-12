@@ -42,6 +42,8 @@ describe("payroll rows and totals", () => {
   });
   it("applies the saved grace and cut policy to attendance and payroll together", async () => {
     session();
+    await mockAdapter.auth.login("sadia.karim", "Glass@Sky7");
+    await mockAdapter.auth.verifyCode("739184");
     const before = readAdmin();
     await executeAdmin({
       kind: "settings",

@@ -4,8 +4,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import type { UserRole } from "@/types";
 
-export function useShellStatus() {
-  return useQuery({ queryKey: ["shell", "status"], queryFn: api.shell.status });
+export function useShellStatus(panel?: UserRole) {
+  return useQuery({
+    queryKey: ["shell", "status"],
+    queryFn: api.shell.status,
+    enabled: panel !== "employee",
+  });
 }
 
 export function useNotifications(panel: UserRole, enabled: boolean) {

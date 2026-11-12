@@ -21,7 +21,7 @@ export function AppShell({ panel, children }: { panel: UserRole; children: React
   // The layout's RouteGuard has already checked that this user belongs here.
   const { data } = useSession();
   const user = data ?? undefined;
-  const { data: status } = useShellStatus();
+  const { data: status } = useShellStatus(panel);
   const { data: notifications } = useNotifications(panel, Boolean(user));
   const markRead = useMarkNotificationsRead(panel);
   const logout = useLogout();
