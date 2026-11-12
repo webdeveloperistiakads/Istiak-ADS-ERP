@@ -8,7 +8,7 @@ import { PointsBadge } from "@/components/surface/badge";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { SegmentedControl } from "@/components/surface/segmented-control";
 import { Select } from "@/components/surface/select";
-import { monthLabel } from "@/features/admin-c/logic";
+import { monthLabel } from "@/lib/logic/admin-c";
 import type { MyData } from "@/lib/api/me-types";
 import { formatBdt, formatDayMonth, formatSigned, formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";

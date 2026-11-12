@@ -15,7 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { unreadCount } from "@/features/shell/logic";
+import { unreadCount } from "@/lib/logic/shell";
 import { today } from "@/lib/clock";
 import { formatDate } from "@/lib/format";
 import { t } from "@/lib/i18n";

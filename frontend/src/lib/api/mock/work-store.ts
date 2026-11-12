@@ -1,6 +1,6 @@
 import type { WorkCommand, WorkData } from "@/lib/api/work-types";
-import { taskSchema, manualPointsSchema, ruleSchema } from "@/features/work/schemas";
-import { overtimeMinutes, overtimePoints } from "@/features/work/logic";
+import { taskSchema, manualPointsSchema, ruleSchema } from "@/lib/schemas/work";
+import { overtimeMinutes, overtimePoints } from "@/lib/logic/work";
 import { MOCK_TODAY } from "@/lib/clock";
 import { t } from "@/lib/i18n";
 import { ApiError } from "../types";

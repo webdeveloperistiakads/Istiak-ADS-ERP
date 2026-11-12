@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
-import { Person } from "@/features/work/shared";
+import { Person } from "@/components/surface/person";
 import { DEFAULT_SALARY_POLICY, toMinutes } from "@/lib/payroll";
 import { formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";

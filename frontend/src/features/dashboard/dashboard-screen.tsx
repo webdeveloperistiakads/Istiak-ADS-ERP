@@ -14,9 +14,10 @@ import { employeeTotals } from "@/lib/employees";
 import { formatDuration, formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { useDashboard, usePeople } from "@/features/employees/hooks";
-import { exportEmployees } from "@/features/employees/export";
-import { QueryState } from "@/features/employees/query-state";
+import { usePeople } from "@/lib/hooks/use-people";
+import { exportEmployees } from "@/lib/export";
+import { QueryState } from "@/components/surface/query-state";
+import { useDashboard } from "./hooks";
 import { AttendanceChart } from "./attendance-chart";
 import { dashboardTotals, kpiLeaders } from "./logic";
 

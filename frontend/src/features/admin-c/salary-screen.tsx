@@ -20,7 +20,7 @@ import { MOCK_TODAY } from "@/lib/clock";
 import { t } from "@/lib/i18n";
 import type { Employee } from "@/types";
 import type { PayrollRow } from "@/lib/api/admin-c-types";
-import { Person } from "@/features/work/shared";
+import { Person } from "@/components/surface/person";
 import { AdminBoundary, type AdminView } from "./boundary";
 import { useAdminCommand } from "./hooks";
 import { isMonthClosed, monthLabel, payrollRows, payrollTotals } from "./logic";

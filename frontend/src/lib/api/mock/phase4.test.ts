@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { attendanceFlags, overtimePoints, overtimeMinutes, previewRules, ruleMatches, taskCounts, filterTasks, rankEmployees } from "@/features/work/logic";
-import { taskSchema, manualPointsSchema, ruleSchema } from "@/features/work/schemas";
+import { attendanceFlags, overtimePoints, overtimeMinutes, previewRules, ruleMatches, taskCounts, filterTasks, rankEmployees } from "@/lib/logic/work";
+import { taskSchema, manualPointsSchema, ruleSchema } from "@/lib/schemas/work";
 import { pointsToBdt, lateDeductionDays, latesTowardNextCut } from "@/lib/payroll";
 import { initialWork } from "./data/work";
 import { employees, monthlySummaries } from "./data/organization";

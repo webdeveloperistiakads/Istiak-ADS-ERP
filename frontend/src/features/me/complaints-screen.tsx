@@ -15,7 +15,7 @@ import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
 import { fieldClass, Input, Textarea } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CheckField } from "@/features/work/shared";
+import { CheckField } from "@/components/surface/check-field";
 import type { MyComplaint, MyData } from "@/lib/api/me-types";
 import type { PublicEmployee } from "@/lib/api/work-types";
 import { formatDayMonth } from "@/lib/format";

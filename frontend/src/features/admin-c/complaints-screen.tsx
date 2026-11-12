@@ -15,7 +15,7 @@ import { Field } from "@/components/surface/field";
 import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
-import { CheckField } from "@/features/work/shared";
+import { CheckField } from "@/components/surface/check-field";
 import { formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -25,7 +25,7 @@ import { AdminBoundary } from "./boundary";
 import { useAdminCommand } from "./hooks";
 import { complaintCounts, visibleMessages } from "./logic";
 import { replySchema } from "./schemas";
-import { useSession } from "@/features/auth/hooks";
+import { useSession } from "@/lib/auth/session";
 const statuses: ComplaintStatus[] = [
   "open",
   "in_review",

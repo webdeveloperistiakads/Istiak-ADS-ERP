@@ -26,7 +26,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { CompanySettings, Department, Employee, JobRole, Weekday } from "@/types";
 import { toMinutes } from "@/lib/payroll";
-import { useCompanySettings } from "@/features/settings/hooks";
+import { useCompanySettings } from "@/lib/hooks/use-company-settings";
 import { usePeople, useSaveEmployee } from "./hooks";
 import { createEmployeeSchema, editEmployeeSchema, type EmployeeValues } from "./schemas";
 import { QueryState } from "./query-state";

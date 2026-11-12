@@ -8,7 +8,7 @@ import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { Select } from "@/components/surface/select";
 import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
-import { isMonthClosed, lateGroups, lateRecords, monthLabel } from "@/features/admin-c/logic";
+import { isMonthClosed, lateGroups, lateRecords, monthLabel } from "@/lib/logic/admin-c";
 import type { SalaryIncrement } from "@/lib/api/admin-c-types";
 import type { MyData, MyPayrollMonth } from "@/lib/api/me-types";
 import { formatBdt, formatDayMonth, formatNumber, formatSigned, parseDate } from "@/lib/format";

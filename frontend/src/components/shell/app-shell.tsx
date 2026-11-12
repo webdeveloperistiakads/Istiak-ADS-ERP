@@ -1,12 +1,12 @@
 "use client";
 
 import * as React from "react";
-import { useLogout, useSession } from "@/features/auth/hooks";
+import { useLogout, useSession } from "@/lib/auth/session";
 import {
   useMarkNotificationsRead,
   useNotifications,
   useShellStatus,
-} from "@/features/shell/hooks";
+} from "@/lib/hooks/use-shell";
 import { t } from "@/lib/i18n";
 import type { UserRole } from "@/types";
 import { MobileBottomNav } from "./mobile-bottom-nav";

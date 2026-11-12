@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { QueryState } from "@/features/employees/query-state";
+import { QueryState } from "@/components/surface/query-state";
 import type { MyData } from "@/lib/api/me-types";
 import type { WorkTask } from "@/lib/api/work-types";
 import { nowTime, today } from "@/lib/clock";

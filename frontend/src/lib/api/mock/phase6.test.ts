@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { payrollRows } from "@/features/admin-c/logic";
+import { payrollRows } from "@/lib/logic/admin-c";
 import {
   attendanceSummary,
   cleanComplaint,
@@ -20,8 +20,8 @@ import {
   tasksDueSummary,
   toPublicEmployee,
   validateReportFile,
-} from "@/features/me/logic";
-import { applyReadState, readIdsAfterMarkAll, unreadCount } from "@/features/shell/logic";
+} from "@/lib/logic/me";
+import { applyReadState, readIdsAfterMarkAll, unreadCount } from "@/lib/logic/shell";
 import { DEFAULT_SALARY_POLICY } from "@/lib/payroll";
 import type { AppNotification } from "@/types";
 import type { Complaint } from "../admin-c-types";

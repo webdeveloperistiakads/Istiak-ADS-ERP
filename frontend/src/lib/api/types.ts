@@ -12,7 +12,7 @@ import type {
   ShellStatus,
   TwoFactorSetup,
 } from "@/types";
-import type { EmployeeInput } from "@/features/employees/schemas";
+import type { EmployeeInput } from "@/lib/schemas/people";
 import type { DashboardData } from "./admin-types";
 import type { WorkData, WorkCommand } from "./work-types";
 import type { AdminData, AdminCommand } from "./admin-c-types";

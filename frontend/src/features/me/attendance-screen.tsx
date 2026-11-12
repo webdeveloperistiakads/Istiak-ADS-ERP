@@ -8,7 +8,7 @@ import { DataTable } from "@/components/surface/data-table";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { ProgressBar } from "@/components/surface/progress-bar";
 import { Button } from "@/components/ui/button";
-import { monthLabel } from "@/features/admin-c/logic";
+import { monthLabel } from "@/lib/logic/admin-c";
 import type { MyData } from "@/lib/api/me-types";
 import {
   formatBdt,

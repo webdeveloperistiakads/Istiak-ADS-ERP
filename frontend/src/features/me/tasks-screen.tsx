@@ -9,7 +9,7 @@ import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { SegmentedControl } from "@/components/surface/segmented-control";
 import { Select } from "@/components/surface/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { statuses } from "@/features/work/logic";
+import { statuses } from "@/lib/logic/work";
 import type { MyData } from "@/lib/api/me-types";
 import type { WorkTask } from "@/lib/api/work-types";
 import { t } from "@/lib/i18n";

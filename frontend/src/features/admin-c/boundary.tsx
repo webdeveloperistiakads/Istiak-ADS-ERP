@@ -1,6 +1,6 @@
 "use client";
-import { WorkBoundary, type WorkView } from "@/features/work/boundary";
-import { QueryState } from "@/features/employees/query-state";
+import { WorkBoundary, type WorkView } from "@/components/surface/work-boundary";
+import { QueryState } from "@/components/surface/query-state";
 import type { AdminData } from "@/lib/api/admin-c-types";
 import { useAdmin } from "./hooks";
 

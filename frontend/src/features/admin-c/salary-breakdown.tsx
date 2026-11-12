@@ -11,7 +11,7 @@ import { EmptyState } from "@/components/surface/empty-state";
 import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { ManualPointsForm } from "@/features/work/points-screen";
+import { ManualPointsForm } from "@/components/surface/manual-points-modal";
 import { formatBdt, formatNumber, formatSigned, formatTime } from "@/lib/format";
 import { pointsToBdt, latesTowardNextCut } from "@/lib/payroll";
 import { t } from "@/lib/i18n";

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { lateGroups, lateRecords, payrollRows, payrollTotals, baseForMonth, isMonthClosed, reportStatus, reportCounts, complaintCounts, visibleMessages } from "@/features/admin-c/logic";
-import { settingsSchema, incrementSchema, resetSchema, replySchema } from "@/features/admin-c/schemas";
-import { attendanceFlags } from "@/features/work/logic";
+import { lateGroups, lateRecords, payrollRows, payrollTotals, baseForMonth, isMonthClosed, reportStatus, reportCounts, complaintCounts, visibleMessages } from "@/lib/logic/admin-c";
+import { settingsSchema, incrementSchema, resetSchema, replySchema } from "@/lib/schemas/admin-c";
+import { attendanceFlags } from "@/lib/logic/work";
 import { initialAdmin } from "./data/admin-c";
 import { initialWork } from "./data/work";
 import { employees } from "./data/organization";

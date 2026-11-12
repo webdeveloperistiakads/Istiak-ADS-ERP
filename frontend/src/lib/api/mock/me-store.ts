@@ -1,10 +1,10 @@
-import { cleanComplaint, bytesToMb, selectMyData, validateReportFile } from "@/features/me/logic";
+import { cleanComplaint, bytesToMb, selectMyData, validateReportFile } from "@/lib/logic/me";
 import {
   complaintDraftSchema,
   complaintSchema,
   passwordChangeSchema,
   reportNoteSchema,
-} from "@/features/me/schemas";
+} from "@/lib/schemas/me";
 import { MOCK_NOW_TIME, MOCK_TODAY } from "@/lib/clock";
 import { t } from "@/lib/i18n";
 import type { ComplaintInput, MyCommand, MyCommandResult, MyData } from "../me-types";

@@ -17,13 +17,13 @@ import { demoOtp, findDemoAccount, type DemoAccount } from "./data/demo-accounts
 import { notifications, shellStatus } from "./data/shell";
 import { readPeople, writePeople } from "./store";
 import { dashboardData } from "./data/dashboard";
-import { employeeSchema, departmentSchema, roleSchema } from "@/features/employees/schemas";
+import { employeeSchema, departmentSchema, roleSchema } from "@/lib/schemas/people";
 import { isUsernameAvailable } from "@/lib/employees";
 import { t } from "@/lib/i18n";
 import { readWork, executeWork } from "./work-store";
 import { readAdmin, executeAdmin, workWithHistory, needsTwoFactorSetup, finishTwoFactorReset, openComplaintCount, sessionEmployees } from "./admin-c-store";
-import { payrollRows, lateRecords } from "@/features/admin-c/logic";
-import { applyReadState, readIdsAfterMarkAll } from "@/features/shell/logic";
+import { payrollRows, lateRecords } from "@/lib/logic/admin-c";
+import { applyReadState, readIdsAfterMarkAll } from "@/lib/logic/shell";
 import { executeMy, readMyData, readNotificationIds, writeNotificationIds } from "./me-store";
 
 /**

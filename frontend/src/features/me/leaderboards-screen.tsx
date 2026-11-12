@@ -10,7 +10,7 @@ import { LeaderboardPodium, LeaderboardTable } from "@/components/surface/leader
 import { SegmentedControl } from "@/components/surface/segmented-control";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { monthLabel } from "@/features/admin-c/logic";
+import { monthLabel } from "@/lib/logic/admin-c";
 import type { LeaderboardMetric, LeaderboardPeriod, MyData } from "@/lib/api/me-types";
 import type { RankedEmployee } from "@/lib/api/work-types";
 import { formatSigned } from "@/lib/format";
