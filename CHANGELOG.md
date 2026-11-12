@@ -6,6 +6,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- C-9 first login and backup codes: the order is temporary password → new password → Google Authenticator → 8 backup codes → dashboard, and each step is refused until the one before it is done. Every account has 8 one-use codes kept only as digests; only the authenticator code confirms a new setup. "Regenerate codes" in My profile gives 8 new random codes, shown once, and every old code stops working. An admin 2FA reset clears the codes and sends the employee through setup again. Profile and the admin 2FA table show "N of 8 left".
+
 - C-13 Lunch Zone on `/me/lunch/`: Start break opens a centred timer that locks the rest of the employee app (no Escape, no outside click; only Stop break or Log out). Stopping saves first, then a confirmation shows the time taken. The running break is stored, so it survives a refresh, and the timer is measured from timestamps. After 1 hour the employee and the admin each get one reminder; the admin dashboard lists everyone on a break, flags breaks over 1 hour and can end one with a required reason, which unlocks the employee within 15 seconds. Break time shows on both dashboards and is subtracted from working time (shared helper in `lib/logic/time.ts`).
 
 - C-12 Meeting Zone on `/me/meetings/`: employees log meetings (title, date, start, end, optional note) and edit them. The end must be after the start, a meeting must sit inside that day's check-in and check-out and cannot end in the future, and overlapping meetings show a warning and are counted once. Meetings are part of working time, never added to it, and are stored ready for the daily reports; the admin can read them through a view-only API.

@@ -351,7 +351,7 @@
       "nextTitle": "What happens next · about 2 minutes",
       "step1": "Set your own password",
       "step2": "Turn on Google Authenticator",
-      "step3": "Save 10 backup codes",
+      "step3": "Save 8 backup codes",
       "submit": "Change password",
       "note": "Your admin can never see your new password"
     },
@@ -1087,7 +1087,7 @@
       "lastUsed": "last used {when}",
       "todayAt": "today {time}",
       "moveToNewPhone": "Move to new phone",
-      "codesLeft": "{count} of 10 left",
+      "codesLeft": "{count} of 8 left",
       "codesOnce": "each works once",
       "backupCodes": "Backup codes",
       "regenerate": "Regenerate codes",
@@ -1097,9 +1097,10 @@
       "moveConfirm": "Start move",
       "moveDone": "Phone move is not connected yet",
       "regenerateTitle": "Regenerate backup codes?",
-      "regenerateBody": "Your old codes stop working right away. You get ten new codes, shown once.",
+      "regenerateBody": "Your old codes stop working right away. You get eight new codes, shown once.",
+      "twoFactorFirst": "Set up Google Authenticator before making backup codes.",
       "regenerateConfirm": "Regenerate",
-      "newCodesBody": "Save these ten codes somewhere safe. Each works once. Demo mode: these are the fixed demo codes.",
+      "newCodesBody": "Save these eight codes somewhere safe. Each works once, and they are shown only now.",
       "savedCodes": "I saved them"
     },
     "leaderboards": {

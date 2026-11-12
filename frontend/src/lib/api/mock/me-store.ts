@@ -10,7 +10,7 @@ import { t } from "@/lib/i18n";
 import type { ComplaintInput, MyCommand, MyCommandResult, MyData } from "../me-types";
 import { ApiError } from "../types";
 import { readAdmin, workWithHistory, writeAdmin } from "./admin-c-store";
-import { backupCodes } from "./data/auth";
+import { codesLeft, regenerateCodes } from "./backup-code-store";
 import { findDemoAccount } from "./data/demo-accounts";
 import { readPeople } from "./store";
 import { setOwnTaskStatus } from "./task-store";
@@ -92,7 +92,7 @@ export function readMyData(employeeId: string): MyData | null {
     complaintDraft: readMe().drafts[employeeId] ?? null,
     anonymousLabel: t("dashboard.anonymous"),
     security: {
-      backupCodesLeft: security?.backupCodesLeft ?? 0,
+      backupCodesLeft: codesLeft(employeeId),
       lastLogin: security?.lastLogin,
       passwordChangedOn: readMe().passwordChangedOn[employeeId] ?? MOCK_PASSWORD_CHANGED_FALLBACK,
       twoFactorSetOn: employee?.twoFactor === "on" ? employee.joiningDate : undefined,
@@ -214,12 +214,9 @@ export async function executeMy(
       break;
 
     case "regenerateBackupCodes": {
-      const admin = readAdmin();
-      admin.security = admin.security.map((item) =>
-        item.employeeId === employeeId ? { ...item, backupCodesLeft: backupCodes.length } : item,
-      );
-      writeAdmin(admin);
-      newCodes = [...backupCodes];
+      if (employee.twoFactor !== "on") throw invalid(t("me.profile.twoFactorFirst"));
+      // Eight new codes, returned once. Every old code stops working.
+      newCodes = regenerateCodes(employeeId);
       break;
     }
   }

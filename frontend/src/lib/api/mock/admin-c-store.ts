@@ -9,10 +9,20 @@ import { isMonthClosed, payrollRows, complaintCounts } from "@/lib/logic/admin-c
 import { MOCK_SYNC_TIME, MOCK_TODAY } from "@/lib/clock";
 import { isLate } from "@/lib/payroll";
 import { t } from "@/lib/i18n";
+import { BACKUP_CODE_COUNT } from "@/lib/auth/backup-codes";
 import { effectiveAttendance } from "@/lib/logic/leave";
 import { readPhase8 } from "./phase8-store";
+import { clearCodes, codesLeft } from "./backup-code-store";
 const key = "ia.mock.admin-c.v1";
 const latePolicyMigrationKey = "ia.mock.late-policy.v2";
+
+/** Admin data with the live "codes left" count of every employee. */
+export function withBackupCounts(data: AdminData): AdminData {
+  return {
+    ...data,
+    security: data.security.map((item) => ({ ...item, backupCodesLeft: codesLeft(item.employeeId) })),
+  };
+}
 
 export function readAdmin(): AdminData {
   if (typeof window === "undefined")
@@ -81,7 +91,7 @@ export function finishTwoFactorReset(employeeId: string) {
   } : item);
   data.security = data.security.map((item) => item.employeeId === employeeId ? {
     ...item,
-    backupCodesLeft: 10,
+    backupCodesLeft: BACKUP_CODE_COUNT,
     lastLogin: `${MOCK_TODAY}T${MOCK_SYNC_TIME}`,
   } : item);
   const people = readPeople();
@@ -190,6 +200,7 @@ export async function executeAdmin(command: AdminCommand, adminName = "Sadia Kar
           ...item,
           backupCodesLeft: 0
         } : item);
+        clearCodes(value.employeeId);
         data.resets.push({
           employeeId: value.employeeId,
           reason: value.reason,

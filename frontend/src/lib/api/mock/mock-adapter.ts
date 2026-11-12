@@ -7,13 +7,14 @@ import {
   minutesUntilUnlock,
   registerFailure,
 } from "@/lib/auth/lockout";
-import { isBackupCodeFormat, mockCheckOtp, normalizeBackupCode } from "@/lib/auth/otp";
+import { mockCheckOtp } from "@/lib/auth/otp";
 import { isPasswordValid } from "@/lib/auth/password-rules";
 import { sumPoints, isLate } from "@/lib/payroll";
 import { MOCK_MONTH, todayDate } from "@/lib/clock";
 import type { AppNotification, AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
 import { backupCodes, twoFactorSetup } from "./data/auth";
+import { issueSetupCodes, spendBackupCode } from "./backup-code-store";
 import { demoOtp, findDemoAccount, type DemoAccount } from "./data/demo-accounts";
 import { notifications, shellStatus } from "./data/shell";
 import { readPeople, writePeople } from "./store";
@@ -23,7 +24,7 @@ import { isUsernameAvailable } from "@/lib/employees";
 import { t } from "@/lib/i18n";
 import { readWork, executeWork, writeWork } from "./work-store";
 import { operationalEvents, queueAutomaticEvent } from "@/lib/logic/kpi";
-import { readAdmin, executeAdmin, workWithHistory, needsTwoFactorSetup, finishTwoFactorReset, openComplaintCount, sessionEmployees } from "./admin-c-store";
+import { readAdmin, executeAdmin, workWithHistory, withBackupCounts, needsTwoFactorSetup, finishTwoFactorReset, openComplaintCount, sessionEmployees } from "./admin-c-store";
 import { payrollRows, lateRecords } from "@/lib/logic/admin-c";
 import { applyReadState, readIdsAfterMarkAll } from "@/lib/logic/shell";
 import { executeMy, readMyData, readNotificationIds, writeNotificationIds } from "./me-store";
@@ -47,7 +48,8 @@ import type { Notice } from "../phase8-types";
  *   ayesha.siddika → employee, first-login flow
  * Mock checks:
  *   unknown username or wrong password → "Incorrect username or password"
- *   2FA code → only the fixed demo OTP or one of the ten backup codes passes
+ *   2FA code → the fixed demo OTP, or one of the account's eight backup codes (each works once)
+ *   2FA setup → only the demo OTP confirms a new authenticator, never a backup code
  *   5 wrong attempts → locked for 15 minutes
  * Only the username and the sign-in step are kept (sessionStorage), so a reload
  * stays signed in. No password, code or token is ever stored.
@@ -232,12 +234,14 @@ function wrongAttempt(lock: LockState, code: "invalid_code" | "invalid_credentia
   return { next, error };
 }
 
-/** Setup and every-login verify: the demo OTP or one of the ten PDF backup codes. */
-function isValidSecondFactor(code: string): boolean {
-  return (
-    mockCheckOtp(code, demoOtp) ||
-    (isBackupCodeFormat(code) && backupCodes.includes(normalizeBackupCode(code)))
-  );
+/** Backup-code state is kept per account: the employee ID, or the admin's username. */
+function accountKey(account: DemoAccount): string {
+  return account.employeeId ?? account.username;
+}
+
+/** Every-login verify: the demo OTP, or an unused backup code, which is then spent. */
+function isValidSecondFactor(account: DemoAccount, code: string): boolean {
+  return mockCheckOtp(code, demoOtp) || spendBackupCode(accountKey(account), code);
 }
 
 export const mockAdapter: ApiClient = {
@@ -316,8 +320,9 @@ export const mockAdapter: ApiClient = {
     setStatus: (taskId, status) => employeeData((id) => setOwnTaskStatus(id, taskId, status)),
   },
   admin: {
-    get: () => adminData(() => delay(readAdmin())),
-    execute: (command) => adminData(() => executeAdmin(command, currentUser()?.fullName ?? "Sadia Karim")),
+    get: () => adminData(() => delay(withBackupCounts(readAdmin()))),
+    execute: (command) => adminData(async () =>
+      withBackupCounts(await executeAdmin(command, currentUser()?.fullName ?? "Sadia Karim"))),
   },
   work: {
     get: () => adminData(() => delay(workWithHistory())),
@@ -398,10 +403,14 @@ export const mockAdapter: ApiClient = {
       readSession()?.step === "two_factor_setup" ? delay(twoFactorSetup) : fail(unauthenticated()),
 
     confirmTwoFactor: (code) => {
-      if (!isValidSecondFactor(code)) return fail(new ApiError(t("api.codeMismatch"), 422, "invalid_code"));
-      const user = currentUser();
-      if (user?.authStep !== "two_factor_setup") return fail(unauthenticated());
-      if (user.employeeId) finishTwoFactorReset(user.employeeId);
+      // Only the authenticator's own code proves the new setup; a backup code never does.
+      if (!mockCheckOtp(code, demoOtp)) return fail(new ApiError(t("api.codeMismatch"), 422, "invalid_code"));
+      const session = readSession();
+      const account = session ? findDemoAccount(session.username) : undefined;
+      if (session?.step !== "two_factor_setup" || !account) return fail(unauthenticated());
+      if (account.employeeId) finishTwoFactorReset(account.employeeId);
+      // A fresh set of eight codes replaces whatever the account had before.
+      issueSetupCodes(accountKey(account));
       return advance("two_factor_setup", "backup_codes");
     },
 
@@ -415,7 +424,8 @@ export const mockAdapter: ApiClient = {
       if (session?.step !== "verify") return fail(unauthenticated());
       const lock = currentLockState(session.lock, Date.now());
       if (isLocked(lock, Date.now())) return fail(lockedError(lock));
-      const valid = isValidSecondFactor(code);
+      const account = findDemoAccount(session.username);
+      const valid = Boolean(account) && isValidSecondFactor(account!, code);
       if (!valid) {
         const { next, error } = wrongAttempt(lock, "invalid_code");
         writeSession({ ...session, lock: next });

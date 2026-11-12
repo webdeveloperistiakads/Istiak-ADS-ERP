@@ -166,16 +166,36 @@ describe("mock 2FA", () => {
     await expect(api.auth.confirmTwoFactor(demoOtp)).resolves.toMatchObject({
       authStep: "backup_codes",
     });
-    await expect(api.auth.backupCodes()).resolves.toHaveLength(10);
+    const codes = await api.auth.backupCodes();
+    expect(codes).toHaveLength(8);
+    expect(new Set(codes).size).toBe(8);
+    expect(codes).toContain("4K7Q-9MZ2");
     await expect(api.auth.finishOnboarding()).resolves.toMatchObject({ authStep: "done" });
   });
 
-  it("also accepts a backup code during 2FA setup", async () => {
+  it("never accepts a backup code to confirm a new authenticator", async () => {
     const api = await loadAdapter();
     await api.auth.login(firstLogin.username, firstLogin.password);
     await api.auth.changePassword("Tide@Willow4");
-    await expect(api.auth.confirmTwoFactor(backupCodes[9])).resolves.toMatchObject({
-      authStep: "backup_codes",
+    await expect(api.auth.confirmTwoFactor(backupCodes[7])).rejects.toMatchObject({
+      code: "invalid_code",
     });
+  });
+
+  it("keeps the first-login order: password, then authenticator, then codes", async () => {
+    const api = await loadAdapter();
+    await api.auth.login(firstLogin.username, firstLogin.password);
+    // Later steps are refused until the earlier ones are done.
+    await expect(api.auth.twoFactorSetup()).rejects.toMatchObject({ status: 401 });
+    await expect(api.auth.confirmTwoFactor(demoOtp)).rejects.toMatchObject({ status: 401 });
+    await expect(api.auth.backupCodes()).rejects.toMatchObject({ status: 401 });
+    await expect(api.auth.finishOnboarding()).rejects.toMatchObject({ status: 401 });
+    await api.auth.changePassword("Tide@Willow4");
+    await expect(api.auth.backupCodes()).rejects.toMatchObject({ status: 401 });
+    await expect(api.auth.twoFactorSetup()).resolves.toBeDefined();
+    await api.auth.confirmTwoFactor(demoOtp);
+    // Reloading the codes step shows the same set; nothing is regenerated silently.
+    await expect(api.auth.backupCodes()).resolves.toEqual(await api.auth.backupCodes());
+    await expect(api.auth.me()).resolves.toMatchObject({ authStep: "backup_codes" });
   });
 });

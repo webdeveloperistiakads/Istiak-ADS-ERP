@@ -44,7 +44,7 @@ export interface ApiClient {
     /** First login, step 2: key and QR for the authenticator app. */
     twoFactorSetup(): Promise<TwoFactorSetup>;
     confirmTwoFactor(code: string): Promise<SessionUser>;
-    /** First login, step 3: the ten backup codes, shown once. */
+    /** First login, step 3: the eight backup codes, shown once. */
     backupCodes(): Promise<string[]>;
     finishOnboarding(): Promise<SessionUser>;
     /** Every later login. `code` is a 6-digit code or a backup code. */

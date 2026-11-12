@@ -488,7 +488,9 @@ function TwoFactorSettings({ view }: {
         {
           key: "backup",
           header: t("adminC.backupCodes"),
-          cell: (item) => view.admin.security.find((record) => record.employeeId === item.id)?.backupCodesLeft ?? 0
+          cell: (item) => t("me.profile.codesLeft", {
+            count: view.admin.security.find((record) => record.employeeId === item.id)?.backupCodesLeft ?? 0,
+          })
         },
         {
           key: "login",
