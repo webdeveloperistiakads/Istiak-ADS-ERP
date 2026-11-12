@@ -7,6 +7,7 @@ import {
   IdCard,
   LayoutDashboard,
   type LucideIcon,
+  Palmtree,
   MessageSquareWarning,
   Settings,
   SlidersVertical,
@@ -65,6 +66,7 @@ export const sidebarNav: Record<UserRole, NavGroup[]> = {
       items: [
         admin.tasks,
         admin.attendance,
+        { href: "/admin/leave/", label: "nav.leave", icon: Palmtree },
         { href: "/admin/overtime/", label: "nav.overtime", icon: Clock },
       ],
     },
@@ -93,7 +95,15 @@ export const sidebarNav: Record<UserRole, NavGroup[]> = {
     },
   ],
   employee: [
-    { label: "nav.me", items: [me.dashboard, me.tasks, me.attendance] },
+    {
+      label: "nav.me",
+      items: [
+        me.dashboard,
+        me.tasks,
+        me.attendance,
+        { href: "/me/leave/", label: "nav.myLeave", icon: Palmtree },
+      ],
+    },
     {
       label: "nav.rewards",
       items: [

@@ -3,6 +3,7 @@ import { MOCK_TODAY } from "@/lib/clock";
 import type { AttendanceRecord, Employee, SalaryPolicy, UserRole } from "@/types";
 import type { AdminData, Complaint, ComplaintMessage, DailyReport, PayrollRow, SalaryIncrement } from "@/lib/api/admin-c-types";
 import type { WorkData } from "@/lib/api/work-types";
+import { paidLeaveDays } from "./leave";
 
 export function isMonthClosed(month: string, date = MOCK_TODAY) {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month < date.slice(0, 7);
@@ -50,6 +51,7 @@ export function payrollRows(employees: Employee[], work: WorkData, admin: AdminD
     return {
       employeeId: employee.id,
       lateDays,
+      paidLeaveDays: paidLeaveDays(work.attendance, employee.id, month),
       pointsEarned: totals.earned,
       pointsDeducted: totals.deducted,
       ...calculateSalary({

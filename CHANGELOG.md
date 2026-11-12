@@ -6,6 +6,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- C-1/C-2 Paid Leave and calendars: employees apply for PL on `/me/leave/` (date range and reason, no yearly limit); the admin approves or rejects on `/admin/leave/`, and rejecting needs a reason. Approved leave shows as PL on the employee calendar and on the new admin attendance calendar (every employee by name, month browsing, department and name filters, a named day list). Pending and rejected requests never reach a calendar. PL is paid in full and counts as neither absent nor late; both decisions notify the employee. Weekly off days inside a range stay Off, and ranges with punches, overlaps or finalized payroll are refused.
+
 - C-11 KPI Approve list on admin Points, with pending/approved/rejected history, required rejection reason, immutable rule snapshots and exactly-once approved ledger entries. Employees see their own proposals separately from applied totals. Task/report/overtime/scanner events queue proposals; manual adjustments remain immediate, reasoned admin actions. Historical paid points retain approved migration audits.
 
 - C-5 employee-owned tasks: Today/Upcoming creation, required upcoming date, own status/date changes and completed history. Admin task Kanban/Table is read-only, including removal of API writes. Legacy ownership metadata migrates without replacing task data; stable completion events await the C-11 approval implementation.

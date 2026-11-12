@@ -109,6 +109,8 @@ export interface AttendanceRecord {
   checkOut?: TimeString;
   status: DayStatus;
   overtimeMinutes?: number;
+  /** Set when an approved Paid Leave request covers the day. */
+  leaveRequestId?: string;
 }
 
 /** Month-to-date inputs for payroll. */

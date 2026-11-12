@@ -24,6 +24,8 @@ export interface PayrollRow extends SalaryBreakdown {
   lateDays: number;
   pointsEarned: number;
   pointsDeducted: number;
+  /** Approved Paid Leave days in the month. Paid in full: never a deduction. */
+  paidLeaveDays?: number;
 }
 
 export interface DailyReport {

@@ -117,6 +117,12 @@ function Salary({ data }: { data: MyData }) {
                 value={formatSigned(-row.lateDeductions)}
                 tone="warning"
               />
+              {Boolean(row.paidLeaveDays) && (
+                <MoneyRow
+                  label={`${t("phase8.leave.paidNote")} (${row.paidLeaveDays})`}
+                  value={formatSigned(0)}
+                />
+              )}
               <div className="glass-tint mt-4 flex items-center justify-between gap-4 px-5 py-4">
                 <span className="text-sm font-semibold text-white">{t("me.salary.net")}</span>
                 <span className="tabular text-xl font-bold text-white">{formatNumber(row.net)}</span>

@@ -10,7 +10,7 @@ import {
 import { isBackupCodeFormat, mockCheckOtp, normalizeBackupCode } from "@/lib/auth/otp";
 import { isPasswordValid } from "@/lib/auth/password-rules";
 import { sumPoints, isLate } from "@/lib/payroll";
-import { MOCK_MONTH } from "@/lib/clock";
+import { MOCK_MONTH, todayDate } from "@/lib/clock";
 import type { AppNotification, AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
 import { backupCodes, twoFactorSetup } from "./data/auth";
@@ -29,6 +29,12 @@ import { applyReadState, readIdsAfterMarkAll } from "@/lib/logic/shell";
 import { executeMy, readMyData, readNotificationIds, writeNotificationIds } from "./me-store";
 import { createOwnTask, rescheduleOwnTask, setOwnTaskStatus } from "./task-store";
 import { listKpiCandidates, decideKpiCandidate } from "./kpi-store";
+import { applyForLeave, decideLeave, listLeave } from "./leave-store";
+import { noticesFor, readPhase8 } from "./phase8-store";
+import { approvedLeaveInMonth } from "@/lib/logic/leave";
+import { toPublicEmployee } from "@/lib/logic/me";
+import { formatShortDate } from "@/lib/format";
+import type { Notice } from "../phase8-types";
 
 /**
  * MOCK ADAPTER — NOT REAL AUTHENTICATION.
@@ -134,13 +140,36 @@ function ownOrAdminData<T>(employeeId: string, read: () => Promise<T>): Promise<
   return blocked ? fail(notFound()) : read();
 }
 
+const CALENDAR_PAGE_SIZE = 10;
+const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+function validMonth(month: string): string {
+  if (!monthPattern.test(month)) throw new ApiError(t("work.invalid"), 422, "validation");
+  return month;
+}
+
+/** The Dhaka calendar date of an instant, shown as "Today" or "Mon 9 Nov". */
+function noticeWhen(notice: Notice): string {
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(notice.at));
+  return date === todayDate() ? t("common.today") : formatShortDate(date);
+}
+
 /** Notifications for the signed-in person, before read state is applied. */
 function currentNotifications(): AppNotification[] {
   const user = currentUser();
+  const recipient = { employeeId: user?.employeeId, admin: user?.role === "admin" };
+  const workflowNotices = noticesFor(readPhase8(), recipient).map((notice) => ({
+    id: notice.id,
+    title: notice.title,
+    body: notice.body,
+    when: noticeWhen(notice),
+    read: false,
+  }));
   const pointAlerts = readAdmin().settings.notifications.points
     ? readWork().points.filter((point) => point.notify && point.employeeId === user?.employeeId)
     : [];
   return [
+    ...workflowNotices,
     ...(readWork().kpiCandidates ?? []).filter((candidate) =>
       candidate.employeeId === user?.employeeId && candidate.status !== "pending" &&
       candidate.decidedBy && candidate.decidedBy !== "legacy-migration",
@@ -210,6 +239,51 @@ function isValidSecondFactor(code: string): boolean {
 }
 
 export const mockAdapter: ApiClient = {
+  leave: {
+    mine: () => employeeData((id) => listLeave({ employeeId: id })),
+    apply: (input) => employeeData((id) => applyForLeave(id, input)),
+    list: (query) => adminData(async () => listLeave(query)),
+    decide: (id, input) => adminData(async () => decideLeave(id, input, currentUser()!.username)),
+  },
+  calendar: {
+    mine: (month) => employeeData((id) => {
+      validMonth(month);
+      const employee = readPeople().employees.find((item) => item.id === id);
+      return {
+        month,
+        records: workWithHistory().attendance.filter((record) =>
+          record.employeeId === id && record.date.startsWith(month)),
+        leave: approvedLeaveInMonth(listLeave({ employeeId: id }), month),
+        availableFrom: employee?.joiningDate,
+      };
+    }),
+    list: (month, query = {}) => adminData(async () => {
+      validMonth(month);
+      const search = query.search?.trim().toLowerCase() ?? "";
+      const matching = readPeople().employees
+        .filter((employee) => !query.departmentId || employee.departmentId === query.departmentId)
+        .filter((employee) => !search || employee.fullName.toLowerCase().includes(search))
+        .sort((a, b) => a.fullName.localeCompare(b.fullName));
+      const pages = Math.max(1, Math.ceil(matching.length / CALENDAR_PAGE_SIZE));
+      const page = Math.min(Math.max(1, Math.floor(query.page ?? 1)), pages);
+      const shown = matching.slice((page - 1) * CALENDAR_PAGE_SIZE, page * CALENDAR_PAGE_SIZE);
+      const ids = shown.map((employee) => employee.id);
+      const item = {
+        month,
+        // Schedule fields are needed to draw Off and pre-joining days; salary is never included.
+        employees: shown.map((employee) => ({
+          ...toPublicEmployee(employee),
+          weeklyOff: employee.weeklyOff,
+          joiningDate: employee.joiningDate,
+          officeStart: employee.officeStart,
+        })),
+        records: workWithHistory().attendance.filter((record) =>
+          ids.includes(record.employeeId) && record.date.startsWith(month)),
+        leave: approvedLeaveInMonth(listLeave(), month).filter((request) => ids.includes(request.employeeId)),
+      };
+      return structuredClone({ items: [item], total: matching.length, page, pageSize: CALENDAR_PAGE_SIZE });
+    }),
+  },
   kpi: {
     candidates: (query) => adminData(async () => listKpiCandidates(query)),
     mine: (query) => employeeData((id) => listKpiCandidates({ month: query?.month, employeeId: id })),
@@ -238,7 +312,9 @@ export const mockAdapter: ApiClient = {
       });
       if (command.kind === "sync") {
         const employees = readPeople().employees;
-        for (const event of operationalEvents(data, employees, readAdmin().reports)) {
+        // Paid Leave days must not produce attendance or missing-report events.
+        const effective = { ...data, attendance: workWithHistory(data).attendance };
+        for (const event of operationalEvents(effective, employees, readAdmin().reports)) {
           queueAutomaticEvent(data, event, employees);
         }
         writeWork(data);
@@ -545,7 +621,7 @@ export const mockAdapter: ApiClient = {
     listForEmployee: (employeeId, month) =>
       ownOrAdminData(employeeId, () =>
         delay(
-          readWork().attendance.filter(
+          workWithHistory().attendance.filter(
             (item) => item.employeeId === employeeId && item.date.startsWith(month),
           ),
         ),

@@ -18,12 +18,14 @@ import { useWorkCommand } from "./hooks";
 import { attendanceFlags } from "./logic";
 import { lateRecords } from "@/lib/logic/admin-c";
 import { CheckField, Person } from "./shared";
+import { AttendanceCalendar } from "./attendance-calendar";
 
 export function AttendanceScreen() {
   const [period, setPeriod] = useState("yesterday");
   const [date, setDate] = useState(() => addDays(todayDate(), -1));
   const [department, setDepartment] = useState("all");
   const [flagsOnly, setFlagsOnly] = useState(false);
+  const [view, setView] = useState<"table" | "calendar">("table");
   const sync = useWorkCommand();
   return <WorkBoundary>
     {({ data, employees, departments, settings }) => {
@@ -56,17 +58,29 @@ export function AttendanceScreen() {
           subtitle={t("work.attendanceIntro", {
             time: formatTime(data.lastSync)
           })}
-          actions={<Button
-            variant="secondary"
-            disabled={sync.isPending}
-            onClick={() => sync.mutate({
-              kind: "sync"
-            })}
-          >
-            <RefreshCw />
-            {t("work.sync")}
-          </Button>}
+          actions={<>
+            <SegmentedControl
+              aria-label={t("phase8.calendar.view")}
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "table", label: t("phase8.calendar.table") },
+                { value: "calendar", label: t("phase8.calendar.calendar") },
+              ]}
+            />
+            <Button
+              variant="secondary"
+              disabled={sync.isPending}
+              onClick={() => sync.mutate({
+                kind: "sync"
+              })}
+            >
+              <RefreshCw />
+              {t("work.sync")}
+            </Button>
+          </>}
         />
+        {view === "calendar" ? <AttendanceCalendar departments={departments} settings={settings} /> : <>
         <GlassCard surface="tint" className="flex flex-wrap items-center gap-3">
           <SegmentedControl
             className="max-w-full flex-wrap"
@@ -75,9 +89,9 @@ export function AttendanceScreen() {
             onChange={(v) => {
               setPeriod(v);
               if (v === "today")
-                setDate("2026-11-10");
+                setDate(today);
               if (v === "yesterday")
-                setDate("2026-11-09");
+                setDate(addDays(today, -1));
             }}
             options={[
               {
@@ -104,7 +118,7 @@ export function AttendanceScreen() {
             value={date}
             onChange={(v) => {
               setDate(v);
-              setPeriod(v === "2026-11-10" ? "today" : v === "2026-11-09" ? "yesterday" : "date");
+              setPeriod(v === today ? "today" : v === addDays(today, -1) ? "yesterday" : "date");
             }}
           />
           <Select
@@ -262,6 +276,7 @@ export function AttendanceScreen() {
             ]}
           />
         </GlassCard>
+        </>}
       </>;
     }}
   </WorkBoundary>;

@@ -1,5 +1,84 @@
 {
   "phase8": {
+    "leave": {
+      "title": "Leave",
+      "myIntro": "Apply for Paid Leave (PL). There is no yearly limit, and weekly off days inside the range stay Off.",
+      "adminIntro": "{pending} waiting for a decision · approved leave shows as PL on both calendars",
+      "apply": "Apply for leave",
+      "from": "From",
+      "to": "To",
+      "type": "Leave type",
+      "paid": "PL — Paid Leave",
+      "reason": "Reason",
+      "reasonHint": "Your admin reads this before deciding.",
+      "pickDates": "Pick both dates.",
+      "history": "My requests",
+      "emptyMine": "You have not applied for leave yet.",
+      "empty": "No leave requests in this view.",
+      "dayOne": "1 day",
+      "days": "{count} days",
+      "requested": "Requested {date}",
+      "dates": "Dates",
+      "sent": "Leave request sent",
+      "approvedToast": "Leave approved",
+      "rejectedToast": "Leave rejected",
+      "rejectReason": "Reason for rejecting",
+      "approveNote": "Note to the employee (optional)",
+      "approveTitle": "Approve leave",
+      "rejectTitle": "Reject leave",
+      "paidNote": "Paid leave — no deduction",
+      "allStatuses": "All statuses",
+      "searchName": "Search by name",
+      "caption": "Leave requests",
+      "reasonRequired": "A written reason is required to reject (up to 1,000 characters).",
+      "notFound": "Leave request not found.",
+      "alreadyDecided": "This request already has a final decision.",
+      "error": {
+        "range": "The end date must be on or after the start date.",
+        "noWorkdays": "This range has no working days for you.",
+        "overlap": "You already have a pending or approved request for these dates.",
+        "punches": "You have attendance punches on these dates, so leave cannot be applied.",
+        "finalized": "Payroll for these dates is already finalized."
+      },
+      "notice": {
+        "requested": "{name} applied for leave",
+        "approved": "Leave approved",
+        "rejected": "Leave rejected"
+      }
+    },
+    "calendar": {
+      "view": "View",
+      "calendar": "Calendar",
+      "table": "Table",
+      "thisMonth": "This month",
+      "noRecords": "No attendance records for this month.",
+      "caption": "Attendance calendar for {month}",
+      "roster": "Showing {from}–{to} of {total} employees",
+      "pickDay": "Select a day in the calendar to list everyone by name.",
+      "dayList": "Everyone on {date}",
+      "day": "Show {date}",
+      "paidLeave": "Paid leave",
+      "code": {
+        "present": "P",
+        "late": "L",
+        "absent": "A",
+        "leave": "PL",
+        "off": "Off",
+        "pre": "—",
+        "future": "",
+        "none": "·"
+      },
+      "label": {
+        "present": "Present",
+        "late": "Late",
+        "absent": "Absent",
+        "leave": "PL — Paid Leave",
+        "off": "Off",
+        "pre": "Before joining",
+        "future": "Upcoming",
+        "none": "No record"
+      }
+    },
     "kpi": {
       "applied": "Applied points",
       "loading": "Loading KPI proposals…",
@@ -48,6 +127,8 @@
     "logoAlt": "Istiak Ads logo"
   },
   "nav": {
+    "leave": "Leave",
+    "myLeave": "My Leave",
     "overview": "Overview",
     "people": "People",
     "work": "Work",
@@ -150,7 +231,7 @@
   "status": {
     "task": { "pending": "Pending", "in_progress": "In Progress", "done": "Done", "blocked": "Blocked" },
     "complaint": { "open": "Open", "in_review": "In review", "resolved": "Resolved" },
-    "attendance": { "on_time": "On time", "late": "Late", "absent": "Absent", "leave": "Leave" }
+    "attendance": { "on_time": "On time", "late": "Late", "absent": "Absent", "leave": "PL — Paid Leave" }
   },
   "auth": {
     "loading": "Checking your session…",
@@ -770,7 +851,7 @@
         "present": "Present",
         "late": "Late",
         "absent": "Absent",
-        "leave": "Leave",
+        "leave": "PL",
         "off": "Off"
       },
       "weekday": {

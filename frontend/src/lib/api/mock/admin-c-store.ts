@@ -9,6 +9,8 @@ import { isMonthClosed, payrollRows, complaintCounts } from "@/lib/logic/admin-c
 import { MOCK_SYNC_TIME, MOCK_TODAY } from "@/lib/clock";
 import { isLate } from "@/lib/payroll";
 import { t } from "@/lib/i18n";
+import { effectiveAttendance } from "@/lib/logic/leave";
+import { readPhase8 } from "./phase8-store";
 const key = "ia.mock.admin-c.v1";
 const latePolicyMigrationKey = "ia.mock.late-policy.v2";
 
@@ -38,16 +40,19 @@ export function writeAdmin(data: AdminData) {
   }
 }
 
+/** Work data as screens and payroll read it: earlier months' points are added
+ * and approved Paid Leave is applied to attendance. Never write this back. */
 export function workWithHistory(data = readWork()): WorkData {
   return {
     ...data,
+    attendance: effectiveAttendance(data.attendance, readPhase8().leave, readPeople().employees),
     points: [...data.points, ...readAdmin().historicalPoints.map((point) => point.source.kind === "rule"
       ? { ...point, candidateId: `legacy:${point.id}` } : point)]
   };
 }
 
 export function sessionEmployees() {
-  const records = readWork().attendance;
+  const records = workWithHistory().attendance;
   const policy = readAdmin().settings;
   return readPeople().employees.map((employee) => {
     const record = records.find((item) => item.employeeId === employee.id && item.date === MOCK_TODAY);

@@ -131,7 +131,7 @@ function Attendance({ data }: { data: MyData }) {
           grace: graceEnd,
         })}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
               size="icon"
@@ -154,6 +154,9 @@ function Attendance({ data }: { data: MyData }) {
               onClick={() => setMonth(shiftMonth(month, 1))}
             >
               <ChevronRight />
+            </Button>
+            <Button variant="ghost" size="sm" disabled={month === now.month} onClick={() => setMonth(now.month)}>
+              {t("phase8.calendar.thisMonth")}
             </Button>
           </div>
         }
@@ -251,6 +254,9 @@ function Attendance({ data }: { data: MyData }) {
               </ul>
             }
           />
+          {!data.attendance.some((record) => record.date.startsWith(month)) && (
+            <p className="type-label mb-3">{t("phase8.calendar.noRecords")}</p>
+          )}
           <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
             {weekdayKeys.map((key) => (
               <p key={key} className="pb-1 text-center text-xs font-semibold text-muted">

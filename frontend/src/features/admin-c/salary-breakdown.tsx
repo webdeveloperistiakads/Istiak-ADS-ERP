@@ -84,7 +84,7 @@ export function SalaryBreakdown() {
           subtitle={employee.id + " · " + departments.find((item) => item.id === employee.departmentId)?.name + " · " + t("adminC.dayRate", {
             rate: formatBdt(row.dayRate),
             divisor: policy.salaryDayDivisor
-          })}
+          }) + (row.paidLeaveDays ? ` · ${t("phase8.leave.paidNote")} (${row.paidLeaveDays})` : "")}
           actions={<>
             <Button variant="secondary" onClick={() => toast({
               title: t("adminC.mockDownload")
