@@ -11,11 +11,11 @@ export default function NotFound() {
       <GlassCard className="w-full max-w-[460px]">
         <EmptyState
           icon={<Compass />}
-          title={t("placeholder.notFoundTitle")}
-          description={t("placeholder.notFoundBody")}
+          title={t("notFound.title")}
+          description={t("notFound.body")}
           action={
             <Button asChild>
-              <Link href="/">{t("placeholder.backHome")}</Link>
+              <Link href="/">{t("notFound.backHome")}</Link>
             </Button>
           }
         />

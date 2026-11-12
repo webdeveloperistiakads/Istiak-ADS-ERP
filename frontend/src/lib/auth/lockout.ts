@@ -1,5 +1,5 @@
 /** 5 wrong attempts lock the account for 15 minutes. */
-export const MAX_ATTEMPTS = 5;
+const MAX_ATTEMPTS = 5;
 export const LOCK_MINUTES = 15;
 
 export interface LockState {

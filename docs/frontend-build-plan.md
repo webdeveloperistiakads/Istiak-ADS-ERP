@@ -154,24 +154,26 @@ First login: login → welcome → new password → 2FA setup → backup codes �
 
 ### Mock auth
 
-**This is a mock, not security.** No password is checked.
+**This is a mock, not security.** The demo accounts and their passwords live in `lib/api/mock/data/demo-accounts.ts`; delete that file and the `/login` demo card when the real backend is connected.
 
-| Username | Result |
-| --- | --- |
-| `sadia.karim` | Admin panel (Sadia Karim) |
-| `ayesha.siddika` | Employee, first-login flow |
-| anything else | Employee panel as Rahim Uddin |
+| Role | Username | Password |
+| --- | --- | --- |
+| Admin | `sadia.karim` | `Glass@Sky7` |
+| Employee | `rahim.uddin` | `Ember@Field9` |
+| First login | `ayesha.siddika` | `Willow@Tide3` |
 
 Mock checks (all in `lib/api/mock/mock-adapter.ts`, rules in `lib/auth/`):
 
 | Input | Result |
 | --- | --- |
-| Password `wrong` | "Incorrect username or password. N attempts left." Any other non-empty password passes. |
-| 6-digit code | Any six digits pass, except `000000`, which shows the error state |
+| Unknown username or wrong password | "Incorrect username or password. N attempts left." |
+| 6-digit code | Only the fixed demo OTP `739184` passes |
 | Backup code | Any of the ten codes from the PDF passes (for example `4K7Q-9MZ2`) |
 | 5 wrong attempts | Account locked for 15 minutes; the form is disabled and a correct code is refused until then |
 
 Only the username, the open sign-in step and the wrong-attempt counter are kept, in `sessionStorage`, so a reload stays signed in. No password, code or token is stored. Real auth (Sanctum session cookies) replaces this with the backend.
+
+`/login` shows a mock-only demo card listing the accounts and the OTP. Its **Use** buttons fill the form without signing in. `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the card, and it never appears outside mock mode.
 
 ### Route guard
 
@@ -200,10 +202,11 @@ One commit per phase. Stop after each phase and report.
 | 1 | Foundation | Tokens, global styles, all components in B, both app shells + mobile nav, mock data layer, `/dev/design-system` | Done (11 Nov 2026) |
 | 2 | Auth flow | All 7 auth routes incl. mobile layouts (PDF pages 4–6), route guard, resized logo copies | Done (11 Nov 2026) |
 | 3 | Admin A | First step: add the 16 missing employees (see section H). Then Dashboard, Employees, Create/Edit employee, Departments, Roles / Post | Done (11 Nov 2026) |
-| 4 | Admin B | Tasks (Kanban + Table), Attendance, Overtime, KPI rules (with rule builder), Points (+ manual points modal), Leaderboards | Not started |
-| 5 | Admin C | Salary, Salary breakdown, Daily reports (PDF list + preview + AI summary), AI reports, Complaint inbox, Settings (all sub-sections) | Not started |
-| 6 | Employee panel | All 9 employee routes, desktop + mobile (mobile dashboard per PDF) | Not started |
-| 7 | QA pass | Responsive check at 1440 / 1024 / 768 / 390, keyboard focus, contrast, side-by-side comparison of every screen with the PDF. No new features. | Not started |
+| 4 | Admin B | Tasks (Kanban + Table), Attendance, Overtime, KPI rules (with rule builder), Points (+ manual points modal), Leaderboards | Done (11 Nov 2026) |
+| 5 | Admin C | Salary, Salary breakdown, Daily reports (PDF list + preview + AI summary), AI reports, Complaint inbox, Settings (all sub-sections) | Done (11 Nov 2026) |
+| 6 | Employee panel | All 9 employee routes, desktop + mobile (mobile dashboard per PDF), notifications dropdown | Done (11 Nov 2026) |
+| 7 | QA pass | Responsive check at 1440 / 1024 / 768 / 390, keyboard focus, contrast, side-by-side comparison of every screen with the PDF. No new features. | In progress (Phase 7A review fixes done) |
+| 8 | Owner changes | [Phase 8 spec](phase-8-spec.md); 8A foundations followed by 8B reports, complaints, onboarding and productivity | In progress: C-5 tasks, C-8 late policy, C-10 manual points and C-11 KPI approval implemented; other 8A items pending |
 
 ## F. Rules for every phase
 
@@ -214,7 +217,7 @@ One commit per phase. Stop after each phase and report.
 - Salary and points math lives in `lib/payroll.ts` and must follow:
   - net = base + bonus − point deductions − late deductions
   - 1 point = 100 BDT
-  - 2 late days = 1 day's salary
+  - 3 late days = 1 day's salary by default; configurable in Settings; leftover lates reset each month
   - day rate = base ÷ 30
   - late = after office start + 10 min grace
   - Example: Rahim's net = 32,000 + 1,800 − 500 − 1,067 = 32,233.

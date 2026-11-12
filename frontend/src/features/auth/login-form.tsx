@@ -12,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { authRoutes } from "@/lib/auth/guard";
 import { t } from "@/lib/i18n";
 import { AuthScreen, linkClass } from "./auth-screen";
+import { DemoLogins } from "./demo-logins";
 import { authErrorMessage, useLogin } from "./hooks";
 import { loginSchema, type LoginValues } from "./schemas";
 
@@ -21,6 +22,7 @@ export function LoginForm() {
     register,
     control,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -102,6 +104,13 @@ export function LoginForm() {
           </Link>
         </div>
       </form>
+
+      <DemoLogins
+        onUse={(username, password) => {
+          setValue("username", username, { shouldValidate: true });
+          setValue("password", password, { shouldValidate: true });
+        }}
+      />
     </AuthScreen>
   );
 }

@@ -12,8 +12,12 @@ import type {
   ShellStatus,
   TwoFactorSetup,
 } from "@/types";
-import type { EmployeeInput } from "@/features/employees/schemas";
+import type { EmployeeInput } from "@/lib/schemas/people";
 import type { DashboardData } from "./admin-types";
+import type { WorkData, WorkCommand } from "./work-types";
+import type { AdminData, AdminCommand } from "./admin-c-types";
+import type { MyCommand, MyCommandResult, MyData } from "./me-types";
+import type { TasksApi, KpiApi } from "./phase8-types";
 
 /**
  * The only door between the UI and data. Feature code calls this interface;
@@ -21,6 +25,12 @@ import type { DashboardData } from "./admin-types";
  * and the Laravel adapter implements the same contract.
  */
 export interface ApiClient {
+  tasks: TasksApi;
+  kpi: KpiApi;
+  admin: { get(): Promise<AdminData>; execute(command: AdminCommand): Promise<AdminData> };
+  work: { get(): Promise<WorkData>; execute(command: WorkCommand): Promise<WorkData> };
+  /** Employee panel: only the signed-in employee's own data. */
+  me: { get(): Promise<MyData>; execute(command: MyCommand): Promise<MyCommandResult> };
   auth: {
     me(): Promise<SessionUser | null>;
     login(username: string, password: string, remember?: boolean): Promise<SessionUser>;
@@ -42,6 +52,7 @@ export interface ApiClient {
   shell: {
     status(): Promise<ShellStatus>;
     notifications(): Promise<AppNotification[]>;
+    markNotificationsRead(): Promise<AppNotification[]>;
   };
   departments: { list(): Promise<Department[]>; save(value: Pick<Department, "name"> & { id?: string }): Promise<Department> };
   roles: { list(): Promise<JobRole[]>; save(value: Omit<JobRole, "id"> & { id?: string }): Promise<JobRole> };

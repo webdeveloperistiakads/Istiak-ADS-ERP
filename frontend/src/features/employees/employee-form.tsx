@@ -24,17 +24,38 @@ import { generateTempPassword, generateUsername, nextEmployeeId } from "@/lib/em
 import { formatBdt, formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import type { Department, Employee, JobRole, Weekday } from "@/types";
+import type { CompanySettings, Department, Employee, JobRole, Weekday } from "@/types";
+import { toMinutes } from "@/lib/payroll";
+import { useCompanySettings } from "@/lib/hooks/use-company-settings";
 import { usePeople, useSaveEmployee } from "./hooks";
 import { createEmployeeSchema, editEmployeeSchema, type EmployeeValues } from "./schemas";
 import { QueryState } from "./query-state";
 import { LoginSlip } from "./login-slip";
 
-function initialValues(employees: Employee[], employee?: Employee): EmployeeValues {
+function initialValues(
+  employees: Employee[],
+  employee?: Employee,
+  settings?: CompanySettings,
+): EmployeeValues {
   return {
-    id: nextEmployeeId(employees), fullName: "", username: "", tempPassword: "", departmentId: "", roleId: "",
-    joiningDate: "", baseSalary: 0, fingerprintId: "", reportsTo: "", workingHours: 9,
-    officeStart: "10:00", officeEnd: "19:00", graceMinutes: 10, weeklyOff: ["fri"], status: "active",
+    id: nextEmployeeId(employees),
+    fullName: "",
+    username: "",
+    tempPassword: "",
+    departmentId: "",
+    roleId: "",
+    joiningDate: "",
+    baseSalary: 0,
+    fingerprintId: "",
+    reportsTo: "",
+    workingHours: settings
+      ? (toMinutes(settings.officeEnd) - toMinutes(settings.officeStart)) / 60
+      : 9,
+    officeStart: settings?.officeStart ?? "10:00",
+    officeEnd: settings?.officeEnd ?? "19:00",
+    graceMinutes: settings?.graceMinutes ?? 10,
+    weeklyOff: ["fri"],
+    status: "active",
     ...employee,
   };
 }
@@ -43,21 +64,70 @@ export function EmployeeEditor({ editing = false }: { editing?: boolean }) {
   const params = useSearchParams();
   const id = params.get("id");
   const people = usePeople();
-  if (people.error) return <QueryState error={people.error} retry={people.retry} />;
-  if (people.loading) return <QueryState />;
+  const settings = useCompanySettings();
+
+  if (people.error || settings.error) {
+    return (
+      <QueryState
+        error={people.error || settings.error}
+        retry={() => {
+          people.retry();
+          void settings.refetch();
+        }}
+      />
+    );
+  }
+
+  if (people.loading || !settings.data) return <QueryState />;
+
   const employee = people.employees.data!.find((e) => e.id === id);
-  if (editing && !employee) return <EmptyState icon={<Users />} title={t("people.missing")} action={<Button asChild><Link href="/admin/employees/">{t("people.back")}</Link></Button>} />;
-  return <EmployeeForm key={editing ? id : "new"} employees={people.employees.data!} departments={people.departments.data!} roles={people.roles.data!} employee={editing ? employee : undefined} />;
+
+  if (editing && !employee) {
+    return (
+      <EmptyState
+        icon={<Users />}
+        title={t("people.missing")}
+        action={
+          <Button asChild>
+            <Link href="/admin/employees/">{t("people.back")}</Link>
+          </Button>
+        }
+      />
+    );
+  }
+
+  return (
+    <EmployeeForm
+      key={editing ? id : "new"}
+      employees={people.employees.data!}
+      departments={people.departments.data!}
+      roles={people.roles.data!}
+      employee={editing ? employee : undefined}
+      companySettings={settings.data}
+    />
+  );
 }
 
-function EmployeeForm({ employees, departments, roles, employee }: { employees: Employee[]; departments: Department[]; roles: JobRole[]; employee?: Employee }) {
+function EmployeeForm({
+  employees,
+  departments,
+  roles,
+  employee,
+  companySettings,
+}: {
+  employees: Employee[];
+  departments: Department[];
+  roles: JobRole[];
+  employee?: Employee;
+  companySettings: CompanySettings;
+}) {
   const router = useRouter();
   const toast = useToast();
   const save = useSaveEmployee();
   const [saveError, setSaveError] = useState("");
   const form = useForm<EmployeeValues>({
     resolver: zodResolver(employee ? editEmployeeSchema : createEmployeeSchema),
-    defaultValues: initialValues(employees, employee),
+    defaultValues: initialValues(employees, employee, companySettings),
   });
   const values = useWatch({ control: form.control }) as EmployeeValues;
   const errors = form.formState.errors;
@@ -66,12 +136,30 @@ function EmployeeForm({ employees, departments, roles, employee }: { employees: 
     queryFn: () => api.employees.usernameAvailable(values.username, employee?.id),
     enabled: /^[a-z0-9][a-z0-9._]{2,39}$/.test(values.username ?? ""),
   });
-  const usernameHint = values.username ? available.isFetching ? t("employeeForm.checking") : available.error ? t("people.error") : available.data ? t("employeeForm.available") : t("employeeForm.unavailable") : undefined;
-  const fieldProps = (name: keyof EmployeeValues) => ({ id: name, "aria-invalid": Boolean(errors[name]), "aria-describedby": `${name}-note` });
+
+  const usernameHint = values.username
+    ? available.isFetching
+      ? t("employeeForm.checking")
+      : available.error
+        ? t("people.error")
+        : available.data
+          ? t("employeeForm.available")
+          : t("employeeForm.unavailable")
+    : undefined;
+
+  const fieldProps = (name: keyof EmployeeValues) => ({
+    id: name,
+    "aria-invalid": Boolean(errors[name]),
+    "aria-describedby": `${name}-note`,
+  });
+
   async function submit(input: EmployeeValues, another: boolean) {
     setSaveError("");
     const check = await available.refetch();
-    if (check.error) { setSaveError(t("people.error")); return; }
+    if (check.error) {
+      setSaveError(t("people.error"));
+      return;
+    }
     if (!check.data) {
       form.setError("username", { message: t("employeeForm.unavailable") });
       return;
@@ -82,79 +170,400 @@ function EmployeeForm({ employees, departments, roles, employee }: { employees: 
       const saved = await save.mutateAsync({ value, editingId: employee?.id });
       toast({ title: t(employee ? "people.saved" : "employeeForm.created"), tone: "success" });
       if (another) {
-        form.reset({ ...initialValues([...employees.filter((e) => e.id !== saved.id), saved]), tempPassword: generateTempPassword() });
+        form.reset({
+          ...initialValues(
+            [...employees.filter((e) => e.id !== saved.id), saved],
+            undefined,
+            companySettings,
+          ),
+          tempPassword: generateTempPassword(),
+        });
         window.scrollTo({ top: 0, behavior: "smooth" });
-      } else router.push("/admin/employees/");
-    } catch (error) { setSaveError(error instanceof Error ? error.message : t("auth.genericError")); }
+      } else {
+        router.push("/admin/employees/");
+      }
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : t("auth.genericError"));
+    }
   }
-  const selectField = (name: "departmentId" | "roleId" | "reportsTo" | "status", label: string, options: { value: string; label: string }[]) => <Field label={label} htmlFor={name} error={errors[name]?.message} required={name === "departmentId" || name === "roleId"}>
-    <Controller control={form.control} name={name} render={({ field }) => <Select id={name} value={field.value || (name === "reportsTo" ? "none" : "")} onChange={(value) => field.onChange(value === "none" ? "" : value)} options={options} invalid={Boolean(errors[name])} />} />
-  </Field>;
-  return <>
-    <PageHeader breadcrumb={t(employee ? "employeeForm.editBreadcrumb" : "employeeForm.newBreadcrumb")} title={t(employee ? "employeeForm.edit" : "employeeForm.create")} subtitle={t("employeeForm.intro")} />
-    <div className="grid items-start gap-6 xl:grid-cols-[1.8fr_1fr]">
-      <form className="flex min-w-0 flex-col gap-6" noValidate onSubmit={(event) => {
-        const another = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("name") === "another";
-        void form.handleSubmit((input) => submit(input, another))(event);
-      }}>
-        <GlassCard>
-          <CardHeader title={<span className="flex items-center gap-2"><UserRound className="size-5 text-sky" />{t("employeeForm.account")}</span>} subtitle={t("employeeForm.identity")} />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field htmlFor="id" label={t("employeeForm.employeeId")} required hint={!employee ? t("employeeForm.autoId") : undefined} error={errors.id?.message}><Input {...fieldProps("id")} {...form.register("id")} readOnly={Boolean(employee)} /></Field>
-            <Field htmlFor="fullName" label={t("employeeForm.fullName")} required error={errors.fullName?.message}><Input {...fieldProps("fullName")} {...form.register("fullName", { onBlur: (event) => { if (!employee && !form.getValues("username")) form.setValue("username", generateUsername(event.target.value, employees), { shouldValidate: true }); } })} autoComplete="name" /></Field>
-            <Field htmlFor="username" label={t("employeeForm.username")} required error={errors.username?.message} hint={<span className={available.data ? "text-success-text" : "text-muted"}>{usernameHint}</span>}><Input {...fieldProps("username")} {...form.register("username")} icon={<span>@</span>} autoComplete="off" /></Field>
-            {!employee ? <Field htmlFor="tempPassword" label={t("employeeForm.password")} required hint={t("employeeForm.passwordHint")} error={errors.tempPassword?.message}><Input {...fieldProps("tempPassword")} {...form.register("tempPassword")} autoComplete="off" trailing={<Button variant="ghost" size="sm" className="h-7 px-0 text-xs" onClick={() => form.setValue("tempPassword", generateTempPassword(), { shouldValidate: true })}><RefreshCw className="size-3" />{t("employeeForm.generate")}</Button>} /></Field> :
-              selectField("status", t("common.status"), [{ value: "active", label: t("people.active") }, { value: "on_leave", label: t("people.on_leave") }])}
+
+  const selectField = (
+    name: "departmentId" | "roleId" | "reportsTo" | "status",
+    label: string,
+    options: { value: string; label: string }[],
+  ) => (
+    <Field
+      label={label}
+      htmlFor={name}
+      error={errors[name]?.message}
+      required={name === "departmentId" || name === "roleId"}
+    >
+      <Controller
+        control={form.control}
+        name={name}
+        render={({ field }) => (
+          <Select
+            id={name}
+            value={field.value || (name === "reportsTo" ? "none" : "")}
+            onChange={(value) => field.onChange(value === "none" ? "" : value)}
+            options={options}
+            invalid={Boolean(errors[name])}
+          />
+        )}
+      />
+    </Field>
+  );
+
+  return (
+    <>
+      <PageHeader
+        breadcrumb={t(employee ? "employeeForm.editBreadcrumb" : "employeeForm.newBreadcrumb")}
+        title={t(employee ? "employeeForm.edit" : "employeeForm.create")}
+        subtitle={t("employeeForm.intro")}
+      />
+      <div className="grid items-start gap-6 xl:grid-cols-[1.8fr_1fr]">
+        <form
+          className="flex min-w-0 flex-col gap-6"
+          noValidate
+          onSubmit={(event) => {
+            const another =
+              (event.nativeEvent as SubmitEvent).submitter?.getAttribute("name") === "another";
+            void form.handleSubmit((input) => submit(input, another))(event);
+          }}
+        >
+          <GlassCard>
+            <CardHeader
+              title={
+                <span className="flex items-center gap-2">
+                  <UserRound className="size-5 text-sky" />
+                  {t("employeeForm.account")}
+                </span>
+              }
+              subtitle={t("employeeForm.identity")}
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field
+                htmlFor="id"
+                label={t("employeeForm.employeeId")}
+                required
+                hint={!employee ? t("employeeForm.autoId") : undefined}
+                error={errors.id?.message}
+              >
+                <Input {...fieldProps("id")} {...form.register("id")} readOnly={Boolean(employee)} />
+              </Field>
+              <Field
+                htmlFor="fullName"
+                label={t("employeeForm.fullName")}
+                required
+                error={errors.fullName?.message}
+              >
+                <Input
+                  {...fieldProps("fullName")}
+                  {...form.register("fullName", {
+                    onBlur: (event) => {
+                      if (!employee && !form.getValues("username")) {
+                        form.setValue(
+                          "username",
+                          generateUsername(event.target.value, employees),
+                          { shouldValidate: true },
+                        );
+                      }
+                    },
+                  })}
+                  autoComplete="name"
+                />
+              </Field>
+              <Field
+                htmlFor="username"
+                label={t("employeeForm.username")}
+                required
+                error={errors.username?.message}
+                hint={
+                  <span className={available.data ? "text-success-text" : "text-muted"}>
+                    {usernameHint}
+                  </span>
+                }
+              >
+                <Input
+                  {...fieldProps("username")}
+                  {...form.register("username")}
+                  icon={<span>@</span>}
+                  autoComplete="off"
+                />
+              </Field>
+              {!employee ? (
+                <Field
+                  htmlFor="tempPassword"
+                  label={t("employeeForm.password")}
+                  required
+                  hint={t("employeeForm.passwordHint")}
+                  error={errors.tempPassword?.message}
+                >
+                  <Input
+                    {...fieldProps("tempPassword")}
+                    {...form.register("tempPassword")}
+                    autoComplete="off"
+                    trailing={
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-0 text-xs"
+                        onClick={() =>
+                          form.setValue("tempPassword", generateTempPassword(), {
+                            shouldValidate: true,
+                          })
+                        }
+                      >
+                        <RefreshCw className="size-3" />
+                        {t("employeeForm.generate")}
+                      </Button>
+                    }
+                  />
+                </Field>
+              ) : (
+                selectField("status", t("common.status"), [
+                  { value: "active", label: t("people.active") },
+                  { value: "on_leave", label: t("people.on_leave") },
+                ])
+              )}
+            </div>
+          </GlassCard>
+          <GlassCard>
+            <CardHeader
+              title={
+                <span className="flex items-center gap-2">
+                  <BriefcaseBusiness className="size-5 text-sky" />
+                  {t("employeeForm.job")}
+                </span>
+              }
+              subtitle={t("employeeForm.jobHint")}
+            />
+            <div className="grid gap-4 sm:grid-cols-3">
+              {selectField(
+                "departmentId",
+                t("people.department"),
+                departments.map((d) => ({ value: d.id, label: d.name })),
+              )}
+              {selectField(
+                "roleId",
+                t("people.role"),
+                roles.map((r) => ({ value: r.id, label: r.name })),
+              )}
+              <Field
+                htmlFor="joiningDate"
+                label={t("employeeForm.joiningDate")}
+                error={errors.joiningDate?.message}
+              >
+                <Controller
+                  control={form.control}
+                  name="joiningDate"
+                  render={({ field }) => (
+                    <DatePicker
+                      id="joiningDate"
+                      value={field.value}
+                      onChange={field.onChange}
+                      invalid={Boolean(errors.joiningDate)}
+                    />
+                  )}
+                />
+              </Field>
+              <Field
+                htmlFor="baseSalary"
+                label={t("employeeForm.salary")}
+                error={errors.baseSalary?.message}
+              >
+                <Input
+                  {...fieldProps("baseSalary")}
+                  type="number"
+                  min={0}
+                  {...form.register("baseSalary", { valueAsNumber: true })}
+                />
+              </Field>
+              <Field
+                htmlFor="fingerprintId"
+                label={t("employeeForm.fingerprint")}
+                hint={t("employeeForm.fingerprintHint")}
+                error={errors.fingerprintId?.message}
+              >
+                <Input {...fieldProps("fingerprintId")} {...form.register("fingerprintId")} />
+              </Field>
+              {selectField("reportsTo", t("employeeForm.reportsTo"), [
+                { value: "none", label: t("employeeForm.none") },
+                ...employees
+                  .filter((e) => e.id !== values.id)
+                  .map((e) => ({ value: e.id, label: e.fullName })),
+              ])}
+            </div>
+          </GlassCard>
+          <GlassCard>
+            <CardHeader
+              title={
+                <span className="flex items-center gap-2">
+                  <Clock3 className="size-5 text-sky" />
+                  {t("employeeForm.schedule")}
+                </span>
+              }
+              subtitle={t("employeeForm.scheduleHint")}
+            />
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field
+                htmlFor="workingHours"
+                label={t("employeeForm.workingHours")}
+                error={errors.workingHours?.message}
+              >
+                <Input
+                  {...fieldProps("workingHours")}
+                  type="number"
+                  step="0.5"
+                  {...form.register("workingHours", { valueAsNumber: true })}
+                  trailing={<span className="type-label text-xs">{t("employeeForm.hoursUnit")}</span>}
+                />
+              </Field>
+              {(["officeStart", "officeEnd"] as const).map((name) => (
+                <Field
+                  key={name}
+                  htmlFor={name}
+                  label={t(
+                    name === "officeStart"
+                      ? "employeeForm.officeStart"
+                      : "employeeForm.officeEnd",
+                  )}
+                  error={errors[name]?.message}
+                >
+                  <Controller
+                    control={form.control}
+                    name={name}
+                    render={({ field }) => (
+                      <TimePicker
+                        id={name}
+                        value={field.value}
+                        onChange={field.onChange}
+                        invalid={Boolean(errors[name])}
+                      />
+                    )}
+                  />
+                </Field>
+              ))}
+              <Field
+                htmlFor="graceMinutes"
+                label={t("employeeForm.grace")}
+                error={errors.graceMinutes?.message}
+              >
+                <Input
+                  {...fieldProps("graceMinutes")}
+                  type="number"
+                  {...form.register("graceMinutes", { valueAsNumber: true })}
+                  trailing={<span className="type-label text-xs">{t("employeeForm.minutes")}</span>}
+                />
+              </Field>
+              <fieldset className="sm:col-span-2">
+                <legend className="mb-2 text-[13px] font-medium text-white">
+                  {t("employeeForm.weeklyOff")}
+                </legend>
+                <Controller
+                  control={form.control}
+                  name="weeklyOff"
+                  render={({ field }) => (
+                    <div className="flex flex-wrap gap-2">
+                      {(["sat", "sun", "mon", "tue", "wed", "thu", "fri"] as Weekday[]).map(
+                        (day) => (
+                          <Button
+                            key={day}
+                            size="sm"
+                            variant={field.value.includes(day) ? "primary" : "secondary"}
+                            aria-pressed={field.value.includes(day)}
+                            onClick={() =>
+                              field.onChange(
+                                field.value.includes(day)
+                                  ? field.value.filter((d) => d !== day)
+                                  : [...field.value, day],
+                              )
+                            }
+                          >
+                            {t(`employeeForm.${day}`).slice(0, 3)}
+                          </Button>
+                        ),
+                      )}
+                    </div>
+                  )}
+                />
+                {errors.weeklyOff && (
+                  <p role="alert" className="mt-2 text-xs text-danger-text">
+                    {errors.weeklyOff.message}
+                  </p>
+                )}
+              </fieldset>
+            </div>
+          </GlassCard>
+          {saveError && <p role="alert" className="text-danger-text">{saveError}</p>}
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <Button asChild variant="ghost" className="mr-auto">
+              <Link href="/admin/employees/">{t("common.cancel")}</Link>
+            </Button>
+            {!employee && (
+              <Button variant="secondary" type="submit" name="another" disabled={save.isPending}>
+                {t("employeeForm.saveAnother")}
+              </Button>
+            )}
+            <Button type="submit" disabled={save.isPending}>
+              <Check />
+              {t(employee ? "people.save" : "employeeForm.create")}
+            </Button>
           </div>
-        </GlassCard>
-        <GlassCard>
-          <CardHeader title={<span className="flex items-center gap-2"><BriefcaseBusiness className="size-5 text-sky" />{t("employeeForm.job")}</span>} subtitle={t("employeeForm.jobHint")} />
-          <div className="grid gap-4 sm:grid-cols-3">
-            {selectField("departmentId", t("people.department"), departments.map((d) => ({ value: d.id, label: d.name })))}
-            {selectField("roleId", t("people.role"), roles.map((r) => ({ value: r.id, label: r.name })))}
-            <Field htmlFor="joiningDate" label={t("employeeForm.joiningDate")} error={errors.joiningDate?.message}><Controller control={form.control} name="joiningDate" render={({ field }) => <DatePicker id="joiningDate" value={field.value} onChange={field.onChange} invalid={Boolean(errors.joiningDate)} />} /></Field>
-            <Field htmlFor="baseSalary" label={t("employeeForm.salary")} error={errors.baseSalary?.message}><Input {...fieldProps("baseSalary")} type="number" min={0} {...form.register("baseSalary", { valueAsNumber: true })} /></Field>
-            <Field htmlFor="fingerprintId" label={t("employeeForm.fingerprint")} hint={t("employeeForm.fingerprintHint")} error={errors.fingerprintId?.message}><Input {...fieldProps("fingerprintId")} {...form.register("fingerprintId")} /></Field>
-            {selectField("reportsTo", t("employeeForm.reportsTo"), [{ value: "none", label: t("employeeForm.none") }, ...employees.filter((e) => e.id !== values.id).map((e) => ({ value: e.id, label: e.fullName }))])}
-          </div>
-        </GlassCard>
-        <GlassCard>
-          <CardHeader title={<span className="flex items-center gap-2"><Clock3 className="size-5 text-sky" />{t("employeeForm.schedule")}</span>} subtitle={t("employeeForm.scheduleHint")} />
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field htmlFor="workingHours" label={t("employeeForm.workingHours")} error={errors.workingHours?.message}><Input {...fieldProps("workingHours")} type="number" step="0.5" {...form.register("workingHours", { valueAsNumber: true })} trailing={<span className="type-label text-xs">{t("employeeForm.hoursUnit")}</span>} /></Field>
-            {(["officeStart", "officeEnd"] as const).map((name) => <Field key={name} htmlFor={name} label={t(name === "officeStart" ? "employeeForm.officeStart" : "employeeForm.officeEnd")} error={errors[name]?.message}><Controller control={form.control} name={name} render={({ field }) => <TimePicker id={name} value={field.value} onChange={field.onChange} invalid={Boolean(errors[name])} />} /></Field>)}
-            <Field htmlFor="graceMinutes" label={t("employeeForm.grace")} error={errors.graceMinutes?.message}><Input {...fieldProps("graceMinutes")} type="number" {...form.register("graceMinutes", { valueAsNumber: true })} trailing={<span className="type-label text-xs">{t("employeeForm.minutes")}</span>} /></Field>
-            <fieldset className="sm:col-span-2"><legend className="mb-2 text-[13px] font-medium text-white">{t("employeeForm.weeklyOff")}</legend>
-              <Controller control={form.control} name="weeklyOff" render={({ field }) => <div className="flex flex-wrap gap-2">{(["sat", "sun", "mon", "tue", "wed", "thu", "fri"] as Weekday[]).map((day) => <Button key={day} size="sm" variant={field.value.includes(day) ? "primary" : "secondary"} aria-pressed={field.value.includes(day)} onClick={() => field.onChange(field.value.includes(day) ? field.value.filter((d) => d !== day) : [...field.value, day])}>{t(`employeeForm.${day}`).slice(0, 3)}</Button>)}</div>} />
-              {errors.weeklyOff && <p role="alert" className="mt-2 text-xs text-danger-text">{errors.weeklyOff.message}</p>}
-            </fieldset>
-          </div>
-        </GlassCard>
-        {saveError && <p role="alert" className="text-danger-text">{saveError}</p>}
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <Button asChild variant="ghost" className="mr-auto"><Link href="/admin/employees/">{t("common.cancel")}</Link></Button>
-          {!employee && <Button variant="secondary" type="submit" name="another" disabled={save.isPending}>{t("employeeForm.saveAnother")}</Button>}
-          <Button type="submit" disabled={save.isPending}><Check />{t(employee ? "people.save" : "employeeForm.create")}</Button>
-        </div>
-      </form>
-      <aside className="flex min-w-0 flex-col gap-6">
-        <GlassCard surface="tint">
-          <p className="type-eyebrow">{t("employeeForm.preview")}</p>
-          <div className="mt-6 flex flex-col items-center text-center">
-            <Avatar name={values.fullName || t("employeeForm.previewName")} size="xl" tone={employee?.avatarTone ?? "pink"} />
-            <p className="type-card mt-4 break-words">{values.fullName || t("employeeForm.previewName")}</p>
-            <p className="type-label mt-1">{roles.find((r) => r.id === values.roleId)?.name ?? t("people.role")} · {departments.find((d) => d.id === values.departmentId)?.name ?? t("people.department")}</p>
-            <div className="mt-3 flex flex-wrap justify-center gap-2"><Badge dot={false}>{values.id}</Badge><Badge dot={false}>@{values.username || "—"}</Badge><Badge dot={false}>{formatTime(values.officeStart)} – {formatTime(values.officeEnd)}</Badge></div>
-          </div>
-          <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-5 gap-y-3 text-xs">
-            <dt className="text-muted">{t("employeeForm.baseSalary")}</dt><dd className="font-semibold text-white">{formatBdt(Number.isFinite(values.baseSalary) ? values.baseSalary : 0)}</dd>
-            <dt className="text-muted">{t("employeeForm.weeklyOff")}</dt><dd>{values.weeklyOff.map((day) => t(`employeeForm.${day}`)).join(", ") || "—"}</dd>
-            <dt className="text-muted">{t("employeeForm.fingerprintShort")}</dt><dd className="break-all">{values.fingerprintId || "—"}</dd>
-            <dt className="text-muted">{t("people.twoFactor")}</dt><dd className={cn(employee?.twoFactor === "on" && "text-success-text")}>{employee ? t(employee.twoFactor === "on" ? "people.on" : "people.notSet") : t("employeeForm.firstLogin")}</dd>
-          </dl>
-        </GlassCard>
-        {employee ? <GlassCard><p className="type-label">{t("employeeForm.existingSlip")}</p></GlassCard> : <LoginSlip username={values.username} password={values.tempPassword} />}
-      </aside>
-    </div>
-  </>;
+        </form>
+        <aside className="flex min-w-0 flex-col gap-6">
+          <GlassCard surface="tint">
+            <p className="type-eyebrow">{t("employeeForm.preview")}</p>
+            <div className="mt-6 flex flex-col items-center text-center">
+              <Avatar
+                name={values.fullName || t("employeeForm.previewName")}
+                size="xl"
+                tone={employee?.avatarTone ?? "pink"}
+              />
+              <p className="type-card mt-4 break-words">
+                {values.fullName || t("employeeForm.previewName")}
+              </p>
+              <p className="type-label mt-1">
+                {roles.find((r) => r.id === values.roleId)?.name ?? t("people.role")} ·{" "}
+                {departments.find((d) => d.id === values.departmentId)?.name ??
+                  t("people.department")}
+              </p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <Badge dot={false}>{values.id}</Badge>
+                <Badge dot={false}>@{values.username || "—"}</Badge>
+                <Badge dot={false}>
+                  {formatTime(values.officeStart)} – {formatTime(values.officeEnd)}
+                </Badge>
+              </div>
+            </div>
+            <dl className="mt-6 grid grid-cols-[auto_1fr] gap-x-5 gap-y-3 text-xs">
+              <dt className="text-muted">{t("employeeForm.baseSalary")}</dt>
+              <dd className="font-semibold text-white">
+                {formatBdt(Number.isFinite(values.baseSalary) ? values.baseSalary : 0)}
+              </dd>
+              <dt className="text-muted">{t("employeeForm.weeklyOff")}</dt>
+              <dd>
+                {values.weeklyOff.map((day) => t(`employeeForm.${day}`)).join(", ") || "—"}
+              </dd>
+              <dt className="text-muted">{t("employeeForm.fingerprintShort")}</dt>
+              <dd className="break-all">{values.fingerprintId || "—"}</dd>
+              <dt className="text-muted">{t("people.twoFactor")}</dt>
+              <dd className={cn(employee?.twoFactor === "on" && "text-success-text")}>
+                {employee
+                  ? t(employee.twoFactor === "on" ? "people.on" : "people.notSet")
+                  : t("employeeForm.firstLogin")}
+              </dd>
+            </dl>
+          </GlassCard>
+          {employee ? (
+            <GlassCard>
+              <p className="type-label">{t("employeeForm.existingSlip")}</p>
+            </GlassCard>
+          ) : (
+            <LoginSlip username={values.username} password={values.tempPassword} />
+          )}
+        </aside>
+      </div>
+    </>
+  );
 }

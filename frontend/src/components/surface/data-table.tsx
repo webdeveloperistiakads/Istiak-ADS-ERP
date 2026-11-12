@@ -27,6 +27,8 @@ interface DataTableProps<Row> {
   empty?: React.ReactNode;
   caption: string;
   className?: string;
+  onRowSelect?: (row: Row) => void;
+  selectedRowKey?: string;
 }
 
 const alignClass = { left: "text-left", right: "text-right", center: "text-center" };
@@ -41,6 +43,8 @@ export function DataTable<Row>({
   empty,
   caption,
   className,
+  onRowSelect,
+  selectedRowKey,
 }: DataTableProps<Row>) {
   const [sort, setSort] = React.useState<{ key: string; direction: 1 | -1 } | null>(null);
   const [page, setPage] = React.useState(1);
@@ -127,7 +131,20 @@ export function DataTable<Row>({
             {visible.map((row) => (
               <tr
                 key={rowKey(row)}
-                className="border-b border-line-soft transition-colors last:border-b-0 hover:bg-white/[0.03]"
+                tabIndex={onRowSelect ? 0 : undefined}
+                aria-selected={onRowSelect ? rowKey(row) === selectedRowKey : undefined}
+                onClick={onRowSelect ? () => onRowSelect(row) : undefined}
+                onKeyDown={onRowSelect ? (event) => {
+                  if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
+                    event.preventDefault();
+                    onRowSelect(row);
+                  }
+                } : undefined}
+                className={cn(
+                  "border-b border-line-soft transition-colors last:border-b-0 hover:bg-white/[0.03]",
+                  onRowSelect && "cursor-pointer",
+                  rowKey(row) === selectedRowKey && "bg-sky-soft",
+                )}
               >
                 {columns.map((column) => (
                   <td
@@ -169,7 +186,7 @@ const pageButton =
   "tabular flex size-8 items-center justify-center rounded-lg border border-white/15 bg-white/5 text-[13px] font-semibold text-body transition-colors hover:bg-white/10 hover:text-white disabled:pointer-events-none disabled:opacity-40";
 
 /** Shows first, last and the pages around the current one: 1 2 3 … 26. */
-export function Pagination({ page, pageCount, onChange }: PaginationProps) {
+function Pagination({ page, pageCount, onChange }: PaginationProps) {
   const pages = Array.from({ length: pageCount }, (_, index) => index + 1).filter(
     (item) => item === 1 || item === pageCount || Math.abs(item - page) <= 1 || (page <= 2 && item <= 3),
   );

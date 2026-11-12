@@ -4,16 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
-import { authRoutes, destinationFor } from "@/lib/auth/guard";
+import { destinationFor } from "@/lib/auth/guard";
 import { t } from "@/lib/i18n";
 import type { SessionUser } from "@/types";
 
-const sessionKey = ["auth", "me"] as const;
+import { sessionKey, useSession, useLogout } from "@/lib/auth/session";
 
-/** The signed-in user, or null. Every guard and shell reads this one query. */
-export function useSession() {
-  return useQuery({ queryKey: sessionKey, queryFn: api.auth.me, staleTime: Infinity });
-}
+export { sessionKey, useSession, useLogout };
 
 /**
  * Wraps one sign-in step: on success the session is updated and the browser
@@ -68,19 +65,6 @@ export function useRequestPasswordReset() {
   return useMutation({ mutationFn: api.auth.requestPasswordReset });
 }
 
-/** Signs out, drops every cached query and returns to the login form. */
-export function useLogout() {
-  const queryClient = useQueryClient();
-  const router = useRouter();
-  return useMutation({
-    mutationFn: api.auth.logout,
-    onSuccess: () => {
-      queryClient.clear();
-      queryClient.setQueryData(sessionKey, null);
-      router.replace(authRoutes.login);
-    },
-  });
-}
 
 /** Turns an API failure into the sentence shown under the field. */
 export function authErrorMessage(error: unknown, kind: "login" | "verify" | "setup"): string | null {

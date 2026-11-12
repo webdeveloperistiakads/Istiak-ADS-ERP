@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { employeeCounts, employeeTotals, employeesCsv, filterEmployees, generateTempPassword, generateUsername, isUsernameAvailable, nextEmployeeId } from "@/lib/employees";
 import { isPasswordValid } from "@/lib/auth/password-rules";
-import { createEmployeeSchema, departmentSchema, editEmployeeSchema, employeeSchema, roleSchema, type EmployeeValues } from "@/features/employees/schemas";
-import { dashboardTotals, kpiLeaders } from "@/features/dashboard/logic";
+import { createEmployeeSchema, departmentSchema, editEmployeeSchema, employeeSchema, roleSchema, type EmployeeValues } from "@/lib/schemas/people";
+import { dashboardTotals, kpiLeaders } from "@/lib/logic/dashboard";
 import { employees } from "./data/organization";
 import { dashboardData } from "./data/dashboard";
 

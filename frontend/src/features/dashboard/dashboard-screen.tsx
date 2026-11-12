@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarCheck, Clock3, ClipboardCheck, Download, Plus, TrendingUp } from "lucide-react";
+import {
+  CalendarCheck,
+  Clock3,
+  ClipboardCheck,
+  Download,
+  Plus,
+  TrendingUp,
+} from "lucide-react";
 import { PageHeader } from "@/components/shell/app-shell";
 import { Avatar } from "@/components/surface/avatar";
 import { Badge, PointsBadge, StatusBadge } from "@/components/surface/badge";
@@ -12,16 +19,22 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { employeeTotals } from "@/lib/employees";
 import { formatDuration, formatTime } from "@/lib/format";
+import { MOCK_TODAY } from "@/lib/clock";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { useDashboard, usePeople } from "@/features/employees/hooks";
-import { exportEmployees } from "@/features/employees/export";
-import { QueryState } from "@/features/employees/query-state";
+import { usePeople } from "@/lib/hooks/use-people";
+import { exportEmployees } from "@/lib/export";
+import { QueryState } from "@/components/surface/query-state";
+import { useDashboard } from "./hooks";
 import { AttendanceChart } from "./attendance-chart";
 import { dashboardTotals, kpiLeaders } from "./logic";
 
 function PageLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return <Link href={href} className="rounded text-xs font-medium text-sky-text hover:text-white">{children}</Link>;
+  return (
+    <Link href={href} className="rounded text-xs font-medium text-sky-text hover:text-white">
+      {children}
+    </Link>
+  );
 }
 
 export function DashboardScreen() {
@@ -29,8 +42,24 @@ export function DashboardScreen() {
   const dashboard = useDashboard();
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings.get });
   const toast = useToast();
-  if (people.error || dashboard.error || settings.error) return <QueryState error={people.error || dashboard.error || settings.error} retry={() => { people.retry(); void dashboard.refetch(); void settings.refetch(); }} />;
-  if (people.loading || !dashboard.data || !settings.data) return <QueryState />;
+
+  if (people.error || dashboard.error || settings.error) {
+    return (
+      <QueryState
+        error={people.error || dashboard.error || settings.error}
+        retry={() => {
+          people.retry();
+          void dashboard.refetch();
+          void settings.refetch();
+        }}
+      />
+    );
+  }
+
+  if (people.loading || !dashboard.data || !settings.data) {
+    return <QueryState />;
+  }
+
   const employees = people.employees.data!;
   const departments = people.departments.data!;
   const data = dashboard.data;
@@ -38,70 +67,226 @@ export function DashboardScreen() {
   const stats = dashboardTotals(data);
   const leaders = kpiLeaders(employees, data).slice(0, 3);
   const person = (id: string) => employees.find((e) => e.id === id)!;
-  const percent = totals.total ? Math.round(totals.present / totals.total * 100) : 0;
-  return <>
-    <PageHeader breadcrumb={t("dashboard.breadcrumb")} title={t("dashboard.greeting")} subtitle={t("dashboard.subtitle", { start: formatTime(settings.data.officeStart), end: formatTime(settings.data.officeEnd), count: totals.total })} actions={<>
-      <Button variant="secondary" onClick={() => { exportEmployees(employees, departments, people.roles.data!); toast({ title: t("people.exported") }); }}><Download />{t("dashboard.export")}</Button>
-      <Button asChild><Link href="/admin/employees/new/"><Plus />{t("people.add")}</Link></Button>
-    </>} />
-    <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
-      <StatCard icon={<CalendarCheck />} tone="success" label={t("dashboard.present")} value={totals.present} valueSuffix={`/ ${totals.total}`} trend={`${percent}%`} progress={percent} />
-      <StatCard icon={<Clock3 />} tone="warning" label={t("dashboard.late")} value={totals.late} hint={t("dashboard.lateNames", { names: employees.filter((e) => e.todayStatus === "late").map((e) => e.fullName.split(" ")[0]).join(", "), minutes: settings.data.graceMinutes })} />
-      <StatCard icon={<TrendingUp />} label={t("dashboard.overtime")} value={formatDuration(stats.overtimeMinutes)} hint={t("dashboard.overtimeHint", { count: stats.overtimeEmployees, pending: stats.overtimePending })} />
-      <StatCard icon={<ClipboardCheck />} tone="danger" label={t("dashboard.pending")} value={stats.pending} trend={t("dashboard.overdue", { count: stats.overdue })} trendTone="danger" hint={t("dashboard.dueWeek", { count: stats.dueWeek })} />
-    </div>
-    <div className="grid gap-6 xl:grid-cols-[1.75fr_1fr]">
-      <GlassCard className="min-w-0">
-        <CardHeader title={t("dashboard.attendance")} subtitle={t("dashboard.attendanceHint")} action={<Badge tone="info" dot={false}>{t("dashboard.sevenDays")}</Badge>} />
-        <AttendanceChart days={data.attendance} total={totals.total} />
-        <div className="type-label mt-4 flex flex-wrap gap-4 border-t border-line-soft pt-4">
-          <span>{t("dashboard.average", { count: stats.averagePresent })}</span><span>{t("dashboard.lateWeek", { count: stats.lateWeek })}</span><span>{t("dashboard.absentWeek", { count: stats.absentWeek })}</span>
-        </div>
-      </GlassCard>
-      <GlassCard>
-        <CardHeader title={t("dashboard.leaders")} subtitle={t("dashboard.month")} action={<PageLink href="/admin/leaderboards/">{t("dashboard.leaderboard")}</PageLink>} />
-        <div className="mt-10 flex min-h-64 items-end justify-center gap-3">
-          {[1, 0, 2].map((rank) => {
-            const leader = leaders[rank];
-            if (!leader) return null;
-            const employee = leader.employee;
-            return <div key={employee.id} className="flex min-w-0 flex-1 flex-col items-center text-center">
-              <Avatar name={employee.fullName} tone={employee.avatarTone} size={rank === 0 ? "xl" : "lg"} />
-              <p className="mt-3 text-xs font-semibold text-white">{employee.fullName}</p>
-              <p className="type-label mt-0.5 text-[10px]">{departments.find((d) => d.id === employee.departmentId)?.shortName ?? departments.find((d) => d.id === employee.departmentId)?.name}</p>
-              <div className={cn("glass mt-3 w-full px-2 pt-4", rank === 0 ? "h-40" : rank === 1 ? "h-32" : "h-24")}>
-                <Badge tone={rank === 0 ? "warning" : "neutral"} dot={false}>{rank + 1}</Badge>
-                <p className="tabular mt-2 text-2xl font-bold text-white">{leader.points}</p><p className="type-label text-xs">{t("dashboard.points")}</p>
-              </div>
-            </div>;
+  const percent = totals.total ? Math.round((totals.present / totals.total) * 100) : 0;
+
+  return (
+    <>
+      <PageHeader
+        breadcrumb={t("dashboard.breadcrumb")}
+        title={t("dashboard.greeting")}
+        subtitle={t("dashboard.subtitle", {
+          start: formatTime(settings.data.officeStart),
+          end: formatTime(settings.data.officeEnd),
+          count: totals.total,
+        })}
+        actions={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                exportEmployees(employees, departments, people.roles.data!);
+                toast({ title: t("people.exported") });
+              }}
+            >
+              <Download />
+              {t("dashboard.export")}
+            </Button>
+            <Button asChild>
+              <Link href="/admin/employees/new/">
+                <Plus />
+                {t("people.add")}
+              </Link>
+            </Button>
+          </>
+        }
+      />
+      <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          icon={<CalendarCheck />}
+          tone="success"
+          label={t("dashboard.present")}
+          value={totals.present}
+          valueSuffix={`/ ${totals.total}`}
+          trend={`${percent}%`}
+          progress={percent}
+        />
+        <StatCard
+          icon={<Clock3 />}
+          tone="warning"
+          label={t("dashboard.late")}
+          value={totals.late}
+          hint={t("dashboard.lateNames", {
+            names: employees
+              .filter((e) => e.todayStatus === "late")
+              .map((e) => e.fullName.split(" ")[0])
+              .join(", "),
+            minutes: settings.data.graceMinutes,
           })}
-        </div>
-      </GlassCard>
-    </div>
-    <div className="grid gap-6 xl:grid-cols-3">
-      <GlassCard className="min-w-0">
-        <CardHeader title={t("dashboard.deadlines")} action={<PageLink href="/admin/tasks/">{t("dashboard.tasks")}</PageLink>} />
-        <div className="divide-y divide-line-soft">{data.tasks.filter((task) => task.due >= "2026-11-10").slice(0, 5).map((task) => <div key={task.id} className="flex items-center gap-3 py-4">
-          <Avatar name={person(task.employeeId).fullName} tone={person(task.employeeId).avatarTone} size="sm" />
-          <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-white" title={t(task.title)}>{t(task.title)}</p><p className="type-label text-xs">{person(task.employeeId).fullName} · {t(task.when)}</p></div>
-          <StatusBadge kind="task" status={task.status} className="h-5 px-2 text-[10px]" />
-        </div>)}</div>
-      </GlassCard>
-      <GlassCard className="min-w-0">
-        <CardHeader title={t("dashboard.activity")} action={<PageLink href="/admin/points/">{t("dashboard.history")}</PageLink>} />
-        <div className="divide-y divide-line-soft">{data.activity.map((entry, i) => <div key={i} className="flex items-start gap-3 py-4">
-          <PointsBadge points={entry.points} className="h-6 min-w-10 px-2 text-xs" />
-          <div className="min-w-0 flex-1"><p className="text-xs font-semibold text-white">{person(entry.employeeId).fullName}</p><p className="type-label text-xs">{t(entry.reason)}</p></div>
-          <span className="type-label shrink-0 text-[10px]">{entry.when === "mon" ? t("dashboard.mon") : formatTime(entry.when)}</span>
-        </div>)}</div>
-      </GlassCard>
-      <GlassCard className="min-w-0">
-        <CardHeader title={t("dashboard.complaints")} action={<PageLink href="/admin/complaints/">{t("dashboard.inbox")}</PageLink>} />
-        <div className="divide-y divide-line-soft">{data.complaints.map((entry, i) => <div key={i} className="flex items-start gap-3 py-4">
-          <div className="min-w-0 flex-1"><p className="text-xs font-semibold text-white">{t(entry.title)}</p><p className="type-label text-xs">{entry.employeeId ? person(entry.employeeId).fullName : t("dashboard.anonymous")} · {t(entry.when)}</p></div>
-          <StatusBadge kind="complaint" status={entry.status} className="h-5 px-2 text-[10px]" />
-        </div>)}</div>
-      </GlassCard>
-    </div>
-  </>;
+        />
+        <StatCard
+          icon={<TrendingUp />}
+          label={t("dashboard.overtime")}
+          value={formatDuration(stats.overtimeMinutes)}
+          hint={t("dashboard.overtimeHint", {
+            count: stats.overtimeEmployees,
+            pending: stats.overtimePending,
+          })}
+        />
+        <StatCard
+          icon={<ClipboardCheck />}
+          tone="danger"
+          label={t("dashboard.pending")}
+          value={stats.pending}
+          trend={t("dashboard.overdue", { count: stats.overdue })}
+          trendTone="danger"
+          hint={t("dashboard.dueWeek", { count: stats.dueWeek })}
+        />
+      </div>
+      <div className="grid gap-6 xl:grid-cols-[1.75fr_1fr]">
+        <GlassCard className="min-w-0">
+          <CardHeader
+            title={t("dashboard.attendance")}
+            subtitle={t("dashboard.attendanceHint")}
+            action={
+              <Badge tone="info" dot={false}>
+                {t("dashboard.sevenDays")}
+              </Badge>
+            }
+          />
+          <AttendanceChart days={data.attendance} total={totals.total} />
+          <div className="type-label mt-4 flex flex-wrap gap-4 border-t border-line-soft pt-4">
+            <span>{t("dashboard.average", { count: stats.averagePresent })}</span>
+            <span>{t("dashboard.lateWeek", { count: stats.lateWeek })}</span>
+            <span>{t("dashboard.absentWeek", { count: stats.absentWeek })}</span>
+          </div>
+        </GlassCard>
+        <GlassCard>
+          <CardHeader
+            title={t("dashboard.leaders")}
+            subtitle={t("dashboard.month")}
+            action={<PageLink href="/admin/leaderboards/">{t("dashboard.leaderboard")}</PageLink>}
+          />
+          <div className="mt-10 flex min-h-64 items-end justify-center gap-3">
+            {[1, 0, 2].map((rank) => {
+              const leader = leaders[rank];
+              if (!leader) return null;
+              const employee = leader.employee;
+              return (
+                <div
+                  key={employee.id}
+                  className="flex min-w-0 flex-1 flex-col items-center text-center"
+                >
+                  <Avatar
+                    name={employee.fullName}
+                    tone={employee.avatarTone}
+                    size={rank === 0 ? "xl" : "lg"}
+                  />
+                  <p className="mt-3 text-xs font-semibold text-white">{employee.fullName}</p>
+                  <p className="type-label mt-0.5 text-[10px]">
+                    {departments.find((d) => d.id === employee.departmentId)?.shortName ??
+                      departments.find((d) => d.id === employee.departmentId)?.name}
+                  </p>
+                  <div
+                    className={cn(
+                      "glass mt-3 w-full px-2 pt-4",
+                      rank === 0 ? "h-40" : rank === 1 ? "h-32" : "h-24",
+                    )}
+                  >
+                    <Badge tone={rank === 0 ? "warning" : "neutral"} dot={false}>
+                      {rank + 1}
+                    </Badge>
+                    <p className="tabular mt-2 text-2xl font-bold text-white">{leader.points}</p>
+                    <p className="type-label text-xs">{t("dashboard.points")}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </GlassCard>
+      </div>
+      <div className="grid gap-6 xl:grid-cols-3">
+        <GlassCard className="min-w-0">
+          <CardHeader
+            title={t("dashboard.deadlines")}
+            action={<PageLink href="/admin/tasks/">{t("dashboard.tasks")}</PageLink>}
+          />
+          <div className="divide-y divide-line-soft">
+            {data.tasks
+              .filter((task) => task.due >= MOCK_TODAY)
+              .slice(0, 5)
+              .map((task) => (
+                <div key={task.id} className="flex items-center gap-3 py-4">
+                  <Avatar
+                    name={person(task.employeeId).fullName}
+                    tone={person(task.employeeId).avatarTone}
+                    size="sm"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-xs font-semibold text-white" title={t(task.title)}>
+                      {t(task.title)}
+                    </p>
+                    <p className="type-label text-xs">
+                      {person(task.employeeId).fullName} · {t(task.when)}
+                    </p>
+                  </div>
+                  <StatusBadge
+                    kind="task"
+                    status={task.status}
+                    className="h-5 px-2 text-[10px]"
+                  />
+                </div>
+              ))}
+          </div>
+        </GlassCard>
+        <GlassCard className="min-w-0">
+          <CardHeader
+            title={t("dashboard.activity")}
+            action={<PageLink href="/admin/points/">{t("dashboard.history")}</PageLink>}
+          />
+          <div className="divide-y divide-line-soft">
+            {data.activity.map((entry, i) => (
+              <div key={i} className="flex items-start gap-3 py-4">
+                <PointsBadge points={entry.points} className="h-6 min-w-10 px-2 text-xs" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-white">
+                    {person(entry.employeeId).fullName}
+                  </p>
+                  <p className="type-label text-xs">{t(entry.reason)}</p>
+                </div>
+                <span className="type-label shrink-0 text-[10px]">
+                  {entry.when === "mon" ? t("dashboard.mon") : formatTime(entry.when)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </GlassCard>
+        <GlassCard className="min-w-0">
+          <CardHeader
+            title={t("dashboard.complaints")}
+            action={<PageLink href="/admin/complaints/">{t("dashboard.inbox")}</PageLink>}
+          />
+          <div className="divide-y divide-line-soft">
+            {data.complaints.map((entry, i) => (
+              <div key={i} className="flex items-start gap-3 py-4">
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-white">{t(entry.title)}</p>
+                  <p className="type-label text-xs">
+                    {entry.employeeId
+                      ? person(entry.employeeId).fullName
+                      : t("dashboard.anonymous")}{" "}
+                    · {t(entry.when)}
+                  </p>
+                </div>
+                <StatusBadge
+                  kind="complaint"
+                  status={entry.status}
+                  className="h-5 px-2 text-[10px]"
+                />
+              </div>
+            ))}
+          </div>
+        </GlassCard>
+      </div>
+    </>
+  );
 }

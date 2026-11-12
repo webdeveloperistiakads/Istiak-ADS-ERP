@@ -12,6 +12,7 @@ import {
 } from "./lockout";
 import { isBackupCodeFormat, isOtpFormat, mockCheckOtp, normalizeBackupCode } from "./otp";
 import { checkPassword, isPasswordValid, passwordStrength } from "./password-rules";
+import { demoOtp } from "@/lib/api/mock/data/demo-accounts";
 
 describe("password rules", () => {
   it("needs 8+ characters, 1 uppercase, 1 number and 1 symbol", () => {
@@ -42,19 +43,20 @@ describe("password rules", () => {
 });
 
 describe("OTP check (mock)", () => {
-  it("accepts any six digits", () => {
-    expect(mockCheckOtp("482913")).toBe(true);
-    expect(mockCheckOtp("000001")).toBe(true);
+  it("accepts only the fixed demo OTP", () => {
+    expect(mockCheckOtp(demoOtp, demoOtp)).toBe(true);
+    expect(mockCheckOtp("482913", demoOtp)).toBe(false);
+    expect(mockCheckOtp("123456", demoOtp)).toBe(false);
   });
 
   it("rejects 000000", () => {
     expect(isOtpFormat("000000")).toBe(true);
-    expect(mockCheckOtp("000000")).toBe(false);
+    expect(mockCheckOtp("000000", demoOtp)).toBe(false);
   });
 
   it("rejects anything that is not six digits", () => {
     for (const code of ["", "12345", "1234567", "12a456", "12 456", "１２３４５６"]) {
-      expect(mockCheckOtp(code)).toBe(false);
+      expect(mockCheckOtp(code, demoOtp)).toBe(false);
     }
   });
 

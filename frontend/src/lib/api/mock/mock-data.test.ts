@@ -19,16 +19,16 @@ describe("mock data agrees with the payroll helpers", () => {
     expect(rahimAttendance.filter((item) => item.status === "late")).toHaveLength(3);
   });
 
-  it("net pay matches the Salary table", () => {
+  it("net pay follows the revised three-late policy", () => {
     const expected: Record<string, number> = {
       "IA-1001": 47400,
       "IA-1007": 49200,
-      "IA-1003": 42500,
+      "IA-1003": 43900,
       "IA-1015": 40800,
       "IA-1002": 40100,
       "IA-1024": 32233,
       "IA-1013": 30900,
-      "IA-1019": 25933,
+      "IA-1019": 26867,
       "IA-1009": 27000,
       "IA-1011": 23800,
     };

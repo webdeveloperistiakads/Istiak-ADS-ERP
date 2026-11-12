@@ -9,38 +9,42 @@ import {
 } from "@/lib/auth/lockout";
 import { isBackupCodeFormat, mockCheckOtp, normalizeBackupCode } from "@/lib/auth/otp";
 import { isPasswordValid } from "@/lib/auth/password-rules";
-import { calculateSalary } from "@/lib/payroll";
-import type { AuthStep, SessionUser } from "@/types";
+import { sumPoints, isLate } from "@/lib/payroll";
+import { MOCK_MONTH } from "@/lib/clock";
+import type { AppNotification, AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
 import { backupCodes, twoFactorSetup } from "./data/auth";
-import { monthlySummaries, settings } from "./data/organization";
-import { rahimAttendance, rahimPoints } from "./data/rahim";
+import { demoOtp, findDemoAccount, type DemoAccount } from "./data/demo-accounts";
 import { notifications, shellStatus } from "./data/shell";
 import { readPeople, writePeople } from "./store";
 import { dashboardData } from "./data/dashboard";
-import { employeeSchema, departmentSchema, roleSchema } from "@/features/employees/schemas";
+import { employeeSchema, departmentSchema, roleSchema } from "@/lib/schemas/people";
 import { isUsernameAvailable } from "@/lib/employees";
 import { t } from "@/lib/i18n";
+import { readWork, executeWork, writeWork } from "./work-store";
+import { operationalEvents, queueAutomaticEvent } from "@/lib/logic/kpi";
+import { readAdmin, executeAdmin, workWithHistory, needsTwoFactorSetup, finishTwoFactorReset, openComplaintCount, sessionEmployees } from "./admin-c-store";
+import { payrollRows, lateRecords } from "@/lib/logic/admin-c";
+import { applyReadState, readIdsAfterMarkAll } from "@/lib/logic/shell";
+import { executeMy, readMyData, readNotificationIds, writeNotificationIds } from "./me-store";
+import { createOwnTask, rescheduleOwnTask, setOwnTaskStatus } from "./task-store";
+import { listKpiCandidates, decideKpiCandidate } from "./kpi-store";
 
 /**
  * MOCK ADAPTER — NOT REAL AUTHENTICATION.
- * Nothing here is a security boundary. The username alone picks the panel so
- * the UI can be built before the backend exists:
+ * Nothing here is a security boundary. The demo accounts in
+ * `data/demo-accounts.ts` are the only logins; each has one fixed password:
  *   sadia.karim    → admin panel
- *   ayesha.siddika → employee, first-login flow (temporary password)
- *   anything else  → employee panel as Rahim Uddin
+ *   rahim.uddin    → employee panel
+ *   ayesha.siddika → employee, first-login flow
  * Mock checks:
- *   password "wrong"  → "Incorrect username or password" (any other password passes)
- *   6-digit code      → any six digits pass, except 000000
- *   5 wrong attempts  → locked for 15 minutes
+ *   unknown username or wrong password → "Incorrect username or password"
+ *   2FA code → only the fixed demo OTP or one of the ten backup codes passes
+ *   5 wrong attempts → locked for 15 minutes
  * Only the username and the sign-in step are kept (sessionStorage), so a reload
  * stays signed in. No password, code or token is ever stored.
  */
 const SESSION_KEY = "ia.mock.session";
-const ADMIN_USERNAME = "sadia.karim";
-const FIRST_LOGIN_USERNAME = "ayesha.siddika";
-const DEFAULT_EMPLOYEE_USERNAME = "rahim.uddin";
-const WRONG_PASSWORD = "wrong";
 
 interface MockSession {
   username: string;
@@ -74,10 +78,10 @@ function writeSession(session: MockSession | null) {
   else window.sessionStorage.removeItem(SESSION_KEY);
 }
 
-function toUser({ username, step }: MockSession): SessionUser {
-  if (username === ADMIN_USERNAME) {
+function toUser(account: DemoAccount, step: AuthStep): SessionUser {
+  if (account.role === "admin") {
     return {
-      username,
+      username: account.username,
       role: "admin",
       fullName: "Sadia Karim",
       subtitle: "Admin · HR & Operations",
@@ -86,11 +90,9 @@ function toUser({ username, step }: MockSession): SessionUser {
       authStep: step,
     };
   }
-  const employeeUsername =
-    username === FIRST_LOGIN_USERNAME ? FIRST_LOGIN_USERNAME : DEFAULT_EMPLOYEE_USERNAME;
   // Keep mock sign-in identities stable even when their username is edited.
   const store = readPeople();
-  const employee = store.employees.find((item) => item.id === (employeeUsername === FIRST_LOGIN_USERNAME ? "IA-1028" : "IA-1024"))!;
+  const employee = store.employees.find((item) => item.id === account.employeeId)!;
   const role = store.roles.find((item) => item.id === employee.roleId)!.name;
   const department = store.departments.find((item) => item.id === employee.departmentId)!.name;
   return {
@@ -107,22 +109,84 @@ function toUser({ username, step }: MockSession): SessionUser {
 
 function currentUser(): SessionUser | null {
   const session = readSession();
-  return session ? toUser(session) : null;
+  const account = session ? findDemoAccount(session.username) : undefined;
+  return session && account ? toUser(account, session.step) : null;
+}
+
+
+/**
+ * Company-wide data (everyone's salary, points, attendance) is refused while an
+ * employee is signed in. The employee panel uses `me` instead.
+ */
+function adminData<T>(read: () => Promise<T>): Promise<T> {
+  const user = currentUser();
+  if (!user || user.authStep !== "done") return fail(unauthenticated());
+  if (user.role !== "admin") return fail(forbidden());
+  return read();
+}
+
+/** Per-person records: an employee may read only their own. */
+function ownOrAdminData<T>(employeeId: string, read: () => Promise<T>): Promise<T> {
+  const user = currentUser();
+  if (!user || user.authStep !== "done") return fail(unauthenticated());
+  const blocked = user.role === "employee" && user.employeeId !== employeeId;
+  return blocked ? fail(forbidden()) : read();
+}
+
+/** Notifications for the signed-in person, before read state is applied. */
+function currentNotifications(): AppNotification[] {
+  const user = currentUser();
+  const pointAlerts = readAdmin().settings.notifications.points
+    ? readWork().points.filter((point) => point.notify && point.employeeId === user?.employeeId)
+    : [];
+  return [
+    ...(readWork().kpiCandidates ?? []).filter((candidate) =>
+      candidate.employeeId === user?.employeeId && candidate.status !== "pending" &&
+      candidate.decidedBy && candidate.decidedBy !== "legacy-migration",
+    ).map((candidate) => ({
+      id: `kpi-decision:${candidate.id}`,
+      title: t(candidate.status === "approved" ? "phase8.kpi.approvedNotification" : "phase8.kpi.rejectedNotification"),
+      body: candidate.reason + (candidate.decisionReason ? " · " + candidate.decisionReason : ""),
+      when: candidate.decidedAt ?? candidate.eventDate, read: false,
+    })),
+    ...pointAlerts.map((point) => ({
+      id: point.id,
+      title: t("shell.pointAlert", {
+        points: point.points > 0 ? `+${point.points}` : String(point.points),
+      }),
+      body: point.reason,
+      when: point.date,
+      read: false,
+    })),
+    ...notifications[user?.role ?? "employee"],
+  ];
 }
 
 /** Runs one sign-in step: checks the session is at `step`, then moves it to `next`. */
 function advance(step: AuthStep, next: AuthStep): Promise<SessionUser> {
   const session = readSession();
   if (session?.step !== step) return fail(unauthenticated());
+  const account = findDemoAccount(session.username);
+  if (!account) return fail(unauthenticated());
   const updated: MockSession = { ...session, step: next, lock: initialLockState };
   writeSession(updated);
-  return delay(toUser(updated));
+  return delay(toUser(account, updated.step));
 }
 
-const unauthenticated = () => new ApiError("Please sign in again.", 401, "unauthenticated");
+const unauthenticated = () => new ApiError(t("api.unauthenticated"), 401, "unauthenticated");
+const forbidden = () => new ApiError(t("api.forbidden"), 403, "forbidden");
+
+async function employeeData<T>(action: (employeeId: string) => T | Promise<T>): Promise<T> {
+  const user = currentUser();
+  if (!user || user.authStep !== "done") throw unauthenticated();
+  if (user.role !== "employee" || !user.employeeId) throw forbidden();
+  const employee = readPeople().employees.find((item) => item.id === user.employeeId);
+  if (!employee) throw unauthenticated();
+  return structuredClone(await action(user.employeeId));
+}
 
 const lockedError = (lock: LockState) =>
-  new ApiError("Too many wrong attempts.", 423, "locked", {
+  new ApiError(t("api.locked"), 423, "locked", {
     lockedMinutes: minutesUntilUnlock(lock, Date.now()),
   });
 
@@ -131,34 +195,95 @@ function wrongAttempt(lock: LockState, code: "invalid_code" | "invalid_credentia
   const next = registerFailure(lock, Date.now());
   const error = isLocked(next, Date.now())
     ? lockedError(next)
-    : new ApiError("That didn't match.", 422, code, { attemptsLeft: attemptsLeft(next) });
+    : new ApiError(t("api.invalidCredentials"), 422, code, { attemptsLeft: attemptsLeft(next) });
   return { next, error };
 }
 
+/** Setup and every-login verify: the demo OTP or one of the ten PDF backup codes. */
+function isValidSecondFactor(code: string): boolean {
+  return (
+    mockCheckOtp(code, demoOtp) ||
+    (isBackupCodeFormat(code) && backupCodes.includes(normalizeBackupCode(code)))
+  );
+}
+
 export const mockAdapter: ApiClient = {
+  kpi: {
+    candidates: (query) => adminData(async () => listKpiCandidates(query)),
+    mine: (query) => employeeData((id) => listKpiCandidates({ month: query?.month, employeeId: id })),
+    decide: (id, input) => adminData(async () => decideKpiCandidate(id, input, currentUser()!.username)),
+  },
+  tasks: {
+    mine: () => employeeData((id) => readWork().tasks.filter((task) => task.employeeId === id)),
+    create: (input) => employeeData((id) => createOwnTask(id, input)),
+    reschedule: (taskId, due) => employeeData((id) => rescheduleOwnTask(id, taskId, due)),
+    setStatus: (taskId, status) => employeeData((id) => setOwnTaskStatus(id, taskId, status)),
+  },
+  admin: {
+    get: () => adminData(() => delay(readAdmin())),
+    execute: (command) => adminData(() => executeAdmin(command, currentUser()?.fullName ?? "Sadia Karim")),
+  },
+  work: {
+    get: () => adminData(() => delay(workWithHistory())),
+    execute: (command) => adminData(async () => {
+      const actor = currentUser()!;
+      if (command.kind === "manual" && readAdmin().finalized.some((month) => month.month === MOCK_MONTH)) {
+        throw new ApiError(t("work.payrollFinalized"), 409, "conflict");
+      }
+      const data = await executeWork(command, {
+        username: actor.username,
+        fullName: actor.fullName,
+      });
+      if (command.kind === "sync") {
+        const employees = readPeople().employees;
+        for (const event of operationalEvents(data, employees, readAdmin().reports)) {
+          queueAutomaticEvent(data, event, employees);
+        }
+        writeWork(data);
+      }
+      return workWithHistory(data);
+    }),
+  },
+  me: {
+    get: () => {
+      const user = currentUser();
+      if (!user || user.authStep !== "done") return fail(unauthenticated());
+      if (user.role !== "employee" || !user.employeeId) return fail(forbidden());
+      const data = readMyData(user.employeeId);
+      return data ? delay(data) : fail(unauthenticated());
+    },
+    execute: (command) => {
+      const user = currentUser();
+      if (!user || user.authStep !== "done") return fail(unauthenticated());
+      if (user.role !== "employee" || !user.employeeId) return fail(forbidden());
+      return executeMy(user.employeeId, user.username, command);
+    },
+  },
   auth: {
     me: () => delay(currentUser()),
 
     login: (username, password) => {
       const name = username.trim().toLowerCase();
       if (!name || !password) {
-        return fail(new ApiError("Username and password are required.", 422, "validation"));
+        return fail(new ApiError(t("api.usernameAndPasswordRequired"), 422, "validation"));
       }
       loginLock = currentLockState(loginLock, Date.now());
       if (isLocked(loginLock, Date.now())) return fail(lockedError(loginLock));
-      if (password === WRONG_PASSWORD) {
+      const account = findDemoAccount(name);
+      if (!account || account.password !== password) {
         const { next, error } = wrongAttempt(loginLock, "invalid_credentials");
         loginLock = next;
         return fail(error);
       }
       loginLock = initialLockState;
       const session: MockSession = {
-        username: name,
-        step: name === FIRST_LOGIN_USERNAME ? "new_password" : "verify",
+        username: account.username,
+        step: account.role === "first_login" ? "new_password" :
+          account.employeeId && needsTwoFactorSetup(account.employeeId) ? "two_factor_setup" : "verify",
         lock: initialLockState,
       };
       writeSession(session);
-      return delay(toUser(session));
+      return delay(toUser(account, session.step));
     },
 
     logout: () => {
@@ -169,15 +294,18 @@ export const mockAdapter: ApiClient = {
     changePassword: (newPassword) =>
       isPasswordValid(newPassword)
         ? advance("new_password", "two_factor_setup")
-        : fail(new ApiError("Password does not meet the rules.", 422, "validation")),
+        : fail(new ApiError(t("api.passwordRules"), 422, "validation")),
 
     twoFactorSetup: () =>
       readSession()?.step === "two_factor_setup" ? delay(twoFactorSetup) : fail(unauthenticated()),
 
-    confirmTwoFactor: (code) =>
-      mockCheckOtp(code)
-        ? advance("two_factor_setup", "backup_codes")
-        : fail(new ApiError("That code didn't match.", 422, "invalid_code")),
+    confirmTwoFactor: (code) => {
+      if (!isValidSecondFactor(code)) return fail(new ApiError(t("api.codeMismatch"), 422, "invalid_code"));
+      const user = currentUser();
+      if (user?.authStep !== "two_factor_setup") return fail(unauthenticated());
+      if (user.employeeId) finishTwoFactorReset(user.employeeId);
+      return advance("two_factor_setup", "backup_codes");
+    },
 
     backupCodes: () =>
       readSession()?.step === "backup_codes" ? delay(backupCodes) : fail(unauthenticated()),
@@ -189,9 +317,7 @@ export const mockAdapter: ApiClient = {
       if (session?.step !== "verify") return fail(unauthenticated());
       const lock = currentLockState(session.lock, Date.now());
       if (isLocked(lock, Date.now())) return fail(lockedError(lock));
-      const valid =
-        mockCheckOtp(code) ||
-        (isBackupCodeFormat(code) && backupCodes.includes(normalizeBackupCode(code)));
+      const valid = isValidSecondFactor(code);
       if (!valid) {
         const { next, error } = wrongAttempt(lock, "invalid_code");
         writeSession({ ...session, lock: next });
@@ -203,90 +329,231 @@ export const mockAdapter: ApiClient = {
     requestPasswordReset: (username) =>
       username.trim()
         ? delay(undefined, 400)
-        : fail(new ApiError("Username is required.", 422, "validation")),
+        : fail(new ApiError(t("api.usernameRequired"), 422, "validation")),
   },
-  settings: { get: () => delay(settings) },
+  settings: {
+    get: () =>
+      adminData(() => {
+        const {
+          name,
+          timezone,
+          currency,
+          officeStart,
+          officeEnd,
+          pointValue,
+          latesPerDeduction,
+          salaryDayDivisor,
+          graceMinutes,
+        } = readAdmin().settings;
+        return delay({
+          name,
+          timezone,
+          currency,
+          officeStart,
+          officeEnd,
+          pointValue,
+          latesPerDeduction,
+          salaryDayDivisor,
+          graceMinutes,
+        });
+      }),
+  },
   shell: {
-    status: () => delay({ ...shellStatus, openComplaints: dashboardData(readPeople().employees).complaints.filter((c) => c.status !== "resolved").length }),
-    notifications: () => delay(notifications[currentUser()?.role ?? "employee"]),
+    status: () =>
+      adminData(() =>
+        delay({
+          ...shellStatus,
+          lastSync: readWork().lastSync,
+          openComplaints: openComplaintCount(),
+        }),
+      ),
+    notifications: () => {
+      const user = currentUser();
+      if (!user || user.authStep !== "done") return fail(unauthenticated());
+      return delay(applyReadState(currentNotifications(), readNotificationIds(user.username)));
+    },
+    markNotificationsRead: () => {
+      const user = currentUser();
+      if (!user || user.authStep !== "done") return fail(unauthenticated());
+      const items = currentNotifications();
+      const readIds = readIdsAfterMarkAll(items, readNotificationIds(user.username));
+      writeNotificationIds(user.username, readIds);
+      return delay(applyReadState(items, readIds));
+    },
   },
   departments: {
-    list: () => delay(readPeople().departments),
-    save: async (input) => {
-      const value = departmentSchema.parse(input);
-      const store = readPeople();
-      if (store.departments.some((d) => d.id !== input.id && d.name.toLowerCase() === value.name.toLowerCase()))
-        throw new ApiError(t("people.duplicate"), 422, "validation");
-      const existing = store.departments.find((d) => d.id === input.id);
-      if (input.id && !existing) throw new ApiError(t("people.invalidReference"), 422, "validation");
-      const saved = { ...existing, id: existing?.id ?? crypto.randomUUID(), ...value };
-      store.departments = existing ? store.departments.map((d) => d.id === saved.id ? saved : d) : [...store.departments, saved];
-      writePeople(store);
-      return delay(saved);
-    },
+    list: () => adminData(() => delay(readPeople().departments)),
+    save: (input) =>
+      adminData(async () => {
+        const value = departmentSchema.parse(input);
+        const store = readPeople();
+        const duplicate = store.departments.some(
+          (d) => d.id !== input.id && d.name.toLowerCase() === value.name.toLowerCase(),
+        );
+        if (duplicate) {
+          throw new ApiError(t("people.duplicate"), 422, "validation");
+        }
+        const existing = store.departments.find((d) => d.id === input.id);
+        if (input.id && !existing) {
+          throw new ApiError(t("people.invalidReference"), 422, "validation");
+        }
+        const saved = { ...existing, id: existing?.id ?? crypto.randomUUID(), ...value };
+        store.departments = existing
+          ? store.departments.map((d) => (d.id === saved.id ? saved : d))
+          : [...store.departments, saved];
+        writePeople(store);
+        return delay(saved);
+      }),
   },
   roles: {
-    list: () => delay(readPeople().roles),
-    save: async (input) => {
-      const value = roleSchema.parse(input);
-      const store = readPeople();
-      if (!store.departments.some((d) => d.id === value.departmentId))
-        throw new ApiError(t("people.invalidReference"), 422, "validation");
-      if (store.roles.some((r) => r.id !== input.id && r.name.toLowerCase() === value.name.toLowerCase()))
-        throw new ApiError(t("people.duplicate"), 422, "validation");
-      const existing = store.roles.find((r) => r.id === input.id);
-      if (input.id && !existing) throw new ApiError(t("people.invalidReference"), 422, "validation");
-      const saved = { id: existing?.id ?? crypto.randomUUID(), ...value };
-      store.roles = existing ? store.roles.map((r) => r.id === saved.id ? saved : r) : [...store.roles, saved];
-      writePeople(store);
-      return delay(saved);
-    },
+    list: () => adminData(() => delay(readPeople().roles)),
+    save: (input) =>
+      adminData(async () => {
+        const value = roleSchema.parse(input);
+        const store = readPeople();
+        if (!store.departments.some((d) => d.id === value.departmentId)) {
+          throw new ApiError(t("people.invalidReference"), 422, "validation");
+        }
+        const duplicate = store.roles.some(
+          (r) => r.id !== input.id && r.name.toLowerCase() === value.name.toLowerCase(),
+        );
+        if (duplicate) {
+          throw new ApiError(t("people.duplicate"), 422, "validation");
+        }
+        const existing = store.roles.find((r) => r.id === input.id);
+        if (input.id && !existing) {
+          throw new ApiError(t("people.invalidReference"), 422, "validation");
+        }
+        const saved = { id: existing?.id ?? crypto.randomUUID(), ...value };
+        store.roles = existing
+          ? store.roles.map((r) => (r.id === saved.id ? saved : r))
+          : [...store.roles, saved];
+        writePeople(store);
+        return delay(saved);
+      }),
   },
-  dashboard: { get: () => delay(dashboardData(readPeople().employees)) },
+  dashboard: {
+    get: () =>
+      adminData(() => {
+        const result = dashboardData(sessionEmployees());
+        const work = workWithHistory();
+        const points = work.points;
+        const policy = readAdmin().settings;
+        const people = readPeople().employees;
+        result.attendance = result.attendance.map((day) => ({
+          ...day,
+          records: day.weeklyOff
+            ? []
+            : work.attendance
+                .filter((record) => record.date === day.date)
+                .flatMap((record) => {
+                  const employee = people.find((item) => item.id === record.employeeId);
+                  if (!employee || record.status === "weekly_off") return [];
+                  return [
+                    {
+                      employeeId: employee.id,
+                      status:
+                        record.status === "leave"
+                          ? ("leave" as const)
+                          : !record.checkIn
+                            ? ("absent" as const)
+                            : isLate(record.checkIn, employee.officeStart, policy.graceMinutes)
+                              ? ("late" as const)
+                              : ("on_time" as const),
+                    },
+                  ];
+                }),
+        }));
+        result.summaries = readPeople().employees.map((employee) => {
+          const totals = sumPoints(
+            points.filter((p) => p.employeeId === employee.id && p.date.startsWith(MOCK_MONTH)),
+          );
+          const lateDays = lateRecords(
+            work.attendance,
+            employee,
+            MOCK_MONTH,
+            readAdmin().settings,
+          ).length;
+          return {
+            employeeId: employee.id,
+            month: MOCK_MONTH,
+            pointsEarned: totals.earned,
+            pointsDeducted: totals.deducted,
+            lateDays,
+          };
+        });
+        result.complaints = result.complaints.map((item) => ({
+          ...item,
+          status:
+            readAdmin().complaints.find((complaint) => complaint.title === t(item.title))?.status ??
+            item.status,
+        }));
+        return delay(result);
+      }),
+  },
   employees: {
-    list: () => delay(readPeople().employees),
-    get: (id) => delay(readPeople().employees.find((item) => item.id === id) ?? null),
-    usernameAvailable: (username, excludeId) => delay(isUsernameAvailable(username, readPeople().employees, excludeId)),
-    save: async (input, editingId) => {
-      const value = employeeSchema.parse(input); // strips credentials and unknown fields
-      const store = readPeople();
-      const existing = store.employees.find((e) => e.id === editingId);
-      if (editingId && (!existing || value.id !== editingId)) throw new ApiError(t("people.missing"), 422, "validation");
-      if (store.employees.some((e) => e.id === value.id && e.id !== editingId) || !isUsernameAvailable(value.username, store.employees, editingId))
-        throw new ApiError(t("people.duplicate"), 422, "validation");
-      if (!store.departments.some((d) => d.id === value.departmentId) || !store.roles.some((r) => r.id === value.roleId) ||
-        (value.reportsTo && !store.employees.some((e) => e.id === value.reportsTo)))
-        throw new ApiError(t("people.invalidReference"), 422, "validation");
-      const saved = { todayStatus: "absent" as const, twoFactor: "not_set" as const, avatarTone: "sky" as const, ...existing, ...value };
-      store.employees = existing ? store.employees.map((e) => e.id === editingId ? saved : e) : [...store.employees, saved];
-      writePeople(store);
-      return delay(saved);
-    },
+    list: () => adminData(() => delay(sessionEmployees())),
+    get: (id) => adminData(() => delay(sessionEmployees().find((item) => item.id === id) ?? null)),
+    usernameAvailable: (username, excludeId) =>
+      adminData(() => delay(isUsernameAvailable(username, readPeople().employees, excludeId))),
+    save: (input, editingId) =>
+      adminData(async () => {
+        const value = employeeSchema.parse(input); // strips credentials and unknown fields
+        const store = readPeople();
+        const existing = store.employees.find((e) => e.id === editingId);
+        if (editingId && (!existing || value.id !== editingId)) {
+          throw new ApiError(t("people.missing"), 422, "validation");
+        }
+        const duplicateUsername = !isUsernameAvailable(value.username, store.employees, editingId);
+        const duplicateId = store.employees.some((e) => e.id === value.id && e.id !== editingId);
+        if (duplicateId || duplicateUsername) {
+          throw new ApiError(t("people.duplicate"), 422, "validation");
+        }
+        const validDept = store.departments.some((d) => d.id === value.departmentId);
+        const validRole = store.roles.some((r) => r.id === value.roleId);
+        const validReport = !value.reportsTo || store.employees.some((e) => e.id === value.reportsTo);
+        if (!validDept || !validRole || !validReport) {
+          throw new ApiError(t("people.invalidReference"), 422, "validation");
+        }
+        const saved = {
+          todayStatus: "absent" as const,
+          twoFactor: "not_set" as const,
+          avatarTone: "sky" as const,
+          ...existing,
+          ...value,
+        };
+        store.employees = existing
+          ? store.employees.map((e) => (e.id === editingId ? saved : e))
+          : [...store.employees, saved];
+        writePeople(store);
+        return delay(saved);
+      }),
   },
   points: {
     listForEmployee: (employeeId, month) =>
-      delay(
-        rahimPoints.filter(
-          (item) => item.employeeId === employeeId && item.date.startsWith(month),
+      ownOrAdminData(employeeId, () =>
+        delay(
+          workWithHistory().points.filter(
+            (item) => item.employeeId === employeeId && item.date.startsWith(month),
+          ),
         ),
       ),
   },
   attendance: {
     listForEmployee: (employeeId, month) =>
-      delay(
-        rahimAttendance.filter(
-          (item) => item.employeeId === employeeId && item.date.startsWith(month),
+      ownOrAdminData(employeeId, () =>
+        delay(
+          readWork().attendance.filter(
+            (item) => item.employeeId === employeeId && item.date.startsWith(month),
+          ),
         ),
       ),
   },
   salary: {
-    breakdown: (employeeId, month) => {
-      const employee = readPeople().employees.find((item) => item.id === employeeId);
-      const summary = monthlySummaries.find(
-        (item) => item.employeeId === employeeId && item.month === month,
-      );
-      if (!employee || !summary) return delay(null);
-      return delay(calculateSalary({ base: employee.baseSalary, ...summary }, settings));
-    },
+    breakdown: (employeeId, month) =>
+      ownOrAdminData(employeeId, () => {
+        const row = payrollRows(readPeople().employees, workWithHistory(), readAdmin(), month).find((item) => item.employeeId === employeeId);
+        return delay(row ?? null);
+      }),
   },
 };
