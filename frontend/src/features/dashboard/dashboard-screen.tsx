@@ -27,6 +27,7 @@ import { exportEmployees } from "@/lib/export";
 import { QueryState } from "@/components/surface/query-state";
 import { useDashboard } from "./hooks";
 import { AttendanceChart } from "./attendance-chart";
+import { ActiveBreaksCard } from "./active-breaks";
 import { dashboardTotals, kpiLeaders } from "./logic";
 
 function PageLink({ href, children }: { href: string; children: React.ReactNode }) {
@@ -142,6 +143,7 @@ export function DashboardScreen() {
           hint={t("dashboard.dueWeek", { count: stats.dueWeek })}
         />
       </div>
+      <ActiveBreaksCard employees={employees} />
       <div className="grid gap-6 xl:grid-cols-[1.75fr_1fr]">
         <GlassCard className="min-w-0">
           <CardHeader

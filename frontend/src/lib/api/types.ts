@@ -17,7 +17,7 @@ import type { DashboardData } from "./admin-types";
 import type { WorkData, WorkCommand } from "./work-types";
 import type { AdminData, AdminCommand } from "./admin-c-types";
 import type { MyCommand, MyCommandResult, MyData } from "./me-types";
-import type { CalendarApi, KpiApi, LeaveApi, MeetingsApi, TasksApi } from "./phase8-types";
+import type { BreaksApi, CalendarApi, KpiApi, LeaveApi, MeetingsApi, TasksApi } from "./phase8-types";
 
 /**
  * The only door between the UI and data. Feature code calls this interface;
@@ -29,6 +29,7 @@ export interface ApiClient {
   leave: LeaveApi;
   calendar: CalendarApi;
   meetings: MeetingsApi;
+  breaks: BreaksApi;
   kpi: KpiApi;
   admin: { get(): Promise<AdminData>; execute(command: AdminCommand): Promise<AdminData> };
   work: { get(): Promise<WorkData>; execute(command: WorkCommand): Promise<WorkData> };

@@ -31,6 +31,7 @@ import { createOwnTask, rescheduleOwnTask, setOwnTaskStatus } from "./task-store
 import { listKpiCandidates, decideKpiCandidate } from "./kpi-store";
 import { applyForLeave, decideLeave, listLeave } from "./leave-store";
 import { listMeetings, saveMeeting } from "./meeting-store";
+import { activeBreak, endBreak, listActiveBreaks, listBreaks, startBreak, stopBreak } from "./break-store";
 import { noticesFor, readPhase8 } from "./phase8-store";
 import { approvedLeaveInMonth } from "@/lib/logic/leave";
 import { toPublicEmployee } from "@/lib/logic/me";
@@ -254,6 +255,15 @@ export const mockAdapter: ApiClient = {
       if (!known) throw notFound();
       return structuredClone(listMeetings(query.employeeId, query));
     }),
+  },
+  breaks: {
+    mine: (range) => employeeData((id) => listBreaks(range, id)),
+    active: () => employeeData((id) => activeBreak(id)),
+    start: () => employeeData((id) => startBreak(id)),
+    stop: (breakId) => employeeData((id) => stopBreak(id, breakId)),
+    listActive: () => adminData(async () => structuredClone(listActiveBreaks())),
+    list: (range) => adminData(async () => structuredClone(listBreaks(range))),
+    end: (breakId, input) => adminData(async () => endBreak(breakId, input, currentUser()!.username)),
   },
   calendar: {
     mine: (month) => employeeData((id) => {

@@ -1,8 +1,8 @@
 import { t } from "@/lib/i18n";
 import { nowInstant } from "@/lib/clock";
-import type { DailyReportV2, LeaveRequest, MeetingEntry, Notice } from "../phase8-types";
+import type { BreakEntry, DailyReportV2, LeaveRequest, MeetingEntry, Notice } from "../phase8-types";
 import { ApiError } from "../types";
-import { leaveRequests, meetings, notices } from "./data/phase8";
+import { breaks, leaveRequests, meetings, notices } from "./data/phase8";
 
 /**
  * MOCK ONLY. Records of the Phase 8 workflows (leave, notices, …), kept in
@@ -15,6 +15,7 @@ export interface Phase8Data {
   leave: LeaveRequest[];
   notices: Notice[];
   meetings: MeetingEntry[];
+  breaks: BreakEntry[];
   dailyReports: DailyReportV2[];
 }
 
@@ -22,6 +23,7 @@ const initial = (): Phase8Data => structuredClone({
   leave: leaveRequests,
   notices,
   meetings,
+  breaks,
   dailyReports: [],
 });
 

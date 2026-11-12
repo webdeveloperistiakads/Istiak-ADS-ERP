@@ -174,6 +174,20 @@ export interface BreakEntry {
   version: number;
 }
 
+export interface BreaksApi {
+  mine(range: DateRange): Promise<BreakEntry[]>;
+  /** The caller's running break, or null. */
+  active(): Promise<BreakEntry | null>;
+  start(): Promise<BreakEntry>;
+  stop(id: string): Promise<BreakEntry>;
+  /** Admin: everyone on a break right now. */
+  listActive(): Promise<BreakEntry[]>;
+  /** Admin: everyone's breaks in a date range, view only. */
+  list(range: DateRange): Promise<BreakEntry[]>;
+  /** Admin: end a running break now, with a reason. */
+  end(id: string, input: { reason: string }): Promise<BreakEntry>;
+}
+
 export interface TimeTotals {
   grossSeconds: number;
   breakSeconds: number;

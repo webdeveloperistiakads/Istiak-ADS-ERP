@@ -1,5 +1,52 @@
 {
   "phase8": {
+    "lunch": {
+      "intro": "Start a break when you step away. The app locks until you stop it, and break time is subtracted from your working time.",
+      "start": "Start break",
+      "stop": "Stop break",
+      "onBreak": "On a break",
+      "since": "Started at {time}",
+      "lockNote": "The app is locked until you stop the break.",
+      "overHour": "You have been on a break for over 1 hour. Stop it when you are back.",
+      "ended": "Break ended",
+      "endedRange": "{from} – {to}",
+      "taken": "Time taken",
+      "takenNote": "{time} is subtracted from today's working time.",
+      "continue": "Continue",
+      "today": "Today's breaks",
+      "empty": "No breaks today.",
+      "running": "Running",
+      "breakToday": "Break today",
+      "breakHint": "All breaks today, added up",
+      "workingTime": "Working time",
+      "workingHint": "Office time minus breaks",
+      "open": "Open Lunch Zone",
+      "endedByAdmin": "Ended by the admin · {reason}",
+      "adminEndedToast": "Your break was ended by the admin.",
+      "activeTitle": "On a break now",
+      "activeEmpty": "Nobody is on a break right now.",
+      "companyToday": "{time} of breaks today · {count} people",
+      "overHourFlag": "Over 1 hour",
+      "end": "End break",
+      "endTitle": "End {name}'s break",
+      "endReasonHint": "Required. The employee sees this reason.",
+      "endedToast": "Break ended",
+      "notFound": "Break not found.",
+      "reasonRequired": "A reason is required to end a break (up to 500 characters).",
+      "error": {
+        "active": "You already have a break running.",
+        "notCheckedIn": "Check in first to start a break.",
+        "checkedOut": "You have checked out for today.",
+        "onLeave": "You are on leave today.",
+        "inMeeting": "You are in a meeting right now."
+      },
+      "notice": {
+        "reminder": "Your break has passed 1 hour",
+        "reminderBody": "Started at {time}",
+        "adminReminder": "{name} has been on a break for over 1 hour",
+        "ended": "Your break was ended by the admin"
+      }
+    },
     "meetings": {
       "title": "Meeting Zone",
       "intro": "Log the meetings you attended. They count as working time once and feed your daily report.",
@@ -156,6 +203,7 @@
     "logoAlt": "Istiak Ads logo"
   },
   "nav": {
+    "lunchZone": "Lunch Zone",
     "meetingZone": "Meeting Zone",
     "zones": "Zones",
     "leave": "Leave",

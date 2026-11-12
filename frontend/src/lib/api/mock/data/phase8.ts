@@ -1,5 +1,5 @@
 import { dhakaInstant } from "@/lib/logic/time";
-import type { LeaveRequest, MeetingEntry, Notice } from "../../phase8-types";
+import type { BreakEntry, LeaveRequest, MeetingEntry, Notice } from "../../phase8-types";
 
 // Demo records for the Phase 8 workflows. Mock only.
 
@@ -68,6 +68,36 @@ export const meetings: MeetingEntry[] = meetingRows.map(([employeeId, date, star
   note,
   createdAt: dhakaInstant(date, end),
   updatedAt: dhakaInstant(date, end),
+}));
+
+type BreakRow = [employeeId: string, date: string, start: string, end?: string, endedBy?: string, endReason?: string];
+
+// Stopped lunch breaks, one the admin ended, and two running at the mock time
+// (11:30 AM): one under an hour and one over it, which the admin sees flagged.
+const breakRows: BreakRow[] = [
+  ["IA-1024", "2026-11-02", "13:30", "14:00"],
+  ["IA-1024", "2026-11-03", "13:30", "14:45", "sadia.karim", "Left running after lunch."],
+  ["IA-1024", "2026-11-04", "13:15", "14:00"],
+  ["IA-1024", "2026-11-05", "13:30", "14:00"],
+  ["IA-1024", "2026-11-07", "13:20", "13:55"],
+  ["IA-1024", "2026-11-07", "17:00", "17:15"],
+  ["IA-1024", "2026-11-09", "13:30", "14:10"],
+  ["IA-1003", "2026-11-09", "13:30", "14:15"],
+  ["IA-1015", "2026-11-09", "14:30", "15:10"],
+  ["IA-1007", "2026-11-10", "10:20"],
+  ["IA-1013", "2026-11-10", "11:10"],
+];
+
+export const breaks: BreakEntry[] = breakRows.map(([employeeId, date, start, end, endedBy, endReason], index) => ({
+  id: `B-${String(index + 1).padStart(4, "0")}`,
+  employeeId,
+  startedAt: dhakaInstant(date, start),
+  endedAt: end ? dhakaInstant(date, end) : undefined,
+  endedBy,
+  endReason,
+  // Rahim's 75-minute break on 3 Nov was reminded at the one-hour mark.
+  remindedAt: endedBy ? dhakaInstant(date, "14:30") : undefined,
+  version: end ? 2 : 1,
 }));
 
 // Workflow notifications start empty so the unread counts from the design stay as drawn.

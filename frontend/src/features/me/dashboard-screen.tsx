@@ -17,6 +17,8 @@ import {
   formatTime,
 } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { toMinutesRounded } from "@/lib/logic/time";
+import { LunchZoneCard, useTodayTime } from "./lunch-screen";
 import { cn } from "@/lib/utils";
 import type { PointEntry } from "@/types";
 import {
@@ -123,6 +125,8 @@ function Dashboard({ data }: { data: MyData }) {
       </div>
 
       {submitButton("w-full lg:hidden")}
+
+      <LunchZoneCard data={data} />
 
       {/* Desktop: five stat cards */}
       <div className="hidden gap-6 lg:grid lg:grid-cols-3 xl:grid-cols-5">
@@ -281,6 +285,8 @@ const todayBadge = {
 } as const;
 
 function TodayCard({ data }: { data: MyData }) {
+  // Break time is subtracted, so "Worked so far" is real working time.
+  const workingMinutes = toMinutesRounded(useTodayTime(data).totals.workingSeconds);
   const now = currentMoment();
   const { employee, settings } = data;
   const record = data.attendance.find((item) => item.date === now.date);
@@ -347,7 +353,7 @@ function TodayCard({ data }: { data: MyData }) {
             <SplitValue
               className="text-xl lg:text-[32px] lg:leading-10"
               smallClassName="text-[0.7em] lg:text-[0.6em]"
-              value={formatDuration(status.workedMinutes)}
+              value={formatDuration(Math.min(status.workedMinutes, workingMinutes))}
             />
             <p className="type-label mt-1 hidden text-xs lg:block">
               {t("me.dashboard.ofHours", { hours: Math.round(status.officeMinutes / 60) })}

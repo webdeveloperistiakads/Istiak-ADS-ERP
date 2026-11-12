@@ -8,6 +8,7 @@ import {
   useShellStatus,
 } from "@/lib/hooks/use-shell";
 import { t } from "@/lib/i18n";
+import { BreakLock } from "@/components/surface/break-lock";
 import type { UserRole } from "@/types";
 import { MobileBottomNav } from "./mobile-bottom-nav";
 import { AdminSidebar, EmployeeSidebar } from "./sidebar";
@@ -54,6 +55,7 @@ export function AppShell({ panel, children }: { panel: UserRole; children: React
         </main>
       </div>
       <MobileBottomNav panel={panel} status={status} onLogout={onLogout} />
+      {panel === "employee" && <BreakLock />}
     </>
   );
 }

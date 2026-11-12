@@ -42,6 +42,32 @@ export function nowInstant(): string {
   return isMockMode ? MOCK_NOW_INSTANT : new Date().toISOString();
 }
 
+const CLOCK_ANCHOR_KEY = "ia.mock.clock.v1";
+
+/** Real milliseconds since this tab first asked for the live clock. */
+function elapsedSinceAnchor(): number {
+  if (typeof window === "undefined") return 0;
+  try {
+    const saved = Number(window.sessionStorage.getItem(CLOCK_ANCHOR_KEY));
+    if (saved > 0) return Math.max(0, Date.now() - saved);
+    window.sessionStorage.setItem(CLOCK_ANCHOR_KEY, String(Date.now()));
+  } catch {
+    // Without storage the live clock simply stays at the mock instant.
+  }
+  return 0;
+}
+
+/**
+ * A clock that moves, for things that measure time (the break timer). In mock
+ * mode it is the frozen mock instant plus the real time that has passed in
+ * this tab; the anchor is kept in sessionStorage so a refresh never rewinds a
+ * running break. Everything else uses the fixed `nowInstant()`.
+ */
+export function liveInstant(): string {
+  if (!isMockMode) return new Date().toISOString();
+  return new Date(Date.parse(MOCK_NOW_INSTANT) + elapsedSinceAnchor()).toISOString();
+}
+
 /** Today's calendar date in Asia/Dhaka as `YYYY-MM-DD`. */
 export function todayDate(): string {
   if (isMockMode) return MOCK_TODAY;

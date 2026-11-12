@@ -2,6 +2,7 @@ import {
   Building2,
   CalendarCheck,
   Clock,
+  Coffee,
   CreditCard,
   FileText,
   IdCard,
@@ -109,6 +110,7 @@ export const sidebarNav: Record<UserRole, NavGroup[]> = {
       label: "nav.zones",
       items: [
         { href: "/me/meetings/", label: "nav.meetingZone", icon: Presentation },
+        { href: "/me/lunch/", label: "nav.lunchZone", icon: Coffee },
       ],
     },
     {
