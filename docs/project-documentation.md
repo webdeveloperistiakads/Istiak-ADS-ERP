@@ -22,22 +22,23 @@ Task entries use the owner's `Asia/Dhaka` calendar date, newest first. Same-day 
 
 ## Current state of the project
 
-Checked against the repository on 2026-11-11.
+Checked against the repository on 2026-11-12.
 
 - **Frontend Phase 1 (Foundation) is built** in `frontend/`: design tokens, UI components, admin and employee app shells, mobile navigation, a typed mock data layer and the `/dev/design-system` page. See [Frontend foundation](#frontend-foundation--implemented-frontend-phase-1).
-- **Frontend Phase 2 (Auth flow) is built:** the seven `/login/*` screens and the route guard. See [Sign-in flow and route guard](#sign-in-flow-and-route-guard--implemented-frontend-phase-2). Phases 6–7 in [frontend-build-plan](frontend-build-plan.md#e-phases) are not started.
-- **Frontend Phase 3 (Admin A) is built:** dashboard, employees, create/edit employee, departments and Roles / Post. Phases 6–7 remain unimplemented.
-- **Frontend Phase 4 (Admin B) is built:** tasks, attendance, overtime, KPI rules, points and admin leaderboards. Phases 6–7 remain unimplemented.
-- **Frontend Phase 5 (Admin C) is built:** salary and breakdown, daily/AI reports, complaints and settings. Phases 6–7 remain unimplemented.
-- **Frontend Phase 6 (Employee panel) is built:** all nine `/me/*` routes and the notifications dropdown. See [Employee panel](#employee-panel--implemented-frontend-phase-6). Only Phase 7 (QA pass) remains.
+- **Frontend Phase 2 (Auth flow) is built:** the seven `/login/*` screens and the route guard. See [Sign-in flow and route guard](#sign-in-flow-and-route-guard--implemented-frontend-phase-2). Note that the route guard is client-side only (navigation convenience); true security is enforced at the backend/API layer.
+- **Frontend Phase 3 (Admin A) is built:** dashboard, employees, create/edit employee, departments and Roles / Post.
+- **Frontend Phase 4 (Admin B) is built:** tasks, attendance, overtime, KPI rules, points and admin leaderboards.
+- **Frontend Phase 5 (Admin C) is built:** salary and breakdown, daily/AI reports, complaints and settings.
+- **Frontend Phase 6 (Employee panel) is built:** all nine `/me/*` routes and the notifications dropdown. See [Employee panel](#employee-panel--implemented-frontend-phase-6).
+- **Frontend Phase 7A (Review fixes & architectural hardening) is built:** enforced strict admin/employee access checks (401 unauthenticated / 403 forbidden), inverted dependency direction (`lib/**` never imports from `features/**`, removed cross-feature imports), unified fixture constants (`MOCK_MONTH`, `MOCK_SYNC_TIME`, `MOCK_PASSWORD_CHANGED_FALLBACK`), extracted text into `messages/en.json`, removed dead code and unused exports, formatted files to <= 160 chars, added `.htaccess` for Apache/cPanel with `404.html` fallback, and aligned documentation. Phase 7B will complete the final QA verification.
 - **Document-load Edge Sweep is built:** the root layout initially paints the stationary logo overlay on all routes, including sign-in. Client navigation does not restart it.
-- The frontend runs on mock data only. Sign-in is a mock: there is no real authentication and no network calls.
+- The frontend runs on mock data only. Sign-in is a mock: there is no real authentication and no network calls. Note that `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the card, but the fake demo credentials stay in the mock bundle until the mock is removed.
 - **No backend exists in this repository.** `backend/` and `server/` contain only empty folders: no Laravel application, migrations, Docker files or CI workflow.
-- Root files present: `.gitignore`, `CHANGELOG.md`. The repository has no `README.md`, `AGENTS.md`, `CLAUDE.md` or `.github/` templates, although older docs link to them.
-- Branches: `main`, `dev`, the phase branches through `feature/frontend-phase-4`, `feature/frontend-phase-5` (based on Phase 4 with demo logins) and `feature/frontend-phase-6` (from Phase 5). The owner authorized publishing Phase 5; Git refs and the final report record the result.
+- Root files present: `.gitignore`, `CHANGELOG.md`. The repository has no `README.md`, `CLAUDE.md` or `.github/` templates, although older docs link to them.
+- Branches: `main`, `dev`, the phase branches through `feature/frontend-phase-6`, and `feature/frontend-phase-7`.
 - The design PDF is kept locally at `docs/design-reference/Istiak Ads Management.pdf` and is ignored by Git (25 MB).
 - Earlier versions of this file described a skeuomorphic frontend, an attendance-machines screen and a Laravel scaffold as implemented. None of that code is in this repository, so those sections were removed.
-- Production is planned for cPanel shared hosting: Next.js static export served as files.
+- Production is planned for cPanel shared hosting: Next.js static export served as files via `.htaccess` with clean URLs and `404.html` error document.
 
 ## Setup & run
 
@@ -58,9 +59,17 @@ npm run dev        # http://localhost:3000
 | `npm test` | Vitest unit tests (salary, points, late rules, mock data consistency, password rules, OTP check, lock counter, route guard, demo logins) |
 | `node scripts/resize-logo.mjs` | Regenerates `public/logo-256.png` and `logo-512.png` from `logo.png` |
 
-Start at `/login/`. Demo logins (mock only): `sadia.karim` / `Glass@Sky7` opens the admin panel, `rahim.uddin` / `Ember@Field9` the employee panel, and `ayesha.siddika` / `Willow@Tide3` the first-login flow. Every 2FA step uses the fixed code `739184`; the ten backup codes also work. Unknown usernames and wrong passwords are rejected, and five wrong attempts lock for 15 minutes. `/dev/design-system/` needs no sign-in. `NEXT_PUBLIC_API_MODE` defaults to `mock`, the only adapter that exists; `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the demo card on `/login`; see `frontend/.env.example`.
+Start at `/login/`. Demo logins (mock only): `sadia.karim` / `Glass@Sky7` opens the admin panel, `rahim.uddin` / `Ember@Field9` the employee panel, and `ayesha.siddika` / `Willow@Tide3` the first-login flow. Every 2FA step uses the fixed code `739184`; the ten backup codes also work. Unknown usernames and wrong passwords are rejected, and five wrong attempts lock for 15 minutes. `/dev/design-system/` needs no sign-in. `NEXT_PUBLIC_API_MODE` defaults to `mock`, the only adapter that exists; `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the demo card on `/login`; see `frontend/.env.example`. Note that the route guard is client-side only (for navigation convenience); real security comes from the backend. Note that setting `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the login card, but the fake demo credentials stay in the mock client bundle until the mock is removed.
 
 There is nothing to set up for the backend yet.
+
+### Static host deployment (cPanel / Apache)
+
+Next.js static export generates static files in `frontend/out/` (with `trailingSlash: true`). For Apache/cPanel deployment:
+- `frontend/public/.htaccess` is copied to `frontend/out/.htaccess` during the build.
+- It configures `Options -Indexes`, `DirectoryIndex index.html`, clean URLs (redirecting non-trailing-slash directories to trailing slash and serving `index.html`), and `ErrorDocument 404 /404.html`.
+- `404.html` is automatically emitted by Next.js static export from `src/app/not-found.tsx`.
+- Simply upload the contents of `frontend/out/` (including `.htaccess`) to your cPanel `public_html/` or document root.
 
 ## Modules / features
 
@@ -70,12 +79,12 @@ There is nothing to set up for the backend yet.
 | --- | --- |
 | Purpose | Shared base for every later screen: the dark glass design system from the PDF, the app shells and the mock data layer |
 | How it works | Tokens and surface utilities (`glass`, `glass-strong`, `glass-tint`, `well`, `gloss`, `type-*`) are defined once in `globals.css`. Restyled shadcn/Radix primitives sit in `components/ui`, app-level components in `components/surface`, shells in `components/shell`. `AppShell` renders the sidebar from 1024px up and the bottom navigation below it, the topbar (search focused by `/`, date, notifications popover, user menu) and the content area. Data flows through `ApiClient` (`lib/api/types.ts`) into TanStack Query hooks; only the mock adapter exists. Salary, points and late rules are pure functions in `lib/payroll.ts`. In mock mode "today" is fixed to Tue 10 Nov 2026 (`lib/clock.ts`). UI strings come from `messages/en.json` through `t()`. |
-| Key files | `frontend/src/app/globals.css`, `layout.tsx`, `providers.tsx`, `app/dev/design-system/page.tsx`, `app/(admin)/layout.tsx`, `app/(employee)/layout.tsx`, `components/ui/*`, `components/surface/*`, `components/shell/*`, `features/shell/hooks.ts`, `lib/payroll.ts`, `lib/format.ts`, `lib/clock.ts`, `lib/i18n.ts`, `lib/api/*`, `messages/en.json`, `types/index.ts`, `next.config.ts`, `eslint.config.mjs` |
+| Key files | `frontend/src/app/globals.css`, `layout.tsx`, `providers.tsx`, `app/dev/design-system/page.tsx`, `app/(admin)/layout.tsx`, `app/(employee)/layout.tsx`, `components/ui/*`, `components/surface/*`, `components/shell/*`, `components/shell/app-shell.tsx`, `lib/payroll.ts`, `lib/format.ts`, `lib/clock.ts`, `lib/i18n.ts`, `lib/api/*`, `messages/en.json`, `types/index.ts`, `next.config.ts`, `eslint.config.mjs` |
 | API endpoints | None. Mock adapter methods: `auth.me/login/logout`, `settings.get`, `shell.status/notifications`, `departments.list`, `roles.list`, `employees.list/get`, `points.listForEmployee`, `attendance.listForEmployee`, `salary.breakdown` |
 | Database tables | None |
-| Permissions | None. Mock sign-in picks the panel from the username (`sadia.karim` → admin, `ayesha.siddika` → first login, anything else → Rahim Uddin). It is not a security boundary. |
-| How to test | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build`, then open the three pages listed under Setup & run and compare `/dev/design-system/` with page 1 of the PDF |
-| Known limitations | The employee dashboard remains a placeholder. Sidebar links to later-phase screens show the not-found page. Phase 3 completes the roster to 27 and implements the admin dashboard. No live API adapter. |
+| Permissions | Strict client mock checks: company-wide methods require an authenticated admin session (401 unauthenticated / 403 forbidden), employee panel methods require an employee session, and per-person methods restrict employees to their own data. Note that client-side route guards are for navigation convenience only; true security is enforced by the backend API. |
+| How to test | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build`, then open the pages listed under Setup & run and compare with the PDF |
+| Known limitations | Frontend mock only; no live backend API connected yet. Real credentials, RBAC enforcement, and database will arrive with the backend. |
 
 ### Employee panel — implemented (frontend Phase 6)
 
@@ -87,7 +96,7 @@ There is nothing to set up for the backend yet.
 | Key files | `frontend/src/features/me/*` (`logic.ts` holds every calculation), `features/shell/logic.ts`, `lib/api/me-types.ts`, `lib/api/mock/me-store.ts`, `lib/api/mock/phase6.test.ts`, nine routes under `app/(employee)/me/` |
 | API endpoints | None. Mock-only `me.get/execute` and `shell.markNotificationsRead`. |
 | Database tables | None. Complaint drafts, the password-changed date and read notification IDs are kept in tab sessionStorage under `ia.mock.me.v1`. No password is stored. |
-| Privacy | `MyData` holds one person's tasks, attendance, points, salary, reports and complaints. Colleagues and leaderboard rows carry only ID, name, department and avatar tone plus the ranking total; no salary, username or schedule. While an employee is signed in the mock adapter refuses `work`, `dashboard`, `employees` and the admin payload, and refuses another person's `salary`, `points` and `attendance`. Internal complaint notes are removed; a hidden author shows as "Anonymous" to tagged people. The route guard keeps employees out of `/admin/*`. This is still a frontend mock, not security. |
+| Privacy | `MyData` holds one person's tasks, attendance, points, salary, reports and complaints. Colleagues and leaderboard rows carry only ID, name, department and avatar tone plus the ranking total; no salary, username or schedule. Under the Phase 7A access check enforcement, signed-out callers to company-wide or per-person methods are rejected with 401 unauthenticated. Signed-in employees are forbidden (403) from calling company-wide methods (`work`, `dashboard`, `employees`, `admin`, `settings`, `shell.status`) or reading another person's salary/points/attendance. Signed-in admins are forbidden (403) from accessing employee-only `me` endpoints. Internal complaint notes are removed; a hidden author shows as "Anonymous" to tagged people. The route guard keeps employees out of `/admin/*` on the client. Note that client route guards are navigation conveniences only; real security comes from the backend API. |
 | Mock clock | Employee screens use 11:30 AM on Tue 10 Nov 2026 (`MOCK_NOW_TIME` in `lib/clock.ts`), the time the PDF's employee pages were drawn at ("Worked so far 1h 38m", "6h 30m left"). |
 | Seed changes | So both panels agree: Rahim's seven open tasks from the PDF were added (board totals stay 14 / 11 / 9 / 4 with 4 overdue); his November report history was added and today's report starts unsubmitted; his in-review and two resolved complaints use the PDF's titles (inbox totals stay 4 / 3 / 18); his Aug–Oct point history is split into earned and deducted entries with the same monthly net. |
 | How to test | `cd frontend; npm.cmd run build; npm.cmd run typecheck; npm.cmd run lint; npm.cmd test`. Sign in as `rahim.uddin` / `Ember@Field9` with `739184` and open each `/me/*` route. Change a task status, submit a PDF, send a complaint, then sign in as `sadia.karim` and check Tasks, Daily reports (10 Nov) and the complaint inbox. |
@@ -288,6 +297,25 @@ The fixed 2FA code for every account is `739184`; the ten PDF backup codes still
 ## Task log
 
 > Note (2026-11-11): the short notes and the entries dated 2026-10-18 to 2026-10-21 below describe work (skeuomorphic frontend, attendance machines, Laravel scaffold) whose code is not in this repository. They are kept as history only.
+
+### 2026-11-12 — Frontend Phase 7A: Review fixes & architectural hardening
+
+- Branch / PR: `feature/frontend-phase-7`, from `feature/frontend-phase-6` at `ad3a717`. Small structured commits, pushed to origin. No merge or PR.
+- Agent: Antigravity.
+- Summary: Completed all 9 code-review fix areas with strictly zero new features or visual changes:
+  1. Access checks: enforced 401 unauthenticated for signed-out callers across all company-wide and per-person methods; enforced 403 forbidden for employee callers calling company-wide methods or accessing other employees' data; enforced 403 forbidden for admin callers accessing `me.*` methods; added 12 comprehensive unit tests in `access.test.ts`. Disabled `useShellStatus` for employee panel to prevent 403 forbidden requests.
+  2. Import direction: ensured `lib/**` never imports from `features/**` by moving shared schemas into `lib/schemas/`, business logic into `lib/logic/`, shared query hooks into `lib/hooks/`, and shared surface components (`Person`, `CheckField`, `QueryState`, `Stepper`, `WorkBoundary`, `ManualPointsForm`) into `components/surface/`. Completely eliminated cross-feature imports.
+  3. Text extraction: moved shell notification titles/bodies, point alert format string, and adapter error messages into `messages/en.json`.
+  4. Hard-coded identities: changed hardcoded "Sadia Karim" in `admin-c-store.ts` to the signed-in admin's name with fallback; replaced hardcoded "Pixel 7" in `me-store.ts` with a per-employee fixture device map.
+  5. Dead code removal: removed static `openComplaints` from `data/shell.ts`; removed unused keys (`placeholder.*`, `employeeForm.previewJob`, `adminC.incrementSaved`, `adminC.incrementDateError`, `adminC.fixedMonthly`) from `en.json`; un-exported/removed unused exports `Pagination`, `toCsv`, `isMockMode`, `MAX_ATTEMPTS`, `OTP_LENGTH`.
+  6. Readability & line length: reformatted `employee-form.tsx`, `employees-screen.tsx`, `catalog-screen.tsx`, `dashboard-screen.tsx`, `attendance-chart.tsx`, `login-slip.tsx`, and split multi-statement lines in `mock-adapter.ts`. Verified every line across all 7 files is <= 160 characters.
+  7. Fixture constants: centralized `MOCK_MONTH` ("2026-11"), `MOCK_SYNC_TIME` ("17:20"), and `MOCK_PASSWORD_CHANGED_FALLBACK` ("2026-08-10") in `lib/clock.ts` and used across features and mock stores.
+  8. Static host (cPanel/Apache): added `frontend/public/.htaccess` with `Options -Indexes`, clean URLs, `index.html` rewrites, and `ErrorDocument 404 /404.html`. Confirmed `next build` emits `frontend/out/404.html` and `frontend/out/.htaccess`. Documented deployment in docs.
+  9. Honest documentation: aligned `project-documentation.md`, `CHANGELOG.md`, and `frontend-build-plan.md` to current truth; explicitly noted that route guards are client-side only and fake demo credentials remain in bundle when `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false`.
+- Database changes (migrations): None.
+- API changes: None; mock adapter access checks and string extractions only.
+- How to test: `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd test` (148 tests passing, +12 new access tests), and `npm.cmd run build` (38 static export routes).
+- Follow-ups / open questions: Phase 7B (browser QA pass and responsive audits) comes next.
 
 ### 2026-11-11 — Frontend Phase 6: Employee panel
 

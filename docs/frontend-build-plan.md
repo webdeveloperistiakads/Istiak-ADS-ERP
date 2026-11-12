@@ -205,7 +205,7 @@ One commit per phase. Stop after each phase and report.
 | 4 | Admin B | Tasks (Kanban + Table), Attendance, Overtime, KPI rules (with rule builder), Points (+ manual points modal), Leaderboards | Done (11 Nov 2026) |
 | 5 | Admin C | Salary, Salary breakdown, Daily reports (PDF list + preview + AI summary), AI reports, Complaint inbox, Settings (all sub-sections) | Done (11 Nov 2026) |
 | 6 | Employee panel | All 9 employee routes, desktop + mobile (mobile dashboard per PDF), notifications dropdown | Done (11 Nov 2026) |
-| 7 | QA pass | Responsive check at 1440 / 1024 / 768 / 390, keyboard focus, contrast, side-by-side comparison of every screen with the PDF. No new features. | Not started |
+| 7 | QA pass | Responsive check at 1440 / 1024 / 768 / 390, keyboard focus, contrast, side-by-side comparison of every screen with the PDF. No new features. | In progress (Phase 7A review fixes done) |
 
 ## F. Rules for every phase
 

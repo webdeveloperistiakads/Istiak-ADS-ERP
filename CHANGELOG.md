@@ -6,6 +6,17 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- Frontend Phase 7A (Review fixes & architectural hardening):
+  - Access checks: strict 401 unauthenticated and 403 forbidden enforcement for all company-wide, per-person, and employee-specific mock methods; added `access.test.ts` (12 unit tests); disabled `useShellStatus` for employee panel to prevent 403 errors.
+  - Import direction: architectural refactor ensuring `lib/**` never imports from `features/**`. Created `lib/schemas/`, `lib/logic/`, `lib/hooks/`, and extracted shared UI components (`Person`, `CheckField`, `QueryState`, `Stepper`, `WorkBoundary`, `ManualPointsForm`) to eliminate cross-feature dependencies.
+  - Text extraction: moved notification titles/bodies, point alert formatting, and API error strings to `messages/en.json`.
+  - Identity hardening: replaced hardcoded "Sadia Karim" in `admin-c-store.ts` with current admin's full name, and replaced hardcoded "Pixel 7" in `me-store.ts` with a per-employee fixture device map.
+  - Dead code cleanup: removed unused keys from `en.json` (`placeholder.*`, `employeeForm.previewJob`, `adminC.incrementSaved`, `adminC.incrementDateError`, `adminC.fixedMonthly`), removed dead `openComplaints` from `data/shell.ts`, un-exported/removed internal helpers `Pagination`, `toCsv`, `isMockMode`, `MAX_ATTEMPTS`, `OTP_LENGTH`.
+  - Readability: formatted `employee-form.tsx`, `employees-screen.tsx`, `catalog-screen.tsx`, `dashboard-screen.tsx`, `attendance-chart.tsx`, `login-slip.tsx`, and split multi-statement lines in `mock-adapter.ts` with zero lines > 160 characters.
+  - Fixture constants: unified `MOCK_MONTH`, `MOCK_SYNC_TIME`, and `MOCK_PASSWORD_CHANGED_FALLBACK` in `lib/clock.ts`.
+  - Static host: added `public/.htaccess` with clean URLs, trailing slash handling, and `ErrorDocument 404 /404.html`.
+  - Security notes: documented that the route guard is client-side only (navigation convenience) with real security residing on the backend, and noted that `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the card while fake demo credentials remain in the bundle until the mock is removed.
+
 - Frontend Phase 6 (Employee panel): `/me/dashboard` (with the mobile layout from the design), tasks with list and Kanban views, attendance calendar and records, points with a four-month chart, itemised salary, daily report upload, complaint zone with tagging and drafts, profile with password change and 2FA mocks, and leaderboards with a "Your position" card.
 - Notifications dropdown in both panels now shows the unread count and "Mark all read".
 - Employee-scoped mock API (`me`): each screen receives only the signed-in employee's own data; company-wide mock endpoints are refused to employee sessions. Unit tests cover data filtering, the next-late warning, points totals and chart data, report file validation, complaint tagging and hidden names, and notification read state.
@@ -25,7 +36,6 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 - Frontend Phase 1 (Foundation): Next.js static-export app in `frontend/` with the dark glass design tokens from the design PDF, shared UI components, admin and employee app shells, mobile bottom navigation, a typed mock data layer and the `/dev/design-system` page.
 - Frontend Phase 2 (Auth flow): `/login`, first-login notice, new password, 2FA setup, backup codes, 2FA code entry and forgot password, with the mobile layouts from the design. Forms use React Hook Form + Zod.
 - Route guard for the auth pages and both panels (signed out → `/login`, open sign-in step → that step, each role → its own panel), and `/` now redirects instead of showing links.
-- Mock sign-in checks: any six digits pass except `000000`; five wrong attempts lock for 15 minutes. Password rules, OTP check, lock counter and guard redirects have unit tests.
 - `logo-256.png` and `logo-512.png`, resized copies of the logo used by the UI (`frontend/scripts/resize-logo.mjs`); `logo.png` stays the original.
 - Salary, points and late-rule helpers (`frontend/src/lib/payroll.ts`) with Vitest unit tests.
 - `docs/frontend-build-plan.md` as the source of truth for the frontend (tokens, components, routes, phases, rules).
