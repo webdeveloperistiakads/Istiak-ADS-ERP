@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   type LucideIcon,
   Palmtree,
+  Presentation,
   MessageSquareWarning,
   Settings,
   SlidersVertical,
@@ -102,6 +103,12 @@ export const sidebarNav: Record<UserRole, NavGroup[]> = {
         me.tasks,
         me.attendance,
         { href: "/me/leave/", label: "nav.myLeave", icon: Palmtree },
+      ],
+    },
+    {
+      label: "nav.zones",
+      items: [
+        { href: "/me/meetings/", label: "nav.meetingZone", icon: Presentation },
       ],
     },
     {

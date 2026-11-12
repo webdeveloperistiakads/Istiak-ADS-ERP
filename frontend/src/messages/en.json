@@ -1,5 +1,34 @@
 {
   "phase8": {
+    "meetings": {
+      "title": "Meeting Zone",
+      "intro": "Log the meetings you attended. They count as working time once and feed your daily report.",
+      "log": "Log meeting",
+      "edit": "Edit meeting",
+      "save": "Save meeting",
+      "saved": "Meeting saved",
+      "date": "Date",
+      "name": "Meeting title",
+      "start": "Start",
+      "end": "End",
+      "note": "Note (optional)",
+      "list": "My meetings",
+      "empty": "No meetings logged for this day.",
+      "total": "{count} meetings · {time}",
+      "totalOne": "1 meeting · {time}",
+      "overlapWarning": "This overlaps with “{title}”. Overlapping time is counted once.",
+      "breakWarning": "This overlaps with one of your breaks.",
+      "lockedBadge": "In submitted report",
+      "notFound": "Meeting not found.",
+      "locked": "This day's report is submitted, so its meetings can no longer change.",
+      "error": {
+        "endBeforeStart": "The end time must be after the start time.",
+        "future": "A meeting cannot end in the future.",
+        "beforeJoining": "This date is before your joining date.",
+        "noAttendance": "You have no attendance on this day, so a meeting cannot be logged.",
+        "outsideAttendance": "The meeting must be inside your check-in and check-out time."
+      }
+    },
     "leave": {
       "title": "Leave",
       "myIntro": "Apply for Paid Leave (PL). There is no yearly limit, and weekly off days inside the range stay Off.",
@@ -127,6 +156,8 @@
     "logoAlt": "Istiak Ads logo"
   },
   "nav": {
+    "meetingZone": "Meeting Zone",
+    "zones": "Zones",
     "leave": "Leave",
     "myLeave": "My Leave",
     "overview": "Overview",

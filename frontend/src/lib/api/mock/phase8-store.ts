@@ -1,8 +1,8 @@
 import { t } from "@/lib/i18n";
 import { nowInstant } from "@/lib/clock";
-import type { LeaveRequest, Notice } from "../phase8-types";
+import type { DailyReportV2, LeaveRequest, MeetingEntry, Notice } from "../phase8-types";
 import { ApiError } from "../types";
-import { leaveRequests, notices } from "./data/phase8";
+import { leaveRequests, meetings, notices } from "./data/phase8";
 
 /**
  * MOCK ONLY. Records of the Phase 8 workflows (leave, notices, …), kept in
@@ -14,9 +14,16 @@ export const PHASE8_KEY = "ia.mock.phase8.v1";
 export interface Phase8Data {
   leave: LeaveRequest[];
   notices: Notice[];
+  meetings: MeetingEntry[];
+  dailyReports: DailyReportV2[];
 }
 
-const initial = (): Phase8Data => structuredClone({ leave: leaveRequests, notices });
+const initial = (): Phase8Data => structuredClone({
+  leave: leaveRequests,
+  notices,
+  meetings,
+  dailyReports: [],
+});
 
 export function readPhase8(): Phase8Data {
   if (typeof window === "undefined") return initial();

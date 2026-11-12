@@ -6,6 +6,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- C-12 Meeting Zone on `/me/meetings/`: employees log meetings (title, date, start, end, optional note) and edit them. The end must be after the start, a meeting must sit inside that day's check-in and check-out and cannot end in the future, and overlapping meetings show a warning and are counted once. Meetings are part of working time, never added to it, and are stored ready for the daily reports; the admin can read them through a view-only API.
+
 - C-1/C-2 Paid Leave and calendars: employees apply for PL on `/me/leave/` (date range and reason, no yearly limit); the admin approves or rejects on `/admin/leave/`, and rejecting needs a reason. Approved leave shows as PL on the employee calendar and on the new admin attendance calendar (every employee by name, month browsing, department and name filters, a named day list). Pending and rejected requests never reach a calendar. PL is paid in full and counts as neither absent nor late; both decisions notify the employee. Weekly off days inside a range stay Off, and ranges with punches, overlaps or finalized payroll are refused.
 
 - C-11 KPI Approve list on admin Points, with pending/approved/rejected history, required rejection reason, immutable rule snapshots and exactly-once approved ledger entries. Employees see their own proposals separately from applied totals. Task/report/overtime/scanner events queue proposals; manual adjustments remain immediate, reasoned admin actions. Historical paid points retain approved migration audits.

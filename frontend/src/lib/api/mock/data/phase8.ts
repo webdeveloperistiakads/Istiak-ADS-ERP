@@ -1,4 +1,5 @@
-import type { LeaveRequest, Notice } from "../../phase8-types";
+import { dhakaInstant } from "@/lib/logic/time";
+import type { LeaveRequest, MeetingEntry, Notice } from "../../phase8-types";
 
 // Demo records for the Phase 8 workflows. Mock only.
 
@@ -39,6 +40,35 @@ export const leaveRequests: LeaveRequest[] = [
     requestedAt: "2026-11-10T03:50:00.000Z",
   },
 ];
+
+type MeetingRow = [employeeId: string, date: string, start: string, end: string, title: string, note?: string];
+
+// Logged inside each day's attendance interval; none overlap a break.
+const meetingRows: MeetingRow[] = [
+  ["IA-1024", "2026-11-02", "10:30", "11:00", "Week kickoff with Digital Marketing"],
+  ["IA-1024", "2026-11-03", "11:30", "12:15", "Shapla Foods ad set review", "Client asked for two more headline options."],
+  ["IA-1024", "2026-11-04", "16:00", "16:40", "Meghna Textiles creative sign-off"],
+  ["IA-1024", "2026-11-05", "12:00", "12:30", "Padma Travels audience research call"],
+  ["IA-1024", "2026-11-07", "14:00", "15:00", "Winter campaign launch planning", "Budget split agreed: 60% Meta, 40% Google."],
+  ["IA-1024", "2026-11-09", "11:00", "11:45", "Campaign review with Nabila"],
+  ["IA-1024", "2026-11-09", "15:00", "15:30", "Nodi Fashion product feed handover"],
+  ["IA-1024", "2026-11-10", "10:00", "10:30", "Padma Travels weekly sync"],
+  ["IA-1003", "2026-11-09", "11:00", "11:45", "Campaign review with Nabila"],
+  ["IA-1007", "2026-11-09", "12:00", "12:40", "Brand refresh critique"],
+  ["IA-1015", "2026-11-09", "14:00", "14:30", "Sprint planning"],
+];
+
+export const meetings: MeetingEntry[] = meetingRows.map(([employeeId, date, start, end, title, note], index) => ({
+  id: `M-${String(index + 1).padStart(4, "0")}`,
+  employeeId,
+  date,
+  title,
+  startAt: dhakaInstant(date, start),
+  endAt: dhakaInstant(date, end),
+  note,
+  createdAt: dhakaInstant(date, end),
+  updatedAt: dhakaInstant(date, end),
+}));
 
 // Workflow notifications start empty so the unread counts from the design stay as drawn.
 export const notices: Notice[] = [];

@@ -121,6 +121,104 @@ export interface CalendarApi {
   list(month: string, query?: CalendarQuery): Promise<Page<AdminAttendanceMonth>>;
 }
 
+export interface DateRange {
+  from: string;
+  to: string;
+}
+
+// ───────────────────────── C-12 Meeting Zone ─────────────────────────
+
+export interface MeetingEntry {
+  id: string;
+  employeeId: string;
+  /** Dhaka calendar date of the meeting. */
+  date: string;
+  title: string;
+  startAt: ISOInstant;
+  endAt: ISOInstant;
+  note?: string;
+  createdAt: ISOInstant;
+  updatedAt: ISOInstant;
+}
+
+export interface MeetingInput {
+  /** Set to edit one of the caller's own meetings. */
+  id?: string;
+  date: string;
+  title: string;
+  /** `HH:mm`, Asia/Dhaka. */
+  startTime: string;
+  endTime: string;
+  note?: string;
+}
+
+export interface MeetingsApi {
+  mine(range: DateRange): Promise<MeetingEntry[]>;
+  save(input: MeetingInput): Promise<MeetingEntry>;
+  /** Admin, view only. */
+  list(query: DateRange & { employeeId: string }): Promise<MeetingEntry[]>;
+}
+
+// ───────────────────────── C-13 Lunch Zone ─────────────────────────
+
+export interface BreakEntry {
+  id: string;
+  employeeId: string;
+  startedAt: ISOInstant;
+  endedAt?: ISOInstant;
+  /** Username of the admin who ended it; unset when the employee stopped it. */
+  endedBy?: string;
+  endReason?: string;
+  /** When the one-hour reminder was sent. */
+  remindedAt?: ISOInstant;
+  version: number;
+}
+
+export interface TimeTotals {
+  grossSeconds: number;
+  breakSeconds: number;
+  /** Gross time minus break time. Meetings are inside it, counted once. */
+  workingSeconds: number;
+  meetingSeconds: number;
+  approvedOvertimeSeconds: number;
+}
+
+// ───────────────────────── C-3 Daily report ─────────────────────────
+
+export interface ReportItem {
+  id: string;
+  text: string;
+  taskId?: string;
+  dueDate?: string;
+}
+
+export interface ReportTimeSnapshot extends TimeTotals {
+  meetings: MeetingEntry[];
+  breaks: BreakEntry[];
+}
+
+export interface PdfMetadata {
+  fileName: string;
+  contentHash: string;
+  generatorVersion: string;
+}
+
+export interface DailyReportV2 {
+  id: string;
+  employeeId: string;
+  date: string;
+  nameSnapshot: string;
+  roleSnapshot: string;
+  done: ReportItem[];
+  upcoming: ReportItem[];
+  dayNote: string;
+  time: ReportTimeSnapshot;
+  status: "draft" | "submitted";
+  submittedAt?: ISOInstant;
+  sourceVersion: string;
+  pdf?: PdfMetadata;
+}
+
 /** A notification written by a Phase 8 workflow for one recipient. */
 export interface Notice {
   id: string;

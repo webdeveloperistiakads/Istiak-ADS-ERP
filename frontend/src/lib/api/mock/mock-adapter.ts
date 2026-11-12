@@ -30,6 +30,7 @@ import { executeMy, readMyData, readNotificationIds, writeNotificationIds } from
 import { createOwnTask, rescheduleOwnTask, setOwnTaskStatus } from "./task-store";
 import { listKpiCandidates, decideKpiCandidate } from "./kpi-store";
 import { applyForLeave, decideLeave, listLeave } from "./leave-store";
+import { listMeetings, saveMeeting } from "./meeting-store";
 import { noticesFor, readPhase8 } from "./phase8-store";
 import { approvedLeaveInMonth } from "@/lib/logic/leave";
 import { toPublicEmployee } from "@/lib/logic/me";
@@ -244,6 +245,15 @@ export const mockAdapter: ApiClient = {
     apply: (input) => employeeData((id) => applyForLeave(id, input)),
     list: (query) => adminData(async () => listLeave(query)),
     decide: (id, input) => adminData(async () => decideLeave(id, input, currentUser()!.username)),
+  },
+  meetings: {
+    mine: (range) => employeeData((id) => listMeetings(id, range)),
+    save: (input) => employeeData((id) => saveMeeting(id, input)),
+    list: (query) => adminData(async () => {
+      const known = readPeople().employees.some((employee) => employee.id === query.employeeId);
+      if (!known) throw notFound();
+      return structuredClone(listMeetings(query.employeeId, query));
+    }),
   },
   calendar: {
     mine: (month) => employeeData((id) => {
