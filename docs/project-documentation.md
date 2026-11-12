@@ -22,6 +22,8 @@ Task entries use the owner's `Asia/Dhaka` calendar date, newest first. Same-day 
 
 ## Current state of the project
 
+- **Phase 8A is in progress:** C-8 monthly late policy is implemented on `feature/frontend-phase-8`; C-1, C-2, C-5, C-10, C-11, C-12 and C-13 remain pending. The [Phase 8 spec](phase-8-spec.md) defines the remaining contracts. No 8B behavior has changed.
+
 Checked against the repository on 2026-11-12.
 
 - **Frontend Phase 1 (Foundation) is built** in `frontend/`: design tokens, UI components, admin and employee app shells, mobile navigation, a typed mock data layer and the `/dev/design-system` page. See [Frontend foundation](#frontend-foundation--implemented-frontend-phase-1).
@@ -72,6 +74,14 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 - Simply upload the contents of `frontend/out/` (including `.htaccess`) to your cPanel `public_html/` or document root.
 
 ## Modules / features
+
+### Monthly late salary policy — implemented (Phase 8A, C-8)
+
+- Default: three distinct late dates per salary-day cut; floor division calculates cuts, monthly modulo calculates the remainder, and base/30 is rounded only after multiplying by cuts. The threshold remains configurable from 1–31. Strict office-start-plus-grace classification is unchanged.
+- Settings cannot edit the divisor. A one-time mock migration upgrades the old default two to three and normalizes the active divisor to 30; other custom thresholds and finalized snapshots remain intact. A subsequently saved threshold of two stays two. Admin attendance counts each row's month, and duplicate punches do not multiply lates.
+- Key files: `lib/payroll.ts`, `lib/logic/admin-c.ts`, `lib/schemas/admin-c.ts`, `lib/api/mock/admin-c-store.ts`, Settings/attendance screens and existing query hooks. Existing admin Settings API and access checks are reused; no new endpoint, table or dependency.
+- Verification: build, typecheck, lint and all 160 tests pass (baseline 148). Browser checks on the static export passed for five admin and three employee views at both 1440px and 390px, including real demo login/OTP and saving a custom threshold through refresh. Screenshots are in system temp only.
+- Remaining Phase 8A contracts are not implemented by this checkpoint. Generic payroll helpers still accept saved historical divisors so finalized legacy snapshots can retain their policy; active Settings only accepts 30.
 
 ### Frontend foundation — implemented (frontend Phase 1)
 
@@ -130,7 +140,7 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 | Field | Current description |
 | --- | --- |
 | Purpose | Admin task, scanner attendance, overtime, KPI rule and points management, with company-wide leaderboards |
-| How it works | Six new routes use existing glass tokens, controls and the mock API through TanStack Query. Tasks have four Kanban columns, a sortable/paginated table, combined filters, RHF/Zod creation and status changes. Attendance ranges and flags derive from per-person punches and schedules; monthly late counts use existing payroll helpers (strictly after start + grace, two lates per salary day). Mock sync updates the shell's last-sync time. Overtime decisions and bulk approvals persist, award full hours up to three points per employee/day and cannot award twice; partial entries share the daily cap. Nine editable/toggleable KPI rules match typed mock events; last-week previews deduplicate events and enforce scope, thresholds and daily limits without writing awards. Manual points require a trimmed reason of at most 200 characters, show salary effect through pointsToBdt, and retain notification intent. Notification requests appear through the existing mock notification adapter. KPI and productivity rankings include all employees, with period filters and no admin “You” highlight. |
+| How it works | Six new routes use existing glass tokens, controls and the mock API through TanStack Query. Tasks have four Kanban columns, a sortable/paginated table, combined filters, RHF/Zod creation and status changes. Attendance ranges and flags derive from per-person punches and schedules; monthly late counts use existing payroll helpers (strictly after start + grace, three lates per salary day by default (Phase 8A)). Mock sync updates the shell's last-sync time. Overtime decisions and bulk approvals persist, award full hours up to three points per employee/day and cannot award twice; partial entries share the daily cap. Nine editable/toggleable KPI rules match typed mock events; last-week previews deduplicate events and enforce scope, thresholds and daily limits without writing awards. Manual points require a trimmed reason of at most 200 characters, show salary effect through pointsToBdt, and retain notification intent. Notification requests appear through the existing mock notification adapter. KPI and productivity rankings include all employees, with period filters and no admin “You” highlight. |
 | Key files | `frontend/src/features/work/*`, `src/components/surface/leaderboards.tsx`, `src/lib/api/work-types.ts`, `src/lib/api/mock/data/work.ts`, `work-store.ts`, `phase4.test.ts`; six new admin route pages |
 | API endpoints | None. Added `ApiClient.work.get/execute`. Existing mock shell, points, salary preview and dashboard summaries share the updated ledger/sync state. No backend or real network API. |
 | Database tables | None. Work state uses tab sessionStorage key `ia.mock.work.v1`; people state remains separate. |
@@ -295,6 +305,18 @@ The fixed 2FA code for every account is `739184`; the ten PDF backup codes still
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-12 — Phase 8A checkpoint: C-8 monthly late policy
+
+- Branch / PR: `feature/frontend-phase-8` from clean Phase 7 (`176f285`), per owner instruction; no PR or merge. Imported spec separately as `240f1aa`.
+- Agent: Codex.
+- Summary: implemented the configurable three-late default, fixed active divisor, monthly reset/deduplication, persisted-policy migration, revised previews/tests and documentation. C-1/C-2/C-5/C-10/C-11/C-12/C-13 remain pending; no 8B implementation.
+- Files changed: payroll, admin/employee logic, mock policy/store and tests, Settings/attendance/dev examples, messages, admin query invalidation, this file, build plan and changelog.
+- API/database: existing mock methods only; no backend/schema changes or dependencies.
+- Validation: baseline build → typecheck → lint → 148 tests passed; checkpoint build → typecheck → lint → 160 tests passed. Added 12 tests for 0/1/2/3/5/6 lates, month/year reset, duplicate dates, Off/leave/grace boundaries, rounding, validation and migration/finalized preservation. Existing access suite passes.
+- Browser: installed Chromium via CDP, static host on localhost, real Sadia/Rahim credentials and OTP. At 1440/390 checked admin Settings/salary/breakdown/attendance/dashboard and employee attendance/salary/dashboard; 16 views without page overflow. Save threshold five, refresh retains five, restore three. Screenshots in system temp. Initial browser number-input automation appended text; corrected keyboard events and full pass succeeded.
+- Design limitation: PDF exists in main checkout but Python PDF renderer is unavailable; no new dependency installed and no rendered PDF comparison claimed. Changes reuse existing design and affect policy controls/copy.
+- Docs updated: this feature reference/task log/current state, `frontend-build-plan.md` Phase 8 entry/policy, and `CHANGELOG.md`.
 
 > Note (2026-11-11): the short notes and the entries dated 2026-10-18 to 2026-10-21 below describe work (skeuomorphic frontend, attendance machines, Laravel scaffold) whose code is not in this repository. They are kept as history only.
 

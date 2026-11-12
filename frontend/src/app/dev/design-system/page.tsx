@@ -501,7 +501,7 @@ export default function DesignSystemPage() {
                 <TabsTrigger value="stellar">Stellar API</TabsTrigger>
               </TabsList>
               <TabsContent value="company" className="type-body">Shown on payslips, reports and the login screen.</TabsContent>
-              <TabsContent value="late" className="type-body">Every 2 lates in a month = 1 day&apos;s salary.</TabsContent>
+              <TabsContent value="late" className="type-body">Every 3 lates in a month = 1 day&apos;s salary.</TabsContent>
               <TabsContent value="stellar" className="type-body">Fingerprint scanner check-in / check-out sync.</TabsContent>
             </Tabs>
             <div className="mt-5 border-t border-line-soft pt-4">

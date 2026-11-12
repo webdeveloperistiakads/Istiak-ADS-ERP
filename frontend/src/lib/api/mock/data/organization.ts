@@ -10,7 +10,7 @@ export const settings: CompanySettings = {
   officeStart: "10:00",
   officeEnd: "19:00",
   pointValue: 100,
-  latesPerDeduction: 2,
+  latesPerDeduction: 3,
   salaryDayDivisor: 30,
   graceMinutes: 10,
 };

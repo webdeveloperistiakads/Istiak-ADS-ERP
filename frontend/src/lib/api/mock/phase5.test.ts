@@ -51,7 +51,7 @@ describe("payroll rows and totals", () => {
         ...before.settings,
         graceMinutes: 15,
         latesPerDeduction: 3,
-        salaryDayDivisor: 26,
+        salaryDayDivisor: 30,
         lateKpiEnabled: false
       }
     });
@@ -84,7 +84,7 @@ describe("payroll rows and totals", () => {
   });
   it("groups complete cuts and pending lates without losing rounding pennies", () => {
     const records = Array.from({
-      length: 5
+      length: 7
     }, (_, index) => ({
       employeeId: "IA-1019",
       date: "2026-11-0" + (index + 1),
@@ -145,7 +145,7 @@ describe("payroll rows and totals", () => {
       settings: {
         ...saved.settings,
         pointValue: 200,
-        salaryDayDivisor: 26
+        salaryDayDivisor: 30
       }
     };
     expect(payrollRows(employees, workWithHistory(), changed, "2026-10")).toEqual(before);

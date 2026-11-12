@@ -225,7 +225,7 @@ function SettingsForm({ view }: {
           <div className="grid gap-4 sm:grid-cols-3">
             {numeric("graceMinutes", t("adminC.lateAfter"))}
             {numeric("latesPerDeduction", t("adminC.latesPerCut"))}
-            {numeric("salaryDayDivisor", t("adminC.dayDivisor"))}
+            <p className="type-body self-center">{t("adminC.fixedDayRate")}</p>
           </div>
           <div className="mt-5 flex items-start justify-between gap-4">
             <div>
@@ -256,7 +256,7 @@ function SettingsForm({ view }: {
             <Button variant="secondary" onClick={() => {
               form.setValue("graceMinutes", DEFAULT_SALARY_POLICY.graceMinutes);
               form.setValue("latesPerDeduction", DEFAULT_SALARY_POLICY.latesPerDeduction);
-              form.setValue("salaryDayDivisor", DEFAULT_SALARY_POLICY.salaryDayDivisor);
+              form.setValue("salaryDayDivisor", 30);
               form.setValue("lateKpiEnabled", true);
             }}>
               {t("adminC.resetDefault")}

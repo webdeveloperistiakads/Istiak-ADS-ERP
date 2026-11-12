@@ -203,20 +203,20 @@ describe("tasks and attendance summaries", () => {
 
 describe('"next late = cut" warning', () => {
   it("warns when one more late check-in costs a day's salary", () => {
-    expect(lateWarning(3, DEFAULT_SALARY_POLICY)).toEqual({
-      lateDays: 3,
-      toward: 1,
-      perCut: 2,
+    expect(lateWarning(5, DEFAULT_SALARY_POLICY)).toEqual({
+      lateDays: 5,
+      toward: 2,
+      perCut: 3,
       daysCut: 1,
       latesAway: 1,
       nextLateCuts: true,
     });
-    expect(lateWarning(1, DEFAULT_SALARY_POLICY).nextLateCuts).toBe(true);
+    expect(lateWarning(2, DEFAULT_SALARY_POLICY).nextLateCuts).toBe(true);
   });
 
   it("does not warn right after a cut or with no lates", () => {
-    expect(lateWarning(0, DEFAULT_SALARY_POLICY)).toMatchObject({ latesAway: 2, nextLateCuts: false });
-    expect(lateWarning(2, DEFAULT_SALARY_POLICY)).toMatchObject({
+    expect(lateWarning(0, DEFAULT_SALARY_POLICY)).toMatchObject({ latesAway: 3, nextLateCuts: false });
+    expect(lateWarning(3, DEFAULT_SALARY_POLICY)).toMatchObject({
       toward: 0,
       daysCut: 1,
       nextLateCuts: false,
@@ -232,9 +232,9 @@ describe('"next late = cut" warning', () => {
   it("labels each late day: first, the one that completed a cut, or counted", () => {
     expect([1, 2, 3, 4].map((late) => lateNote(late, DEFAULT_SALARY_POLICY))).toEqual([
       "first",
-      "cut",
       "counted",
       "cut",
+      "counted",
     ]);
   });
 });

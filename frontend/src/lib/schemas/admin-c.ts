@@ -14,7 +14,7 @@ export const settingsSchema = z.object({
   officeEnd: time,
   graceMinutes: z.number().int().min(0).max(60),
   latesPerDeduction: z.number().int().min(1).max(31),
-  salaryDayDivisor: z.number().int().min(1).max(31),
+  salaryDayDivisor: z.literal(30),
   pointValue: z.number().int().min(1).max(10000),
   lateKpiEnabled: z.boolean(),
   syncInterval: z.number().int().refine((value) => [

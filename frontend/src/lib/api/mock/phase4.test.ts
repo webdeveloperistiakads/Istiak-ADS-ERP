@@ -73,7 +73,7 @@ describe("attendance flags", () => {
       graceMinutes: 5
     }).late).toBe(6);
     expect(lateDeductionDays(3)).toBe(1);
-    expect(latesTowardNextCut(3)).toBe(1);
+    expect(latesTowardNextCut(3)).toBe(0);
     const data = initialWork();
     for (const summary of monthlySummaries) {
       const e = employees.find((r) => r.id === summary.employeeId)!;

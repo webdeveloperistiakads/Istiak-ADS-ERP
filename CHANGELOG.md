@@ -6,6 +6,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- Frontend Phase 8A checkpoint: imported the Phase 8 specification and added 12 late-policy tests (160 tests total). Other 8A features remain pending; no 8B changes.
+
 - Frontend Phase 7A (Review fixes & architectural hardening):
   - Access checks: strict 401 unauthenticated and 403 forbidden enforcement for all company-wide, per-person, and employee-specific mock methods; added `access.test.ts` (12 unit tests); disabled `useShellStatus` for employee panel to prevent 403 errors.
   - Import direction: architectural refactor ensuring `lib/**` never imports from `features/**`. Created `lib/schemas/`, `lib/logic/`, `lib/hooks/`, and extracted shared UI components (`Person`, `CheckField`, `QueryState`, `Stepper`, `WorkBoundary`, `ManualPointsForm`) to eliminate cross-feature dependencies.
@@ -42,6 +44,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 - Root `.gitignore` (Node/Next defaults; the 25 MB design PDF stays local) and this changelog.
 
 ### Changed
+
+- Late salary policy now defaults to three late dates per cut, with a fixed base/30 day rate and a monthly remainder reset. Settings permits thresholds 1–31. Duplicate late punches count once per date; admin attendance uses each displayed record's month. Existing default policy migrates once while customized thresholds and finalized payroll snapshots are retained. Updated payroll expectations, warning copy and Settings query invalidation.
 
 - Reformatted the Phase 4 files in a separate formatting-only commit, with unchanged compiled behavior and all 93 baseline tests passing.
 - Attendance flags, employee “today” states, dashboard attendance and salary calculations now share the session late policy. The existing manual points modal is reused for salary adjustments.

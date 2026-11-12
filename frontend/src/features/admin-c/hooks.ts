@@ -29,6 +29,7 @@ export function useAdminCommand() {
         graceMinutes,
       });
       await Promise.all([
+        client.invalidateQueries({ queryKey: ["my-data"] }),
         client.invalidateQueries({
           queryKey: ["people"]
         }),

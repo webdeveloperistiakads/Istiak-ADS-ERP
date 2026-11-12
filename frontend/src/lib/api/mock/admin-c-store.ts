@@ -10,12 +10,24 @@ import { MOCK_SYNC_TIME, MOCK_TODAY } from "@/lib/clock";
 import { isLate } from "@/lib/payroll";
 import { t } from "@/lib/i18n";
 const key = "ia.mock.admin-c.v1";
+const latePolicyMigrationKey = "ia.mock.late-policy.v2";
 
 export function readAdmin(): AdminData {
   if (typeof window === "undefined")
     return initialAdmin();
   const raw = window.sessionStorage.getItem(key);
-  return raw ? JSON.parse(raw) as AdminData : initialAdmin();
+  const data = raw ? JSON.parse(raw) as AdminData : initialAdmin();
+  if (!window.sessionStorage.getItem(latePolicyMigrationKey)) {
+    // Migrate the old default once. Explicitly customized thresholds and all
+    // finalized payroll policies remain intact.
+    if (data.settings.latesPerDeduction === 2) {
+      data.settings.latesPerDeduction = 3;
+    }
+    data.settings.salaryDayDivisor = 30;
+    writeAdmin(data);
+    window.sessionStorage.setItem(latePolicyMigrationKey, "done");
+  }
+  return data;
 }
 
 export function writeAdmin(data: AdminData) {

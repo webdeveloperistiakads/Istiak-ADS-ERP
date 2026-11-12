@@ -11,7 +11,7 @@ import {
   sumPoints,
 } from "./payroll";
 
-// Figures come from the design PDF (Salary, Salary breakdown, Attendance).
+// Owner-approved three-late policy supersedes the original PDF examples.
 describe("salary", () => {
   it("matches Rahim's November breakdown: 32,000 + 1,800 − 500 − 1,067 = 32,233", () => {
     expect(
@@ -27,16 +27,16 @@ describe("salary", () => {
     });
   });
 
-  it("matches the other late-deduction rows on the Salary table", () => {
-    // Farhana: 2 lates, base 42,000 → 1 day = 1,400
-    expect(calculateSalary({ base: 42000, pointsEarned: 20, pointsDeducted: 1, lateDays: 2 }).net).toBe(42500);
-    // Imran: 4 lates, base 28,000 → 2 days = 1,867 (rounded once, after multiplying)
-    expect(calculateSalary({ base: 28000, pointsEarned: 3, pointsDeducted: 5, lateDays: 4 }).net).toBe(25933);
+  it("calculates the revised three-late policy", () => {
+    // Farhana: two lates do not complete a salary-day cut.
+    expect(calculateSalary({ base: 42000, pointsEarned: 20, pointsDeducted: 1, lateDays: 2 }).net).toBe(43900);
+    // Imran: four lates complete one cut and leave one late this month.
+    expect(calculateSalary({ base: 28000, pointsEarned: 3, pointsDeducted: 5, lateDays: 4 }).net).toBe(26867);
     // Mehedi: 3 lates, base 24,000 → 1 day = 800
     expect(calculateSalary({ base: 24000, pointsEarned: 10, pointsDeducted: 4, lateDays: 3 }).net).toBe(23800);
   });
 
-  it("has no late deduction below 2 lates", () => {
+  it("has no late deduction below 3 lates", () => {
     expect(calculateSalary({ base: 38000, pointsEarned: 21, pointsDeducted: 0, lateDays: 1 }).net).toBe(40100);
   });
 });
@@ -47,22 +47,22 @@ describe("day rate and late deduction", () => {
     expect(Math.round(dayRate(32000))).toBe(1067);
   });
 
-  it("2 lates = 1 day", () => {
-    expect([0, 1, 2, 3, 4, 5].map((n) => lateDeductionDays(n))).toEqual([0, 0, 1, 1, 2, 2]);
+  it("3 lates = 1 day", () => {
+    expect([0, 1, 2, 3, 4, 5, 6].map((n) => lateDeductionDays(n))).toEqual([0, 0, 0, 1, 1, 1, 2]);
     expect(lateDeduction(32000, 1)).toBe(0);
-    expect(lateDeduction(32000, 2)).toBe(1067);
-    expect(lateDeduction(28000, 4)).toBe(1867);
+    expect(lateDeduction(32000, 2)).toBe(0);
+    expect(lateDeduction(28000, 6)).toBe(1867);
   });
 
-  it("counts lates toward the next cut (3 lates → 1 of 2)", () => {
-    expect(latesTowardNextCut(3)).toBe(1);
-    expect(latesTowardNextCut(4)).toBe(0);
+  it("counts lates toward the next cut (5 lates leave 2 of 3)", () => {
+    expect(latesTowardNextCut(5)).toBe(2);
+    expect(latesTowardNextCut(6)).toBe(0);
   });
 
   it("follows a changed policy", () => {
-    const policy = { pointValue: 50, latesPerDeduction: 3, salaryDayDivisor: 26, graceMinutes: 5 };
-    expect(lateDeductionDays(5, policy)).toBe(1);
-    expect(lateDeduction(26000, 6, policy)).toBe(2000);
+    const policy = { pointValue: 50, latesPerDeduction: 2, salaryDayDivisor: 30, graceMinutes: 5 };
+    expect(lateDeductionDays(5, policy)).toBe(2);
+    expect(lateDeduction(30000, 6, policy)).toBe(3000);
     expect(pointsToBdt(4, policy)).toBe(200);
   });
 });

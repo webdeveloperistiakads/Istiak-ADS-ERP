@@ -28,9 +28,15 @@ export function baseForMonth(employee: Employee, month: string, increments: Sala
 }
 
 export function lateRecords(records: AttendanceRecord[], employee: Employee, month: string, policy: SalaryPolicy) {
+  const seenDates = new Set<string>();
   return records.filter((record) => record.employeeId === employee.id &&
     record.date.startsWith(month) && record.status !== "leave" && record.status !== "weekly_off" &&
     record.checkIn && isLate(record.checkIn, employee.officeStart, policy.graceMinutes))
+    .filter((record) => {
+      if (seenDates.has(record.date)) return false;
+      seenDates.add(record.date);
+      return true;
+    })
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 

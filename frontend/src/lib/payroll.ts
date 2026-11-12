@@ -3,14 +3,14 @@ import type { PointEntry, SalaryBreakdown, SalaryPolicy, TimeString } from "@/ty
 /**
  * Salary, points and late rules (docs/frontend-build-plan.md, section F):
  *   net = base + bonus − point deductions − late deductions
- *   1 point = 100 BDT · 2 late days = 1 day's salary · day rate = base ÷ 30
+ *   1 point = 100 BDT · 3 late days = 1 day's salary · day rate = base ÷ 30
  *   late = check-in after office start + 10 min grace
  *
  * Frontend preview only. The backend stays authoritative once it exists.
  */
 export const DEFAULT_SALARY_POLICY: SalaryPolicy = {
   pointValue: 100,
-  latesPerDeduction: 2,
+  latesPerDeduction: 3,
   salaryDayDivisor: 30,
   graceMinutes: 10,
 };
@@ -46,7 +46,7 @@ export function lateDeductionDays(
   return Math.floor(lateDays / policy.latesPerDeduction);
 }
 
-/** Late days counted toward the next salary-day cut (e.g. 3 lates → 1 of 2). */
+/** Monthly remainder toward the next cut (e.g. 5 lates → 2 of 3). */
 export function latesTowardNextCut(
   lateDays: number,
   policy: SalaryPolicy = DEFAULT_SALARY_POLICY,

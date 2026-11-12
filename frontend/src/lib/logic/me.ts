@@ -307,7 +307,7 @@ export function dayKind(
 
 /**
  * The "next late = salary cut" warning.
- * With 2 lates per cut: 3 lates → 1 day already cut, 1 of 2 toward the next, 1 late away.
+ * With 3 lates per cut: 5 lates → 1 day cut, 2 of 3 toward the next, 1 late away.
  */
 export function lateWarning(lateDays: number, policy: SalaryPolicy) {
   const toward = latesTowardNextCut(lateDays, policy);

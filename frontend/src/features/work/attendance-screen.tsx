@@ -16,6 +16,7 @@ import { t } from "@/lib/i18n";
 import { WorkBoundary } from "./boundary";
 import { useWorkCommand } from "./hooks";
 import { attendanceFlags } from "./logic";
+import { lateRecords } from "@/lib/logic/admin-c";
 import { CheckField, Person } from "./shared";
 
 export function AttendanceScreen() {
@@ -233,9 +234,9 @@ export function AttendanceScreen() {
               {
                 key: "lates",
                 header: t("work.lateCount"),
-                sortValue: (r) => enriched.filter((d) => d.employeeId === r.employeeId && d.date.startsWith(MOCK_MONTH) && d.flags.late).length,
+                sortValue: (r) => lateRecords(data.attendance, r.employee, r.date.slice(0, 7), settings).length,
                 cell: (r) => {
-                  const count = enriched.filter((d) => d.employeeId === r.employeeId && d.date.startsWith(MOCK_MONTH) && d.flags.late).length;
+                  const count = lateRecords(data.attendance, r.employee, r.date.slice(0, 7), settings).length;
                   return <div>
                     {count}
                     {latesTowardNextCut(count, settings) > 0 && <p className="type-label text-xs text-warning-text">
@@ -249,7 +250,7 @@ export function AttendanceScreen() {
               {
                 key: "deducted",
                 header: t("work.daysDeducted"),
-                cell: (r) => lateDeductionDays(enriched.filter((d) => d.employeeId === r.employeeId && d.date.startsWith(MOCK_MONTH) && d.flags.late).length, settings)
+                cell: (r) => lateDeductionDays(lateRecords(data.attendance, r.employee, r.date.slice(0, 7), settings).length, settings)
               }
             ]}
           />
