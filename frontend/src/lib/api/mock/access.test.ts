@@ -36,7 +36,7 @@ describe("access checks: signed-out, employee and admin calls for each method", 
       await expect(mockAdapter.admin.get()).rejects.toMatchObject(unauth);
       await expect(mockAdapter.admin.execute({ kind: "complaintStatus", id: "C-1001", status: "open" })).rejects.toMatchObject(unauth);
       await expect(mockAdapter.work.get()).rejects.toMatchObject(unauth);
-      await expect(mockAdapter.work.execute({ kind: "taskStatus", id: "T-1", status: "done" })).rejects.toMatchObject(unauth);
+      await expect(mockAdapter.work.execute({ kind: "sync" })).rejects.toMatchObject(unauth);
       await expect(mockAdapter.settings.get()).rejects.toMatchObject(unauth);
       await expect(mockAdapter.shell.status()).rejects.toMatchObject(unauth);
       await expect(mockAdapter.departments.list()).rejects.toMatchObject(unauth);
@@ -74,7 +74,7 @@ describe("access checks: signed-out, employee and admin calls for each method", 
       await expect(mockAdapter.admin.get()).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.admin.execute({ kind: "complaintStatus", id: "C-1001", status: "open" })).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.work.get()).rejects.toMatchObject(forbidden);
-      await expect(mockAdapter.work.execute({ kind: "taskStatus", id: "T-1", status: "done" })).rejects.toMatchObject(forbidden);
+      await expect(mockAdapter.work.execute({ kind: "sync" })).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.settings.get()).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.shell.status()).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.departments.list()).rejects.toMatchObject(forbidden);

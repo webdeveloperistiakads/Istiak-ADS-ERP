@@ -26,6 +26,7 @@ import { readAdmin, executeAdmin, workWithHistory, needsTwoFactorSetup, finishTw
 import { payrollRows, lateRecords } from "@/lib/logic/admin-c";
 import { applyReadState, readIdsAfterMarkAll } from "@/lib/logic/shell";
 import { executeMy, readMyData, readNotificationIds, writeNotificationIds } from "./me-store";
+import { createOwnTask, rescheduleOwnTask, setOwnTaskStatus } from "./task-store";
 
 /**
  * MOCK ADAPTER — NOT REAL AUTHENTICATION.
@@ -164,6 +165,15 @@ function advance(step: AuthStep, next: AuthStep): Promise<SessionUser> {
 const unauthenticated = () => new ApiError(t("api.unauthenticated"), 401, "unauthenticated");
 const forbidden = () => new ApiError(t("api.forbidden"), 403, "forbidden");
 
+async function employeeData<T>(action: (employeeId: string) => T | Promise<T>): Promise<T> {
+  const user = currentUser();
+  if (!user || user.authStep !== "done") throw unauthenticated();
+  if (user.role !== "employee" || !user.employeeId) throw forbidden();
+  const employee = readPeople().employees.find((item) => item.id === user.employeeId);
+  if (!employee) throw unauthenticated();
+  return structuredClone(await action(user.employeeId));
+}
+
 const lockedError = (lock: LockState) =>
   new ApiError(t("api.locked"), 423, "locked", {
     lockedMinutes: minutesUntilUnlock(lock, Date.now()),
@@ -187,6 +197,12 @@ function isValidSecondFactor(code: string): boolean {
 }
 
 export const mockAdapter: ApiClient = {
+  tasks: {
+    mine: () => employeeData((id) => readWork().tasks.filter((task) => task.employeeId === id)),
+    create: (input) => employeeData((id) => createOwnTask(id, input)),
+    reschedule: (taskId, due) => employeeData((id) => rescheduleOwnTask(id, taskId, due)),
+    setStatus: (taskId, status) => employeeData((id) => setOwnTaskStatus(id, taskId, status)),
+  },
   admin: {
     get: () => adminData(() => delay(readAdmin())),
     execute: (command) => adminData(() => executeAdmin(command, currentUser()?.fullName ?? "Sadia Karim")),

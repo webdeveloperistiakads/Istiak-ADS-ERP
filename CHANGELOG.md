@@ -6,6 +6,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- C-5 employee-owned tasks: Today/Upcoming creation, required upcoming date, own status/date changes and completed history. Admin task Kanban/Table is read-only, including removal of API writes. Legacy ownership metadata migrates without replacing task data; stable completion events await the C-11 approval implementation.
+
 - Frontend Phase 8A checkpoints: imported the Phase 8 specification; implemented C-8 late policy and C-10 immutable manual adjustments, with 23 additional logic/access tests (171 total). Other 8A features remain pending; no 8B changes.
 - Manual KPI adjustments record session admin/date, require a written reason, deduplicate retried requests and support linked opposite corrections. Admin Points exposes “Correct entry”; employee history shows correction references. Existing entries cannot be edited or deleted.
 

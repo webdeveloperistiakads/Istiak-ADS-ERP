@@ -1,33 +1,24 @@
 "use client";
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, Search } from "lucide-react";
+
+
+import { Search } from "lucide-react";
 import { PageHeader } from "@/components/shell/app-shell";
 import { GlassCard, CardHeader } from "@/components/surface/glass-card";
 import { DataTable } from "@/components/surface/data-table";
 import { StatusBadge, Badge } from "@/components/surface/badge";
 import { SegmentedControl } from "@/components/surface/segmented-control";
 import { Select } from "@/components/surface/select";
-import { DatePicker } from "@/components/surface/date-picker";
-import { Field } from "@/components/surface/field";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { t } from "@/lib/i18n";
-import type { WorkTask } from "@/lib/api/work-types";
-import type { Employee, TaskStatus } from "@/types";
 import { WorkBoundary } from "./boundary";
-import { useWorkCommand } from "./hooks";
 import { taskCounts, filterTasks, statuses } from "./logic";
-import { taskSchema } from "./schemas";
-import { CheckField, Person } from "./shared";
+import { Person } from "@/components/surface/person";
+import { CheckField } from "@/components/surface/check-field";
 
-type TaskValues = Omit<WorkTask, "id" | "completed">;
 
 export function TasksScreen() {
   const [view, setView] = useState("kanban");
-  const [creating, setCreating] = useState<TaskStatus | null>(null);
   const [filters, setFilters] = useState({
     search: "",
     employeeId: "all",
@@ -35,16 +26,10 @@ export function TasksScreen() {
     due: "all",
     overdue: false
   });
-  const command = useWorkCommand();
   return <WorkBoundary>
     {({ data, employees, departments }) => {
       const rows = filterTasks(data.tasks, employees, filters),
         counts = taskCounts(rows);
-      const change = (id: string, status: string) => command.mutate({
-        kind: "taskStatus",
-        id,
-        status: status as TaskStatus
-      });
       const employeeOptions = [
         {
           value: "all",
@@ -55,16 +40,6 @@ export function TasksScreen() {
           label: e.fullName
         }))
       ];
-      const statusSelect = (task: WorkTask) => <Select
-        aria-label={t("work.status") + " · " + task.title}
-        value={task.status}
-        onChange={(s) => change(task.id, s)}
-        options={statuses.map((s) => ({
-          value: s,
-          label: t(`status.task.${s}`)
-        }))}
-        disabled={command.isPending}
-      />;
       return <>
         <PageHeader
           breadcrumb={t("work.breadcrumb")}
@@ -90,12 +65,9 @@ export function TasksScreen() {
                 }
               ]}
             />
-            <Button onClick={() => setCreating("pending")}>
-              <Plus />
-              {t("work.newTask")}
-            </Button>
           </>}
         />
+        <p className="type-label">{t("phase8.tasks.readOnly")}</p>
         <GlassCard surface="tint" className="flex flex-wrap items-center gap-3">
           <Input
             className="min-w-48 flex-1"
@@ -170,9 +142,7 @@ export function TasksScreen() {
             })}
           />
         </GlassCard>
-        {command.error && <p role="alert" className="text-danger-text">
-          {command.error.message}
-        </p>}
+
         {view === "kanban" ? <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {statuses.map((status) => <GlassCard
             key={status}
@@ -199,18 +169,9 @@ export function TasksScreen() {
                 <p className="type-label mb-3">
                   {task.due}
                 </p>
-                {statusSelect(task)}
+                <StatusBadge kind="task" status={task.status} />
               </GlassCard>)}
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mt-3"
-              onClick={() => setCreating(status)}
-            >
-              <Plus />
-              {t("work.addTask")}
-            </Button>
           </GlassCard>)}
         </div> :
           <GlassCard padding="none">
@@ -254,132 +215,12 @@ export function TasksScreen() {
                 {
                   key: "status",
                   header: t("work.status"),
-                  cell: statusSelect
+                  cell: (task) => <StatusBadge kind="task" status={task.status} />
                 }
               ]}
             />
           </GlassCard>}
-        <Dialog open={creating !== null} onOpenChange={(open) => {
-          if (!open)
-            setCreating(null);
-        }}>
-          {creating && <TaskForm
-            status={creating}
-            employees={employees}
-            close={() => setCreating(null)}
-          />}
-        </Dialog>
       </>;
     }}
   </WorkBoundary>;
-}
-
-function TaskForm({ status, employees, close }: {
-  status: TaskStatus; employees: Employee[]; close: () => void
-}) {
-  const save = useWorkCommand();
-  const form = useForm<TaskValues>({
-    resolver: zodResolver(taskSchema),
-    defaultValues: {
-      title: "",
-      client: "",
-      employeeId: "",
-      due: "2026-11-10",
-      priority: "medium",
-      status
-    }
-  });
-  return <DialogContent title={t("work.newTask")}>
-    <form
-      noValidate
-      className="flex flex-col gap-4"
-      onSubmit={form.handleSubmit((value) => save.mutate({
-        kind: "createTask",
-        value
-      }, {
-        onSuccess: close
-      }))}
-    >
-      {(["title", "client"] as const).map((name) => <Field
-        key={name}
-        htmlFor={name}
-        label={t(name === "title" ? "work.title" : "work.client")}
-        required
-        error={form.formState.errors[name]?.message}
-      >
-        <Input
-          id={name}
-          {...form.register(name)}
-          aria-invalid={Boolean(form.formState.errors[name])}
-          aria-describedby={name + "-note"}
-        />
-      </Field>)}
-      <Field
-        htmlFor="task-assignee"
-        label={t("work.assignee")}
-        required
-        error={form.formState.errors.employeeId?.message}
-      >
-        <Controller
-          control={form.control}
-          name="employeeId"
-          render={({ field }) => <Select
-            id="task-assignee"
-            value={field.value}
-            onChange={field.onChange}
-            options={employees.map((e) => ({
-              value: e.id,
-              label: e.fullName
-            }))}
-          />}
-        />
-      </Field>
-      <Field
-        htmlFor="task-due"
-        label={t("work.due")}
-        required
-        error={form.formState.errors.due?.message}
-      >
-        <Controller
-          control={form.control}
-          name="due"
-          render={({ field }) => <DatePicker
-            id="task-due"
-            value={field.value}
-            onChange={field.onChange}
-          />}
-        />
-      </Field>
-      <Field htmlFor="task-priority" label={t("work.priority")}>
-        <Controller
-          control={form.control}
-          name="priority"
-          render={({ field }) => <Select
-            id="task-priority"
-            value={field.value}
-            onChange={field.onChange}
-            options={[
-              "low",
-              "medium",
-              "high"
-            ].map((value) => ({
-              value,
-              label: t(`work.${value as "low" | "medium" | "high"}`)
-            }))}
-          />}
-        />
-      </Field>
-      {save.error && <p role="alert" className="text-danger-text">
-        {save.error.message}
-      </p>}
-      <DialogFooter>
-        <Button variant="secondary" onClick={close}>
-          {t("common.cancel")}
-        </Button>
-        <Button type="submit" disabled={save.isPending}>
-          {t("work.addTask")}
-        </Button>
-      </DialogFooter>
-    </form>
-  </DialogContent>;
 }

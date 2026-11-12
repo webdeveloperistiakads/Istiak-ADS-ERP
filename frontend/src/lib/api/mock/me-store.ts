@@ -13,7 +13,7 @@ import { readAdmin, workWithHistory, writeAdmin } from "./admin-c-store";
 import { backupCodes } from "./data/auth";
 import { findDemoAccount } from "./data/demo-accounts";
 import { readPeople } from "./store";
-import { executeWork, readWork } from "./work-store";
+import { setOwnTaskStatus } from "./task-store";
 
 /**
  * MOCK ONLY. Small per-person state that belongs to no admin screen:
@@ -117,9 +117,7 @@ export async function executeMy(
   switch (command.kind) {
     case "taskStatus": {
       // An employee may only move their own tasks; the admin board reads the same store.
-      const task = readWork().tasks.find((item) => item.id === command.id);
-      if (!task || task.employeeId !== employeeId) throw invalid();
-      await executeWork({ kind: "taskStatus", id: command.id, status: command.status });
+      setOwnTaskStatus(employeeId, command.id, command.status);
       break;
     }
 

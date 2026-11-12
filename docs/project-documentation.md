@@ -22,7 +22,7 @@ Task entries use the owner's `Asia/Dhaka` calendar date, newest first. Same-day 
 
 ## Current state of the project
 
-- **Phase 8A is in progress:** C-8 monthly late policy and C-10 immutable manual KPI adjustments are implemented on `feature/frontend-phase-8`; C-1, C-2, C-5, C-11, C-12 and C-13 remain pending. The [Phase 8 spec](phase-8-spec.md) defines the remaining contracts. No 8B behavior has changed.
+- **Phase 8A is in progress:** C-5 employee-owned tasks, C-8 monthly late policy and C-10 immutable manual KPI adjustments are implemented on `feature/frontend-phase-8`; C-1, C-2, C-11, C-12 and C-13 remain pending. The [Phase 8 spec](phase-8-spec.md) defines the remaining contracts. No 8B behavior has changed.
 
 Checked against the repository on 2026-11-12.
 
@@ -74,6 +74,13 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 - Simply upload the contents of `frontend/out/` (including `.htaccess`) to your cPanel `public_html/` or document root.
 
 ## Modules / features
+
+### Employee-owned tasks — implemented (Phase 8A, C-5)
+
+- `/me/tasks/` has Today's Task and Upcoming Task cards, employee-only creation with optional client/note, upcoming-date validation, Change date and own status controls. Overdue open tasks remain in Today; completed history remains available. Existing admin Kanban/Table/filter views remain on `/admin/tasks/` with no creation/status/assignment controls.
+- `ApiClient.tasks.mine/create/reschedule/setStatus` require a completed employee session and derive ownership. Foreign/missing IDs return 404. Removed admin commands are rejected even via direct calls. Legacy `me.execute(taskStatus)` delegates to the owner-checked service. Admin reads the shared canonical store.
+- `lib/schemas/tasks.ts`, `lib/logic/tasks.ts`, `lib/hooks/use-tasks.ts`, `lib/api/phase8-types.ts` and `mock/task-store.ts` follow Phase 7A import direction. New task audit fields are optional on legacy-compatible WorkTask; read migration fills them deterministically. Existing assignment information is retained as legacyAssignedBy. No dependency/backend/database changes.
+- Completion writes one event per task, retaining original due date through reschedules/toggles. It does not apply points; C-11 connects events to approval candidates. Ten tests add method access, validation, ownership, rollover and deduplication coverage (181 total).
 
 ### Immutable manual KPI adjustments — implemented (Phase 8A, C-10)
 
@@ -312,6 +319,13 @@ The fixed 2FA code for every account is `739184`; the ten PDF backup codes still
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-12 — Phase 8A C-5: employee-owned tasks
+
+- Branch: `feature/frontend-phase-8`; no PR/merge. Agent: Codex.
+- Built employee Today/Upcoming creation, rescheduling/status and completed history; admin read-only Kanban/Table, shared ownership migration and stable completion events. Updated required docs and current progress. No backend, database or dependencies.
+- Validation: build first, typecheck, lint and 181 tests pass (171 baseline). All four new methods have signed-out/onboarding/admin denial tests, with own-data and foreign-ID tests. Installed Chromium/CDP on the static export verified Rahim creating Today/Upcoming tasks, missing-date validation, changing date and refresh persistence, plus Sadia read-only Kanban/Table at 1440/390. No page exceptions or overflow; screenshots remain in system temp.
+- Routes: `/me/tasks/`, `/admin/tasks/`; dashboards consume the same tasks. The previous employee list/Kanban presentation is replaced by the owner-requested two-section layout; admin retains both views. C-11 pending candidates follow in the next item.
 
 ### 2026-11-12 — Phase 8 encoding audit
 

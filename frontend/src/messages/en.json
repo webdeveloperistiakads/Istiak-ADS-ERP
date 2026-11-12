@@ -1,4 +1,24 @@
 {
+  "phase8": {
+    "tasks": {
+      "today": "Today's Task",
+      "upcoming": "Upcoming Task",
+      "addToday": "Add today's task",
+      "addUpcoming": "Add upcoming task",
+      "changeDate": "Change date",
+      "futureDate": "Choose a future date for an upcoming task.",
+      "dateTodayOrFuture": "Choose today or a future date.",
+      "notFound": "Task not found.",
+      "completedLocked": "A completed task cannot be rescheduled.",
+      "note": "Note (optional)",
+      "selfOwned": "Your tasks, planned by you. Automatic points require admin approval.",
+      "readOnly": "Employee-owned tasks. Admin access is view only.",
+      "legacy": "Originally assigned by {name}",
+      "saved": "Task saved",
+      "save": "Save task",
+      "doneHistory": "Completed task history"
+    }
+  },
   "app": {
     "name": "Istiak Ads",
     "fullName": "Istiak Ads Management",

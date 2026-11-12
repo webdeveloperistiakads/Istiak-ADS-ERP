@@ -1,5 +1,5 @@
 import type { WorkCommand, WorkData } from "@/lib/api/work-types";
-import { taskSchema, manualPointsSchema, ruleSchema } from "@/lib/schemas/work";
+import { manualPointsSchema, ruleSchema } from "@/lib/schemas/work";
 import { overtimeMinutes, overtimePoints } from "@/lib/logic/work";
 import { MOCK_TODAY } from "@/lib/clock";
 import { t } from "@/lib/i18n";
@@ -9,10 +9,25 @@ import { initialWork } from "./data/work";
 const key = "ia.mock.work.v1";
 
 export function readWork(): WorkData {
-  if (typeof window === "undefined")
-    return initialWork();
-  const raw = window.sessionStorage.getItem(key);
-  return raw ? JSON.parse(raw) as WorkData : initialWork();
+  const raw = typeof window === "undefined" ? null : window.sessionStorage.getItem(key);
+  const data = raw ? JSON.parse(raw) as WorkData : initialWork();
+  data.tasks = data.tasks.map((task) => ({
+    ...task,
+    createdBy: task.createdBy ?? task.employeeId,
+    createdAt: task.createdAt ?? "2026-11-01T04:00:00.000Z",
+    updatedAt: task.updatedAt ?? "2026-11-01T04:00:00.000Z",
+    originalDue: task.originalDue ?? task.due,
+    legacyAssignedBy: task.legacyAssignedBy ?? task.assignedBy,
+  }));
+  return data;
+}
+
+export function writeWork(data: WorkData) {
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify(data));
+  } catch {
+    throw new ApiError(t("people.storageError"), 422, "storage");
+  }
 }
 
 export async function executeWork(
@@ -24,29 +39,6 @@ export async function executeWork(
   const invalid = () => {
     throw new ApiError(t("work.invalid"), 422, "validation");
   };
-  if (command.kind === "createTask") {
-    const value = taskSchema.parse(command.value);
-    if (!employees.some((e) => e.id === value.employeeId))
-      invalid();
-    data.tasks.push({
-      ...value,
-      id: crypto.randomUUID()
-    });
-  }
-  else
-    if (command.kind === "taskStatus") {
-      const task = data.tasks.find((r) => r.id === command.id);
-      if (!task || ![
-        "pending",
-        "in_progress",
-        "done",
-        "blocked"
-      ].includes(command.status))
-        invalid();
-      task!.status = command.status;
-      task!.completed = command.status === "done" ? MOCK_TODAY : undefined;
-    }
-    else
       if (command.kind === "sync") {
         data.lastSync = new Intl.DateTimeFormat("en-GB", {
           timeZone: "Asia/Dhaka",

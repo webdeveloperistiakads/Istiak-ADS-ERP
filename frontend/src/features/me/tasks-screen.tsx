@@ -1,230 +1,134 @@
 "use client";
 
-import { Clock, Columns3, List } from "lucide-react";
 import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { PageHeader } from "@/components/shell/app-shell";
-import { Badge, StatusBadge } from "@/components/surface/badge";
-import { EmptyState } from "@/components/surface/empty-state";
-import { CardHeader, GlassCard } from "@/components/surface/glass-card";
-import { SegmentedControl } from "@/components/surface/segmented-control";
+import { GlassCard, CardHeader } from "@/components/surface/glass-card";
+import { Badge } from "@/components/surface/badge";
+import { Field } from "@/components/surface/field";
+import { DatePicker } from "@/components/surface/date-picker";
 import { Select } from "@/components/surface/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { statuses } from "@/lib/logic/work";
-import type { MyData } from "@/lib/api/me-types";
-import type { WorkTask } from "@/lib/api/work-types";
+import { Button } from "@/components/ui/button";
+import { Input, Textarea } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { ownTaskSections } from "@/lib/logic/tasks";
+import { ownTaskSchema } from "@/lib/schemas/tasks";
+import { useTaskAction } from "@/lib/hooks/use-tasks";
+import { MOCK_TODAY } from "@/lib/clock";
 import { t } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
+import type { TaskInput } from "@/lib/api/phase8-types";
+import type { WorkTask } from "@/lib/api/work-types";
 import type { TaskStatus } from "@/types";
-import { useMyCommand } from "./hooks";
-import { sortOpenTasks, taskGroups } from "./logic";
-import { currentMoment, dueLabels, MyBoundary, taskBarTone } from "./shared";
+import { MyBoundary } from "./shared";
 
-type TaskTab = "open" | "done" | "all";
-type TaskView = "list" | "kanban";
-
-const statusText: Record<TaskStatus, string> = {
-  pending: "text-white",
-  in_progress: "border-warning/50 text-warning-text",
-  done: "border-success/50 text-success-text",
-  blocked: "border-danger/50 text-danger-text",
-};
+type Editor = { bucket: "today" | "upcoming" } | { task: WorkTask };
 
 export function MyTasksScreen() {
-  return <MyBoundary>{(data) => <Tasks data={data} />}</MyBoundary>;
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const action = useTaskAction();
+  return <MyBoundary>{(data) => {
+    const sections = ownTaskSections(data.tasks, MOCK_TODAY);
+    return <>
+      <PageHeader breadcrumb={t("nav.me")} title={t("me.tasks.title")} subtitle={t("phase8.tasks.selfOwned")} />
+      {action.error && <p role="alert" className="text-danger-text">{action.error.message}</p>}
+      <div className="grid items-start gap-6 xl:grid-cols-2">
+        {(["today", "upcoming"] as const).map((bucket) => <GlassCard key={bucket} className="min-w-0">
+          <CardHeader title={t(`phase8.tasks.${bucket}`)} />
+          <Button className="mb-4" onClick={() => setEditor({ bucket })}>
+            {t(bucket === "today" ? "phase8.tasks.addToday" : "phase8.tasks.addUpcoming")}
+          </Button>
+          <div className="flex flex-col gap-4">
+            {sections[bucket].map((task) => <div key={task.id} className="rounded-card border border-line-soft p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-semibold text-white">{task.title}</h3>
+                {task.due < MOCK_TODAY && <Badge tone="warning">{t("work.overdue")}</Badge>}
+              </div>
+              <p className="type-label mt-2">{task.client} · {task.due} · {t(`work.${task.priority}`)}</p>
+              {task.note && <p className="type-body mt-2 whitespace-pre-wrap">{task.note}</p>}
+              {task.legacyAssignedBy && <p className="type-label mt-2 text-xs">
+                {t("phase8.tasks.legacy", { name: task.legacyAssignedBy })}
+              </p>}
+              <div className="mt-4 flex flex-wrap items-center gap-3">
+                <Select aria-label={`${t("work.status")} · ${task.title}`} value={task.status}
+                  disabled={action.isPending}
+                  onChange={(status) => action.mutate({ kind: "status", id: task.id, status: status as TaskStatus })}
+                  options={(["pending", "in_progress", "done", "blocked"] as const).map((status) => ({
+                    value: status, label: t(`status.task.${status}`),
+                  }))} />
+                <Button variant="secondary" size="sm" onClick={() => setEditor({ task })}>
+                  {t("phase8.tasks.changeDate")}
+                </Button>
+              </div>
+            </div>)}
+            {!sections[bucket].length && <p className="type-label py-4">{t("me.tasks.empty")}</p>}
+          </div>
+        </GlassCard>)}
+      </div>
+      <GlassCard>
+        <CardHeader title={t("phase8.tasks.doneHistory")} />
+        <ul className="space-y-3">{sections.done.map((task) => <li key={task.id} className="type-body">
+          <span className="font-semibold text-white">{task.title}</span> · {task.completed ?? task.due}
+        </li>)}</ul>
+      </GlassCard>
+      <Dialog open={editor !== null} onOpenChange={(open) => { if (!open) setEditor(null); }}>
+        {editor && <TaskEditor editor={editor} close={() => setEditor(null)} />}
+      </Dialog>
+    </>;
+  }}</MyBoundary>;
 }
 
-function Tasks({ data }: { data: MyData }) {
-  const now = currentMoment();
-  const [tab, setTab] = useState<TaskTab>("open");
-  const [view, setView] = useState<TaskView>("list");
-  const command = useMyCommand();
-
-  const groups = taskGroups(data.tasks, now.month);
-  const dueToday = groups.open.filter((task) => task.due === now.date).length;
-  const visible = {
-    open: sortOpenTasks(groups.open, now.date),
-    done: groups.done,
-    all: [...sortOpenTasks(groups.open, now.date), ...data.tasks.filter((task) => task.status === "done")],
-  }[tab];
-
-  const subtitle = [
-    t("me.tasks.openCount", { count: groups.open.length }),
-    t("me.tasks.dueTodayCount", { count: dueToday }),
-    data.earlyTaskRule &&
-      t("me.tasks.earlyRule", {
-        hours: data.earlyTaskRule.hours,
-        points: data.earlyTaskRule.points,
-      }),
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
-  const statusSelect = (task: WorkTask, className?: string) => (
-    <Select
-      aria-label={`${t("work.status")} · ${task.title}`}
-      className={cn("font-semibold", statusText[task.status], className)}
-      value={task.status}
-      disabled={command.isPending}
-      onChange={(status) =>
-        command.mutate({ kind: "taskStatus", id: task.id, status: status as TaskStatus })
-      }
-      options={statuses.map((status) => ({ value: status, label: t(`status.task.${status}`) }))}
-    />
-  );
-
-  return (
-    <>
-      <PageHeader
-        breadcrumb={t("nav.me")}
-        title={t("me.tasks.title")}
-        subtitle={subtitle}
-        actions={
-          <SegmentedControl
-            aria-label={t("work.view")}
-            value={view}
-            onChange={setView}
-            options={[
-              {
-                value: "list",
-                label: (
-                  <span className="flex items-center gap-2">
-                    <List className="size-4" />
-                    {t("me.tasks.list")}
-                  </span>
-                ),
-              },
-              {
-                value: "kanban",
-                label: (
-                  <span className="flex items-center gap-2">
-                    <Columns3 className="size-4" />
-                    {t("work.kanban")}
-                  </span>
-                ),
-              },
-            ]}
-          />
-        }
-      />
-
-      <Tabs value={tab} onValueChange={(value) => setTab(value as TaskTab)}>
-        <TabsList aria-label={t("me.tasks.filter")}>
-          <TabsTrigger value="open">
-            {t("status.complaint.open")}
-            <Badge dot={false} className="h-5 px-2">
-              {groups.open.length}
-            </Badge>
-          </TabsTrigger>
-          <TabsTrigger value="done">
-            {t("me.tasks.doneThisMonth")}
-            <Badge dot={false} className="h-5 px-2">
-              {groups.done.length}
-            </Badge>
-          </TabsTrigger>
-          <TabsTrigger value="all">{t("people.all")}</TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      {command.error && (
-        <p role="alert" className="text-danger-text">
-          {command.error.message}
-        </p>
-      )}
-
-      {visible.length === 0 && (
-        <GlassCard>
-          <EmptyState icon={<List />} title={t("me.tasks.empty")} />
-        </GlassCard>
-      )}
-
-      {view === "list" ? (
-        <ul className="flex flex-col gap-3">
-          {visible.map((task) => {
-            const labels = dueLabels(task, now.date, now.time, true);
-            return (
-              <li key={task.id}>
-                <GlassCard
-                  padding="sm"
-                  className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-6"
-                >
-                  <div className="flex min-w-0 flex-1 items-stretch gap-4">
-                    <span
-                      aria-hidden
-                      className={cn("w-1.5 shrink-0 rounded-full", taskBarTone[task.status])}
-                    />
-                    <div className="min-w-0">
-                      <p className="text-[15px] font-semibold text-white">{task.title}</p>
-                      <p className="type-label mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                        <Badge dot={false} className="h-[22px] rounded-md px-2 text-[11px]">
-                          {task.client}
-                        </Badge>
-                        {task.assignedBy && (
-                          <span>{t("me.tasks.assignedBy", { name: task.assignedBy })}</span>
-                        )}
-                        {task.note && <span>· {task.note}</span>}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 lg:contents">
-                    <div className="lg:w-44">
-                      <p className="type-label text-xs">{labels.due}</p>
-                      <p
-                        className={cn(
-                          "tabular mt-1 flex items-center gap-1.5 text-sm font-semibold",
-                          labels.tone,
-                        )}
-                      >
-                        <Clock className="size-4" />
-                        {labels.left}
-                      </p>
-                    </div>
-                    {statusSelect(task, "w-40 lg:w-48")}
-                  </div>
-                </GlassCard>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        // No design for this view: same look as the admin Kanban board.
-        <div className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {statuses.map((status) => {
-            const column = visible.filter((task) => task.status === status);
-            return (
-              <GlassCard key={status} padding="sm" className="min-w-0">
-                <CardHeader
-                  title={<StatusBadge kind="task" status={status} />}
-                  action={<span className="type-label">{column.length}</span>}
-                />
-                <div className="flex max-h-[620px] flex-col gap-3 overflow-y-auto">
-                  {column.map((task) => {
-                    const labels = dueLabels(task, now.date, now.time, true);
-                    return (
-                      <GlassCard key={task.id} padding="sm">
-                        <div className="flex items-center justify-between gap-2">
-                          <Badge dot={false} className="max-w-32 truncate text-[10px]">
-                            {task.client}
-                          </Badge>
-                          <span className="text-xs text-muted">{t(`work.${task.priority}`)}</span>
-                        </div>
-                        <p className="mt-3 font-semibold text-white">{task.title}</p>
-                        <p className="type-label mt-1 text-xs">{labels.due}</p>
-                        <p className={cn("tabular mb-3 mt-1 text-xs font-semibold", labels.tone)}>
-                          {labels.left}
-                        </p>
-                        {statusSelect(task)}
-                      </GlassCard>
-                    );
-                  })}
-                  {column.length === 0 && (
-                    <p className="type-label py-4 text-center text-xs">{t("me.tasks.emptyColumn")}</p>
-                  )}
-                </div>
-              </GlassCard>
-            );
-          })}
-        </div>
-      )}
-    </>
-  );
+function TaskEditor({ editor, close }: { editor: Editor; close: () => void }) {
+  const action = useTaskAction();
+  const task = "task" in editor ? editor.task : undefined;
+  const [due, setDue] = useState(task?.due ?? "");
+  const form = useForm<TaskInput>({
+    resolver: zodResolver(ownTaskSchema),
+    defaultValues: {
+      title: "", client: "", note: "", priority: "medium",
+      bucket: "bucket" in editor ? editor.bucket : "today",
+    },
+  });
+  const title = task ? t("phase8.tasks.changeDate")
+    : t("bucket" in editor && editor.bucket === "today" ? "phase8.tasks.addToday" : "phase8.tasks.addUpcoming");
+  return <DialogContent title={title} description={task?.title}>
+    {task ? <form className="space-y-4" onSubmit={(event) => {
+      event.preventDefault();
+      action.mutate({ kind: "reschedule", id: task.id, due }, { onSuccess: close });
+    }}>
+      <Field htmlFor="reschedule-due" label={t("work.due")} required>
+        <DatePicker id="reschedule-due" min={MOCK_TODAY} value={due} onChange={setDue} />
+      </Field>
+      {action.error && <p role="alert" className="text-danger-text">{action.error.message}</p>}
+      <DialogFooter><Button type="submit" disabled={action.isPending}>{t("phase8.tasks.save")}</Button></DialogFooter>
+    </form> : <form noValidate className="space-y-4" onSubmit={form.handleSubmit((input) =>
+      action.mutate({ kind: "create", input }, { onSuccess: close }),
+    )}>
+      {(["title", "client"] as const).map((name) => <Field key={name} htmlFor={`own-task-${name}`}
+        label={t(name === "title" ? "work.title" : "work.client")}
+        required={name === "title"} error={form.formState.errors[name]?.message}>
+        <Input id={`own-task-${name}`} {...form.register(name)} />
+      </Field>)}
+      <Field htmlFor="own-task-note" label={t("phase8.tasks.note")} error={form.formState.errors.note?.message}>
+        <Textarea id="own-task-note" {...form.register("note")} />
+      </Field>
+      <Field htmlFor="own-task-priority" label={t("work.priority")}>
+        <Controller control={form.control} name="priority" render={({ field }) => <Select
+          id="own-task-priority" value={field.value} onChange={field.onChange}
+          options={(["low", "medium", "high"] as const).map((value) => ({ value, label: t(`work.${value}`) }))}
+        />} />
+      </Field>
+      {"bucket" in editor && editor.bucket === "upcoming" && <Field htmlFor="own-task-due"
+        label={t("work.due")} required error={form.formState.errors.due?.message}>
+        <Controller control={form.control} name="due" render={({ field }) => <DatePicker
+          id="own-task-due" min={MOCK_TODAY} value={field.value ?? ""} onChange={field.onChange}
+        />} />
+      </Field>}
+      {action.error && <p role="alert" className="text-danger-text">{action.error.message}</p>}
+      <DialogFooter>
+        <Button variant="secondary" onClick={close}>{t("common.cancel")}</Button>
+        <Button type="submit" disabled={action.isPending}>{t("work.addTask")}</Button>
+      </DialogFooter>
+    </form>}
+  </DialogContent>;
 }

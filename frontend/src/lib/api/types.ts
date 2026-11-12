@@ -17,6 +17,7 @@ import type { DashboardData } from "./admin-types";
 import type { WorkData, WorkCommand } from "./work-types";
 import type { AdminData, AdminCommand } from "./admin-c-types";
 import type { MyCommand, MyCommandResult, MyData } from "./me-types";
+import type { TasksApi } from "./phase8-types";
 
 /**
  * The only door between the UI and data. Feature code calls this interface;
@@ -24,6 +25,7 @@ import type { MyCommand, MyCommandResult, MyData } from "./me-types";
  * and the Laravel adapter implements the same contract.
  */
 export interface ApiClient {
+  tasks: TasksApi;
   admin: { get(): Promise<AdminData>; execute(command: AdminCommand): Promise<AdminData> };
   work: { get(): Promise<WorkData>; execute(command: WorkCommand): Promise<WorkData> };
   /** Employee panel: only the signed-in employee's own data. */

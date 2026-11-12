@@ -9,6 +9,11 @@ export interface WorkTask {
   note?: string;
   /** Deadline time on the due date (`HH:mm`); end of day when missing. */
   dueTime?: string;
+  createdBy?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  originalDue?: string;
+  legacyAssignedBy?: string;
 }
 
 /** The parts of an employee record that colleagues may see. */
@@ -49,12 +54,6 @@ export interface WorkData {
 }
 
 export type WorkCommand =
-  | {
-    kind: "createTask"; value: Omit<WorkTask, "id">
-  }
-  | {
-    kind: "taskStatus"; id: string; status: TaskStatus
-  }
   | {
     kind: "sync"
   }
