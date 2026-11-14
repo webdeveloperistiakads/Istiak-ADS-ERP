@@ -356,17 +356,28 @@ function RuleBuilder({
             control={form.control}
             name="condition"
             render={({ field }) => (
-              <Select
+              <div
                 id="rule-condition"
-                value={field.value}
-                onChange={field.onChange}
-                options={conditions
-                  .filter((c) => conditionEvent[c] === values.event)
-                  .map((c) => ({
-                    value: c,
-                    label: t(`work.${c}`),
-                  }))}
-              />
+                role="group"
+                aria-label={t("work.condition")}
+                className="well flex flex-wrap gap-2 p-3"
+              >
+                {conditions
+                  .filter((condition) => conditionEvent[condition] === values.event)
+                  .map((condition) => (
+                    <Button
+                      key={condition}
+                      type="button"
+                      size="sm"
+                      variant={field.value === condition ? "primary" : "secondary"}
+                      className="h-auto min-h-11 whitespace-normal rounded-full px-4 py-2 text-left"
+                      aria-pressed={field.value === condition}
+                      onClick={() => field.onChange(condition)}
+                    >
+                      {t(`work.${condition}`)}
+                    </Button>
+                  ))}
+              </div>
             )}
           />
         </Field>

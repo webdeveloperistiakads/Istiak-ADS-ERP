@@ -82,6 +82,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Changed
 
+- Phase 7B KPI builder: conditions are keyboard-operable selectable chips in a recessed panel. Existing event/condition compatibility, numeric thresholds and approval behavior are unchanged.
+
 - Audited Phase 8 files and UI messages as UTF-8 without BOM; restored the salary policy's division glyph. Existing middle dots, arrows, dashes and apostrophes are correctly encoded; Windows readers must explicitly select UTF-8.
 
 - Late salary policy now defaults to three late dates per cut, with a fixed base/30 day rate and a monthly remainder reset. Settings permits thresholds 1–31. Duplicate late punches count once per date; admin attendance uses each displayed record's month. Existing default policy migrates once while customized thresholds and finalized payroll snapshots are retained. Updated payroll expectations, warning copy and Settings query invalidation.

@@ -75,6 +75,10 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 
 ## Modules / features
 
+### KPI condition chips - Phase 7B
+
+The rule builder presents compatible conditions as selectable chips with pressed state, keyboard focus and wrapped labels. The existing numeric threshold, schema, preview evaluator and pending-approval semantics remain unchanged. The PDF's extra Add condition action is omitted because the approved rule contract has one condition per rule; this task does not introduce compound rules.
+
 ### Attendance and overtime exports - Phase 7B
 
 Both admin work screens offer Custom From/To DatePickers and reject reversed ranges with an inline explanation and empty results. Export downloads the exact filtered table rows across pagination, with names, statuses and actual applied overtime points; pending proposals remain separate. CSV cells quote delimiters/newlines and neutralize formula prefixes even after whitespace. `lib/logic/csv.ts`, `lib/export.ts` and the shared DateRange component contain reusable behavior. No permission or KPI transition changed.
@@ -370,6 +374,11 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-14 - Phase 7B Stage 2: KPI condition chips
+
+- Branch: `feature/frontend-qa`; Agent: Codex. Replaced the condition dropdown with shared Button chips; no rule evaluation, API, dependency or database change.
+- Required checks run before commit. Existing rule logic tests retain coverage; keyboard and chip interaction are checked in browser QA. Compound conditions are outside the approved Phase 8 contract.
 
 ### 2026-11-14 - Phase 7B Stage 2: ranges and exports
 
