@@ -1,3 +1,4 @@
+import { attendanceSeries, dashboardComparisons } from "@/lib/logic/dashboard";
 import {
   attemptsLeft,
   currentLockState,
@@ -9,7 +10,7 @@ import {
 } from "@/lib/auth/lockout";
 import { mockCheckOtp } from "@/lib/auth/otp";
 import { isPasswordValid } from "@/lib/auth/password-rules";
-import { sumPoints, isLate } from "@/lib/payroll";
+import { sumPoints } from "@/lib/payroll";
 import { MOCK_MONTH, todayDate } from "@/lib/clock";
 import type { AppNotification, AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
@@ -632,30 +633,8 @@ export const mockAdapter: ApiClient = {
         const points = work.points;
         const policy = readAdmin().settings;
         const people = readPeople().employees;
-        result.attendance = result.attendance.map((day) => ({
-          ...day,
-          records: day.weeklyOff
-            ? []
-            : work.attendance
-                .filter((record) => record.date === day.date)
-                .flatMap((record) => {
-                  const employee = people.find((item) => item.id === record.employeeId);
-                  if (!employee || record.status === "weekly_off") return [];
-                  return [
-                    {
-                      employeeId: employee.id,
-                      status:
-                        record.status === "leave"
-                          ? ("leave" as const)
-                          : !record.checkIn
-                            ? ("absent" as const)
-                            : isLate(record.checkIn, employee.officeStart, policy.graceMinutes)
-                              ? ("late" as const)
-                              : ("on_time" as const),
-                    },
-                  ];
-                }),
-        }));
+        result.attendance = attendanceSeries(work.attendance, people, policy, todayDate(), 30);
+        Object.assign(result, dashboardComparisons(work, people, policy, todayDate()));
         result.summaries = readPeople().employees.map((employee) => {
           const totals = sumPoints(
             points.filter((p) => p.employeeId === employee.id && p.date.startsWith(MOCK_MONTH)),

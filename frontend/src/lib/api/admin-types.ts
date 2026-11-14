@@ -7,6 +7,13 @@ export interface AttendanceDay {
   records: { employeeId: string; status: AttendanceStatus }[];
 }
 export interface DashboardData {
+  trends?: {
+    present: number | null;
+    late: number | null;
+    overtimeMinutes: number | null;
+    pending: number | null;
+  };
+  taskTotals?: { pending: number; overdue: number; dueWeek: number };
   attendance: AttendanceDay[];
   summaries: MonthlySummary[];
   overtime: { employeeId: string; minutes: number; pending: boolean }[];

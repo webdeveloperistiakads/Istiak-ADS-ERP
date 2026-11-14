@@ -1,6 +1,8 @@
 import { Badge } from "@/components/surface/badge";
 import type { AttendanceDay } from "@/lib/api/admin-types";
 import { t } from "@/lib/i18n";
+import { formatDayMonth, formatShortDate } from "@/lib/format";
+import { todayDate } from "@/lib/clock";
 
 const statusColors = {
   on_time: "fill-sky",
@@ -45,7 +47,9 @@ export function AttendanceChart({ days, total }: { days: AttendanceDay[]; total:
           );
         })}
         {days.map((day, index) => {
-          const x = 52 + index * 85;
+          const slot = 600 / Math.max(days.length, 1);
+          const barWidth = Math.min(56, slot * 0.7);
+          const x = 44 + index * slot;
           let y = 225;
           const dayTitle = day.weeklyOff
             ? t("dashboard.weeklyOff")
@@ -58,30 +62,18 @@ export function AttendanceChart({ days, total }: { days: AttendanceDay[]; total:
                 )
                 .join(", ");
           const dayName =
-            index === 6
-              ? t("common.today")
-              : t(
-                  (
-                    [
-                      "dashboard.wed",
-                      "dashboard.thu",
-                      "dashboard.fri",
-                      "dashboard.sat",
-                      "dashboard.sun",
-                      "dashboard.mon",
-                    ] as const
-                  )[index],
-                );
+            day.date === todayDate() ? t("common.today") : formatShortDate(day.date).split(" ")[0];
+          const showLabel = days.length <= 7 || index % 5 === 0 || index === days.length - 1;
           return (
             <g key={day.date}>
               <title>
-                {day.date}: {dayTitle}
+                {formatShortDate(day.date)}: {day.records.length ? dayTitle : t("qa.noRecords")}
               </title>
               {day.weeklyOff ? (
                 <rect
                   x={x}
                   y="30"
-                  width="56"
+                  width={barWidth}
                   height="195"
                   rx="4"
                   className="fill-white/5 stroke-line"
@@ -97,7 +89,7 @@ export function AttendanceChart({ days, total }: { days: AttendanceDay[]; total:
                       key={status}
                       x={x}
                       y={y}
-                      width="56"
+                      width={barWidth}
                       height={Math.max(0, height - (count ? 2 : 0))}
                       rx="4"
                       className={statusColors[status]}
@@ -105,11 +97,11 @@ export function AttendanceChart({ days, total }: { days: AttendanceDay[]; total:
                   );
                 })
               )}
-              <text x={x + 28} y="246" textAnchor="middle" className="fill-body text-xs">
-                {dayName}
+              <text x={x + barWidth / 2} y="246" textAnchor="middle" className="fill-body text-xs">
+                {showLabel ? dayName : ""}
               </text>
-              <text x={x + 28} y="264" textAnchor="middle" className="fill-muted text-xs">
-                {Number(day.date.slice(-2))} Nov
+              <text x={x + barWidth / 2} y="264" textAnchor="middle" className="fill-muted text-xs">
+                {showLabel ? formatDayMonth(day.date) : ""}
               </text>
             </g>
           );

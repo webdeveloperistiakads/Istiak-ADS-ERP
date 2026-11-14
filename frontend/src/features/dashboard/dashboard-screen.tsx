@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { SegmentedControl } from "@/components/surface/segmented-control";
 import { CalendarCheck, Clock3, ClipboardCheck, Download, Plus, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/shell/app-shell";
 import { Avatar } from "@/components/surface/avatar";
@@ -33,6 +35,7 @@ function PageLink({ href, children }: { href: string; children: React.ReactNode 
 }
 
 export function DashboardScreen() {
+  const [range, setRange] = useState("7");
   const people = usePeople();
   const dashboard = useDashboard();
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings.get });
@@ -59,7 +62,14 @@ export function DashboardScreen() {
   const departments = people.departments.data!;
   const data = dashboard.data;
   const totals = employeeTotals(employees);
-  const stats = dashboardTotals(data);
+  const chartDays = data.attendance.slice(-Number(range));
+  const stats = dashboardTotals({ ...data, attendance: chartDays });
+  const comparison = (value: number | null | undefined, weekly = false, minutes = false) => {
+    if (value === null || value === undefined) return t("qa.noComparison");
+    return t(weekly ? "qa.vsLastWeek" : "qa.vsYesterday", {
+      change: `${value > 0 ? "▲" : value < 0 ? "▼" : "—"} ${minutes ? formatDuration(Math.abs(value)) : Math.abs(value)}`,
+    });
+  };
   const leaders = kpiLeaders(employees, data).slice(0, 3);
   const person = (id: string) => employees.find((e) => e.id === id)!;
   const percent = totals.total ? Math.round((totals.present / totals.total) * 100) : 0;
@@ -103,7 +113,7 @@ export function DashboardScreen() {
           label={t("dashboard.present")}
           value={totals.present}
           valueSuffix={`/ ${totals.total}`}
-          trend={`${percent}%`}
+          trend={comparison(data.trends?.present)}
           progress={percent}
         />
         <StatCard
@@ -111,6 +121,7 @@ export function DashboardScreen() {
           tone="warning"
           label={t("dashboard.late")}
           value={totals.late}
+          trend={comparison(data.trends?.late)}
           hint={t("dashboard.lateNames", {
             names: employees
               .filter((e) => e.todayStatus === "late")
@@ -123,6 +134,7 @@ export function DashboardScreen() {
           icon={<TrendingUp />}
           label={t("dashboard.overtime")}
           value={formatDuration(stats.overtimeMinutes)}
+          trend={comparison(data.trends?.overtimeMinutes, true, true)}
           hint={t("dashboard.overtimeHint", {
             count: stats.overtimeEmployees,
             pending: stats.overtimePending,
@@ -133,7 +145,7 @@ export function DashboardScreen() {
           tone="danger"
           label={t("dashboard.pending")}
           value={stats.pending}
-          trend={t("dashboard.overdue", { count: stats.overdue })}
+          trend={comparison(data.trends?.pending)}
           trendTone="danger"
           hint={t("dashboard.dueWeek", { count: stats.dueWeek })}
         />
@@ -143,14 +155,20 @@ export function DashboardScreen() {
         <GlassCard className="min-w-0">
           <CardHeader
             title={t("dashboard.attendance")}
-            subtitle={t("dashboard.attendanceHint")}
+            subtitle={t("qa.attendanceRange", { days: range })}
             action={
-              <Badge tone="info" dot={false}>
-                {t("dashboard.sevenDays")}
-              </Badge>
+              <SegmentedControl
+                value={range}
+                onChange={setRange}
+                aria-label={t("qa.chartRange")}
+                options={[
+                  { value: "7", label: t("qa.sevenDays") },
+                  { value: "30", label: t("qa.thirtyDays") },
+                ]}
+              />
             }
           />
-          <AttendanceChart days={data.attendance} total={totals.total} />
+          <AttendanceChart days={chartDays} total={totals.total} />
           <div className="type-label mt-4 flex flex-wrap gap-4 border-t border-line-soft pt-4">
             <span>{t("dashboard.average", { count: stats.averagePresent })}</span>
             <span>{t("dashboard.lateWeek", { count: stats.lateWeek })}</span>

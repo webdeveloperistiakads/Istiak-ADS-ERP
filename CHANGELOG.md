@@ -6,6 +6,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- Phase 7B dashboard polish: recorded-data stat comparisons, canonical task/overtime totals and a 7/30-day attendance toggle. Missing history remains visibly unavailable; Phase 8 paid leave and KPI approvals are preserved.
+
 - Phase 7B formatting setup: exact Prettier 3.10.1 dev dependency, double quotes, semicolons, two-space indentation and 110-character print width. `format` and `format:check` operate only on `frontend/src`; generated output, dependencies, lock files and PDFs are ignored.
 
 - Phase 8 completion: all owner workflows C-1 through C-14, final 306-test suite and browser acceptance for Rahim/Sadia/Ayesha at 1440px and 390px. See `docs/phase-8-verification.md` for handoff inventory, real PDF evidence and specification reconciliation.

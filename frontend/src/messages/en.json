@@ -1,4 +1,14 @@
 {
+  "qa": {
+    "noRecords": "No attendance records",
+    "noComparison": "No comparison history",
+    "vsYesterday": "{change} vs yesterday",
+    "vsLastWeek": "{change} vs previous 7 days",
+    "attendanceRange": "Last {days} days from recorded attendance; gaps have no records.",
+    "chartRange": "Attendance chart range",
+    "sevenDays": "7 days",
+    "thirtyDays": "30 days"
+  },
   "phase8": {
     "productivity": {
       "title": "AI productivity score",

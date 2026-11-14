@@ -75,6 +75,10 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 
 ## Modules / features
 
+### Dashboard QA polish - Phase 7B
+
+The admin dashboard now compares recorded present/late counts with yesterday, rolling seven-day overtime with the preceding seven days, and pending tasks using creation/completion audit dates. Missing comparison evidence displays a neutral message. Task/overtime totals use canonical work records. The 7/30-day attendance chart derives actual dates and preserves gaps rather than fabricating attendance. Phase 8 effective PL and approved-only KPI projections remain unchanged. `lib/logic/dashboard.ts` contains the tested selectors.
+
 ### Frontend formatting - Phase 7B
 
 Prettier 3.10.1 (MIT, development only) provides one reproducible formatter for the existing TypeScript/React/CSS/JSON source. It is the sole dependency authorized for Phase 7B; the existing linter does not format source. `frontend/.prettierrc` uses double quotes, semicolons, two spaces and print width 110. `npm.cmd run format` writes only `src`; `npm.cmd run format:check` verifies it. Generated output, dependencies, lock files and PDF assets are ignored. The setup and source-formatting changes are committed separately.
@@ -358,6 +362,12 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-14 - Phase 7B Stage 2: dashboard
+
+- Branch: `feature/frontend-qa`; Agent: Codex. Stage 1 setup `9cf9b8d` and source-only formatting `887bd50` are pushed; formatting retained all 300 baseline tests.
+- Added data-derived comparisons and 7/30-day chart controls; no new API method, dependency or database change. Four logic tests cover date windows, policy classification, missing history and task audits.
+- Validation: build, typecheck, lint, test and format check run before this group's commit. PDF totals are not forced where canonical records disagree; owner decisions remain authoritative.
 
 ### 2026-11-14 - Phase 7B Stage 1: formatter setup
 
