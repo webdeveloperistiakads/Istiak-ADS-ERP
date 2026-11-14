@@ -75,6 +75,10 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 
 ## Modules / features
 
+### Employee editor modes - Phase 7B
+
+Create and Edit existing share the existing employee form. The mode control and searchable employee picker load one selected employee with a fresh form key; Create restores a blank new account. Existing direct edit URLs and missing-record handling remain available. No credential, onboarding, validation or API behavior was changed.
+
 ### Dashboard QA polish - Phase 7B
 
 The admin dashboard now compares recorded present/late counts with yesterday, rolling seven-day overtime with the preceding seven days, and pending tasks using creation/completion audit dates. Missing comparison evidence displays a neutral message. Task/overtime totals use canonical work records. The 7/30-day attendance chart derives actual dates and preserves gaps rather than fabricating attendance. Phase 8 effective PL and approved-only KPI projections remain unchanged. `lib/logic/dashboard.ts` contains the tested selectors.
@@ -362,6 +366,11 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-14 - Phase 7B Stage 2: employee editor modes
+
+- Branch: `feature/frontend-qa`; Agent: Codex. Added the PDF's Create / Edit existing control and employee picker using shared components. No new logic helper, API, dependency or database change; UI validation is covered in the full browser pass.
+- Validation: build, typecheck, lint, the existing logic/access suite and format check run before this group's commit. No UI-only unit tests added.
 
 ### 2026-11-14 - Phase 7B Stage 2: dashboard
 

@@ -6,6 +6,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- Phase 7B employee editor: Create / Edit existing control with a searchable employee picker, reusing the existing form, validation and access rules.
+
 - Phase 7B dashboard polish: recorded-data stat comparisons, canonical task/overtime totals and a 7/30-day attendance toggle. Missing history remains visibly unavailable; Phase 8 paid leave and KPI approvals are preserved.
 
 - Phase 7B formatting setup: exact Prettier 3.10.1 dev dependency, double quotes, semicolons, two-space indentation and 110-character print width. `format` and `format:check` operate only on `frontend/src`; generated output, dependencies, lock files and PDFs are ignored.

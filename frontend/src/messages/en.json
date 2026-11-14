@@ -1,5 +1,8 @@
 {
   "qa": {
+    "employeeMode": "Employee form mode",
+    "createMode": "Create",
+    "editMode": "Edit existing",
     "noRecords": "No attendance records",
     "noComparison": "No comparison history",
     "vsYesterday": "{change} vs yesterday",

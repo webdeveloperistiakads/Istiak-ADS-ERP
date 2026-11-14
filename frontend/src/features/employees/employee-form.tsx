@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/surface/empty-state";
 import { Field } from "@/components/surface/field";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { Select } from "@/components/surface/select";
+import { SegmentedControl } from "@/components/surface/segmented-control";
 import { TimePicker } from "@/components/surface/time-picker";
 import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,9 @@ export function EmployeeEditor({ editing = false }: { editing?: boolean }) {
   const id = params.get("id");
   const people = usePeople();
   const settings = useCompanySettings();
+  const router = useRouter();
+  const [mode, setMode] = useState<"create" | "edit">(editing ? "edit" : "create");
+  const [selectedId, setSelectedId] = useState(id ?? "");
 
   if (people.error || settings.error) {
     return (
@@ -78,7 +82,8 @@ export function EmployeeEditor({ editing = false }: { editing?: boolean }) {
 
   if (people.loading || !settings.data) return <QueryState />;
 
-  const employee = people.employees.data!.find((e) => e.id === id);
+  const employeeId = selectedId || (mode === "edit" && !editing ? people.employees.data![0]?.id : id);
+  const employee = people.employees.data!.find((e) => e.id === employeeId);
 
   if (editing && !employee) {
     return (
@@ -95,14 +100,43 @@ export function EmployeeEditor({ editing = false }: { editing?: boolean }) {
   }
 
   return (
-    <EmployeeForm
-      key={editing ? id : "new"}
-      employees={people.employees.data!}
-      departments={people.departments.data!}
-      roles={people.roles.data!}
-      employee={editing ? employee : undefined}
-      companySettings={settings.data}
-    />
+    <>
+      <GlassCard surface="tint" className="flex flex-wrap items-end gap-4">
+        <SegmentedControl
+          value={mode}
+          aria-label={t("qa.employeeMode")}
+          onChange={(value) => {
+            if (value === "create" && editing) router.push("/admin/employees/new/");
+            else setMode(value);
+          }}
+          options={[
+            { value: "create", label: t("qa.createMode") },
+            { value: "edit", label: t("qa.editMode") },
+          ]}
+        />
+        {mode === "edit" && (
+          <Field label={t("people.employee")} htmlFor="existing-employee" className="w-full sm:w-80">
+            <Select
+              id="existing-employee"
+              value={employeeId ?? ""}
+              onChange={setSelectedId}
+              options={people.employees.data!.map((person) => ({
+                value: person.id,
+                label: `${person.fullName} · ${person.id}`,
+              }))}
+            />
+          </Field>
+        )}
+      </GlassCard>
+      <EmployeeForm
+        key={mode === "edit" ? employeeId : "new"}
+        employees={people.employees.data!}
+        departments={people.departments.data!}
+        roles={people.roles.data!}
+        employee={mode === "edit" ? employee : undefined}
+        companySettings={settings.data}
+      />
+    </>
   );
 }
 
