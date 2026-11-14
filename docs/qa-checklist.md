@@ -51,7 +51,7 @@ Branch: `feature/frontend-qa`. Tested against the production static export in lo
 | `/me/profile/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
 | `/me/salary/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
 | `/me/tasks/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
-| `/dev/design-system/` | Sadia | Pass | Pending fix at 390px | Screen rendered; refresh preserved destination. |
+| `/dev/design-system/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
 | `/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
 | `/qa-missing/` | Sadia | Pass | Pass: all 4 widths | Intentional 404 rendered; Back to start recovery tested. |
 | `/admin/ai-reports/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
@@ -92,7 +92,7 @@ Branch: `feature/frontend-qa`. Tested against the production static export in lo
 | `/me/profile/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
 | `/me/salary/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
 | `/me/tasks/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
-| `/dev/design-system/` | Rahim | Pass | Pending fix at 390px | Screen rendered; refresh preserved destination. |
+| `/dev/design-system/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
 | `/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
 | `/qa-missing/` | Rahim | Pass | Pass: all 4 widths | Intentional 404 rendered; Back to start recovery tested. |
 | `/admin/ai-reports/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
@@ -133,7 +133,7 @@ Branch: `feature/frontend-qa`. Tested against the production static export in lo
 | `/me/profile/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
 | `/me/salary/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
 | `/me/tasks/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
-| `/dev/design-system/` | Ayesha | Pass | Pending fix at 390px | Screen rendered; refresh preserved destination. |
+| `/dev/design-system/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
 | `/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
 | `/qa-missing/` | Ayesha | Pass | Pass: all 4 widths | Intentional 404 rendered; Back to start recovery tested. |
 
@@ -160,6 +160,39 @@ Validated signed-out guards, invalid login, password visibility, invalid/valid m
 - Preview actions now give explicit sample-only feedback. The design reference page retains its inline reference sample copy; new product/QA copy uses `messages/en.json`.
 - Shared dialogs restore focus to their opening control, including autofocus forms. Targeted keyboard rechecks confirmed focus return for task, department and role dialogs.
 
-## Responsive / keyboard / contrast follow-up
+## Stage 4: responsive, keyboard, contrast and reduced motion
 
-Initial sweep: no document overflow on any product route at any requested width. The design preview overflowed at 390px and is scheduled for Stage 4 correction. Contrast, reduced-motion and final keyboard results will be added after that pass.
+Verified against the rebuilt production static export in headless Microsoft Edge on 2026-11-14. Browser tooling ran outside the repository. axe-core cannot resolve translucent gradients, so contrast was measured from rendered pixels: each borderline element was scrolled into view and re-checked from a true viewport screenshot. Disabled, `sr-only`, `aria-hidden`, SVG and image content were excluded. Elements inside closed responsive duplicates were excluded with `checkVisibility()`.
+
+### Width pass (1440 / 1024 / 768 / 390)
+
+- 40 route cases at four widths with admin and employee sessions: 320 checks, no page-level horizontal overflow on any route.
+- `/dev/design-system/` at 390px now keeps document `scrollWidth` at 390. The 760px button grid scrolls inside its card, and the modal stays inside the 390px viewport.
+- `/admin/complaints/`, `/admin/tasks/`, attendance and salary tables scroll inside their cards; filters, badges, card headers and kanban columns wrap or scroll without widening the document. No overlapping or cut-off text was found at the tested widths.
+
+### Keyboard pass
+
+- Login: ten focusable controls in DOM order, no positive `tabindex`; Enter submits the form and reaches `/login/verify/`; the checkbox, password reveal, forgot link and demo buttons are all reachable in order.
+- Focus is visible on every sampled control (pixel diff of the focus ring): username, password, submit, checkbox, segmented view control, filter select, sidebar link and topbar search.
+- Dialogs: the design-preview modal and the "Add department" dialog autofocus inside; 8/8 Tab presses stay inside; Esc closes; focus returns to the opener.
+- Menus and pickers: the topbar account menu, a select listbox and the date picker all close on Esc and return focus to their trigger.
+- Mobile "More" sheet at 390px: 10/10 Tab presses stay inside, Esc closes it and focus returns to "More".
+- The Phase 8 break lock still ignores Escape by design; that behaviour was not changed.
+
+### Contrast pass
+
+- 4,832 admin text nodes, 1,983 employee nodes and 64 signed-out nodes measured at 1440 and 390: 0 failures below 4.5:1.
+- Fixed in this stage: `--color-muted` is now `#BECBDE` (4.65:1 on the lightest login glass); neutral badge text is white (client chips on `/admin/tasks/` were 4.17–4.47:1); notification and design-preview badges use navy on danger (4.58:1) instead of white (3.76:1). "Tagged" on `/admin/complaints/` and other `type-label` text pass on glass.
+- Two results remain just above the line: the danger status badge at 4.53:1 and the notification badge at 4.58:1. Translucent-gradient sampling moves these by a few hundredths.
+
+### Reduced motion
+
+- With `prefers-reduced-motion: reduce`, computed `animation` is `none` and every `transition` is `0s`; the loader glint is hidden; the modal appears at opacity 1 with no transform; content matches normal motion (4,947 characters and 88 visible buttons in both runs).
+- `page-loader.css` now uses `transition: none` instead of a near-zero duration, so no motion trick runs in reduced mode.
+
+### Loader click-block
+
+- Loader timing was not changed (`minimumTime` 1200ms, 600ms fade, 8s safety timeout).
+- After the `load` event the overlay blocks clicks for 1,091ms on `/admin/dashboard/` and 1,136ms on `/login/`. It starts fading (and sets `pointer-events: none`) 1,212–1,219ms after navigation start and is removed 1,812–1,818ms after navigation start.
+- Under reduced motion the block drops to 76ms after load and the overlay is removed 89ms after load.
+

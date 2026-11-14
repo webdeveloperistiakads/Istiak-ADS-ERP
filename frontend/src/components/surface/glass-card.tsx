@@ -17,7 +17,13 @@ interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
 export function GlassCard({ surface = "glass", padding = "md", className, ...props }: GlassCardProps) {
   return (
     <div
-      className={cn(surfaces[surface], padding === "md" && "p-[22px]", padding === "sm" && "p-5", className)}
+      className={cn(
+        "min-w-0",
+        surfaces[surface],
+        padding === "md" && "p-[22px]",
+        padding === "sm" && "p-5",
+        className,
+      )}
       {...props}
     />
   );

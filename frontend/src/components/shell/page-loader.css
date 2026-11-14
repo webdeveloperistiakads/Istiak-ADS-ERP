@@ -92,6 +92,6 @@
   }
 
   .page-loader-overlay {
-    transition-duration: 0.01ms;
+    transition: none;
   }
 }

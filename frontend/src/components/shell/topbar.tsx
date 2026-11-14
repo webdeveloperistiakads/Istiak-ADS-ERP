@@ -66,7 +66,7 @@ function NotificationsButton({
       >
         <Bell className="size-[18px]" />
         {unread > 0 && (
-          <span className="tabular absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-navy bg-danger px-1 text-[10px] font-bold leading-none text-white">
+          <span className="tabular absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-navy bg-danger px-1 text-[10px] font-bold leading-none text-navy">
             {unread}
           </span>
         )}

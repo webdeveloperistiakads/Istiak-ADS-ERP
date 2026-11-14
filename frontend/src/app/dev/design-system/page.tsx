@@ -64,7 +64,7 @@ const swatches = [
     fill: "bg-gradient-to-b from-navy-light to-navy",
   },
   { name: "White", value: "#FFFFFF", use: "Headings, main text", fill: "bg-white" },
-  { name: "Muted", value: "#9FB0CC", use: "Labels, sub-text · 7.9:1", fill: "bg-muted" },
+  { name: "Muted", value: "#BECBDE", use: "Labels, sub-text · 9.2:1 on navy", fill: "bg-muted" },
   { name: "Success", value: "#22C55E · text #86EFAC", use: "Done, +points, bonus", fill: "bg-success" },
   { name: "Warning", value: "#F59E0B · text #FCD34D", use: "In progress, late", fill: "bg-warning" },
   { name: "Danger", value: "#EF4444 · text #FCA5A5", use: "Blocked, −points, deduction", fill: "bg-danger" },
@@ -76,7 +76,7 @@ const typeScale = [
   { className: "type-section", sample: "Section 18 / Semibold", spec: "18/26 · 600" },
   { className: "type-card", sample: "Card title 16 / Semibold", spec: "16/24 · 600" },
   { className: "type-body", sample: "Body 14 / Regular — readable on glass", spec: "14/22 · 400 · #C9D5E8" },
-  { className: "type-label", sample: "Label 13 / Medium", spec: "13/18 · 500 · #9FB0CC" },
+  { className: "type-label", sample: "Label 13 / Medium", spec: "13/18 · 500 · #BECBDE" },
   { className: "type-eyebrow", sample: "Eyebrow 11 / Caps", spec: "11/16 · 600 · +10%" },
 ];
 
@@ -335,7 +335,7 @@ export default function DesignSystemPage() {
         </div>
         <Note>
           Contrast rule: status colors are used as tinted fills with a lighter text shade (e.g. #86EFAC on 13%
-          green) so every label stays above 4.5:1 on glass. Primary buttons use navy text on sky (7:1).
+          green) so every label stays above 4.5:1 on glass. Primary buttons use navy text on sky (≥5:1).
         </Note>
       </Section>
 
@@ -429,7 +429,7 @@ export default function DesignSystemPage() {
               <Button size="lg">Large · 52</Button>
               <Button variant="secondary" size="icon" aria-label="Notifications" className="relative">
                 <Bell />
-                <span className="tabular absolute -right-1 -top-1 flex size-[18px] items-center justify-center rounded-full border-2 border-navy bg-danger text-[10px] font-bold text-white">
+                <span className="tabular absolute -right-1 -top-1 flex size-[18px] items-center justify-center rounded-full border-2 border-navy bg-danger text-[10px] font-bold text-navy">
                   3
                 </span>
               </Button>

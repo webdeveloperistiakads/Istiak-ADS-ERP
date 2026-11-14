@@ -14,7 +14,8 @@
   --color-sky: #47ace4;
   --color-sky-soft: rgba(71, 172, 228, 0.18);
   --color-sky-text: #a9dbf6;
-  --color-muted: #9fb0cc;
+  /* Raised for >= 4.5:1 on the brightest layered glass surfaces. */
+  --color-muted: #becbde;
   --color-body: #c9d5e8;
 
   --color-success: #22c55e;
@@ -195,8 +196,9 @@
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
 

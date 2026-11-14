@@ -47,10 +47,10 @@ export function LeaderboardPodium({
                 className={cn(
                   "size-9 justify-center rounded-full border-2 shadow-lg",
                   row.rank === 1
-                    ? "border-warning/70 bg-warning/30 text-warning-text"
+                    ? "border-warning/70 bg-warning/15 text-warning-text"
                     : row.rank === 2
-                      ? "border-white/50 bg-white/20 text-body"
-                      : "border-warning/50 bg-gradient-to-br from-warning/40 to-danger/25 text-warning-text",
+                      ? "border-white/50 bg-white/10 text-white"
+                      : "border-warning/50 bg-gradient-to-br from-warning/20 to-danger/15 text-warning-text",
                 )}
               >
                 {row.rank}

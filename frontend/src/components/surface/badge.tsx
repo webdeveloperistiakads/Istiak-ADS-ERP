@@ -7,7 +7,7 @@ export type BadgeTone = "neutral" | "success" | "warning" | "danger" | "info" | 
 
 // Status colors are always a tinted fill + the lighter text shade (≥ 4.5:1 on glass).
 const tones: Record<BadgeTone, string> = {
-  neutral: "border-white/20 bg-white/10 text-body [--dot:var(--color-muted)]",
+  neutral: "border-white/20 bg-white/10 text-white [--dot:var(--color-muted)]",
   success: "border-success/40 bg-success/15 text-success-text [--dot:var(--color-success)]",
   warning: "border-warning/40 bg-warning/15 text-warning-text [--dot:var(--color-warning)]",
   danger: "border-danger/40 bg-danger/15 text-danger-text [--dot:var(--color-danger)]",
