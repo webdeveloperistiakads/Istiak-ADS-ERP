@@ -8,6 +8,7 @@ import { Avatar } from "@/components/surface/avatar";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { LeaderboardPodium, LeaderboardTable } from "@/components/surface/leaderboards";
 import { SegmentedControl } from "@/components/surface/segmented-control";
+import { ProductivityBoard } from "@/components/surface/productivity";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { monthLabel } from "@/lib/logic/admin-c";
@@ -71,6 +72,7 @@ function Leaderboards({ data }: { data: MyData }) {
         </TabsList>
       </Tabs>
 
+      {productivity ? <ProductivityBoard period={period} departments={data.departments} /> : <>
       <GlassCard surface="tint" className="overflow-hidden pb-0">
         <CardHeader
           title={t(productivity ? "work.productive" : "work.top")}
@@ -98,7 +100,7 @@ function Leaderboards({ data }: { data: MyData }) {
         <PositionCard rows={rows} myId={myId} fullName={data.employee.fullName} tone={data.employee.avatarTone} productivity={productivity} />
       </div>
 
-      {productivity && <p className="type-label">{t("work.guidance")}</p>}
+      </>}
     </>
   );
 }

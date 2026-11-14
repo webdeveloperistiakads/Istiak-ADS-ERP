@@ -4,17 +4,19 @@ import { PageHeader } from "@/components/shell/app-shell";
 import { GlassCard, CardHeader } from "@/components/surface/glass-card";
 import { LeaderboardPodium, LeaderboardTable } from "@/components/surface/leaderboards";
 import { SegmentedControl } from "@/components/surface/segmented-control";
+import { ProductivityBoard } from "@/components/surface/productivity";
+import type { ProductivityPeriod } from "@/lib/api/phase8-types";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { t } from "@/lib/i18n";
 import { WorkBoundary } from "./boundary";
 import { rankEmployees } from "./logic";
 
 export function LeaderboardsScreen() {
-  const [period, setPeriod] = useState("monthly");
+  const [period, setPeriod] = useState<ProductivityPeriod>("monthly");
   const [metric, setMetric] = useState<"kpi" | "productivity">("kpi");
   return <WorkBoundary>
     {({ data, employees, departments }) => {
-      const rows = rankEmployees(employees, data, metric, period);
+      const rows = metric === "kpi" ? rankEmployees(employees, data, "kpi", period) : [];
       const productivity = metric === "productivity";
       return <>
         <PageHeader
@@ -51,6 +53,7 @@ export function LeaderboardsScreen() {
             </TabsTrigger>
           </TabsList>
         </Tabs>
+        {productivity ? <ProductivityBoard period={period} departments={departments} admin /> : <>
         <GlassCard surface="tint" className="overflow-hidden pb-0">
           <CardHeader
             title={t(productivity ? "work.productive" : "work.top")}
@@ -76,9 +79,7 @@ export function LeaderboardsScreen() {
             productivity={productivity}
           />
         </GlassCard>
-        {productivity && <p className="type-label">
-          {t("work.guidance")}
-        </p>}
+        </>}
       </>;
     }}
   </WorkBoundary>;

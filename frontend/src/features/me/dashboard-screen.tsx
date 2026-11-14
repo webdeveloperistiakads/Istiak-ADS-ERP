@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Badge, PointsBadge, StatusBadge } from "@/components/surface/badge";
 import { CardHeader, GlassCard, StatCard } from "@/components/surface/glass-card";
 import { ProgressBar } from "@/components/surface/progress-bar";
+import { ProductivityCard } from "@/components/surface/productivity";
 import { Button } from "@/components/ui/button";
 import type { MyData, MyPayrollMonth } from "@/lib/api/me-types";
 import {
@@ -100,6 +101,7 @@ function Dashboard({ data }: { data: MyData }) {
 
   return (
     <>
+      <ProductivityCard />
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[26px] font-bold leading-9 tracking-tight text-white lg:type-display">

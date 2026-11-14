@@ -16,6 +16,7 @@ import { codesLeft, regenerateCodes } from "./backup-code-store";
 import { findDemoAccount } from "./data/demo-accounts";
 import { readPeople } from "./store";
 import { setOwnTaskStatus } from "./task-store";
+import { productivityLeaderboard } from "./productivity-store";
 import { commitMockRecords } from "./transaction";
 
 /**
@@ -81,7 +82,7 @@ export function readMyData(employeeId: string): MyData | null {
   const employee = people.employees.find((item) => item.id === employeeId);
   const security = admin.security.find((item) => item.employeeId === employeeId);
 
-  return selectMyData({
+  const result = selectMyData({
     employeeId,
     employees: people.employees,
     departments: people.departments,
@@ -105,6 +106,13 @@ export function readMyData(employeeId: string): MyData | null {
       authenticatorDevice: authenticatorDevices[employeeId] ?? "Pixel 7",
     },
   });
+  if (result) for (const period of ["weekly", "monthly", "all"] as const) {
+    result.leaderboard.productivity[period] = productivityLeaderboard({ period }).map((row) => ({
+      employee: row.employee, rank: row.rank ?? 0, value: row.score ?? 0, previousRank: row.previousRank,
+      insight: t("phase8.productivity.coverage", { percent: Math.round(row.coverage * 100) }),
+    }));
+  }
+  return result;
 }
 
 function nextComplaintId(ids: string[]): string {

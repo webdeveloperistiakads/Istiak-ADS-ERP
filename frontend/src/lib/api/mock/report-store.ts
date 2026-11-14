@@ -3,8 +3,10 @@ import { formatDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { queueAutomaticEvent } from "@/lib/logic/kpi";
 import { autoFillLists, cleanItems, dailyPdfFileName, dailySnapshotHash, isEmptyReport } from "@/lib/logic/reports";
-import { buildTimeSnapshot, dhakaDate } from "@/lib/logic/time";
+import { buildTimeSnapshot, dhakaDate, dhakaInstant } from "@/lib/logic/time";
 import { overtimeMinutes } from "@/lib/logic/work";
+import { reportItemCounts } from "@/lib/logic/productivity";
+import { toMinutes } from "@/lib/payroll";
 import { dailyDraftSchema, reportQuerySchema } from "@/lib/schemas/reports";
 import type { DailyDraftInput, DailyReportV2, EmployeeReport, Page, ReportQuery } from "../phase8-types";
 import { ApiError } from "../types";
@@ -43,6 +45,8 @@ function timeSnapshot(data: Phase8Data, employeeId: string, date: string) {
     meetings: data.meetings.filter((item) => item.employeeId === employeeId),
     breaks: data.breaks.filter((item) => item.employeeId === employeeId),
     approvedOvertimeMinutes: approvedOvertime,
+    approvedOvertimeWindows: work.overtime.filter((o) => o.employeeId === employeeId && o.date === date && o.status === "approved")
+      .map((o) => [Date.parse(dhakaInstant(date, o.officeEnd)), Date.parse(dhakaInstant(date, o.checkOut))]),
     now: liveInstant(),
   });
 }
@@ -134,6 +138,11 @@ export function submitDaily(employeeId: string, id: string): DailyReportV2 {
   // The snapshot is taken once, here; later edits to meetings or breaks never change it.
   report.time = timeSnapshot(data, employeeId, report.date);
   report.status = "submitted";
+  report.productivitySnapshot = {
+    scheduledSeconds: employee.workingHours !== undefined ? employee.workingHours * 3600
+      : Math.max(0, toMinutes(employee.officeEnd) - toMinutes(employee.officeStart)) * 60,
+    ...reportItemCounts(report, readWork().tasks),
+  };
   report.submittedAt = nowInstant();
   report.sourceVersion = report.submittedAt;
   report.pdf = {

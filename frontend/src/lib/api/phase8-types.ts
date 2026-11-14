@@ -234,6 +234,7 @@ export interface DailyReportV2 {
   status: "draft" | "submitted";
   submittedAt?: ISOInstant;
   sourceVersion: string;
+  productivitySnapshot?: { scheduledSeconds: number; doneCount: number; upcomingCount: number };
   pdf?: PdfMetadata;
 }
 
@@ -374,4 +375,44 @@ export interface Notice {
   title: string;
   body: string;
   at: ISOInstant;
+}
+
+export interface ProductivityInputs {
+  date: string;
+  scheduledSeconds: number;
+  workingSeconds: number;
+  breakSeconds: number;
+  meetingSeconds: number;
+  approvedOvertimeSeconds: number;
+  doneCount: number;
+  upcomingCount: number;
+  reportSubmitted: boolean;
+}
+
+export interface ProductivityScore {
+  employeeId: string;
+  from: string;
+  to: string;
+  score: number | null;
+  coverage: number;
+  eligibleDays: number;
+  formulaVersion: "v1";
+  inputs: ProductivityInputs[];
+  components: Record<string, number>;
+  provisional: boolean;
+}
+
+export interface ProductivityRank {
+  employee: PublicEmployee;
+  rank: number | null;
+  previousRank?: number;
+  score: number | null;
+  coverage: number;
+}
+
+export type ProductivityPeriod = "weekly" | "monthly" | "all";
+export interface ProductivityApi {
+  mine(query: { period: ProductivityPeriod }): Promise<ProductivityScore>;
+  details(employeeId: string, query: { period: ProductivityPeriod }): Promise<ProductivityScore>;
+  leaderboard(query: { period: ProductivityPeriod }): Promise<ProductivityRank[]>;
 }

@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { usePeople } from "@/lib/hooks/use-people";
 import { exportEmployees } from "@/lib/export";
 import { QueryState } from "@/components/surface/query-state";
+import { ProductivityCard } from "@/components/surface/productivity";
 import { useDashboard } from "./hooks";
 import { AttendanceChart } from "./attendance-chart";
 import { ActiveBreaksCard } from "./active-breaks";
@@ -101,6 +102,7 @@ export function DashboardScreen() {
           </>
         }
       />
+      <ProductivityCard admin />
       <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={<CalendarCheck />}

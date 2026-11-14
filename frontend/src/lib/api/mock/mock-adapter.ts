@@ -34,6 +34,7 @@ import { applyForLeave, decideLeave, listLeave } from "./leave-store";
 import { listMeetings, saveMeeting } from "./meeting-store";
 import { dailyDraft, getReport, listReports, saveDailyDraft, submitDaily } from "./report-store";
 import { generatePeriod, savePeriodDraft, submitPeriod } from "./period-report-store";
+import { productivityDetails, productivityLeaderboard } from "./productivity-store";
 import { getPublicComplaint, listPublicComplaints, mentionDirectory, setComplaintStatus } from "./complaint-store";
 import { activeBreak, endBreak, listActiveBreaks, listBreaks, startBreak, stopBreak } from "./break-store";
 import { noticesFor, readPhase8 } from "./phase8-store";
@@ -290,6 +291,15 @@ export const mockAdapter: ApiClient = {
       } catch (error) {
         return fail(error as ApiError);
       }
+    },
+  },
+  productivity: {
+    mine: (query) => employeeData((id) => productivityDetails(id, query)),
+    details: (id, query) => adminData(async () => productivityDetails(id, query)),
+    leaderboard: (query) => {
+      const user = currentUser();
+      if (!user || user.authStep !== "done") return fail(unauthenticated());
+      try { return delay(productivityLeaderboard(query)); } catch (error) { return fail(error as ApiError); }
     },
   },
   breaks: {

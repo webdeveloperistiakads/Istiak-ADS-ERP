@@ -128,7 +128,7 @@ export function dailyPdfFileName(username: string, date: DateString): string {
 /** The parts of a report that make up its locked content. */
 export function dailySnapshotHash(report: DailyReportV2): string {
   return contentHash(JSON.stringify([
-    report.employeeId, report.date, report.done, report.upcoming, report.dayNote, report.time,
+    report.employeeId, report.date, report.done, report.upcoming, report.dayNote, report.time, report.productivitySnapshot,
   ]));
 }
 

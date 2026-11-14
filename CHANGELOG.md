@@ -6,6 +6,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- C-14 deterministic productivity v1: transparent 0?100 daily/period scores, missing-evidence denominator, PL/Off exclusions, task/text deduplication, approved net overtime caps, shared competition ranks and coverage. Employee/admin Productivity tabs, own/admin detailed inputs, dashboard scores and company AI analytics now derive from daily snapshots and activity. KPI points never affect this score.
+
 - C-4 weekly/monthly report drafts aggregate submitted daily sources with coverage, time totals, highlights and risks. Employees edit all sections, acknowledge gaps and review before locking submission. New sources require regeneration; admins see submitted summaries only. Both use the branded on-demand jsPDF download.
 
 - C-3 structured daily report (replaces the PDF upload): name and role filled in, a date picker, Done and Upcoming numbered lists auto-filled from the employee's tasks and fully editable (add, remove), meetings and break/working time added automatically, and an optional note. Submit locks a snapshot, keeps the KPI proposal, notifies the admin and downloads a real PDF made with jsPDF 4.2.1 (`IstiakAds_DailyReport_<username>_<YYYY-MM-DD>.pdf`, logo at the top, footer with the generated time and page numbers). jsPDF is loaded with a dynamic `import()` only when a download is clicked. Past reports list Submitted / Late / Missing with View and Download PDF; admin Daily reports shows everyone's structured reports with the same actions. The upload command and file validators are removed.

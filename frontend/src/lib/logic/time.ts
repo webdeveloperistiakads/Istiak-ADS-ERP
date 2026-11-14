@@ -135,6 +135,7 @@ interface TotalsInput {
   meetings: MeetingEntry[];
   /** Minutes of overtime the admin approved for the day. */
   approvedOvertimeMinutes?: number;
+  approvedOvertimeWindows?: Interval[];
   now: ISOInstant;
 }
 
@@ -149,12 +150,17 @@ export function timeTotals(input: TotalsInput): TimeTotals {
   const breakTotal = unionSeconds(clipAll(breakParts, office));
   const workingSeconds = Math.max(0, grossSeconds - breakTotal);
   const meetingParts = clipAll(input.meetings.map(meetingInterval), office);
-  const overtime = Math.min((input.approvedOvertimeMinutes ?? 0) * 60, MAX_OVERTIME_SECONDS, workingSeconds);
+  const approvedParts = clipAll(input.approvedOvertimeWindows ?? [], office);
+  const overtimeBreaks = approvedParts.flatMap((part) => clipAll(breakParts, part));
+  const overtimeSeconds = input.approvedOvertimeWindows
+    ? Math.max(0, unionSeconds(approvedParts) - unionSeconds(overtimeBreaks)) : (input.approvedOvertimeMinutes ?? 0) * 60;
+  const overtime = Math.min(overtimeSeconds, MAX_OVERTIME_SECONDS, workingSeconds);
   return {
     grossSeconds,
     breakSeconds: breakTotal,
     workingSeconds,
-    meetingSeconds: Math.min(unionSeconds(meetingParts), workingSeconds),
+    meetingSeconds: Math.min(Math.max(0, unionSeconds(meetingParts)
+      - unionSeconds(meetingParts.flatMap((part) => clipAll(breakParts, part)))), workingSeconds),
     approvedOvertimeSeconds: Math.max(0, overtime),
   };
 }
@@ -165,7 +171,7 @@ export function buildTimeSnapshot(input: TotalsInput): ReportTimeSnapshot {
     .filter((meeting) => meeting.date === input.date)
     .sort((a, b) => a.startAt.localeCompare(b.startAt));
   const breaks = input.breaks
-    .filter((entry) => dhakaDate(entry.startedAt) === input.date)
+    .filter((entry) => overlaps(breakInterval(entry, input.now), dayInterval(input.date)))
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   return { ...timeTotals({ ...input, meetings, breaks }), meetings, breaks };
 }

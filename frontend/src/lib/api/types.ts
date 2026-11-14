@@ -25,6 +25,7 @@ import type {
   LeaveApi,
   MeetingsApi,
   ReportsApi,
+  ProductivityApi,
   TasksApi,
 } from "./phase8-types";
 
@@ -41,6 +42,7 @@ export interface ApiClient {
   breaks: BreaksApi;
   complaints: ComplaintsApi;
   reports: ReportsApi;
+  productivity: ProductivityApi;
   kpi: KpiApi;
   admin: { get(): Promise<AdminData>; execute(command: AdminCommand): Promise<AdminData> };
   work: { get(): Promise<WorkData>; execute(command: WorkCommand): Promise<WorkData> };
