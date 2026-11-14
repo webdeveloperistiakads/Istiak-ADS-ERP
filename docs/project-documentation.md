@@ -75,6 +75,10 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 
 ## Modules / features
 
+### Frontend formatting - Phase 7B
+
+Prettier 3.10.1 (MIT, development only) provides one reproducible formatter for the existing TypeScript/React/CSS/JSON source. It is the sole dependency authorized for Phase 7B; the existing linter does not format source. `frontend/.prettierrc` uses double quotes, semicolons, two spaces and print width 110. `npm.cmd run format` writes only `src`; `npm.cmd run format:check` verifies it. Generated output, dependencies, lock files and PDF assets are ignored. The setup and source-formatting changes are committed separately.
+
 ### Phase 8 operational and security workflows - implemented
 
 - Paid Leave: `/me/leave/` and `/admin/leave/` share inclusive, reasoned requests and atomic decisions. Approved scheduled dates appear as PL on both calendars, remain paid and are excluded from missing-report/productivity denominators. Off days retain precedence; overlapping requests, punches and finalized payroll conflict. Rejections require a reason; both decisions notify the employee.
@@ -354,6 +358,12 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-14 - Phase 7B Stage 1: formatter setup
+
+- Branch: `feature/frontend-qa` from verified `66f9549`; Agent: Codex. Sidebar work is parked unchanged at `31d6144` on `feature/sidebar-motion`, pushed once. The Phase 8 tree was clean before creating QA. No merge or PR.
+- Baseline: build, typecheck, lint and 300 tests (21 files) pass. Added exact Prettier 3.10.1, source-only format/check scripts, config/ignore and the named formatting check in contributor rules. No application logic, API or database changes.
+- Validation: required checks run before the setup commit; formatting enforcement follows the separate source-only formatting commit. Dependency purpose/license are recorded in the feature section above.
 
 ### 2026-11-14 - Phase 8 C-15: completion and acceptance
 

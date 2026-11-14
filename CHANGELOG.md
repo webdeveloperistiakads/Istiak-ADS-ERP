@@ -6,6 +6,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- Phase 7B formatting setup: exact Prettier 3.10.1 dev dependency, double quotes, semicolons, two-space indentation and 110-character print width. `format` and `format:check` operate only on `frontend/src`; generated output, dependencies, lock files and PDFs are ignored.
+
 - Phase 8 completion: all owner workflows C-1 through C-14, final 306-test suite and browser acceptance for Rahim/Sadia/Ayesha at 1440px and 390px. See `docs/phase-8-verification.md` for handoff inventory, real PDF evidence and specification reconciliation.
 
 - C-14 deterministic productivity v1: transparent 0-100 daily/period scores, missing-evidence denominator, PL/Off exclusions, task/text deduplication, approved net overtime caps, shared competition ranks and coverage. Employee/admin Productivity tabs, own/admin detailed inputs, dashboard scores and company AI analytics now derive from daily snapshots and activity. KPI points never affect this score.
