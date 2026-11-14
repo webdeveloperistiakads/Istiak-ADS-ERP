@@ -99,6 +99,13 @@ Weekly (Monday-Sunday) and calendar-month tabs on employee/admin report routes s
 Employees edit auto-filled Done/Upcoming lists and an optional note on `/me/daily-report/`; meetings, breaks, work and approved overtime use shared source selectors. Submission locks the snapshot and queues eligible KPI approval atomically. History shows Submitted/Late/Missing; admins read submitted reports on `/admin/daily-reports/`. Preview and download use branded paginated PDFs with the company logo, generation timestamp and username/date filename. jsPDF 4.2.1 is dynamically loaded on interaction. Owner-scoped methods deny foreign IDs; admin lists exclude drafts. No backend changes. Unicode lines use browser font shaping and are embedded as images; Latin text stays selectable. The unchanged logo is embedded at the top.
 
 
+### Liquid sidebar indicator — implemented
+
+- The existing `SidebarNav` now owns one decorative SVG highlight shared by the desktop sidebar and mobile More drawer. It replaces per-link active/hover backgrounds, using the existing sky/navy tokens, a soft top reflection and shallow edge ripples. A damped spring advances with frame delta multiplied by 0.78, responds immediately and stops requesting frames when position, velocity and ripple settle.
+- Pointer movement targets sidebar links; leaving returns to the active route. Keyboard focus remains visible, and the active page keeps a fixed sky accent, sky icon, semibold label and `aria-current="page"` while another link is hovered. Existing `isActiveRoute` matching is unchanged, including nested pages, preview overrides and browser Back/Forward. Touch navigation updates the selected link on the next route/drawer render. Reduced motion snaps without an animation loop.
+- The indicator measures positions in the nav's local scrolling coordinates and compensates for the mobile drawer's entrance scale. ResizeObserver tracks layout changes; scrolling under a stationary pointer updates its hover target. RAF, observers and event handlers are cleaned up on unmount. SVGs are hidden from assistive technology and never intercept input.
+- Key files: `components/shell/sidebar.tsx`, `liquid-sidebar-indicator.tsx`, `sidebar-indicator.css`, `sidebar-motion.ts` and its logic tests. No dependency, API, data-store or route changes. No reference attachment was available; the effect is implemented within the existing sidebar structure.
+
 ### KPI approval queue — implemented (Phase 8A, C-11)
 
 - `/admin/points/` switches between Applied points and KPI Approve list; a desktop table and mobile cards show employee, date, rule snapshot, signed points, BDT impact and Approve/Reject confirmation. Rejection requires a written reason. `/me/points/` shows only the employee's proposals, including pending and decided history; pending/rejected values never feed totals, salary or rankings.
@@ -389,6 +396,13 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 - Validation: build, typecheck, lint and 289 tests pass. Chromium/CDP verifies real Rahim login, submission, automatic download (270,103 bytes, %PDF- header), locked view at 1440/390 with no runtime/console errors. Fixed an unmount race that skipped mutation observer callbacks; download now awaits the mutation promise. Artifacts remain in system temp.
 - Routes: `/me/daily-report/`, `/admin/daily-reports/`. jsPDF loads only on a preview/download/submit click. Final QA adds Unicode canvas rendering while Latin text stays selectable; full font embedding remains a backend option. PDF generation follows the owner's submit-then-download sequence; a failed download can be retried on the locked report.
 
+
+### 2026-11-12 — Slower liquid sidebar highlight
+
+- Agent: Codex. Scope: sidebar presentation/interaction only, with the required documentation updates. Existing uncommitted daily-report work was preserved; no branch switch, commit, push or unrelated source edit.
+- Added one translucent SVG indicator, a 0.78-time-scale spring and fading edge ripples, top reflection and token-based glow. Preserved active-route semantics, added an explicit focus outline/static active accent, and reused the same component in the mobile drawer. Parent-ref timing and transformed-drawer measurements were corrected during browser validation.
+- Files: the five sidebar source/style/test files listed above, this feature reference/task log, and `CHANGELOG.md`. API/database/dependency changes: none.
+- Validation: `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test` (20 files, 289 tests), and `npm.cmd run build` (42 static pages) pass. Six new logic cases verify immediate response, settling at 30/60/120 fps, rapid retargeting and long-frame clamping. Chromium browser checks pass at 1440px and 390px: rapid hovering, pointer exit, navigation, nested routes, browser back/forward, visible keyboard focus, reduced motion, scroll/resize alignment, stopped animation frames after settling, and touch drawer navigation/reopening. No uncaught browser errors.
 
 ### 2026-11-12 — Phase 8A C-11: KPI approval queue
 

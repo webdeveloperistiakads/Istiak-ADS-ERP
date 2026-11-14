@@ -1,0 +1,18 @@
+.sidebar-liquid-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  visibility: hidden;
+  pointer-events: none;
+  filter: drop-shadow(0 5px 10px color-mix(in srgb, var(--color-sky) 15%, transparent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-liquid-indicator {
+    filter: none;
+  }
+}

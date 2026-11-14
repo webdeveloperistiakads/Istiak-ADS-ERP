@@ -74,6 +74,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Changed
 
+- Sidebar navigation now uses one translucent sky-blue liquid indicator per desktop sidebar/mobile drawer. A restrained spring runs at 0.78 simulation speed, with a shallow edge ripple, top reflection and soft theme-colored glow. Hover follows links; exit and route/history changes return to the active page. The active link retains its fixed accent, `aria-current` and visible keyboard focus. Reduced motion snaps instantly, scrolling/resizing stays aligned, and animation frames stop after settling.
+
 - Audited Phase 8 files and UI messages as UTF-8 without BOM; restored the salary policy's division glyph. Existing middle dots, arrows, dashes and apostrophes are correctly encoded; Windows readers must explicitly select UTF-8.
 
 - Late salary policy now defaults to three late dates per cut, with a fixed base/30 day rate and a monthly remainder reset. Settings permits thresholds 1–31. Duplicate late punches count once per date; admin attendance uses each displayed record's month. Existing default policy migrates once while customized thresholds and finalized payroll snapshots are retained. Updated payroll expectations, warning copy and Settings query invalidation.

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import type { ShellStatus, UserRole } from "@/types";
 import { BrandLogo } from "./brand-logo";
 import { isActiveRoute, sidebarNav, type NavItem } from "./nav";
+import { LiquidSidebarIndicator } from "./liquid-sidebar-indicator";
 
 interface SidebarProps {
   panel: UserRole;
@@ -51,13 +52,14 @@ function NavLink({
   return (
     <Link
       href={item.href}
+      data-sidebar-link=""
       aria-current={active ? "page" : undefined}
       onClick={onNavigate}
       className={cn(
-        "flex h-11 items-center gap-3 rounded-button border px-3.5 text-sm font-medium transition-colors",
+        "relative z-10 flex h-11 items-center gap-3 rounded-button border border-transparent px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky",
         active
-          ? "border-sky/40 bg-sky-soft text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_6px_20px_-8px_rgba(71,172,228,0.6)]"
-          : "border-transparent text-body hover:bg-white/5 hover:text-white",
+          ? "font-semibold text-white before:absolute before:bottom-3 before:left-0 before:top-3 before:w-0.5 before:rounded-full before:bg-sky"
+          : "text-body hover:text-white",
       )}
     >
       <Icon className={cn("size-[18px] shrink-0", active ? "text-sky" : "text-muted")} />
@@ -79,10 +81,11 @@ export function SidebarNav({ panel, status, onLogout, onNavigate, activeHref, cl
 
   return (
     <div className={cn("flex flex-col", className)}>
-      <nav aria-label={t("nav.primary")} className="flex flex-col gap-1">
+      <nav aria-label={t("nav.primary")} className="relative isolate flex flex-col gap-1">
+        <LiquidSidebarIndicator pathname={pathname} />
         {sidebarNav[panel].map((group) => (
           <div key={group.label} className="flex flex-col gap-1">
-            <p className="type-eyebrow px-3.5 pb-1 pt-4">{t(group.label)}</p>
+            <p className="type-eyebrow relative z-10 px-3.5 pb-1 pt-4">{t(group.label)}</p>
             {group.items.map((item) => (
               <NavLink
                 key={item.href}
