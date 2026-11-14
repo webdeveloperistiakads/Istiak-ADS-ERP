@@ -1,3 +1,5 @@
+> Superseded by docs/backend-plan.md and docs/api-contract.md (14 Nov 2026).
+
 # Runtime, deployment, and operations plan
 
 This document defines the planned local Docker environment, the cPanel shared-hosting production target, configuration boundaries, and operational procedures. All service definitions, commands, CI workflows, and runbooks below are implementation targets; nothing here is installed, configured, or deployed until a separately authorized task does so.
@@ -19,7 +21,7 @@ Last updated: 2026-10-17
 
 ## Topology
 
-> Decision pending — default assumed: Production runs on GotMyHost cPanel shared hosting (plan unconfirmed), with a possible later move to a VPS. Before provisioning, confirm that the plan provides PHP 8.3+ with the required extensions, PostgreSQL 16+ (the fixed database; if the plan offers only MySQL/MariaDB, the owner must approve a stack change or a different plan), SSH and Composer access, cron jobs, AutoSSL, and enough disk for backups and Phase 5 screenshots. The owner is confirming PostgreSQL availability with GotMyHost; PostgreSQL 16+ remains the planned database until then.
+> Decision pending — default assumed: Production runs on GotMyHost cPanel shared hosting (plan unconfirmed), with a possible later move to a VPS. Before provisioning, confirm that the plan provides PHP 8.3+ with the required extensions, PostgreSQL 16+ (preferred; MySQL fallback is authorized only if this host cannot provide PostgreSQL; see backend-plan.md), SSH and Composer access, cron jobs, AutoSSL, and enough disk for backups and Phase 5 screenshots. The owner is confirming PostgreSQL availability with GotMyHost; PostgreSQL remains preferred; the final owner decision permits the documented MySQL fallback if unavailable.
 
 Production has no Docker, no Redis, and no Node.js server. Apache (cPanel) serves the Next.js **static export** as plain files and routes API paths to Laravel's front controller. Only Laravel's `public/` directory is web-accessible; the Laravel application, `.env`, and storage live outside the document root.
 
@@ -30,7 +32,7 @@ Browser → cPanel Apache (HTTPS via AutoSSL), one origin
           └── /sanctum/csrf-cookie → Laravel session/CSRF middleware
 Laravel → PostgreSQL (database sessions, cache, and queue tables)
 cron (every minute) → php artisan schedule:run → also drains the database queue
-Phase 2: office PC sync tool → HTTPS → /api/v1 attendance sync endpoint
+Attendance: cron/database queue → Stellar RAMS cloud adapter (API details pending)
 Phase 4: Laravel queue job → WhatsApp Business Cloud API
 ```
 
@@ -111,14 +113,14 @@ The static export has no server: every frontend variable is `NEXT_PUBLIC_`, inli
 | `FRONTEND_URL` | App-owned allowed frontend origin; no wildcard credentialed CORS |
 | `TRUSTED_PROXIES` | App-owned explicit proxy setting mapped into Laravel middleware |
 | `LOG_CHANNEL`, `LOG_LEVEL`, `LOG_DAILY_DAYS` | Rotated daily files in `storage/logs` on shared hosting; info/warning baseline in production |
-| `HASH_DRIVER`, `BCRYPT_ROUNDS` | Explicitly mapped hashing configuration and measured work factor; also used for security answers |
+| `HASH_DRIVER`, `BCRYPT_ROUNDS` | Explicitly mapped hashing configuration and measured work factor; used for passwords and one-use backup-code hashes |
 | `WHATSAPP_*` (Phase 4) | Cloud API access token, phone number ID, and webhook verify token; added when Phase 4 is authorized |
 
 Laravel and Sanctum config must verify these mappings against installed versions. `APP_KEY`, database passwords, deployment credentials, device sync credentials, WhatsApp tokens, and backup credentials are secrets. Do not put initial admin passwords in tracked templates or permanent shell commands. Keep `APP_KEY` stable across releases and securely backed up; accidental rotation can invalidate encrypted data and sessions.
 
-> Resolved (owner, 2026-10-17): Passwords require at least 10 characters including a letter and a number, must differ from the temporary password, and are checked against a common-password list.
+> Updated (14 Nov 2026): Password policy: match the finished frontend, at least 8 characters with uppercase, digit and symbol, different from the temporary/current password. First login then confirms TOTP and eight one-use backup codes.
 
-> Resolved (owner, 2026-10-17): Authenticated sessions expire after 120 minutes of inactivity, with no "remember me" option.
+> Resolved (owner, 2026-10-17): Authenticated sessions expire after 120 minutes of inactivity, as the initial policy. Remember/trust-device fields must never bypass TOTP on every login; persistence behavior needs owner confirmation.
 
 Templates are committed when their configuration is implemented. On any new variable, update the appropriate template and this inventory. Validate required values at startup. Never print resolved secret values in CI or support output.
 
@@ -197,7 +199,7 @@ A later move to a VPS is possible but not planned. Because production uses only 
 
 ## Future integrations
 
-- **Phase 2 sync tool:** runs on the office PC, authenticates with a per-device revocable credential, and sends punches over HTTPS only. No database credentials are installed on the office PC.
+- **Attendance:** Stellar WiFi machines sync to the RAMS cloud account; Laravel pulls through a scheduled adapter. No office-PC tool is assumed. Confirm unknown API/auth/rate/timestamp details with Stellar before enabling calls.
 - **Phase 4 WhatsApp:** outgoing calls run in queued jobs; an incoming webhook endpoint (for delivery status) verifies Meta's signature.
 - **Phase 5 desktop agent:** uploads activity and screenshots over HTTPS with a per-device credential; screenshots go to private storage outside the document root.
 - **AI service:** `ai-service/` is reserved for an optional Python FastAPI service, possible only after the hosting allows it and the owner approves privacy and processing requirements. It is not part of any approved phase.
