@@ -129,9 +129,7 @@ describe("employee-only data", () => {
     await expect(
       executeMy(RAHIM, "rahim.uddin", { kind: "taskStatus", id: someoneElses.id, status: "done" }),
     ).rejects.toThrow();
-    expect(readWork().tasks.find((task) => task.id === someoneElses.id)?.status).toBe(
-      someoneElses.status,
-    );
+    expect(readWork().tasks.find((task) => task.id === someoneElses.id)?.status).toBe(someoneElses.status);
 
     const result = await executeMy(RAHIM, "rahim.uddin", {
       kind: "taskStatus",

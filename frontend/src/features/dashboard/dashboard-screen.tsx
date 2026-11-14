@@ -1,14 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {
-  CalendarCheck,
-  Clock3,
-  ClipboardCheck,
-  Download,
-  Plus,
-  TrendingUp,
-} from "lucide-react";
+import { CalendarCheck, Clock3, ClipboardCheck, Download, Plus, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/shell/app-shell";
 import { Avatar } from "@/components/surface/avatar";
 import { Badge, PointsBadge, StatusBadge } from "@/components/surface/badge";
@@ -176,10 +169,7 @@ export function DashboardScreen() {
               if (!leader) return null;
               const employee = leader.employee;
               return (
-                <div
-                  key={employee.id}
-                  className="flex min-w-0 flex-1 flex-col items-center text-center"
-                >
+                <div key={employee.id} className="flex min-w-0 flex-1 flex-col items-center text-center">
                   <Avatar
                     name={employee.fullName}
                     tone={employee.avatarTone}
@@ -233,11 +223,7 @@ export function DashboardScreen() {
                       {person(task.employeeId).fullName} · {t(task.when)}
                     </p>
                   </div>
-                  <StatusBadge
-                    kind="task"
-                    status={task.status}
-                    className="h-5 px-2 text-[10px]"
-                  />
+                  <StatusBadge kind="task" status={task.status} className="h-5 px-2 text-[10px]" />
                 </div>
               ))}
           </div>
@@ -252,9 +238,7 @@ export function DashboardScreen() {
               <div key={i} className="flex items-start gap-3 py-4">
                 <PointsBadge points={entry.points} className="h-6 min-w-10 px-2 text-xs" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-white">
-                    {person(entry.employeeId).fullName}
-                  </p>
+                  <p className="text-xs font-semibold text-white">{person(entry.employeeId).fullName}</p>
                   <p className="type-label text-xs">{t(entry.reason)}</p>
                 </div>
                 <span className="type-label shrink-0 text-[10px]">
@@ -275,17 +259,11 @@ export function DashboardScreen() {
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-white">{t(entry.title)}</p>
                   <p className="type-label text-xs">
-                    {entry.employeeId
-                      ? person(entry.employeeId).fullName
-                      : t("dashboard.anonymous")}{" "}
-                    · {t(entry.when)}
+                    {entry.employeeId ? person(entry.employeeId).fullName : t("dashboard.anonymous")} ·{" "}
+                    {t(entry.when)}
                   </p>
                 </div>
-                <StatusBadge
-                  kind="complaint"
-                  status={entry.status}
-                  className="h-5 px-2 text-[10px]"
-                />
+                <StatusBadge kind="complaint" status={entry.status} className="h-5 px-2 text-[10px]" />
               </div>
             ))}
           </div>

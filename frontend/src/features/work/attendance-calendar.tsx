@@ -45,7 +45,13 @@ const badgeTone: Record<CalendarCellKind, BadgeTone> = {
 const legend: CalendarCellKind[] = ["present", "late", "absent", "leave", "off", "pre"];
 
 /** Admin calendar: every employee by name, one column per day of the month. */
-export function AttendanceCalendar({ departments, settings }: { departments: Department[]; settings: CompanySettings }) {
+export function AttendanceCalendar({
+  departments,
+  settings,
+}: {
+  departments: Department[];
+  settings: CompanySettings;
+}) {
   const today = todayDate();
   const currentMonth = today.slice(0, 7);
   const [month, setMonth] = useState(currentMonth);
@@ -101,7 +107,12 @@ export function AttendanceCalendar({ departments, settings }: { departments: Dep
           >
             <ChevronRight />
           </Button>
-          <Button variant="ghost" size="sm" disabled={month === currentMonth} onClick={() => changeMonth(currentMonth)}>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={month === currentMonth}
+            onClick={() => changeMonth(currentMonth)}
+          >
             {t("phase8.calendar.thisMonth")}
           </Button>
         </div>
@@ -155,10 +166,15 @@ export function AttendanceCalendar({ departments, settings }: { departments: Dep
           {!view.records.length && <p className="type-label mb-3">{t("phase8.calendar.noRecords")}</p>}
           <div className="overflow-x-auto">
             <table className="border-separate border-spacing-1 text-xs">
-              <caption className="sr-only">{t("phase8.calendar.caption", { month: monthLabel(month) })}</caption>
+              <caption className="sr-only">
+                {t("phase8.calendar.caption", { month: monthLabel(month) })}
+              </caption>
               <thead>
                 <tr>
-                  <th scope="col" className="sticky left-0 z-10 min-w-44 bg-navy-light px-2 text-left font-semibold text-muted">
+                  <th
+                    scope="col"
+                    className="sticky left-0 z-10 min-w-44 bg-navy-light px-2 text-left font-semibold text-muted"
+                  >
                     {t("people.name")}
                   </th>
                   {dates.map((date) => (
@@ -183,10 +199,15 @@ export function AttendanceCalendar({ departments, settings }: { departments: Dep
               <tbody>
                 {view.employees.map((employee) => (
                   <tr key={employee.id}>
-                    <th scope="row" className="sticky left-0 z-10 bg-navy-light px-2 py-1 text-left font-normal">
+                    <th
+                      scope="row"
+                      className="sticky left-0 z-10 bg-navy-light px-2 py-1 text-left font-normal"
+                    >
                       <span className="flex items-center gap-2">
                         <Avatar name={employee.fullName} tone={employee.avatarTone} size="sm" />
-                        <span className="whitespace-nowrap text-[13px] font-semibold text-white">{employee.fullName}</span>
+                        <span className="whitespace-nowrap text-[13px] font-semibold text-white">
+                          {employee.fullName}
+                        </span>
                       </span>
                     </th>
                     {dates.map((date) => {

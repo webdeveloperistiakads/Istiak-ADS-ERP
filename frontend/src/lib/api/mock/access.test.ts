@@ -34,7 +34,9 @@ describe("access checks: signed-out, employee and admin calls for each method", 
       const unauth = { status: 401, code: "unauthenticated" };
 
       await expect(mockAdapter.admin.get()).rejects.toMatchObject(unauth);
-      await expect(mockAdapter.admin.execute({ kind: "reply", id: "C-1001", body: "Hi", internal: false })).rejects.toMatchObject(unauth);
+      await expect(
+        mockAdapter.admin.execute({ kind: "reply", id: "C-1001", body: "Hi", internal: false }),
+      ).rejects.toMatchObject(unauth);
       await expect(mockAdapter.work.get()).rejects.toMatchObject(unauth);
       await expect(mockAdapter.work.execute({ kind: "sync" })).rejects.toMatchObject(unauth);
       await expect(mockAdapter.settings.get()).rejects.toMatchObject(unauth);
@@ -42,28 +44,32 @@ describe("access checks: signed-out, employee and admin calls for each method", 
       await expect(mockAdapter.departments.list()).rejects.toMatchObject(unauth);
       await expect(mockAdapter.departments.save({ name: "New Dept" })).rejects.toMatchObject(unauth);
       await expect(mockAdapter.roles.list()).rejects.toMatchObject(unauth);
-      await expect(mockAdapter.roles.save({ name: "New Role", departmentId: "digital-marketing" })).rejects.toMatchObject(unauth);
+      await expect(
+        mockAdapter.roles.save({ name: "New Role", departmentId: "digital-marketing" }),
+      ).rejects.toMatchObject(unauth);
       await expect(mockAdapter.dashboard.get()).rejects.toMatchObject(unauth);
       await expect(mockAdapter.employees.list()).rejects.toMatchObject(unauth);
       await expect(mockAdapter.employees.get(RAHIM)).rejects.toMatchObject(unauth);
       await expect(mockAdapter.employees.usernameAvailable("test.user")).rejects.toMatchObject(unauth);
-      await expect(mockAdapter.employees.save({
-        id: "IA-9999",
-        fullName: "Test Person",
-        username: "test.person",
-        departmentId: "digital-marketing",
-        roleId: "digital-marketer",
-        fingerprintId: "FP-9999",
-        reportsTo: "",
-        status: "active",
-        joiningDate: "2026-11-01",
-        baseSalary: 30000,
-        weeklyOff: ["fri"],
-        officeStart: "10:00",
-        officeEnd: "18:00",
-        graceMinutes: 10,
-        workingHours: 8,
-      })).rejects.toMatchObject(unauth);
+      await expect(
+        mockAdapter.employees.save({
+          id: "IA-9999",
+          fullName: "Test Person",
+          username: "test.person",
+          departmentId: "digital-marketing",
+          roleId: "digital-marketer",
+          fingerprintId: "FP-9999",
+          reportsTo: "",
+          status: "active",
+          joiningDate: "2026-11-01",
+          baseSalary: 30000,
+          weeklyOff: ["fri"],
+          officeStart: "10:00",
+          officeEnd: "18:00",
+          graceMinutes: 10,
+          workingHours: 8,
+        }),
+      ).rejects.toMatchObject(unauth);
     });
 
     it("rejects employee callers with 403 forbidden", async () => {
@@ -72,7 +78,9 @@ describe("access checks: signed-out, employee and admin calls for each method", 
       const forbidden = { status: 403, code: "forbidden" };
 
       await expect(mockAdapter.admin.get()).rejects.toMatchObject(forbidden);
-      await expect(mockAdapter.admin.execute({ kind: "reply", id: "C-1001", body: "Hi", internal: false })).rejects.toMatchObject(forbidden);
+      await expect(
+        mockAdapter.admin.execute({ kind: "reply", id: "C-1001", body: "Hi", internal: false }),
+      ).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.work.get()).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.work.execute({ kind: "sync" })).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.settings.get()).rejects.toMatchObject(forbidden);
@@ -80,28 +88,32 @@ describe("access checks: signed-out, employee and admin calls for each method", 
       await expect(mockAdapter.departments.list()).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.departments.save({ name: "New Dept" })).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.roles.list()).rejects.toMatchObject(forbidden);
-      await expect(mockAdapter.roles.save({ name: "New Role", departmentId: "digital-marketing" })).rejects.toMatchObject(forbidden);
+      await expect(
+        mockAdapter.roles.save({ name: "New Role", departmentId: "digital-marketing" }),
+      ).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.dashboard.get()).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.employees.list()).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.employees.get(RAHIM)).rejects.toMatchObject(forbidden);
       await expect(mockAdapter.employees.usernameAvailable("test.user")).rejects.toMatchObject(forbidden);
-      await expect(mockAdapter.employees.save({
-        id: "IA-9999",
-        fullName: "Test Person",
-        username: "test.person",
-        departmentId: "digital-marketing",
-        roleId: "digital-marketer",
-        fingerprintId: "FP-9999",
-        reportsTo: "",
-        status: "active",
-        joiningDate: "2026-11-01",
-        baseSalary: 30000,
-        weeklyOff: ["fri"],
-        officeStart: "10:00",
-        officeEnd: "18:00",
-        graceMinutes: 10,
-        workingHours: 8,
-      })).rejects.toMatchObject(forbidden);
+      await expect(
+        mockAdapter.employees.save({
+          id: "IA-9999",
+          fullName: "Test Person",
+          username: "test.person",
+          departmentId: "digital-marketing",
+          roleId: "digital-marketer",
+          fingerprintId: "FP-9999",
+          reportsTo: "",
+          status: "active",
+          joiningDate: "2026-11-01",
+          baseSalary: 30000,
+          weeklyOff: ["fri"],
+          officeStart: "10:00",
+          officeEnd: "18:00",
+          graceMinutes: 10,
+          workingHours: 8,
+        }),
+      ).rejects.toMatchObject(forbidden);
     });
 
     it("allows admin callers for all company-wide methods", async () => {

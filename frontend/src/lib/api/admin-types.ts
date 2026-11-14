@@ -10,7 +10,14 @@ export interface DashboardData {
   attendance: AttendanceDay[];
   summaries: MonthlySummary[];
   overtime: { employeeId: string; minutes: number; pending: boolean }[];
-  tasks: { id: string; employeeId: string; title: MessageKey; when: MessageKey; due: string; status: TaskStatus }[];
+  tasks: {
+    id: string;
+    employeeId: string;
+    title: MessageKey;
+    when: MessageKey;
+    due: string;
+    status: TaskStatus;
+  }[];
   activity: { employeeId: string; points: number; reason: MessageKey; when: string }[];
   complaints: { employeeId?: string; title: MessageKey; when: MessageKey; status: ComplaintStatus }[];
 }

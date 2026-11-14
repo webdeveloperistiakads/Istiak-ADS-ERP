@@ -14,12 +14,7 @@ import { Select } from "@/components/surface/select";
 import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  employeeCounts,
-  employeeTotals,
-  filterEmployees,
-  type EmployeeFilters,
-} from "@/lib/employees";
+import { employeeCounts, employeeTotals, filterEmployees, type EmployeeFilters } from "@/lib/employees";
 import { t } from "@/lib/i18n";
 import type { Employee } from "@/types";
 import { cn } from "@/lib/utils";
@@ -167,36 +162,32 @@ export function EmployeesScreen() {
         }
       />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {[{ id: "all", name: t("people.all") }, ...departments.filter((d) => counts[d.id])].map(
-          (d) => (
-            <button
-              key={d.id}
-              onClick={() => update("departmentId", d.id)}
-              aria-pressed={filters.departmentId === d.id}
-              className={cn("glass px-4 py-3 text-left", filters.departmentId === d.id && "glass-tint")}
-            >
-              <p className="type-label truncate">{d.name}</p>
-              <div className="mt-1 flex items-baseline justify-between gap-2">
-                <strong className="tabular text-xl text-white">
-                  {d.id === "all" ? totals.total : counts[d.id]}
-                </strong>
-                {d.id === "all" ? (
-                  <span className="type-label text-xs">
-                    {t("people.depts", { count: departments.length })}
-                  </span>
-                ) : (
-                  <span className="type-label truncate text-xs">
-                    {
-                      employees.find(
-                        (e) => e.id === departments.find((dept) => dept.id === d.id)?.leadId,
-                      )?.fullName.split(" ")[0]
-                    }
-                  </span>
-                )}
-              </div>
-            </button>
-          ),
-        )}
+        {[{ id: "all", name: t("people.all") }, ...departments.filter((d) => counts[d.id])].map((d) => (
+          <button
+            key={d.id}
+            onClick={() => update("departmentId", d.id)}
+            aria-pressed={filters.departmentId === d.id}
+            className={cn("glass px-4 py-3 text-left", filters.departmentId === d.id && "glass-tint")}
+          >
+            <p className="type-label truncate">{d.name}</p>
+            <div className="mt-1 flex items-baseline justify-between gap-2">
+              <strong className="tabular text-xl text-white">
+                {d.id === "all" ? totals.total : counts[d.id]}
+              </strong>
+              {d.id === "all" ? (
+                <span className="type-label text-xs">{t("people.depts", { count: departments.length })}</span>
+              ) : (
+                <span className="type-label truncate text-xs">
+                  {
+                    employees
+                      .find((e) => e.id === departments.find((dept) => dept.id === d.id)?.leadId)
+                      ?.fullName.split(" ")[0]
+                  }
+                </span>
+              )}
+            </div>
+          </button>
+        ))}
       </div>
       <GlassCard padding="none" className="min-w-0">
         <div className="flex flex-wrap gap-3 p-4">

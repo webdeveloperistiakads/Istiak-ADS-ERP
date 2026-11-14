@@ -87,9 +87,7 @@ export interface TwoFactorSetup {
   otpauthUri: string;
 }
 
-export type PointSource =
-  | { kind: "rule"; ruleName: string }
-  | { kind: "manual"; by: string };
+export type PointSource = { kind: "rule"; ruleName: string } | { kind: "manual"; by: string };
 
 export interface PointEntry {
   id: string;

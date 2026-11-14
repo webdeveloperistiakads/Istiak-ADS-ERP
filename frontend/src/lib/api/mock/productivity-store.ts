@@ -37,14 +37,23 @@ function sourceData() {
 }
 
 export function productivityDetails(
-  employeeId: string, query: { period: ProductivityPeriod }, override?: { from: string; to: string }, context = sourceData(),
+  employeeId: string,
+  query: { period: ProductivityPeriod },
+  override?: { from: string; to: string },
+  context = sourceData(),
 ) {
   validateProductivityQuery(query);
   const { employees, data, work } = context;
   const employee = employees.find((e) => e.id === employeeId);
   if (!employee) throw new ApiError(t("phase8.productivity.notFound"), 404, "not_found");
-  const attendance = new Map(context.attendance.filter((r) => r.employeeId === employeeId).map((r) => [r.date, r]));
-  const reports = new Map(data.dailyReports.filter((r) => r.employeeId === employeeId && r.status === "submitted").map((r) => [r.date, r]));
+  const attendance = new Map(
+    context.attendance.filter((r) => r.employeeId === employeeId).map((r) => [r.date, r]),
+  );
+  const reports = new Map(
+    data.dailyReports
+      .filter((r) => r.employeeId === employeeId && r.status === "submitted")
+      .map((r) => [r.date, r]),
+  );
   const range = override ?? productivityRange(query.period);
   const inputs: ProductivityInputs[] = [];
   for (let date = range.from; date <= range.to; date = addDays(date, 1)) {
@@ -52,39 +61,82 @@ export function productivityDetails(
     const record = attendance.get(date);
     if (record?.status === "leave" || record?.status === "weekly_off") continue;
     const report = reports.get(date);
-    const time = report?.time ?? buildTimeSnapshot({
-      date, record, meetings: data.meetings.filter((m) => m.employeeId === employeeId),
-      breaks: data.breaks.filter((b) => b.employeeId === employeeId), now: liveInstant(),
-      approvedOvertimeMinutes: work.overtime.filter((o) => o.employeeId === employeeId && o.date === date && o.status === "approved")
-        .reduce((sum, o) => sum + overtimeMinutes(o), 0),
-      approvedOvertimeWindows: work.overtime.filter((o) => o.employeeId === employeeId && o.date === date && o.status === "approved")
-        .map((o) => [Date.parse(dhakaInstant(date, o.officeEnd)), Date.parse(dhakaInstant(date, o.checkOut))]),
+    const time =
+      report?.time ??
+      buildTimeSnapshot({
+        date,
+        record,
+        meetings: data.meetings.filter((m) => m.employeeId === employeeId),
+        breaks: data.breaks.filter((b) => b.employeeId === employeeId),
+        now: liveInstant(),
+        approvedOvertimeMinutes: work.overtime
+          .filter((o) => o.employeeId === employeeId && o.date === date && o.status === "approved")
+          .reduce((sum, o) => sum + overtimeMinutes(o), 0),
+        approvedOvertimeWindows: work.overtime
+          .filter((o) => o.employeeId === employeeId && o.date === date && o.status === "approved")
+          .map((o) => [
+            Date.parse(dhakaInstant(date, o.officeEnd)),
+            Date.parse(dhakaInstant(date, o.checkOut)),
+          ]),
+      });
+    const scheduledSeconds =
+      report?.productivitySnapshot?.scheduledSeconds ??
+      (employee.workingHours !== undefined
+        ? employee.workingHours * 3600
+        : Math.max(0, toMinutes(employee.officeEnd) - toMinutes(employee.officeStart)) * 60);
+    inputs.push({
+      date,
+      scheduledSeconds,
+      ...time,
+      ...(report?.productivitySnapshot ?? reportItemCounts(report, work.tasks)),
+      reportSubmitted: Boolean(report),
     });
-    const scheduledSeconds = report?.productivitySnapshot?.scheduledSeconds ?? (employee.workingHours !== undefined ? employee.workingHours * 3600
-      : Math.max(0, toMinutes(employee.officeEnd) - toMinutes(employee.officeStart)) * 60);
-    inputs.push({ date, scheduledSeconds, ...time,
-      ...(report?.productivitySnapshot ?? reportItemCounts(report, work.tasks)), reportSubmitted: Boolean(report) });
   }
   // Explicit projection: source meetings/breaks/text never enter the score DTO.
-  return scorePeriod(employeeId, range, inputs.map((i) => ({
-    date: i.date, scheduledSeconds: i.scheduledSeconds, workingSeconds: i.workingSeconds, breakSeconds: i.breakSeconds,
-    meetingSeconds: i.meetingSeconds, approvedOvertimeSeconds: i.approvedOvertimeSeconds, doneCount: i.doneCount,
-    upcomingCount: i.upcomingCount, reportSubmitted: i.reportSubmitted,
-  })));
+  return scorePeriod(
+    employeeId,
+    range,
+    inputs.map((i) => ({
+      date: i.date,
+      scheduledSeconds: i.scheduledSeconds,
+      workingSeconds: i.workingSeconds,
+      breakSeconds: i.breakSeconds,
+      meetingSeconds: i.meetingSeconds,
+      approvedOvertimeSeconds: i.approvedOvertimeSeconds,
+      doneCount: i.doneCount,
+      upcomingCount: i.upcomingCount,
+      reportSubmitted: i.reportSubmitted,
+    })),
+  );
 }
 
 export function productivityLeaderboard(query: { period: ProductivityPeriod }): ProductivityRank[] {
   validateProductivityQuery(query);
   const range = productivityRange(query.period);
-  const previousRange = query.period === "all" ? undefined : periodRange(query.period, addDays(range.from, -1));
+  const previousRange =
+    query.period === "all" ? undefined : periodRange(query.period, addDays(range.from, -1));
   const context = sourceData();
   const people = context.employees;
-  const rows = (previous: boolean) => competitionRanks(people.map((e) => {
-    const result = productivityDetails(e.id, query, previous ? previousRange : range, context);
-    return { employee: { id: e.id, fullName: e.fullName, departmentId: e.departmentId, avatarTone: e.avatarTone },
-      score: result.score, coverage: result.coverage };
-  }));
+  const rows = (previous: boolean) =>
+    competitionRanks(
+      people.map((e) => {
+        const result = productivityDetails(e.id, query, previous ? previousRange : range, context);
+        return {
+          employee: {
+            id: e.id,
+            fullName: e.fullName,
+            departmentId: e.departmentId,
+            avatarTone: e.avatarTone,
+          },
+          score: result.score,
+          coverage: result.coverage,
+        };
+      }),
+    );
   const current = rows(false);
   const previous = previousRange ? rows(true) : [];
-  return current.map((row) => ({ ...row, previousRank: previous.find((r) => r.employee.id === row.employee.id)?.rank ?? undefined }));
+  return current.map((row) => ({
+    ...row,
+    previousRank: previous.find((r) => r.employee.id === row.employee.id)?.rank ?? undefined,
+  }));
 }

@@ -58,12 +58,22 @@ function Leave({ employee }: { employee: Employee }) {
           <CardHeader title={t("phase8.leave.apply")} />
           <form noValidate className="flex flex-col gap-4" onSubmit={form.handleSubmit(submit)}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field htmlFor="leave-from" label={t("phase8.leave.from")} required error={errors.from?.message}>
+              <Field
+                htmlFor="leave-from"
+                label={t("phase8.leave.from")}
+                required
+                error={errors.from?.message}
+              >
                 <Controller
                   control={form.control}
                   name="from"
                   render={({ field }) => (
-                    <DatePicker id="leave-from" value={field.value} onChange={field.onChange} invalid={Boolean(errors.from)} />
+                    <DatePicker
+                      id="leave-from"
+                      value={field.value}
+                      onChange={field.onChange}
+                      invalid={Boolean(errors.from)}
+                    />
                   )}
                 />
               </Field>
@@ -93,9 +103,18 @@ function Leave({ employee }: { employee: Employee }) {
               hint={t("phase8.leave.reasonHint")}
               error={errors.reason?.message}
             >
-              <Textarea id="leave-reason" maxLength={1000} aria-invalid={Boolean(errors.reason)} {...form.register("reason")} />
+              <Textarea
+                id="leave-reason"
+                maxLength={1000}
+                aria-invalid={Boolean(errors.reason)}
+                {...form.register("reason")}
+              />
             </Field>
-            {apply.error && <p role="alert" className="text-sm text-danger-text">{apply.error.message}</p>}
+            {apply.error && (
+              <p role="alert" className="text-sm text-danger-text">
+                {apply.error.message}
+              </p>
+            )}
             <Button type="submit" disabled={apply.isPending}>
               <Palmtree />
               {t("phase8.leave.apply")}
@@ -121,9 +140,10 @@ function Leave({ employee }: { employee: Employee }) {
 }
 
 function RequestRow({ request, days }: { request: LeaveRequest; days: number }) {
-  const range = request.from === request.to
-    ? formatDate(request.from)
-    : `${formatShortDate(request.from)} – ${formatDate(request.to)}`;
+  const range =
+    request.from === request.to
+      ? formatDate(request.from)
+      : `${formatShortDate(request.from)} – ${formatDate(request.to)}`;
   return (
     <li className="rounded-card border border-line-soft p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">

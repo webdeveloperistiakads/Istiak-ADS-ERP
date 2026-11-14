@@ -17,7 +17,10 @@ function taskText(task: WorkTask): string {
  * completed on that day, Upcoming = their tasks still open, soonest first.
  * The employee can edit, add and remove items afterwards.
  */
-export function autoFillLists(tasks: WorkTask[], date: DateString): { done: ReportItem[]; upcoming: ReportItem[] } {
+export function autoFillLists(
+  tasks: WorkTask[],
+  date: DateString,
+): { done: ReportItem[]; upcoming: ReportItem[] } {
   const done = tasks
     .filter((task) => task.status === "done" && task.completed === date)
     .map((task) => ({ id: `task:${task.id}`, text: taskText(task), taskId: task.id }));
@@ -51,7 +54,9 @@ export function isEmptyReport(report: Pick<DailyReportV2, "done" | "upcoming" | 
 export type DailyReportStatus = "submitted" | "late" | "missing";
 
 /** Late = submitted on a later Dhaka date than the day it reports on. */
-export function dailyStatus(report: Pick<DailyReportV2, "date" | "status" | "submittedAt"> | undefined): DailyReportStatus {
+export function dailyStatus(
+  report: Pick<DailyReportV2, "date" | "status" | "submittedAt"> | undefined,
+): DailyReportStatus {
   if (!report || report.status !== "submitted" || !report.submittedAt) return "missing";
   return dhakaDate(report.submittedAt) > report.date ? "late" : "submitted";
 }
@@ -68,8 +73,10 @@ export function expectedReportDates(
   range: { from: DateString; to: DateString },
   today: DateString,
 ): DateString[] {
-  const submitted = (date: DateString) => reports.some((report) =>
-    report.employeeId === employee.id && report.date === date && report.status === "submitted");
+  const submitted = (date: DateString) =>
+    reports.some(
+      (report) => report.employeeId === employee.id && report.date === date && report.status === "submitted",
+    );
   return expandDates(range.from, range.to).filter((date) => {
     if (date > today || !isScheduledDay(employee, date)) return false;
     if (submitted(date)) return true;
@@ -96,8 +103,9 @@ export function reportHistory(
   return expectedReportDates(employee, attendance, reports, range, today)
     .sort((a, b) => b.localeCompare(a))
     .map((date) => {
-      const report = reports.find((item) =>
-        item.employeeId === employee.id && item.date === date && item.status === "submitted");
+      const report = reports.find(
+        (item) => item.employeeId === employee.id && item.date === date && item.status === "submitted",
+      );
       return { date, status: dailyStatus(report), report };
     });
 }
@@ -127,9 +135,17 @@ export function dailyPdfFileName(username: string, date: DateString): string {
 
 /** The parts of a report that make up its locked content. */
 export function dailySnapshotHash(report: DailyReportV2): string {
-  return contentHash(JSON.stringify([
-    report.employeeId, report.date, report.done, report.upcoming, report.dayNote, report.time, report.productivitySnapshot,
-  ]));
+  return contentHash(
+    JSON.stringify([
+      report.employeeId,
+      report.date,
+      report.done,
+      report.upcoming,
+      report.dayNote,
+      report.time,
+      report.productivitySnapshot,
+    ]),
+  );
 }
 
 /** True when an instant is a full UTC ISO timestamp. */

@@ -26,11 +26,13 @@ export function rangeLabel(request: Pick<LeaveRequest, "from" | "to">): string {
 export function listLeave(query: LeaveQuery = {}): LeaveRequest[] {
   if (query.month && !monthPattern.test(query.month)) throw invalid();
   const month = query.month;
-  return readPhase8().leave
-    .filter((request) =>
-      (!query.employeeId || request.employeeId === query.employeeId) &&
-      (!query.status || request.status === query.status) &&
-      (!month || (request.from.slice(0, 7) <= month && request.to.slice(0, 7) >= month)))
+  return readPhase8()
+    .leave.filter(
+      (request) =>
+        (!query.employeeId || request.employeeId === query.employeeId) &&
+        (!query.status || request.status === query.status) &&
+        (!month || (request.from.slice(0, 7) <= month && request.to.slice(0, 7) >= month)),
+    )
     .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt));
 }
 

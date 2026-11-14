@@ -30,7 +30,16 @@ export interface PdfContent {
 }
 
 const replacements: Record<string, string> = {
-  "–": "-", "—": "-", "−": "-", "‘": "'", "’": "'", "“": '"', "”": '"', "…": "...", "→": "->", "•": "-",
+  "–": "-",
+  "—": "-",
+  "−": "-",
+  "‘": "'",
+  "’": "'",
+  "“": '"',
+  "”": '"',
+  "…": "...",
+  "→": "->",
+  "•": "-",
 };
 
 /**
@@ -38,9 +47,7 @@ const replacements: Record<string, string> = {
  * become plain ones; other scripts are preserved for the renderer's canvas fallback.
  */
 export function pdfSafe(text: string): string {
-  return [...text]
-    .map((char) => replacements[char] ?? char)
-    .join("");
+  return [...text].map((char) => replacements[char] ?? char).join("");
 }
 
 function duration(seconds: number): string {
@@ -57,9 +64,10 @@ export function dailyReportPdf(report: DailyReportV2, generatedAt: ISOInstant): 
     const range = `${formatTime(dhakaTime(meeting.startAt))} - ${formatTime(dhakaTime(meeting.endAt))}`;
     return `${range}  ${meeting.title}`;
   });
-  const status = report.status === "submitted" && report.submittedAt
-    ? t("phase8.reports.pdf.submittedAt", { time: formatInstant(report.submittedAt) })
-    : t("phase8.reports.draft");
+  const status =
+    report.status === "submitted" && report.submittedAt
+      ? t("phase8.reports.pdf.submittedAt", { time: formatInstant(report.submittedAt) })
+      : t("phase8.reports.draft");
   const content: PdfContent = {
     fileName: dailyPdfFileName(report.usernameSnapshot, report.date),
     company: t("phase8.reports.pdf.company"),
@@ -71,21 +79,40 @@ export function dailyReportPdf(report: DailyReportV2, generatedAt: ISOInstant): 
       [t("common.status"), status],
     ],
     sections: [
-      { heading: t("phase8.reports.done"), kind: "numbered", lines: report.done.map((item) => item.text), empty: t("phase8.reports.noDone") },
       {
-        heading: t("phase8.reports.upcoming"), kind: "numbered",
-        lines: report.upcoming.map((item) => item.text), empty: t("phase8.reports.noUpcoming"),
+        heading: t("phase8.reports.done"),
+        kind: "numbered",
+        lines: report.done.map((item) => item.text),
+        empty: t("phase8.reports.noDone"),
       },
-      { heading: t("phase8.reports.meetings"), kind: "numbered", lines: meetings, empty: t("phase8.reports.noMeetings") },
       {
-        heading: t("phase8.reports.time"), kind: "plain", empty: "",
+        heading: t("phase8.reports.upcoming"),
+        kind: "numbered",
+        lines: report.upcoming.map((item) => item.text),
+        empty: t("phase8.reports.noUpcoming"),
+      },
+      {
+        heading: t("phase8.reports.meetings"),
+        kind: "numbered",
+        lines: meetings,
+        empty: t("phase8.reports.noMeetings"),
+      },
+      {
+        heading: t("phase8.reports.time"),
+        kind: "plain",
+        empty: "",
         lines: [
           `${t("phase8.lunch.breakToday")}: ${duration(report.time.breakSeconds)}`,
           `${t("phase8.lunch.workingTime")}: ${duration(report.time.workingSeconds)}`,
           `${t("phase8.reports.overtime")}: ${duration(report.time.approvedOvertimeSeconds)}`,
         ],
       },
-      { heading: t("phase8.reports.note"), kind: "plain", lines: report.dayNote ? [report.dayNote] : [], empty: t("phase8.reports.noNote") },
+      {
+        heading: t("phase8.reports.note"),
+        kind: "plain",
+        lines: report.dayNote ? [report.dayNote] : [],
+        empty: t("phase8.reports.noNote"),
+      },
     ],
     footer: t("phase8.reports.pdf.generated", { time: formatInstant(generatedAt) }),
   };
@@ -111,13 +138,24 @@ export function sanitize(content: PdfContent): PdfContent {
 
 export function periodReportPdf(report: PeriodReport, generatedAt: ISOInstant): PdfContent {
   return sanitize({
-    fileName: periodFileName(report), company: t("phase8.reports.pdf.company"), title: t(`phase8.period.${report.kind}Title`),
+    fileName: periodFileName(report),
+    company: t("phase8.reports.pdf.company"),
+    title: t(`phase8.period.${report.kind}Title`),
     meta: [
-      [t("phase8.reports.employee"), report.nameSnapshot], [t("phase8.reports.role"), report.roleSnapshot],
+      [t("phase8.reports.employee"), report.nameSnapshot],
+      [t("phase8.reports.role"), report.roleSnapshot],
       [t("phase8.reports.date"), `${formatDate(report.from)} - ${formatDate(report.to)}`],
-      [t("common.status"), report.submittedAt ? formatInstant(report.submittedAt) : t("phase8.reports.draft")],
+      [
+        t("common.status"),
+        report.submittedAt ? formatInstant(report.submittedAt) : t("phase8.reports.draft"),
+      ],
     ],
-    sections: report.editedSummary.map((s) => ({ heading: s.heading, lines: s.lines, kind: "numbered", empty: t("phase8.period.empty") })),
+    sections: report.editedSummary.map((s) => ({
+      heading: s.heading,
+      lines: s.lines,
+      kind: "numbered",
+      empty: t("phase8.period.empty"),
+    })),
     footer: t("phase8.reports.pdf.generated", { time: formatInstant(generatedAt) }),
   });
 }

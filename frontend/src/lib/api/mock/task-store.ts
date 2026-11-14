@@ -22,10 +22,18 @@ export function createOwnTask(employeeId: string, input: TaskInput): WorkTask {
   const value = parsed.data;
   const due = value.bucket === "today" ? MOCK_TODAY : value.due!;
   const task: WorkTask = {
-    id: crypto.randomUUID(), employeeId, title: value.title,
-    client: value.client ?? "", note: value.note, due, originalDue: due,
-    priority: value.priority, status: "pending", createdBy: employeeId,
-    createdAt: timestamp(), updatedAt: timestamp(),
+    id: crypto.randomUUID(),
+    employeeId,
+    title: value.title,
+    client: value.client ?? "",
+    note: value.note,
+    due,
+    originalDue: due,
+    priority: value.priority,
+    status: "pending",
+    createdBy: employeeId,
+    createdAt: timestamp(),
+    updatedAt: timestamp(),
   };
   const data = readWork();
   data.tasks.unshift(task);
@@ -55,7 +63,11 @@ export function setOwnTaskStatus(employeeId: string, id: string, status: TaskSta
   if (status === "done" && !data.events.some((event) => event.id === eventId)) {
     const deadline = new Date(`${task.originalDue}T${task.dueTime ?? "23:59"}:00+06:00`).getTime();
     data.events.push({
-      id: eventId, employeeId, date: MOCK_TODAY, event: "task_completed", condition: "hours_early",
+      id: eventId,
+      employeeId,
+      date: MOCK_TODAY,
+      event: "task_completed",
+      condition: "hours_early",
       value: Math.max(0, (deadline - new Date(timestamp()).getTime()) / 3600000),
     });
   }

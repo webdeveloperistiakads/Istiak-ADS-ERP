@@ -39,7 +39,10 @@ function unicodeLines(text: string, width: number): { text: string; image: strin
     let line = "";
     const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(paragraph);
     for (const { segment: char } of segments) {
-      if (line && context.measureText(line + char).width > width * 4 / 3) { lines.push(line); line = ""; }
+      if (line && context.measureText(line + char).width > (width * 4) / 3) {
+        lines.push(line);
+        line = "";
+      }
       line += char;
     }
     lines.push(line || " ");
@@ -53,7 +56,7 @@ function unicodeLines(text: string, width: number): { text: string; image: strin
     context.font = font;
     context.fillStyle = "#141c2d";
     context.fillText(line, 0, 16);
-    return { text: line, image: canvas.toDataURL("image/png"), width: pixels * 3 / 4 };
+    return { text: line, image: canvas.toDataURL("image/png"), width: (pixels * 3) / 4 };
   });
 }
 

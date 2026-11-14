@@ -65,9 +65,7 @@ export function CatalogScreen({ kind }: { kind: "departments" | "roles" }) {
                     key: "department",
                     header: t("people.department"),
                     cell: (row: Department | JobRole) =>
-                      departments.find(
-                        (d) => d.id === ("departmentId" in row ? row.departmentId : ""),
-                      )?.name,
+                      departments.find((d) => d.id === ("departmentId" in row ? row.departmentId : ""))?.name,
                   },
                 ]
               : []),
@@ -132,12 +130,7 @@ function CatalogForm({
     resolver: zodResolver(roleSchema),
     defaultValues: {
       name: selected?.name ?? "",
-      departmentId:
-        selected && "departmentId" in selected
-          ? selected.departmentId
-          : isRoles
-            ? ""
-            : "none",
+      departmentId: selected && "departmentId" in selected ? selected.departmentId : isRoles ? "" : "none",
     },
   });
 
@@ -209,7 +202,11 @@ function CatalogForm({
             />
           </Field>
         )}
-        {save.error && <p role="alert" className="text-sm text-danger-text">{save.error.message}</p>}
+        {save.error && (
+          <p role="alert" className="text-sm text-danger-text">
+            {save.error.message}
+          </p>
+        )}
         <DialogFooter>
           <Button variant="secondary" onClick={close}>
             {t("common.cancel")}

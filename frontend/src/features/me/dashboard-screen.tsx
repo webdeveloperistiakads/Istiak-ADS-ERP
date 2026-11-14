@@ -115,7 +115,8 @@ function Dashboard({ data }: { data: MyData }) {
             </Badge>
           </p>
           <p className="type-body mt-1 text-muted lg:hidden">
-            {formatShortDate(now.date).replace(" ", ", ")} · {t("me.dashboard.office", { hours: officeHours })}
+            {formatShortDate(now.date).replace(" ", ", ")} ·{" "}
+            {t("me.dashboard.office", { hours: officeHours })}
           </p>
         </div>
         {submitButton("hidden lg:inline-flex")}
@@ -151,7 +152,9 @@ function Dashboard({ data }: { data: MyData }) {
         <StatCard
           icon={<Clock />}
           label={t("me.dashboard.overtime", { month: shortMonth })}
-          value={<SplitValue value={formatDuration(attendance.overtimeMinutes)} smallClassName="text-muted" />}
+          value={
+            <SplitValue value={formatDuration(attendance.overtimeMinutes)} smallClassName="text-muted" />
+          }
           trend={t(attendance.overtimeDays === 1 ? "me.dashboard.day" : "me.dashboard.days", {
             count: attendance.overtimeDays,
           })}
@@ -192,8 +195,7 @@ function Dashboard({ data }: { data: MyData }) {
             label={t("me.dashboard.lateThisMonth")}
           />
           <p className="mt-3 text-xs leading-4 text-warning-text">
-            {lateText}{" "}
-            {t("me.dashboard.latesSoFar", { count: warning.lateDays, days: warning.daysCut })}
+            {lateText} {t("me.dashboard.latesSoFar", { count: warning.lateDays, days: warning.daysCut })}
           </p>
         </GlassCard>
       </div>
@@ -412,10 +414,7 @@ function SalaryPreview({
           </Link>
         }
       />
-      <MoneyRow
-        label={t(compact ? "adminC.base" : "adminC.baseSalary")}
-        value={formatNumber(salary.base)}
-      />
+      <MoneyRow label={t(compact ? "adminC.base" : "adminC.baseSalary")} value={formatNumber(salary.base)} />
       <MoneyRow
         label={t("me.dashboard.bonusPoints", { points: earnedPoints })}
         value={formatSigned(salary.bonus)}

@@ -91,7 +91,12 @@ export const sidebarNav: Record<UserRole, NavGroup[]> = {
     {
       label: "nav.support",
       items: [
-        { href: "/admin/complaints/", label: "nav.complaints", icon: MessageSquareWarning, badge: "complaints" },
+        {
+          href: "/admin/complaints/",
+          label: "nav.complaints",
+          icon: MessageSquareWarning,
+          badge: "complaints",
+        },
         { href: "/admin/settings/", label: "nav.settings", icon: Settings },
       ],
     },
@@ -134,12 +139,7 @@ export const sidebarNav: Record<UserRole, NavGroup[]> = {
 
 /** Four shortcuts in the mobile bottom bar; "More" opens the full list. */
 export const bottomNav: Record<UserRole, NavItem[]> = {
-  admin: [
-    { ...admin.dashboard, label: "nav.home" },
-    admin.employees,
-    admin.tasks,
-    admin.attendance,
-  ],
+  admin: [{ ...admin.dashboard, label: "nav.home" }, admin.employees, admin.tasks, admin.attendance],
   employee: [
     { ...me.dashboard, label: "nav.home" },
     { ...me.tasks, label: "nav.tasks" },

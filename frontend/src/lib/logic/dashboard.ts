@@ -14,15 +14,17 @@ export function dashboardTotals(data: DashboardData) {
     overtimeMinutes: data.overtime.reduce((sum, entry) => sum + entry.minutes, 0),
     overtimeEmployees: new Set(data.overtime.map((entry) => entry.employeeId)).size,
     overtimePending: data.overtime.filter((entry) => entry.pending).length,
-    averagePresent: records.length ? Math.round(present / records.length * 100) : 0,
+    averagePresent: records.length ? Math.round((present / records.length) * 100) : 0,
     lateWeek: records.filter((record) => record.status === "late").length,
     absentWeek: records.filter((record) => record.status === "absent").length,
   };
 }
 
 export function kpiLeaders(employees: Employee[], data: DashboardData) {
-  return employees.map((employee) => {
-    const summary = data.summaries.find((s) => s.employeeId === employee.id);
-    return { employee, points: summary ? summary.pointsEarned - summary.pointsDeducted : 0 };
-  }).sort((a, b) => b.points - a.points || a.employee.fullName.localeCompare(b.employee.fullName));
+  return employees
+    .map((employee) => {
+      const summary = data.summaries.find((s) => s.employeeId === employee.id);
+      return { employee, points: summary ? summary.pointsEarned - summary.pointsDeducted : 0 };
+    })
+    .sort((a, b) => b.points - a.points || a.employee.fullName.localeCompare(b.employee.fullName));
 }

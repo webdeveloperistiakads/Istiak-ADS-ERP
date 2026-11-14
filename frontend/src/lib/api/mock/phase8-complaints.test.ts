@@ -15,7 +15,16 @@ import {
 import { readAdmin } from "./admin-c-store";
 import { mockAdapter as api } from "./mock-adapter";
 import { readPhase8 } from "./phase8-store";
-import { expectAdminOnly, expectEmployeeOnly, expectSignedIn, expectStatus, OTHER, RAHIM, signIn, stubSession } from "./test-helpers";
+import {
+  expectAdminOnly,
+  expectEmployeeOnly,
+  expectSignedIn,
+  expectStatus,
+  OTHER,
+  RAHIM,
+  signIn,
+  stubSession,
+} from "./test-helpers";
 
 const labels = { anonymous: "Anonymous", you: "You", youHidden: "You (hidden)" };
 const accounts: MentionAccount[] = [
@@ -26,8 +35,15 @@ const accounts: MentionAccount[] = [
 ];
 
 const complaint: Complaint = {
-  id: "C-1", title: "Access", category: "Tools & access", employeeId: RAHIM, taggedIds: [OTHER, "sadia.karim"],
-  hideName: true, raisedAt: "2026-11-10T11:30", resolution: "review", validity: "unassessed",
+  id: "C-1",
+  title: "Access",
+  category: "Tools & access",
+  employeeId: RAHIM,
+  taggedIds: [OTHER, "sadia.karim"],
+  hideName: true,
+  raisedAt: "2026-11-10T11:30",
+  resolution: "review",
+  validity: "unassessed",
   messages: [
     { id: "1", author: "Rahim Uddin", body: "Expired again", time: "11:30", internal: false },
     { id: "2", author: "Sadia Karim", body: "On it", time: "12:00", internal: false },
@@ -54,7 +70,11 @@ describe("complaint visibility and anonymity", () => {
     for (const viewer of [OTHER, "IA-1001"]) {
       const seen = view(viewer);
       expect(seen.authorLabel).toBe("Anonymous");
-      expect(seen.messages.map((message) => message.authorLabel)).toEqual(["Anonymous", "Sadia Karim", "Anonymous"]);
+      expect(seen.messages.map((message) => message.authorLabel)).toEqual([
+        "Anonymous",
+        "Sadia Karim",
+        "Anonymous",
+      ]);
       const text = JSON.stringify(seen);
       expect(text).not.toContain("Rahim");
       expect(text).not.toContain(RAHIM);
@@ -83,7 +103,14 @@ describe("complaint visibility and anonymity", () => {
   });
 
   it("filters All, Mine and Tagged, and searches the text", () => {
-    const other = { ...complaint, id: "C-2", title: "Chair", employeeId: OTHER, taggedIds: [RAHIM], hideName: false };
+    const other = {
+      ...complaint,
+      id: "C-2",
+      title: "Chair",
+      employeeId: OTHER,
+      taggedIds: [RAHIM],
+      hideName: false,
+    };
     const list = [view(RAHIM), publicComplaint(other, RAHIM, accounts, labels)];
     expect(filterComplaints(list, RAHIM, "all")).toHaveLength(2);
     expect(filterComplaints(list, RAHIM, "mine").map((item) => item.id)).toEqual(["C-1"]);
@@ -102,8 +129,12 @@ describe("@-mentions", () => {
   });
 
   it("lists every account by username, including admins, minus those already tagged", () => {
-    expect(searchAccounts(accounts, "", []).map((item) => item.username))
-      .toEqual(["sadia.karim", "rahim.uddin", "nusrat.jahan", "old.account"]);
+    expect(searchAccounts(accounts, "", []).map((item) => item.username)).toEqual([
+      "sadia.karim",
+      "rahim.uddin",
+      "nusrat.jahan",
+      "old.account",
+    ]);
     expect(searchAccounts(accounts, "sad", []).map((item) => item.role)).toEqual(["admin"]);
     expect(searchAccounts(accounts, "jah", []).map((item) => item.username)).toEqual(["nusrat.jahan"]);
     expect(searchAccounts(accounts, "", [RAHIM, OTHER], 1)).toHaveLength(1);
@@ -111,8 +142,10 @@ describe("@-mentions", () => {
   });
 
   it("inserts the username in place of the typed token", () => {
-    expect(insertMention("Please ask @nus about it", 15, "nusrat.jahan"))
-      .toEqual({ text: "Please ask @nusrat.jahan  about it", caret: 25 });
+    expect(insertMention("Please ask @nus about it", 15, "nusrat.jahan")).toEqual({
+      text: "Please ask @nusrat.jahan  about it",
+      caret: 25,
+    });
     expect(insertMention("no token", 8, "x")).toEqual({ text: "no token", caret: 8 });
   });
 
@@ -125,14 +158,21 @@ describe("@-mentions", () => {
 describe("complaint status rules", () => {
   it("migrates the old single status", () => {
     const legacy = (status: "open" | "in_review" | "resolved") =>
-      migrateComplaint({ ...complaint, resolution: undefined, validity: undefined, status } as unknown as Complaint);
+      migrateComplaint({
+        ...complaint,
+        resolution: undefined,
+        validity: undefined,
+        status,
+      } as unknown as Complaint);
     expect(legacy("open")).toMatchObject({ resolution: "review", validity: "unassessed" });
     expect(legacy("in_review")).toMatchObject({ resolution: "review", validity: "unassessed" });
     expect(legacy("resolved")).toMatchObject({ resolution: "resolved", validity: "unassessed" });
     expect("status" in legacy("open")).toBe(false);
     // Already migrated data is left alone.
-    expect(migrateComplaint({ ...complaint, resolution: "unsolved", validity: "valid" }))
-      .toMatchObject({ resolution: "unsolved", validity: "valid" });
+    expect(migrateComplaint({ ...complaint, resolution: "unsolved", validity: "valid" })).toMatchObject({
+      resolution: "unsolved",
+      validity: "valid",
+    });
   });
 
   it("counts Review and Unsolved as unresolved, whatever the validity", () => {
@@ -156,17 +196,30 @@ describe("complaint status rules", () => {
   it("ignores a no-op, validates input and notifies the author on a real change", async () => {
     await signIn("admin");
     const before = readAdmin().complaints.find((item) => item.id === "C-0142")!;
-    const same = await api.complaints.setStatus("C-0142", { resolution: before.resolution, validity: before.validity });
+    const same = await api.complaints.setStatus("C-0142", {
+      resolution: before.resolution,
+      validity: before.validity,
+    });
     expect(same.events ?? []).toHaveLength(0);
-    expect(readPhase8().notices.some((notice) => notice.id.startsWith("complaint-status:C-0142"))).toBe(false);
+    expect(readPhase8().notices.some((notice) => notice.id.startsWith("complaint-status:C-0142"))).toBe(
+      false,
+    );
 
-    const bad = { resolution: "closed", validity: "valid" } as unknown as Parameters<typeof api.complaints.setStatus>[1];
+    const bad = { resolution: "closed", validity: "valid" } as unknown as Parameters<
+      typeof api.complaints.setStatus
+    >[1];
     await expectStatus(() => api.complaints.setStatus("C-0142", bad), 422);
-    await expectStatus(() => api.complaints.setStatus("C-9999", { resolution: "resolved", validity: "valid" }), 404);
+    await expectStatus(
+      () => api.complaints.setStatus("C-9999", { resolution: "resolved", validity: "valid" }),
+      404,
+    );
 
     const changed = await api.complaints.setStatus("C-0142", { resolution: "resolved", validity: "valid" });
     expect(changed.events?.[0]).toMatchObject({
-      by: "sadia.karim", fromResolution: "review", toResolution: "resolved", toValidity: "valid",
+      by: "sadia.karim",
+      fromResolution: "review",
+      toResolution: "resolved",
+      toValidity: "valid",
     });
     const notices = readPhase8().notices.filter((notice) => notice.id.startsWith("complaint-status:C-0142"));
     expect(notices).toHaveLength(1);
@@ -176,20 +229,27 @@ describe("complaint status rules", () => {
 
   it("refuses the retired admin command", async () => {
     await signIn("admin");
-    const retired = { kind: "complaintStatus", id: "C-0142", status: "resolved" } as unknown as Parameters<typeof api.admin.execute>[0];
+    const retired = { kind: "complaintStatus", id: "C-0142", status: "resolved" } as unknown as Parameters<
+      typeof api.admin.execute
+    >[0];
     await expectStatus(() => api.admin.execute(retired), 422);
   });
 });
 
 describe("complaints API", () => {
   const value = {
-    subject: "Projector is broken", category: "Facilities", body: "@nusrat.jahan can confirm.",
-    taggedIds: [OTHER, OTHER, "sadia.karim", RAHIM, "IA-9999"], hideName: true,
+    subject: "Projector is broken",
+    category: "Facilities",
+    body: "@nusrat.jahan can confirm.",
+    taggedIds: [OTHER, OTHER, "sadia.karim", RAHIM, "IA-9999"],
+    hideName: true,
   };
 
   it("checks access on every method", async () => {
     await expectEmployeeOnly([() => api.complaints.listPublic(), () => api.complaints.getPublic("C-0142")]);
-    await expectAdminOnly([() => api.complaints.setStatus("C-0142", { resolution: "resolved", validity: "valid" })]);
+    await expectAdminOnly([
+      () => api.complaints.setStatus("C-0142", { resolution: "resolved", validity: "valid" }),
+    ]);
     await expectSignedIn([() => api.complaints.mentionAccounts()]);
   });
 
@@ -202,7 +262,11 @@ describe("complaints API", () => {
     const mine = await api.complaints.listPublic({ filter: "mine" });
     expect(mine.total).toBeGreaterThan(0);
     expect(mine.items.every((item) => item.mine)).toBe(true);
-    const text = JSON.stringify([first, await api.complaints.listPublic({ page: 2 }), await api.complaints.listPublic({ page: 3 })]);
+    const text = JSON.stringify([
+      first,
+      await api.complaints.listPublic({ page: 2 }),
+      await api.complaints.listPublic({ page: 3 }),
+    ]);
     for (const secret of ["employeeId", "hideName", "internal", "baseSalary", "events"]) {
       expect(text).not.toContain(secret);
     }
@@ -214,7 +278,9 @@ describe("complaints API", () => {
     await signIn("employee");
     const directory = await api.complaints.mentionAccounts();
     expect(directory).toHaveLength(28);
-    expect(directory.filter((account) => account.role === "admin").map((account) => account.username)).toEqual(["sadia.karim"]);
+    expect(
+      directory.filter((account) => account.role === "admin").map((account) => account.username),
+    ).toEqual(["sadia.karim"]);
     expect(Object.keys(directory[0]).sort()).toEqual(["active", "displayName", "id", "role", "username"]);
     await signIn("admin");
     await expect(api.complaints.mentionAccounts()).resolves.toHaveLength(28);
@@ -228,7 +294,11 @@ describe("complaints API", () => {
     await api.me.execute({ kind: "sendComplaint", value });
     const saved = readAdmin().complaints[0];
     expect(saved).toMatchObject({
-      employeeId: RAHIM, taggedIds: [OTHER, "sadia.karim"], hideName: true, resolution: "review", validity: "unassessed",
+      employeeId: RAHIM,
+      taggedIds: [OTHER, "sadia.karim"],
+      hideName: true,
+      resolution: "review",
+      validity: "unassessed",
     });
     const notices = readPhase8().notices.filter((notice) => notice.id.includes(saved.id));
     expect(notices.map((notice) => notice.to).sort()).toEqual([OTHER, "admin"].sort());
@@ -239,7 +309,9 @@ describe("complaints API", () => {
 
     const own = await api.complaints.getPublic(saved.id);
     expect(own).toMatchObject({ mine: true, authorLabel: "You (hidden)" });
-    expect((await api.complaints.listPublic({ filter: "tagged" })).items.some((item) => item.id === saved.id)).toBe(false);
+    expect(
+      (await api.complaints.listPublic({ filter: "tagged" })).items.some((item) => item.id === saved.id),
+    ).toBe(false);
   });
 
   it("keeps internal notes admin-only and status changes admin-only", async () => {
@@ -255,7 +327,10 @@ describe("complaints API", () => {
     expect(seen.messages.some((message) => message.body === "Technician booked")).toBe(true);
     expect(JSON.stringify(seen)).not.toContain("Vendor is unreliable");
     expect(JSON.stringify(await api.me.get())).not.toContain("Vendor is unreliable");
-    await expectStatus(() => api.complaints.setStatus("C-0142", { resolution: "resolved", validity: "valid" }), 403);
+    await expectStatus(
+      () => api.complaints.setStatus("C-0142", { resolution: "resolved", validity: "valid" }),
+      403,
+    );
     await expectStatus(() => api.admin.get(), 403);
   });
 });

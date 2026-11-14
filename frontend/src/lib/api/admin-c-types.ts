@@ -31,7 +31,9 @@ export interface AdminSettings extends CompanySettings {
   syncInterval: number;
   stellarKey: string;
   notifications: {
-    points: boolean; complaints: boolean; overtime: boolean
+    points: boolean;
+    complaints: boolean;
+    overtime: boolean;
   };
 }
 
@@ -95,22 +97,30 @@ export interface AiReport {
   summary: string;
   suggestions: string[];
   departments: {
-    departmentId: string; score: number; previous: number
+    departmentId: string;
+    score: number;
+    previous: number;
   }[];
   trend: {
-    label: string; score: number
+    label: string;
+    score: number;
   }[];
   tasks: {
-    id: string; onTime: boolean
+    id: string;
+    onTime: boolean;
   }[];
   submittedReports: number;
   expectedReports: number;
   lateEvents: string[];
   highlights: {
-    employeeId: string; title: string; body: string
+    employeeId: string;
+    title: string;
+    body: string;
   }[];
   attention: {
-    employeeId: string; title: string; body: string
+    employeeId: string;
+    title: string;
+    body: string;
   }[];
 }
 
@@ -122,32 +132,56 @@ export interface AdminData {
   aiReports: AiReport[];
   complaints: Complaint[];
   resets: {
-    employeeId: string; reason: string; by: string; pending: boolean
+    employeeId: string;
+    reason: string;
+    by: string;
+    pending: boolean;
   }[];
   security: {
-    employeeId: string; backupCodesLeft: number; lastLogin?: string
+    employeeId: string;
+    backupCodesLeft: number;
+    lastLogin?: string;
   }[];
   devices: {
-    id: string; name: string; serial: string; location: string; lastPunch: string
+    id: string;
+    name: string;
+    serial: string;
+    location: string;
+    lastPunch: string;
   }[];
   finalized: {
-    month: string; rows: PayrollRow[]; policy: SalaryPolicy; points: PointEntry[]; attendance: AttendanceRecord[]
+    month: string;
+    rows: PayrollRow[];
+    policy: SalaryPolicy;
+    points: PointEntry[];
+    attendance: AttendanceRecord[];
   }[];
 }
 
 export type AdminCommand =
   | {
-    kind: "settings"; value: AdminSettings
-  }
+      kind: "settings";
+      value: AdminSettings;
+    }
   | {
-    kind: "increment"; employeeId: string; amount: number; effectiveDate: string; reason: string
-  }
+      kind: "increment";
+      employeeId: string;
+      amount: number;
+      effectiveDate: string;
+      reason: string;
+    }
   | {
-    kind: "finalize"; month: string
-  }
+      kind: "finalize";
+      month: string;
+    }
   | {
-    kind: "reply"; id: string; body: string; internal: boolean
-  }
+      kind: "reply";
+      id: string;
+      body: string;
+      internal: boolean;
+    }
   | {
-    kind: "reset2fa"; employeeId: string; reason: string
-  };
+      kind: "reset2fa";
+      employeeId: string;
+      reason: string;
+    };

@@ -13,7 +13,14 @@ import {
 import type { AttendanceRecord } from "@/types";
 import { mockAdapter as api } from "./mock-adapter";
 import { readPhase8, writePhase8 } from "./phase8-store";
-import { expectAdminOnly, expectEmployeeOnly, expectStatus, RAHIM, signIn, stubSession } from "./test-helpers";
+import {
+  expectAdminOnly,
+  expectEmployeeOnly,
+  expectStatus,
+  RAHIM,
+  signIn,
+  stubSession,
+} from "./test-helpers";
 
 const range = { from: "2026-11-10", to: "2026-11-10" };
 const at = (time: string, date = "2026-11-10") => dhakaInstant(date, time);
@@ -39,7 +46,13 @@ afterEach(() => {
 });
 
 describe("break maths", () => {
-  const record: AttendanceRecord = { employeeId: RAHIM, date: "2026-11-09", checkIn: "10:00", checkOut: "19:00", status: "on_time" };
+  const record: AttendanceRecord = {
+    employeeId: RAHIM,
+    date: "2026-11-09",
+    checkIn: "10:00",
+    checkOut: "19:00",
+    status: "on_time",
+  };
   const now = at("11:30");
 
   it("measures elapsed time from timestamps and never goes negative", () => {
@@ -65,29 +78,48 @@ describe("break maths", () => {
 
   it("clips breaks to the attendance interval and keeps working time at zero or more", () => {
     const outside = [entry(at("09:30", "2026-11-09"), at("10:30", "2026-11-09"))];
-    expect(timeTotals({ date: "2026-11-09", record, breaks: outside, meetings: [], now }).breakSeconds).toBe(1800);
+    expect(timeTotals({ date: "2026-11-09", record, breaks: outside, meetings: [], now }).breakSeconds).toBe(
+      1800,
+    );
     const short: AttendanceRecord = { ...record, checkOut: "10:20" };
     const totals = timeTotals({ date: "2026-11-09", record: short, breaks: outside, meetings: [], now });
     expect(totals).toMatchObject({ grossSeconds: 1200, breakSeconds: 1200, workingSeconds: 0 });
   });
 
   it("uses the current time for today and invents nothing for a missing check-out", () => {
-    const today: AttendanceRecord = { employeeId: RAHIM, date: "2026-11-10", checkIn: "09:52", status: "on_time" };
+    const today: AttendanceRecord = {
+      employeeId: RAHIM,
+      date: "2026-11-10",
+      checkIn: "09:52",
+      status: "on_time",
+    };
     const running = [entry(at("11:00"))];
     const totals = timeTotals({ date: "2026-11-10", record: today, breaks: running, meetings: [], now });
     expect(totals).toMatchObject({ grossSeconds: 98 * 60, breakSeconds: 30 * 60, workingSeconds: 68 * 60 });
     const noCheckout = { ...record, checkOut: undefined };
-    expect(timeTotals({ date: "2026-11-09", record: noCheckout, breaks: [], meetings: [], now }).grossSeconds).toBe(0);
+    expect(
+      timeTotals({ date: "2026-11-09", record: noCheckout, breaks: [], meetings: [], now }).grossSeconds,
+    ).toBe(0);
   });
 
   it("counts meetings inside working time once and caps approved overtime at 3 hours", () => {
     const meeting: MeetingEntry = {
-      id: "m", employeeId: RAHIM, date: "2026-11-09", title: "Sync", createdAt: now, updatedAt: now,
-      startAt: at("11:00", "2026-11-09"), endAt: at("12:00", "2026-11-09"),
+      id: "m",
+      employeeId: RAHIM,
+      date: "2026-11-09",
+      title: "Sync",
+      createdAt: now,
+      updatedAt: now,
+      startAt: at("11:00", "2026-11-09"),
+      endAt: at("12:00", "2026-11-09"),
     };
     const totals = timeTotals({
-      date: "2026-11-09", record, breaks: [], meetings: [meeting, { ...meeting, id: "m2" }],
-      approvedOvertimeMinutes: 240, now,
+      date: "2026-11-09",
+      record,
+      breaks: [],
+      meetings: [meeting, { ...meeting, id: "m2" }],
+      approvedOvertimeMinutes: 240,
+      now,
     });
     expect(totals.meetingSeconds).toBe(3600);
     expect(totals.workingSeconds).toBe(9 * 3600);
@@ -177,8 +209,14 @@ describe("breaks API", () => {
     await signIn("employee");
     const data = readPhase8();
     data.meetings.push({
-      id: "now", employeeId: RAHIM, date: "2026-11-10", title: "Now", createdAt: at("11:00"), updatedAt: at("11:00"),
-      startAt: at("11:15"), endAt: at("11:45"),
+      id: "now",
+      employeeId: RAHIM,
+      date: "2026-11-10",
+      title: "Now",
+      createdAt: at("11:00"),
+      updatedAt: at("11:00"),
+      startAt: at("11:15"),
+      endAt: at("11:45"),
     });
     writePhase8(data);
     await expectStatus(() => api.breaks.start(), 422);
@@ -203,7 +241,9 @@ describe("breaks API", () => {
     await api.breaks.mine(range);
     expect(count(`break-reminder:${started.id}`)).toBe(1);
     expect(count(`break-flag:${started.id}`)).toBe(1);
-    expect((await api.shell.notifications()).some((item) => item.id === `break-reminder:${started.id}`)).toBe(true);
+    expect((await api.shell.notifications()).some((item) => item.id === `break-reminder:${started.id}`)).toBe(
+      true,
+    );
     // No automatic stop at the hour.
     expect((await api.breaks.active())?.endedAt).toBeUndefined();
   });
@@ -223,7 +263,11 @@ describe("breaks API", () => {
     await expectStatus(() => api.breaks.end(started.id, { reason: "  " }), 422);
     await expectStatus(() => api.breaks.end("missing", { reason: "Back to work" }), 404);
     const ended = await api.breaks.end(started.id, { reason: "  Client is waiting  " });
-    expect(ended).toMatchObject({ endedAt: "2026-11-10T05:32:00.000Z", endedBy: "sadia.karim", endReason: "Client is waiting" });
+    expect(ended).toMatchObject({
+      endedAt: "2026-11-10T05:32:00.000Z",
+      endedBy: "sadia.karim",
+      endReason: "Client is waiting",
+    });
     advance(60);
     expect(await api.breaks.end(started.id, { reason: "Another reason" })).toEqual(ended);
     expect((await api.breaks.list(range)).some((item) => item.id === started.id)).toBe(true);

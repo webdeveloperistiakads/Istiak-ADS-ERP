@@ -16,7 +16,12 @@ describe("period aggregation and review", () => {
   it("checks every new method's access", async () => {
     await expectEmployeeOnly([
       () => api.reports.generatePeriod({ kind: "weekly", from: "2026-11-02" }),
-      () => api.reports.savePeriodDraft("foreign", { editedSummary: [], reviewed: true, acknowledgedIncomplete: true }),
+      () =>
+        api.reports.savePeriodDraft("foreign", {
+          editedSummary: [],
+          reviewed: true,
+          acknowledgedIncomplete: true,
+        }),
       () => api.reports.submitPeriod("foreign"),
     ]);
   });
@@ -34,25 +39,56 @@ describe("period aggregation and review", () => {
     expect(aggregateTime([...sources, sources[0]])).toEqual(draft.totals);
     expect(new Set(draft.totals.meetings.map((m) => m.id)).size).toBe(draft.totals.meetings.length);
     await expectStatus(() => api.reports.submitPeriod(draft.id), 422);
-    const editedSummary = draft.editedSummary.map((s) => s.id === "highlights" ? { ...s, lines: ["Reviewed delivery"] } : s);
-    await api.reports.savePeriodDraft(draft.id, { editedSummary, reviewed: true, acknowledgedIncomplete: false });
-    expect((await api.reports.generatePeriod({ kind: "weekly", from: draft.from })).editedSummary).toEqual(editedSummary);
+    const editedSummary = draft.editedSummary.map((s) =>
+      s.id === "highlights" ? { ...s, lines: ["Reviewed delivery"] } : s,
+    );
+    await api.reports.savePeriodDraft(draft.id, {
+      editedSummary,
+      reviewed: true,
+      acknowledgedIncomplete: false,
+    });
+    expect((await api.reports.generatePeriod({ kind: "weekly", from: draft.from })).editedSummary).toEqual(
+      editedSummary,
+    );
     await expectStatus(() => api.reports.submitPeriod(draft.id), 422);
-    await api.reports.savePeriodDraft(draft.id, { editedSummary, reviewed: true, acknowledgedIncomplete: true });
+    await api.reports.savePeriodDraft(draft.id, {
+      editedSummary,
+      reviewed: true,
+      acknowledgedIncomplete: true,
+    });
     const locked = await api.reports.submitPeriod(draft.id);
     expect(await api.reports.submitPeriod(draft.id)).toEqual(locked);
-    await expectStatus(() => api.reports.savePeriodDraft(draft.id, { editedSummary, reviewed: false, acknowledgedIncomplete: true }), 409);
-    expect(periodReportPdf(locked, locked.submittedAt!).sections.find((s) => s.heading === "Highlights")?.lines).toEqual(["Reviewed delivery"]);
+    await expectStatus(
+      () =>
+        api.reports.savePeriodDraft(draft.id, {
+          editedSummary,
+          reviewed: false,
+          acknowledgedIncomplete: true,
+        }),
+      409,
+    );
+    expect(
+      periodReportPdf(locked, locked.submittedAt!).sections.find((s) => s.heading === "Highlights")?.lines,
+    ).toEqual(["Reviewed delivery"]);
     expect(readPhase8().notices.filter((n) => n.id === `period-submitted:${draft.id}`)).toHaveLength(1);
     expect(readPhase8().notices.some((n) => n.to === RAHIM && n.id.startsWith("period-ready:"))).toBe(true);
   });
   it("detects new sources and regenerates edited drafts with review reset", async () => {
     await signIn("employee");
     const draft = await api.reports.generatePeriod({ kind: "monthly", from: "2026-10-01" });
-    await api.reports.savePeriodDraft(draft.id, { editedSummary: draft.editedSummary, reviewed: true, acknowledgedIncomplete: true });
+    await api.reports.savePeriodDraft(draft.id, {
+      editedSummary: draft.editedSummary,
+      reviewed: true,
+      acknowledgedIncomplete: true,
+    });
     const data = readPhase8();
     const source = data.dailyReports.find((r) => r.employeeId === RAHIM && r.date === "2026-10-13")!;
-    data.dailyReports.push({ ...source, id: `2026-10-14-${RAHIM}`, date: "2026-10-14", sourceVersion: "new" });
+    data.dailyReports.push({
+      ...source,
+      id: `2026-10-14-${RAHIM}`,
+      date: "2026-10-14",
+      sourceVersion: "new",
+    });
     writePhase8(data);
     await expectStatus(() => api.reports.submitPeriod(draft.id), 409);
     const fresh = await api.reports.generatePeriod({ kind: "monthly", from: draft.from, regenerate: true });
@@ -63,9 +99,15 @@ describe("period aggregation and review", () => {
     await signIn("employee");
     const draft = await api.reports.generatePeriod({ kind: "monthly", from: "2026-10-01" });
     await expectStatus(() => api.reports.submitPeriod("foreign"), 404);
-    await expectStatus(() => api.reports.savePeriodDraft("foreign", {
-      editedSummary: draft.editedSummary, reviewed: true, acknowledgedIncomplete: true,
-    }), 404);
+    await expectStatus(
+      () =>
+        api.reports.savePeriodDraft("foreign", {
+          editedSummary: draft.editedSummary,
+          reviewed: true,
+          acknowledgedIncomplete: true,
+        }),
+      404,
+    );
     await signIn("admin");
     expect((await api.reports.list({ kind: "monthly" })).items).toHaveLength(0);
     await expectStatus(() => api.reports.get(draft.id), 404);

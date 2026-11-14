@@ -51,8 +51,8 @@ export function mentionDirectory(): MentionAccount[] {
 /** Every company complaint, sanitized for one employee, newest first. */
 export function publicComplaints(viewerId: string): PublicComplaint[] {
   const accounts = mentionDirectory();
-  return readAdmin().complaints
-    .map((complaint) => publicComplaint(complaint, viewerId, accounts, labels()))
+  return readAdmin()
+    .complaints.map((complaint) => publicComplaint(complaint, viewerId, accounts, labels()))
     .sort((a, b) => b.raisedAt.localeCompare(a.raisedAt));
 }
 

@@ -2,11 +2,7 @@
 
 import * as React from "react";
 import { useLogout, useSession } from "@/lib/auth/session";
-import {
-  useMarkNotificationsRead,
-  useNotifications,
-  useShellStatus,
-} from "@/lib/hooks/use-shell";
+import { useMarkNotificationsRead, useNotifications, useShellStatus } from "@/lib/hooks/use-shell";
 import { t } from "@/lib/i18n";
 import { BreakLock } from "@/components/surface/break-lock";
 import type { UserRole } from "@/types";

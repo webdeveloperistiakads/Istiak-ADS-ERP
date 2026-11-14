@@ -49,8 +49,10 @@ export function NumberedList({ items, empty }: { items: string[]; empty: string 
 
 /** Meetings, break time, working time and approved overtime of a report. */
 export function ReportTime({ time }: { time: ReportTimeSnapshot }) {
-  const meetings = time.meetings.map((meeting) =>
-    `${formatTime(dhakaTime(meeting.startAt))} – ${formatTime(dhakaTime(meeting.endAt))} · ${meeting.title}`);
+  const meetings = time.meetings.map(
+    (meeting) =>
+      `${formatTime(dhakaTime(meeting.startAt))} – ${formatTime(dhakaTime(meeting.endAt))} · ${meeting.title}`,
+  );
   const stats: [string, number][] = [
     [t("phase8.lunch.breakToday"), time.breakSeconds],
     [t("phase8.lunch.workingTime"), time.workingSeconds],
@@ -66,7 +68,9 @@ export function ReportTime({ time }: { time: ReportTimeSnapshot }) {
         {stats.map(([label, seconds]) => (
           <div key={label} className="rounded-button border border-line-soft px-3 py-2">
             <dt className="type-label text-xs">{label}</dt>
-            <dd className="tabular text-base font-bold text-white">{formatDuration(toMinutesRounded(seconds))}</dd>
+            <dd className="tabular text-base font-bold text-white">
+              {formatDuration(toMinutesRounded(seconds))}
+            </dd>
           </div>
         ))}
       </dl>
@@ -91,7 +95,9 @@ export function DailyReportView({ report }: { report: DailyReportV2 }) {
         ))}
       </dl>
       {report.submittedAt && (
-        <p className="type-label">{t("phase8.reports.locked", { time: formatInstant(report.submittedAt) })}</p>
+        <p className="type-label">
+          {t("phase8.reports.locked", { time: formatInstant(report.submittedAt) })}
+        </p>
       )}
       <section>
         <h3 className="type-card mb-2">{t("phase8.reports.done")}</h3>
@@ -99,7 +105,10 @@ export function DailyReportView({ report }: { report: DailyReportV2 }) {
       </section>
       <section>
         <h3 className="type-card mb-2">{t("phase8.reports.upcoming")}</h3>
-        <NumberedList items={report.upcoming.map((item) => item.text)} empty={t("phase8.reports.noUpcoming")} />
+        <NumberedList
+          items={report.upcoming.map((item) => item.text)}
+          empty={t("phase8.reports.noUpcoming")}
+        />
       </section>
       <ReportTime time={report.time} />
       <section>
@@ -128,7 +137,10 @@ export function usePdfDownload() {
 }
 
 /** One-click PDF download of a daily report. */
-export function DailyPdfButton({ report, ...props }: { report: EmployeeReport } & Omit<ButtonProps, "onClick">) {
+export function DailyPdfButton({
+  report,
+  ...props
+}: { report: EmployeeReport } & Omit<ButtonProps, "onClick">) {
   const pdf = usePdfDownload();
   return (
     <Button
@@ -146,15 +158,22 @@ export function DailyPdfButton({ report, ...props }: { report: EmployeeReport } 
 
 export function ReportView({ report }: { report: EmployeeReport }) {
   if (report.kind === "daily") return <DailyReportView report={report} />;
-  return <div className="flex flex-col gap-5">
-    <p className="type-label">{t("phase8.period.coverage", {
-      submitted: report.coverage.submitted, expected: report.coverage.expected,
-    })}</p>
-    {report.editedSummary.map((section) => <section key={section.id}>
-      <h3 className="type-card mb-2">{section.heading}</h3>
-      <NumberedList items={section.lines} empty={t("phase8.period.empty")} />
-    </section>)}
-  </div>;
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="type-label">
+        {t("phase8.period.coverage", {
+          submitted: report.coverage.submitted,
+          expected: report.coverage.expected,
+        })}
+      </p>
+      {report.editedSummary.map((section) => (
+        <section key={section.id}>
+          <h3 className="type-card mb-2">{section.heading}</h3>
+          <NumberedList items={section.lines} empty={t("phase8.period.empty")} />
+        </section>
+      ))}
+    </div>
+  );
 }
 
 /** Direct links are authorized through the same get endpoint as every other read. */
@@ -164,13 +183,26 @@ export function ReportLinkDialog() {
   const router = useRouter();
   const session = useSession();
   const query = useQuery({
-    queryKey: ["reports", "detail", session.data?.username, id], queryFn: () => api.reports.get(id!), enabled: Boolean(id),
+    queryKey: ["reports", "detail", session.data?.username, id],
+    queryFn: () => api.reports.get(id!),
+    enabled: Boolean(id),
   });
-  return <Dialog open={Boolean(id)} onOpenChange={(open) => !open && router.replace(pathname)}>
-    <DialogContent className="max-w-[700px]" title={query.data?.nameSnapshot ?? t("phase8.reports.view")}>
-      {query.error ? <QueryState error={query.error} retry={() => void query.refetch()} /> : query.data ? <>
-        <ReportView report={query.data} /><div className="mt-4"><DailyPdfButton report={query.data} /></div>
-      </> : <QueryState />}
-    </DialogContent>
-  </Dialog>;
+  return (
+    <Dialog open={Boolean(id)} onOpenChange={(open) => !open && router.replace(pathname)}>
+      <DialogContent className="max-w-[700px]" title={query.data?.nameSnapshot ?? t("phase8.reports.view")}>
+        {query.error ? (
+          <QueryState error={query.error} retry={() => void query.refetch()} />
+        ) : query.data ? (
+          <>
+            <ReportView report={query.data} />
+            <div className="mt-4">
+              <DailyPdfButton report={query.data} />
+            </div>
+          </>
+        ) : (
+          <QueryState />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
 }

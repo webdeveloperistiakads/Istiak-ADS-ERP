@@ -53,13 +53,18 @@ export function leaveConflict(check: LeaveCheck): LeaveConflict | null {
   if (dates.some((date) => check.finalizedMonths.includes(date.slice(0, 7)))) return "finalized";
 
   // A rejected range may be applied for again; pending and approved ones block it.
-  const taken = check.requests.some((request) =>
-    request.employeeId === employee.id && request.status !== "rejected" &&
-    request.from <= input.to && request.to >= input.from);
+  const taken = check.requests.some(
+    (request) =>
+      request.employeeId === employee.id &&
+      request.status !== "rejected" &&
+      request.from <= input.to &&
+      request.to >= input.from,
+  );
   if (taken) return "overlap";
 
-  const punched = check.attendance.some((record) =>
-    record.employeeId === employee.id && dates.includes(record.date) && Boolean(record.checkIn));
+  const punched = check.attendance.some(
+    (record) => record.employeeId === employee.id && dates.includes(record.date) && Boolean(record.checkIn),
+  );
   return punched ? "punches" : null;
 }
 
@@ -102,14 +107,18 @@ export function effectiveAttendance(
 
 /** Approved requests that touch a month. */
 export function approvedLeaveInMonth(requests: LeaveRequest[], month: MonthString): LeaveRequest[] {
-  return requests.filter((request) =>
-    request.status === "approved" && request.from.slice(0, 7) <= month && request.to.slice(0, 7) >= month);
+  return requests.filter(
+    (request) =>
+      request.status === "approved" && request.from.slice(0, 7) <= month && request.to.slice(0, 7) >= month,
+  );
 }
 
 /** Paid leave days of one employee in a month (scheduled days only). */
 export function paidLeaveDays(records: AttendanceRecord[], employeeId: string, month: MonthString): number {
-  return records.filter((record) =>
-    record.employeeId === employeeId && record.date.startsWith(month) && record.status === "leave").length;
+  return records.filter(
+    (record) =>
+      record.employeeId === employeeId && record.date.startsWith(month) && record.status === "leave",
+  ).length;
 }
 
 /** `pre` = before joining, `future` = not happened yet, `none` = no record for a past workday. */

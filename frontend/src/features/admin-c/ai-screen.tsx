@@ -17,16 +17,31 @@ import { AdminBoundary } from "./boundary";
 
 export function AiScreen() {
   const [period, setPeriod] = useState<"weekly" | "monthly">("weekly");
-  return <>
-    <PageHeader breadcrumb={t("adminC.payBreadcrumb")} title={t("phase8.productivity.company")}
-      subtitle={t("phase8.productivity.companyIntro")} />
-    <SegmentedControl value={period} onChange={setPeriod} aria-label={t("work.period")} options={[
-      { value: "weekly", label: t("work.weekly") }, { value: "monthly", label: t("work.monthly") },
-    ]} />
-    <CompanyFacts period={period} />
-    <AdminBoundary>{({ departments }) => <ProductivityBoard period={period} departments={departments} admin />}</AdminBoundary>
-    <Button asChild variant="secondary"><Link href="/admin/daily-reports/">{t("phase8.productivity.submissions")}</Link></Button>
-  </>;
+  return (
+    <>
+      <PageHeader
+        breadcrumb={t("adminC.payBreadcrumb")}
+        title={t("phase8.productivity.company")}
+        subtitle={t("phase8.productivity.companyIntro")}
+      />
+      <SegmentedControl
+        value={period}
+        onChange={setPeriod}
+        aria-label={t("work.period")}
+        options={[
+          { value: "weekly", label: t("work.weekly") },
+          { value: "monthly", label: t("work.monthly") },
+        ]}
+      />
+      <CompanyFacts period={period} />
+      <AdminBoundary>
+        {({ departments }) => <ProductivityBoard period={period} departments={departments} admin />}
+      </AdminBoundary>
+      <Button asChild variant="secondary">
+        <Link href="/admin/daily-reports/">{t("phase8.productivity.submissions")}</Link>
+      </Button>
+    </>
+  );
 }
 
 function CompanyFacts({ period }: { period: "weekly" | "monthly" }) {
@@ -44,13 +59,24 @@ function CompanyFacts({ period }: { period: "weekly" | "monthly" }) {
   const facts = [
     [t("phase8.reports.daily"), `${inputs.filter((i) => i.reportSubmitted).length} / ${inputs.length}`],
     [t("phase8.reports.done"), String(inputs.reduce((sum, i) => sum + i.doneCount, 0))],
-    ...(["workingSeconds", "breakSeconds", "meetingSeconds", "approvedOvertimeSeconds"] as const).map((key) => [
-      t(`phase8.productivity.${key}`), formatDuration(Math.floor(inputs.reduce((sum, i) => sum + i[key], 0) / 60)),
-    ]),
+    ...(["workingSeconds", "breakSeconds", "meetingSeconds", "approvedOvertimeSeconds"] as const).map(
+      (key) => [
+        t(`phase8.productivity.${key}`),
+        formatDuration(Math.floor(inputs.reduce((sum, i) => sum + i[key], 0) / 60)),
+      ],
+    ),
   ];
-  return <GlassCard><CardHeader title={t("phase8.period.totals")} />
-    <dl className="grid gap-4 sm:grid-cols-3">{facts.map(([label, value]) => <div key={label}>
-      <dt className="type-label">{label}</dt><dd className="mt-2 text-xl font-semibold text-white">{value}</dd>
-    </div>)}</dl>
-  </GlassCard>;
+  return (
+    <GlassCard>
+      <CardHeader title={t("phase8.period.totals")} />
+      <dl className="grid gap-4 sm:grid-cols-3">
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt className="type-label">{label}</dt>
+            <dd className="mt-2 text-xl font-semibold text-white">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </GlassCard>
+  );
 }

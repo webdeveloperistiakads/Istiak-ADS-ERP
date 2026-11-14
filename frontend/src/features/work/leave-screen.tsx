@@ -149,7 +149,11 @@ export function LeaveScreen() {
               header: t("phase8.leave.reason"),
               cell: (request) => <p className="max-w-72 whitespace-normal py-2">{request.reason}</p>,
             },
-            { key: "status", header: t("common.status"), cell: (request) => <DecisionBadge status={request.status} /> },
+            {
+              key: "status",
+              header: t("common.status"),
+              cell: (request) => <DecisionBadge status={request.status} />,
+            },
             { key: "actions", header: t("people.actions"), cell: actions },
           ]}
         />
@@ -175,14 +179,26 @@ export function LeaveScreen() {
 
       <Dialog open={action !== null} onOpenChange={(open) => !open && setAction(null)}>
         {action && (
-          <DecisionDialog action={action} employee={employeeOf(action.request)} close={() => setAction(null)} />
+          <DecisionDialog
+            action={action}
+            employee={employeeOf(action.request)}
+            close={() => setAction(null)}
+          />
         )}
       </Dialog>
     </>
   );
 }
 
-function DecisionDialog({ action, employee, close }: { action: Action; employee?: Employee; close: () => void }) {
+function DecisionDialog({
+  action,
+  employee,
+  close,
+}: {
+  action: Action;
+  employee?: Employee;
+  close: () => void;
+}) {
   const decide = useLeaveDecision();
   const toast = useToast();
   const [reason, setReason] = useState("");
@@ -196,7 +212,10 @@ function DecisionDialog({ action, employee, close }: { action: Action; employee?
       { id: action.request.id, status: action.status, reason: reason.trim() || undefined },
       {
         onSuccess: () => {
-          toast({ title: t(rejecting ? "phase8.leave.rejectedToast" : "phase8.leave.approvedToast"), tone: "success" });
+          toast({
+            title: t(rejecting ? "phase8.leave.rejectedToast" : "phase8.leave.approvedToast"),
+            tone: "success",
+          });
           close();
         },
       },
@@ -224,10 +243,20 @@ function DecisionDialog({ action, employee, close }: { action: Action; employee?
             onChange={(event) => setReason(event.target.value)}
           />
         </Field>
-        {decide.error && <p role="alert" className="text-sm text-danger-text">{decide.error.message}</p>}
+        {decide.error && (
+          <p role="alert" className="text-sm text-danger-text">
+            {decide.error.message}
+          </p>
+        )}
         <DialogFooter>
-          <Button variant="secondary" onClick={close}>{t("common.cancel")}</Button>
-          <Button type="submit" variant={rejecting ? "danger" : "primary"} disabled={decide.isPending || missingReason}>
+          <Button variant="secondary" onClick={close}>
+            {t("common.cancel")}
+          </Button>
+          <Button
+            type="submit"
+            variant={rejecting ? "danger" : "primary"}
+            disabled={decide.isPending || missingReason}
+          >
             {t(rejecting ? "phase8.kpi.reject" : "phase8.kpi.approve")}
           </Button>
         </DialogFooter>

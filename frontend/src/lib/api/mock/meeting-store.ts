@@ -14,16 +14,18 @@ const invalid = (message = t("work.invalid")) => new ApiError(message, 422, "val
 /** One employee's meetings in a date range, earliest first. */
 export function listMeetings(employeeId: string, range: DateRange): MeetingEntry[] {
   if (!dateRangeSchema.safeParse(range).success) throw invalid();
-  return readPhase8().meetings
-    .filter((meeting) =>
-      meeting.employeeId === employeeId && meeting.date >= range.from && meeting.date <= range.to)
+  return readPhase8()
+    .meetings.filter(
+      (meeting) =>
+        meeting.employeeId === employeeId && meeting.date >= range.from && meeting.date <= range.to,
+    )
     .sort((a, b) => a.startAt.localeCompare(b.startAt));
 }
 
 /** Dates whose daily report is already submitted: their meetings are locked. */
 function lockedDates(employeeId: string): string[] {
-  return readPhase8().dailyReports
-    .filter((report) => report.employeeId === employeeId && report.status === "submitted")
+  return readPhase8()
+    .dailyReports.filter((report) => report.employeeId === employeeId && report.status === "submitted")
     .map((report) => report.date);
 }
 
@@ -47,8 +49,9 @@ export function saveMeeting(employeeId: string, input: MeetingInput): MeetingEnt
   }
 
   const now = nowInstant();
-  const record = workWithHistory().attendance.find((item) =>
-    item.employeeId === employeeId && item.date === value.date && item.status !== "leave");
+  const record = workWithHistory().attendance.find(
+    (item) => item.employeeId === employeeId && item.date === value.date && item.status !== "leave",
+  );
   const error = meetingError({ ...value, record, joiningDate: employee.joiningDate, now });
   if (error) throw invalid(t(`phase8.meetings.error.${error}`));
 

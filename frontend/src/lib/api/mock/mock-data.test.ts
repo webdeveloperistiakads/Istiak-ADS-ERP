@@ -12,9 +12,7 @@ describe("mock data agrees with the payroll helpers", () => {
   it("Rahim's late days follow the office start + grace rule", () => {
     const rahim = employees.find((item) => item.id === "IA-1024")!;
     for (const day of rahimAttendance.filter((item) => item.checkIn)) {
-      expect(isLate(day.checkIn!, rahim.officeStart, settings.graceMinutes)).toBe(
-        day.status === "late",
-      );
+      expect(isLate(day.checkIn!, rahim.officeStart, settings.graceMinutes)).toBe(day.status === "late");
     }
     expect(rahimAttendance.filter((item) => item.status === "late")).toHaveLength(3);
   });

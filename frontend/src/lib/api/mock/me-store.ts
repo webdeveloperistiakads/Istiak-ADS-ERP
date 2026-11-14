@@ -2,11 +2,7 @@ import { selectMyData } from "@/lib/logic/me";
 import { cleanComplaint, mentionRecipients } from "@/lib/logic/complaints";
 import { mentionDirectory } from "./complaint-store";
 import { addNotice, PHASE8_KEY, readPhase8 } from "./phase8-store";
-import {
-  complaintDraftSchema,
-  complaintSchema,
-  passwordChangeSchema,
-} from "@/lib/schemas/me";
+import { complaintDraftSchema, complaintSchema, passwordChangeSchema } from "@/lib/schemas/me";
 import { MOCK_NOW_TIME, MOCK_PASSWORD_CHANGED_FALLBACK, MOCK_TODAY } from "@/lib/clock";
 import { t } from "@/lib/i18n";
 import type { ComplaintInput, MyCommand, MyCommandResult, MyData } from "../me-types";
@@ -106,12 +102,16 @@ export function readMyData(employeeId: string): MyData | null {
       authenticatorDevice: authenticatorDevices[employeeId] ?? "Pixel 7",
     },
   });
-  if (result) for (const period of ["weekly", "monthly", "all"] as const) {
-    result.leaderboard.productivity[period] = productivityLeaderboard({ period }).map((row) => ({
-      employee: row.employee, rank: row.rank ?? 0, value: row.score ?? 0, previousRank: row.previousRank,
-      insight: t("phase8.productivity.coverage", { percent: Math.round(row.coverage * 100) }),
-    }));
-  }
+  if (result)
+    for (const period of ["weekly", "monthly", "all"] as const) {
+      result.leaderboard.productivity[period] = productivityLeaderboard({ period }).map((row) => ({
+        employee: row.employee,
+        rank: row.rank ?? 0,
+        value: row.score ?? 0,
+        previousRank: row.previousRank,
+        insight: t("phase8.productivity.coverage", { percent: Math.round(row.coverage * 100) }),
+      }));
+    }
   return result;
 }
 

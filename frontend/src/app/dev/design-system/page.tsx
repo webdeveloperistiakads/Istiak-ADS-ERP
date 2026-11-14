@@ -49,7 +49,12 @@ const swatches = [
   { name: "Navy Light", value: "#13254A", use: "Cards, panels", fill: "bg-navy-light" },
   { name: "Sky Blue", value: "#47ACE4", use: "Primary, active, charts", fill: "bg-sky" },
   { name: "Sky Soft", value: "rgba(71,172,228,.18)", use: "Glow, hover, focus ring", fill: "bg-sky-soft" },
-  { name: "Background", value: "#13254A → #0B1A37", use: "Page gradient + sky glows", fill: "bg-gradient-to-b from-navy-light to-navy" },
+  {
+    name: "Background",
+    value: "#13254A → #0B1A37",
+    use: "Page gradient + sky glows",
+    fill: "bg-gradient-to-b from-navy-light to-navy",
+  },
   { name: "White", value: "#FFFFFF", use: "Headings, main text", fill: "bg-white" },
   { name: "Muted", value: "#9FB0CC", use: "Labels, sub-text · 7.9:1", fill: "bg-muted" },
   { name: "Success", value: "#22C55E · text #86EFAC", use: "Done, +points, bonus", fill: "bg-success" },
@@ -67,28 +72,42 @@ const typeScale = [
   { className: "type-eyebrow", sample: "Eyebrow 11 / Caps", spec: "11/16 · 600 · +10%" },
 ];
 
-const buttonRows: { label: string; variant: ButtonProps["variant"]; text: string; icon?: React.ReactNode }[] = [
-  { label: "Primary", variant: "primary", text: "Add employee", icon: <Plus /> },
-  { label: "Secondary", variant: "secondary", text: "Export CSV", icon: <Download /> },
-  { label: "Ghost", variant: "ghost", text: "View all" },
-  { label: "Danger", variant: "danger", text: "Deduct points", icon: <Minus /> },
-];
+const buttonRows: { label: string; variant: ButtonProps["variant"]; text: string; icon?: React.ReactNode }[] =
+  [
+    { label: "Primary", variant: "primary", text: "Add employee", icon: <Plus /> },
+    { label: "Secondary", variant: "secondary", text: "Export CSV", icon: <Download /> },
+    { label: "Ghost", variant: "ghost", text: "View all" },
+    { label: "Danger", variant: "danger", text: "Deduct points", icon: <Minus /> },
+  ];
 
 // Forced looks for the HOVER and ACTIVE columns (the real states still work on top).
 const forcedState: Record<string, { hover: string; active: string }> = {
-  primary: { hover: "brightness-110 shadow-[var(--shadow-gloss),0_0_0_4px_rgba(71,172,228,0.18)]", active: "translate-y-px brightness-90 shadow-[inset_0_2px_4px_rgba(11,26,55,0.35)]" },
-  secondary: { hover: "border-white/30 bg-white/15", active: "translate-y-px bg-white/5 shadow-[inset_0_2px_4px_rgba(2,8,24,0.5)]" },
+  primary: {
+    hover: "brightness-110 shadow-[var(--shadow-gloss),0_0_0_4px_rgba(71,172,228,0.18)]",
+    active: "translate-y-px brightness-90 shadow-[inset_0_2px_4px_rgba(11,26,55,0.35)]",
+  },
+  secondary: {
+    hover: "border-white/30 bg-white/15",
+    active: "translate-y-px bg-white/5 shadow-[inset_0_2px_4px_rgba(2,8,24,0.5)]",
+  },
   ghost: { hover: "bg-sky-soft", active: "bg-sky/25" },
-  danger: { hover: "border-danger/70 bg-danger/30 shadow-[0_0_0_4px_rgba(239,68,68,0.18)]", active: "translate-y-px bg-danger/15" },
+  danger: {
+    hover: "border-danger/70 bg-danger/30 shadow-[0_0_0_4px_rgba(239,68,68,0.18)]",
+    active: "translate-y-px bg-danger/15",
+  },
 };
 
 const roleOptions = ["Campaign Manager", "Media Buyer", "SEO Specialist", "Team Lead"].map((label) => ({
   value: label,
   label,
 }));
-const departmentOptions = ["Digital Marketing", "Graphic Design", "Video Editing", "Web Development", "Sales & Content"].map(
-  (label) => ({ value: label, label }),
-);
+const departmentOptions = [
+  "Digital Marketing",
+  "Graphic Design",
+  "Video Editing",
+  "Web Development",
+  "Sales & Content",
+].map((label) => ({ value: label, label }));
 
 const sampleUser: SessionUser = {
   username: "sadia.karim",
@@ -101,9 +120,27 @@ const sampleUser: SessionUser = {
 };
 const sampleStatus: ShellStatus = { scannerOnline: true, lastSync: "17:20", openComplaints: 4 };
 const sampleNotifications: AppNotification[] = [
-  { id: "1", title: "New complaint · Facilities", body: "AC in editing room not working", when: "35 min ago", read: false },
-  { id: "2", title: "Overtime waiting approval", body: "4 entries need a decision", when: "2 h ago", read: false },
-  { id: "3", title: "2FA not set", body: "Jannatul Ferdous has not turned on 2FA", when: "Today", read: false },
+  {
+    id: "1",
+    title: "New complaint · Facilities",
+    body: "AC in editing room not working",
+    when: "35 min ago",
+    read: false,
+  },
+  {
+    id: "2",
+    title: "Overtime waiting approval",
+    body: "4 entries need a decision",
+    when: "2 h ago",
+    read: false,
+  },
+  {
+    id: "3",
+    title: "2FA not set",
+    body: "Jannatul Ferdous has not turned on 2FA",
+    when: "Today",
+    read: false,
+  },
 ];
 
 interface SampleRow {
@@ -118,12 +155,72 @@ interface SampleRow {
   kpi: number;
 }
 const sampleRows: SampleRow[] = [
-  { id: "IA-1001", name: "Nusrat Jahan", username: "nusrat.jahan", tone: "sky", department: "Graphic Design", role: "Senior Graphic Designer", hours: "10:00 – 19:00", today: "on_time", kpi: 24 },
-  { id: "IA-1002", name: "Tanvir Ahmed", username: "tanvir.ahmed", tone: "lavender", department: "Video Editing", role: "Video Editor", hours: "10:00 – 19:00", today: "on_time", kpi: 21 },
-  { id: "IA-1003", name: "Farhana Akter", username: "farhana.akter", tone: "mint", department: "Digital Marketing", role: "Campaign Manager", hours: "10:00 – 19:00", today: "late", kpi: 19 },
-  { id: "IA-1024", name: "Rahim Uddin", username: "rahim.uddin", tone: "peach", department: "Digital Marketing", role: "Media Buyer", hours: "10:00 – 19:00", today: "on_time", kpi: 13 },
-  { id: "IA-1009", name: "Sharmin Sultana", username: "sharmin.sultana", tone: "pink", department: "Sales & Content", role: "Content Writer", hours: "10:00 – 19:00", today: "leave", kpi: 10 },
-  { id: "IA-1019", name: "Imran Kabir", username: "imran.kabir", tone: "slate", department: "Video Editing", role: "Motion Designer", hours: "10:00 – 19:00", today: "late", kpi: -2 },
+  {
+    id: "IA-1001",
+    name: "Nusrat Jahan",
+    username: "nusrat.jahan",
+    tone: "sky",
+    department: "Graphic Design",
+    role: "Senior Graphic Designer",
+    hours: "10:00 – 19:00",
+    today: "on_time",
+    kpi: 24,
+  },
+  {
+    id: "IA-1002",
+    name: "Tanvir Ahmed",
+    username: "tanvir.ahmed",
+    tone: "lavender",
+    department: "Video Editing",
+    role: "Video Editor",
+    hours: "10:00 – 19:00",
+    today: "on_time",
+    kpi: 21,
+  },
+  {
+    id: "IA-1003",
+    name: "Farhana Akter",
+    username: "farhana.akter",
+    tone: "mint",
+    department: "Digital Marketing",
+    role: "Campaign Manager",
+    hours: "10:00 – 19:00",
+    today: "late",
+    kpi: 19,
+  },
+  {
+    id: "IA-1024",
+    name: "Rahim Uddin",
+    username: "rahim.uddin",
+    tone: "peach",
+    department: "Digital Marketing",
+    role: "Media Buyer",
+    hours: "10:00 – 19:00",
+    today: "on_time",
+    kpi: 13,
+  },
+  {
+    id: "IA-1009",
+    name: "Sharmin Sultana",
+    username: "sharmin.sultana",
+    tone: "pink",
+    department: "Sales & Content",
+    role: "Content Writer",
+    hours: "10:00 – 19:00",
+    today: "leave",
+    kpi: 10,
+  },
+  {
+    id: "IA-1019",
+    name: "Imran Kabir",
+    username: "imran.kabir",
+    tone: "slate",
+    department: "Video Editing",
+    role: "Motion Designer",
+    hours: "10:00 – 19:00",
+    today: "late",
+    kpi: -2,
+  },
 ];
 const sampleColumns: Column<SampleRow>[] = [
   {
@@ -141,14 +238,35 @@ const sampleColumns: Column<SampleRow>[] = [
     ),
   },
   { key: "id", header: "ID", sortValue: (row) => row.id, cell: (row) => row.id },
-  { key: "department", header: "Department", sortValue: (row) => row.department, cell: (row) => row.department },
+  {
+    key: "department",
+    header: "Department",
+    sortValue: (row) => row.department,
+    cell: (row) => row.department,
+  },
   { key: "role", header: "Role / Post", cell: (row) => row.role },
   { key: "hours", header: "Office hours", cell: (row) => row.hours },
   { key: "today", header: "Today", cell: (row) => <StatusBadge kind="attendance" status={row.today} /> },
-  { key: "kpi", header: "KPI (Nov)", align: "right", sortValue: (row) => row.kpi, cell: (row) => <PointsBadge points={row.kpi} /> },
+  {
+    key: "kpi",
+    header: "KPI (Nov)",
+    align: "right",
+    sortValue: (row) => row.kpi,
+    cell: (row) => <PointsBadge points={row.kpi} />,
+  },
 ];
 
-function Section({ number, eyebrow, title, children }: { number: string; eyebrow: string; title: string; children: React.ReactNode }) {
+function Section({
+  number,
+  eyebrow,
+  title,
+  children,
+}: {
+  number: string;
+  eyebrow: string;
+  title: string;
+  children: React.ReactNode;
+}) {
   return (
     <section className="flex flex-col gap-5">
       <div>
@@ -162,7 +280,9 @@ function Section({ number, eyebrow, title, children }: { number: string; eyebrow
   );
 }
 
-const Note = ({ children }: { children: React.ReactNode }) => <p className="type-label text-xs">{children}</p>;
+const Note = ({ children }: { children: React.ReactNode }) => (
+  <p className="type-label text-xs">{children}</p>
+);
 const Mono = ({ children, className }: { children: React.ReactNode; className?: string }) => (
   <p className={cn("font-mono text-xs leading-5 text-body", className)}>{children}</p>
 );
@@ -186,7 +306,8 @@ export default function DesignSystemPage() {
           <p className="type-eyebrow">Design system · v1.0 · 10 Nov 2026</p>
           <h1 className="type-display">Istiak Ads Management</h1>
           <p className="type-body">
-            Glassy + glossy dark theme for the Admin and Employee panels. Desktop first at 1440px. Inter for all text.
+            Glassy + glossy dark theme for the Admin and Employee panels. Desktop first at 1440px. Inter for
+            all text.
           </p>
         </div>
       </header>
@@ -203,8 +324,8 @@ export default function DesignSystemPage() {
           ))}
         </div>
         <Note>
-          Contrast rule: status colors are used as tinted fills with a lighter text shade (e.g. #86EFAC on 13% green) so
-          every label stays above 4.5:1 on glass. Primary buttons use navy text on sky (7:1).
+          Contrast rule: status colors are used as tinted fills with a lighter text shade (e.g. #86EFAC on 13%
+          green) so every label stays above 4.5:1 on glass. Primary buttons use navy text on sky (7:1).
         </Note>
       </Section>
 
@@ -280,7 +401,9 @@ export default function DesignSystemPage() {
                     <Button
                       variant={row.variant}
                       disabled={state === "disabled"}
-                      className={state === "hover" || state === "active" ? forcedState[row.variant!][state] : undefined}
+                      className={
+                        state === "hover" || state === "active" ? forcedState[row.variant!][state] : undefined
+                      }
                     >
                       {row.icon}
                       {row.text}
@@ -323,13 +446,32 @@ export default function DesignSystemPage() {
         <div className="grid gap-6 lg:grid-cols-3">
           <GlassCard className="flex flex-col gap-4">
             <Field label="Username" htmlFor="ds-username" hint="Default">
-              <Input id="ds-username" placeholder="e.g. rahim.uddin" icon={<User />} aria-describedby="ds-username-note" />
+              <Input
+                id="ds-username"
+                placeholder="e.g. rahim.uddin"
+                icon={<User />}
+                aria-describedby="ds-username-note"
+              />
             </Field>
             <Field label="Employee name" htmlFor="ds-name" hint="Focus · sky border + 4px soft ring">
-              <Input id="ds-name" defaultValue="Nusrat Jahan" className="border-sky shadow-ring" aria-describedby="ds-name-note" />
+              <Input
+                id="ds-name"
+                defaultValue="Nusrat Jahan"
+                className="border-sky shadow-ring"
+                aria-describedby="ds-name-note"
+              />
             </Field>
-            <Field label="Password" htmlFor="ds-password" error="Incorrect username or password. 4 attempts left.">
-              <PasswordInput id="ds-password" defaultValue="secret" aria-invalid aria-describedby="ds-password-note" />
+            <Field
+              label="Password"
+              htmlFor="ds-password"
+              error="Incorrect username or password. 4 attempts left."
+            >
+              <PasswordInput
+                id="ds-password"
+                defaultValue="secret"
+                aria-invalid
+                aria-describedby="ds-password-note"
+              />
             </Field>
             <Field label="Office hours" htmlFor="ds-hours" hint="Read-only">
               <Input id="ds-hours" readOnly value="10:00 AM – 7:00 PM" aria-describedby="ds-hours-note" />
@@ -338,7 +480,12 @@ export default function DesignSystemPage() {
 
           <GlassCard className="flex flex-col gap-4">
             <Field label="Department" htmlFor="ds-department" hint="Select · closed">
-              <Select id="ds-department" value={department} onChange={setDepartment} options={departmentOptions} />
+              <Select
+                id="ds-department"
+                value={department}
+                onChange={setDepartment}
+                options={departmentOptions}
+              />
             </Field>
             <Field label="Role / Post" htmlFor="ds-role" hint="Select · open menu (glass strong)">
               <Select id="ds-role" value={role} onChange={setRole} options={roleOptions} />
@@ -358,7 +505,10 @@ export default function DesignSystemPage() {
               ))}
             </ul>
             <Field label="Reason" htmlFor="ds-reason" hint="Textarea">
-              <Textarea id="ds-reason" defaultValue="Stayed late to help Tanvir export the Shapla Foods reel before the client deadline." />
+              <Textarea
+                id="ds-reason"
+                defaultValue="Stayed late to help Tanvir export the Shapla Foods reel before the client deadline."
+              />
             </Field>
             <label className="flex items-center gap-2.5 text-sm text-body">
               <Checkbox checked={notify} onCheckedChange={(checked) => setNotify(checked === true)} />
@@ -372,7 +522,12 @@ export default function DesignSystemPage() {
             </Field>
             {/* Inline calendar = what the picker shows when open. */}
             <div className="glass rounded-xl p-4">
-              <Calendar mode="single" selected={inlineDate} onSelect={setInlineDate} defaultMonth={parseDate("2026-11-01")} />
+              <Calendar
+                mode="single"
+                selected={inlineDate}
+                onSelect={setInlineDate}
+                defaultMonth={parseDate("2026-11-01")}
+              />
             </div>
             <Field label="6-digit code" htmlFor="ds-otp" hint="OTP input · paste works">
               <div id="ds-otp">
@@ -426,7 +581,12 @@ export default function DesignSystemPage() {
             <div className="flex h-20 items-center border-b border-line-soft px-2">
               <SidebarBrand panel="admin" />
             </div>
-            <SidebarNav panel="admin" status={sampleStatus} activeHref="/admin/dashboard/" onLogout={() => {}} />
+            <SidebarNav
+              panel="admin"
+              status={sampleStatus}
+              activeHref="/admin/dashboard/"
+              onLogout={() => {}}
+            />
           </div>
           <div className="min-w-0">
             <Topbar panel="admin" user={sampleUser} notifications={sampleNotifications} onLogout={() => {}} />
@@ -441,23 +601,78 @@ export default function DesignSystemPage() {
             </div>
           </div>
         </GlassCard>
-        <Note>Below 1024px the sidebar is replaced by the bottom navigation (shown fixed at the bottom of this page).</Note>
+        <Note>
+          Below 1024px the sidebar is replaced by the bottom navigation (shown fixed at the bottom of this
+          page).
+        </Note>
       </Section>
 
       <Section number="08" eyebrow="Cards" title="Glass card &amp; stat card">
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard icon={<CalendarCheck />} tone="success" label="Present today" value="24" valueSuffix="/ 27" trend="▲ 2 vs yesterday" trendTone="success" progress={89} />
-          <StatCard icon={<Clock />} tone="warning" label="Late today" value="3" trend="▲ 1 vs yesterday" trendTone="danger" hint="After 10:10 AM grace" />
-          <StatCard icon={<TrendingUp />} tone="info" label="Overtime" value="46h" valueSuffix="30m" trend="This week" hint="11 employees" />
-          <StatCard icon={<SquareCheck />} tone="danger" label="Pending tasks" value="12" trend="4 overdue" trendTone="danger" hint="Across 6 departments" />
+          <StatCard
+            icon={<CalendarCheck />}
+            tone="success"
+            label="Present today"
+            value="24"
+            valueSuffix="/ 27"
+            trend="▲ 2 vs yesterday"
+            trendTone="success"
+            progress={89}
+          />
+          <StatCard
+            icon={<Clock />}
+            tone="warning"
+            label="Late today"
+            value="3"
+            trend="▲ 1 vs yesterday"
+            trendTone="danger"
+            hint="After 10:10 AM grace"
+          />
+          <StatCard
+            icon={<TrendingUp />}
+            tone="info"
+            label="Overtime"
+            value="46h"
+            valueSuffix="30m"
+            trend="This week"
+            hint="11 employees"
+          />
+          <StatCard
+            icon={<SquareCheck />}
+            tone="danger"
+            label="Pending tasks"
+            value="12"
+            trend="4 overdue"
+            trendTone="danger"
+            hint="Across 6 departments"
+          />
         </div>
         <div className="grid gap-6 lg:grid-cols-2">
           <GlassCard>
-            <CardHeader title="Upcoming deadlines" action={<Button variant="ghost" size="sm">View all</Button>} />
+            <CardHeader
+              title="Upcoming deadlines"
+              action={
+                <Button variant="ghost" size="sm">
+                  View all
+                </Button>
+              }
+            />
             <ul className="divide-y divide-line-soft">
               {[
-                { name: "Tanvir Ahmed", tone: "lavender" as const, title: "Shapla Foods winter reel — final cut", meta: "Tanvir Ahmed · Video Editing", status: "in_progress" as const },
-                { name: "Farhana Akter", tone: "mint" as const, title: "Meghna Textiles retargeting setup", meta: "Farhana Akter · Digital Marketing", status: "pending" as const },
+                {
+                  name: "Tanvir Ahmed",
+                  tone: "lavender" as const,
+                  title: "Shapla Foods winter reel — final cut",
+                  meta: "Tanvir Ahmed · Video Editing",
+                  status: "in_progress" as const,
+                },
+                {
+                  name: "Farhana Akter",
+                  tone: "mint" as const,
+                  title: "Meghna Textiles retargeting setup",
+                  meta: "Farhana Akter · Digital Marketing",
+                  status: "pending" as const,
+                },
               ].map((task) => (
                 <li key={task.title} className="flex items-center gap-3 py-3">
                   <Avatar name={task.name} tone={task.tone} size="sm" />
@@ -471,7 +686,12 @@ export default function DesignSystemPage() {
             </ul>
           </GlassCard>
           <GlassCard surface="tint" className="flex flex-col justify-between gap-4">
-            <CardHeader title="Glass tint" subtitle="Highlights, totals, “you”" action={<Badge tone="info">You</Badge>} className="mb-0" />
+            <CardHeader
+              title="Glass tint"
+              subtitle="Highlights, totals, “you”"
+              action={<Badge tone="info">You</Badge>}
+              className="mb-0"
+            />
             <div className="flex items-baseline justify-between">
               <p className="text-sm font-semibold text-white">You&apos;ll receive</p>
               <p className="tabular text-2xl font-bold text-white">{formatBdt(32233)}</p>
@@ -500,9 +720,15 @@ export default function DesignSystemPage() {
                 <TabsTrigger value="late">Late policy</TabsTrigger>
                 <TabsTrigger value="stellar">Stellar API</TabsTrigger>
               </TabsList>
-              <TabsContent value="company" className="type-body">Shown on payslips, reports and the login screen.</TabsContent>
-              <TabsContent value="late" className="type-body">Every 3 lates in a month = 1 day&apos;s salary.</TabsContent>
-              <TabsContent value="stellar" className="type-body">Fingerprint scanner check-in / check-out sync.</TabsContent>
+              <TabsContent value="company" className="type-body">
+                Shown on payslips, reports and the login screen.
+              </TabsContent>
+              <TabsContent value="late" className="type-body">
+                Every 3 lates in a month = 1 day&apos;s salary.
+              </TabsContent>
+              <TabsContent value="stellar" className="type-body">
+                Fingerprint scanner check-in / check-out sync.
+              </TabsContent>
             </Tabs>
             <div className="mt-5 border-t border-line-soft pt-4">
               <SegmentedControl
@@ -534,7 +760,15 @@ export default function DesignSystemPage() {
                     <Button variant="secondary">Cancel</Button>
                   </DialogClose>
                   <DialogClose asChild>
-                    <Button onClick={() => toast({ title: "+2 points given to Rahim Uddin", description: "Salary effect +200 BDT", tone: "success" })}>
+                    <Button
+                      onClick={() =>
+                        toast({
+                          title: "+2 points given to Rahim Uddin",
+                          description: "Salary effect +200 BDT",
+                          tone: "success",
+                        })
+                      }
+                    >
                       Give +2 points
                     </Button>
                   </DialogClose>
@@ -542,10 +776,24 @@ export default function DesignSystemPage() {
               </DialogContent>
             </Dialog>
             <div className="flex flex-wrap gap-2">
-              <Button variant="ghost" size="sm" onClick={() => toast({ title: "Late policy saved", tone: "success" })}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => toast({ title: "Late policy saved", tone: "success" })}
+              >
                 Success toast
               </Button>
-              <Button variant="ghost" size="sm" onClick={() => toast({ title: "Could not reach Stellar", description: "Check the API key and try again.", tone: "danger" })}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() =>
+                  toast({
+                    title: "Could not reach Stellar",
+                    description: "Check the API key and try again.",
+                    tone: "danger",
+                  })
+                }
+              >
                 Error toast
               </Button>
             </div>
@@ -556,7 +804,11 @@ export default function DesignSystemPage() {
               icon={<Inbox />}
               title="No complaints yet"
               description="New complaints from employees will show up here."
-              action={<Button variant="secondary" size="sm">Refresh</Button>}
+              action={
+                <Button variant="secondary" size="sm">
+                  Refresh
+                </Button>
+              }
               className="py-6"
             />
           </GlassCard>

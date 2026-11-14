@@ -1,7 +1,14 @@
 import { t } from "@/lib/i18n";
 import type { BackupCodeState } from "@/lib/auth/backup-codes";
 import { nowInstant } from "@/lib/clock";
-import type { BreakEntry, DailyReportV2, LeaveRequest, MeetingEntry, Notice, PeriodReport } from "../phase8-types";
+import type {
+  BreakEntry,
+  DailyReportV2,
+  LeaveRequest,
+  MeetingEntry,
+  Notice,
+  PeriodReport,
+} from "../phase8-types";
 import { ApiError } from "../types";
 import { breaks, leaveRequests, meetings, notices } from "./data/phase8";
 import { seedDailyReports } from "./data/phase8-reports";
@@ -24,15 +31,16 @@ export interface Phase8Data {
   backupCodes: Record<string, BackupCodeState>;
 }
 
-const initial = (): Phase8Data => structuredClone({
-  leave: leaveRequests,
-  notices,
-  meetings,
-  breaks,
-  dailyReports: seedDailyReports(),
-  periodReports: [],
-  backupCodes: {},
-});
+const initial = (): Phase8Data =>
+  structuredClone({
+    leave: leaveRequests,
+    notices,
+    meetings,
+    breaks,
+    dailyReports: seedDailyReports(),
+    periodReports: [],
+    backupCodes: {},
+  });
 
 export function readPhase8(): Phase8Data {
   if (typeof window === "undefined") return initial();
@@ -61,5 +69,6 @@ export function addNotice(data: Phase8Data, notice: Omit<Notice, "at">) {
 /** Notices for one person; admins also receive everything sent to "admin". */
 export function noticesFor(data: Phase8Data, recipient: { employeeId?: string; admin: boolean }): Notice[] {
   return data.notices.filter((notice) =>
-    recipient.admin ? notice.to === "admin" : notice.to === recipient.employeeId);
+    recipient.admin ? notice.to === "admin" : notice.to === recipient.employeeId,
+  );
 }

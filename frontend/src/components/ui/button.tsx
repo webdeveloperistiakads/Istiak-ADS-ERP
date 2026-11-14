@@ -13,8 +13,7 @@ const buttonVariants = cva(
           "gloss border border-white/30 hover:brightness-110 hover:shadow-[var(--shadow-gloss),0_0_0_4px_rgba(71,172,228,0.18)] active:translate-y-px active:brightness-90 active:shadow-[inset_0_2px_4px_rgba(11,26,55,0.35)] disabled:border-white/10 disabled:bg-none disabled:bg-white/10 disabled:text-muted/60 disabled:shadow-none",
         secondary:
           "border border-white/20 bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(2,8,24,0.45)] hover:border-white/30 hover:bg-white/15 active:translate-y-px active:bg-white/5 active:shadow-[inset_0_2px_4px_rgba(2,8,24,0.5)] disabled:border-white/10 disabled:bg-white/5 disabled:text-muted/50 disabled:shadow-none",
-        ghost:
-          "text-sky-text hover:bg-sky-soft active:bg-sky/25 disabled:text-muted/50",
+        ghost: "text-sky-text hover:bg-sky-soft active:bg-sky/25 disabled:text-muted/50",
         danger:
           "border border-danger/50 bg-danger/20 text-danger-text shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_1px_2px_rgba(2,8,24,0.45)] hover:border-danger/70 hover:bg-danger/30 hover:shadow-[0_0_0_4px_rgba(239,68,68,0.18)] active:translate-y-px active:bg-danger/15 disabled:border-white/10 disabled:bg-white/5 disabled:text-muted/50 disabled:shadow-none",
       },
@@ -31,8 +30,7 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    VariantProps<typeof buttonVariants> {
+  extends React.ButtonHTMLAttributes<HTMLButtonElement>, VariantProps<typeof buttonVariants> {
   asChild?: boolean;
 }
 

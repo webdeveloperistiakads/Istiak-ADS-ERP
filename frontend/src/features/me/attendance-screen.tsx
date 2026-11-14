@@ -41,12 +41,19 @@ import { currentMoment, monthName, MyBoundary, SplitValue } from "./shared";
 const DASH = "—";
 const weekdayKeys = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"] as const;
 
-const kindStyle: Record<DayKind, { cell: string; dot: string; label?: "present" | "late" | "absent" | "leave" | "off" }> = {
+const kindStyle: Record<
+  DayKind,
+  { cell: string; dot: string; label?: "present" | "late" | "absent" | "leave" | "off" }
+> = {
   present: { cell: "border-sky/40 bg-sky/15 text-sky-text", dot: "bg-sky", label: "present" },
   late: { cell: "border-warning/50 bg-warning/15 text-warning-text", dot: "bg-warning", label: "late" },
   absent: { cell: "border-danger/50 bg-danger/15 text-danger-text", dot: "bg-danger", label: "absent" },
   leave: { cell: "border-violet/50 bg-violet/15 text-violet-text", dot: "bg-violet", label: "leave" },
-  off: { cell: "border-dashed border-white/15 bg-white/[0.03] text-muted", dot: "border border-white/40", label: "off" },
+  off: {
+    cell: "border-dashed border-white/15 bg-white/[0.03] text-muted",
+    dot: "border border-white/40",
+    label: "off",
+  },
   none: { cell: "border-dashed border-white/10 bg-white/[0.03] text-muted", dot: "" },
 };
 
@@ -83,9 +90,7 @@ function Attendance({ data }: { data: MyData }) {
     .filter((record) => record.date.startsWith(month) && record.date <= now.date)
     .sort((a, b) => b.date.localeCompare(a.date));
 
-  const graceEnd = formatTime(
-    minutesToTime(toMinutes(employee.officeStart) + settings.graceMinutes),
-  );
+  const graceEnd = formatTime(minutesToTime(toMinutes(employee.officeStart) + settings.graceMinutes));
   const lateDatesText = summary.lateDates
     .map((date, index) => {
       const day = String(parseDate(date).getDate());
@@ -108,7 +113,14 @@ function Attendance({ data }: { data: MyData }) {
 
   function exportRecords() {
     downloadCsv(`attendance-${month}.csv`, [
-      [t("work.date"), t("me.attendance.in"), t("me.attendance.out"), t("work.worked"), t("me.attendance.ot"), t("common.status")],
+      [
+        t("work.date"),
+        t("me.attendance.in"),
+        t("me.attendance.out"),
+        t("work.worked"),
+        t("me.attendance.ot"),
+        t("common.status"),
+      ],
       ...records.map((record) => [
         record.date,
         record.checkIn ?? "",
@@ -155,7 +167,12 @@ function Attendance({ data }: { data: MyData }) {
             >
               <ChevronRight />
             </Button>
-            <Button variant="ghost" size="sm" disabled={month === now.month} onClick={() => setMonth(now.month)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={month === now.month}
+              onClick={() => setMonth(now.month)}
+            >
               {t("phase8.calendar.thisMonth")}
             </Button>
           </div>
@@ -217,15 +234,29 @@ function Attendance({ data }: { data: MyData }) {
       </GlassCard>
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5 xl:gap-6">
-        <Stat label={t("work.present")} value={String(summary.presentDays)} suffix={t("me.attendance.ofDays", { count: summary.workingDays })} />
+        <Stat
+          label={t("work.present")}
+          value={String(summary.presentDays)}
+          suffix={t("me.attendance.ofDays", { count: summary.workingDays })}
+        />
         <Stat
           label={t("status.attendance.late")}
           value={String(warning.lateDays)}
           valueClassName="text-warning-text"
-          suffix={warning.daysCut ? t(warning.daysCut === 1 ? "me.attendance.dayCut" : "me.attendance.daysCut", { count: warning.daysCut }) : undefined}
+          suffix={
+            warning.daysCut
+              ? t(warning.daysCut === 1 ? "me.attendance.dayCut" : "me.attendance.daysCut", {
+                  count: warning.daysCut,
+                })
+              : undefined
+          }
           suffixClassName="text-warning-text"
         />
-        <Stat label={t("status.attendance.leave")} value={String(summary.leaveDays)} valueClassName="text-violet-text" />
+        <Stat
+          label={t("status.attendance.leave")}
+          value={String(summary.leaveDays)}
+          valueClassName="text-violet-text"
+        />
         <Stat
           label={t("me.attendance.avgCheckIn")}
           value={summary.averageCheckIn ? formatTime(summary.averageCheckIn) : DASH}
@@ -263,9 +294,11 @@ function Attendance({ data }: { data: MyData }) {
                 {t(`me.attendance.weekday.${key}`)}
               </p>
             ))}
-            {weeks.flat().map((day, index) =>
-              day ? <DayCell key={day.date} day={day} /> : <span key={`pad-${index}`} aria-hidden />,
-            )}
+            {weeks
+              .flat()
+              .map((day, index) =>
+                day ? <DayCell key={day.date} day={day} /> : <span key={`pad-${index}`} aria-hidden />,
+              )}
           </div>
         </GlassCard>
 
@@ -294,7 +327,12 @@ function Attendance({ data }: { data: MyData }) {
                 key: "in",
                 header: t("me.attendance.in"),
                 cell: (record) => (
-                  <span className={cn(dayKind(record, record.date, employee, settings, now.date) === "late" && "text-warning-text")}>
+                  <span
+                    className={cn(
+                      dayKind(record, record.date, employee, settings, now.date) === "late" &&
+                        "text-warning-text",
+                    )}
+                  >
                     {record.checkIn ? formatTime(record.checkIn) : DASH}
                   </span>
                 ),
@@ -359,7 +397,11 @@ function Stat({
     <GlassCard padding="sm" className="min-w-0">
       <p className="type-label">{label}</p>
       <p className="tabular mt-1 flex flex-wrap items-baseline gap-x-2 text-2xl font-bold tracking-tight text-white">
-        {split ? <SplitValue value={value} smallClassName="text-muted" /> : <span className={valueClassName}>{value}</span>}
+        {split ? (
+          <SplitValue value={value} smallClassName="text-muted" />
+        ) : (
+          <span className={valueClassName}>{value}</span>
+        )}
         {suffix && <span className={cn("text-sm font-medium text-muted", suffixClassName)}>{suffix}</span>}
       </p>
     </GlassCard>
@@ -368,11 +410,7 @@ function Stat({
 
 function DayCell({ day }: { day: CalendarDay }) {
   const style = kindStyle[day.kind];
-  const label = day.isToday
-    ? t("common.today")
-    : style.label
-      ? t(`me.attendance.legend.${style.label}`)
-      : "";
+  const label = day.isToday ? t("common.today") : style.label ? t(`me.attendance.legend.${style.label}`) : "";
 
   return (
     <div
@@ -383,14 +421,17 @@ function DayCell({ day }: { day: CalendarDay }) {
         day.isToday && "border-2 border-sky bg-sky/15 text-white shadow-ring",
       )}
     >
-      <span className={cn("tabular text-xs font-semibold sm:text-sm", day.kind !== "none" && day.kind !== "off" && "text-white")}>
+      <span
+        className={cn(
+          "tabular text-xs font-semibold sm:text-sm",
+          day.kind !== "none" && day.kind !== "off" && "text-white",
+        )}
+      >
         {day.day}
       </span>
       <span className="whitespace-nowrap text-[8px] font-semibold leading-[10px] sm:text-[11px] sm:leading-4">
         {label}
-        {day.overtime && !day.isToday && (
-          <span className="block">· {t("me.attendance.ot")}</span>
-        )}
+        {day.overtime && !day.isToday && <span className="block">· {t("me.attendance.ot")}</span>}
       </span>
     </div>
   );

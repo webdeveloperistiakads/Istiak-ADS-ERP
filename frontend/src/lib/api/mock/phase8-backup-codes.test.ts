@@ -122,7 +122,9 @@ describe("backup codes in the mock API", () => {
     expect(admin.security.find((item) => item.employeeId === RAHIM)?.backupCodesLeft).toBe(0);
 
     await api.auth.logout();
-    await expect(api.auth.login("rahim.uddin", "Ember@Field9")).resolves.toMatchObject({ authStep: "two_factor_setup" });
+    await expect(api.auth.login("rahim.uddin", "Ember@Field9")).resolves.toMatchObject({
+      authStep: "two_factor_setup",
+    });
     await expect(api.auth.confirmTwoFactor("4K7Q-9MZ2")).rejects.toMatchObject({ code: "invalid_code" });
     await api.auth.confirmTwoFactor("739184");
     await expect(api.auth.backupCodes()).resolves.toHaveLength(8);

@@ -14,7 +14,14 @@ import { formatDate, formatDuration, formatTime } from "@/lib/format";
 import { useLiveNow, useMyBreaks, useStartBreak } from "@/lib/hooks/use-breaks";
 import { useMyMeetings } from "@/lib/hooks/use-meetings";
 import { t } from "@/lib/i18n";
-import { breakSeconds, dhakaDate, dhakaTime, formatClock, timeTotals, toMinutesRounded } from "@/lib/logic/time";
+import {
+  breakSeconds,
+  dhakaDate,
+  dhakaTime,
+  formatClock,
+  timeTotals,
+  toMinutesRounded,
+} from "@/lib/logic/time";
 import { MyBoundary } from "./shared";
 
 export function LunchScreen() {
@@ -57,11 +64,23 @@ function Lunch({ data }: { data: MyData }) {
           </Button>
         }
       />
-      {start.error && <p role="alert" className="text-sm text-danger-text">{start.error.message}</p>}
+      {start.error && (
+        <p role="alert" className="text-sm text-danger-text">
+          {start.error.message}
+        </p>
+      )}
 
       <div className="grid gap-6 sm:grid-cols-2">
-        <TimeStat label={t("phase8.lunch.breakToday")} seconds={totals.breakSeconds} hint={t("phase8.lunch.breakHint")} />
-        <TimeStat label={t("phase8.lunch.workingTime")} seconds={totals.workingSeconds} hint={t("phase8.lunch.workingHint")} />
+        <TimeStat
+          label={t("phase8.lunch.breakToday")}
+          seconds={totals.breakSeconds}
+          hint={t("phase8.lunch.breakHint")}
+        />
+        <TimeStat
+          label={t("phase8.lunch.workingTime")}
+          seconds={totals.workingSeconds}
+          hint={t("phase8.lunch.workingHint")}
+        />
       </div>
 
       <GlassCard>
@@ -106,7 +125,9 @@ function BreakRow({ entry, index, now }: { entry: BreakEntry; index: number; now
         )}
       </div>
       {!entry.endedAt && <Badge tone="warning">{t("phase8.lunch.running")}</Badge>}
-      <span className="tabular text-sm font-semibold text-white">{formatClock(breakSeconds(entry, now))}</span>
+      <span className="tabular text-sm font-semibold text-white">
+        {formatClock(breakSeconds(entry, now))}
+      </span>
     </li>
   );
 }
@@ -121,11 +142,15 @@ export function LunchZoneCard({ data }: { data: MyData }) {
       </span>
       <div>
         <p className="type-label">{t("phase8.lunch.breakToday")}</p>
-        <p className="tabular text-2xl font-bold text-white">{formatDuration(toMinutesRounded(totals.breakSeconds))}</p>
+        <p className="tabular text-2xl font-bold text-white">
+          {formatDuration(toMinutesRounded(totals.breakSeconds))}
+        </p>
       </div>
       <div>
         <p className="type-label">{t("phase8.lunch.workingTime")}</p>
-        <p className="tabular text-2xl font-bold text-white">{formatDuration(toMinutesRounded(totals.workingSeconds))}</p>
+        <p className="tabular text-2xl font-bold text-white">
+          {formatDuration(toMinutesRounded(totals.workingSeconds))}
+        </p>
         <p className="type-label text-xs">{t("phase8.lunch.workingHint")}</p>
       </div>
       <Button asChild variant="secondary" className="ml-auto">

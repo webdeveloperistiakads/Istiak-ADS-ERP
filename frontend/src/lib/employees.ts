@@ -27,22 +27,34 @@ export function employeeCounts(employees: Employee[], field: "departmentId" | "r
 
 export function filterEmployees(employees: Employee[], filters: EmployeeFilters) {
   const search = filters.search.trim().toLowerCase().replace(/^@/, "");
-  return employees.filter((e) =>
-    (!search || [e.fullName, e.username, e.id].some((value) => value.toLowerCase().includes(search))) &&
-    (filters.departmentId === "all" || e.departmentId === filters.departmentId) &&
-    (filters.roleId === "all" || e.roleId === filters.roleId) &&
-    (filters.status === "all" || e.status === filters.status),
+  return employees.filter(
+    (e) =>
+      (!search || [e.fullName, e.username, e.id].some((value) => value.toLowerCase().includes(search))) &&
+      (filters.departmentId === "all" || e.departmentId === filters.departmentId) &&
+      (filters.roleId === "all" || e.roleId === filters.roleId) &&
+      (filters.status === "all" || e.status === filters.status),
   );
 }
 
 export function isUsernameAvailable(username: string, employees: Employee[], excludeId?: string) {
   const value = username.trim().toLowerCase();
-  return Boolean(value) && value !== "sadia.karim" &&
-    !employees.some((e) => e.id !== excludeId && e.username.toLowerCase() === value);
+  return (
+    Boolean(value) &&
+    value !== "sadia.karim" &&
+    !employees.some((e) => e.id !== excludeId && e.username.toLowerCase() === value)
+  );
 }
 
 export function generateUsername(fullName: string, employees: Employee[], excludeId?: string) {
-  const base = fullName.trim().toLowerCase().replace(/[^a-z0-9\s]/g, "").split(/\s+/).filter(Boolean).join(".").slice(0, 34) || "employee";
+  const base =
+    fullName
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .join(".")
+      .slice(0, 34) || "employee";
   let username = base;
   let suffix = 2;
   while (!isUsernameAvailable(username, employees, excludeId)) username = `${base}${suffix++}`;
@@ -61,10 +73,24 @@ export function generateTempPassword() {
 }
 
 /** Quote all fields and neutralize spreadsheet formula prefixes. */
-export function employeesCsv(employees: Employee[], departmentName: (id: string) => string, roleName: (id: string) => string) {
-  const cell = (value: string) => '"' + (/^[=+\-@\t\r]/.test(value) ? "'" : "") + value.replace(/"/g, '""') + '"';
+export function employeesCsv(
+  employees: Employee[],
+  departmentName: (id: string) => string,
+  roleName: (id: string) => string,
+) {
+  const cell = (value: string) =>
+    '"' + (/^[=+\-@\t\r]/.test(value) ? "'" : "") + value.replace(/"/g, '""') + '"';
   return [
     ["ID", "Name", "Username", "Department", "Role / Post", "Status"],
-    ...employees.map((e) => [e.id, e.fullName, e.username, departmentName(e.departmentId), roleName(e.roleId), e.status]),
-  ].map((row) => row.map(cell).join(",")).join("\r\n");
+    ...employees.map((e) => [
+      e.id,
+      e.fullName,
+      e.username,
+      departmentName(e.departmentId),
+      roleName(e.roleId),
+      e.status,
+    ]),
+  ]
+    .map((row) => row.map(cell).join(","))
+    .join("\r\n");
 }

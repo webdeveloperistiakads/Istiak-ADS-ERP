@@ -2,7 +2,13 @@ import { liveInstant, nowInstant, todayDate } from "@/lib/clock";
 import { formatDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { queueAutomaticEvent } from "@/lib/logic/kpi";
-import { autoFillLists, cleanItems, dailyPdfFileName, dailySnapshotHash, isEmptyReport } from "@/lib/logic/reports";
+import {
+  autoFillLists,
+  cleanItems,
+  dailyPdfFileName,
+  dailySnapshotHash,
+  isEmptyReport,
+} from "@/lib/logic/reports";
 import { buildTimeSnapshot, dhakaDate, dhakaInstant } from "@/lib/logic/time";
 import { overtimeMinutes } from "@/lib/logic/work";
 import { reportItemCounts } from "@/lib/logic/productivity";
@@ -40,12 +46,14 @@ function timeSnapshot(data: Phase8Data, employeeId: string, date: string) {
     .reduce((sum, entry) => sum + overtimeMinutes(entry), 0);
   return buildTimeSnapshot({
     date,
-    record: work.attendance.find((item) =>
-      item.employeeId === employeeId && item.date === date && item.status !== "leave"),
+    record: work.attendance.find(
+      (item) => item.employeeId === employeeId && item.date === date && item.status !== "leave",
+    ),
     meetings: data.meetings.filter((item) => item.employeeId === employeeId),
     breaks: data.breaks.filter((item) => item.employeeId === employeeId),
     approvedOvertimeMinutes: approvedOvertime,
-    approvedOvertimeWindows: work.overtime.filter((o) => o.employeeId === employeeId && o.date === date && o.status === "approved")
+    approvedOvertimeWindows: work.overtime
+      .filter((o) => o.employeeId === employeeId && o.date === date && o.status === "approved")
       .map((o) => [Date.parse(dhakaInstant(date, o.officeEnd)), Date.parse(dhakaInstant(date, o.checkOut))]),
     now: liveInstant(),
   });
@@ -96,7 +104,9 @@ export function saveDailyDraft(employeeId: string, input: DailyDraftInput): Dail
   checkDate(value.date, employee.joiningDate);
 
   const data = readPhase8();
-  const existing = data.dailyReports.find((report) => report.employeeId === employeeId && report.date === value.date);
+  const existing = data.dailyReports.find(
+    (report) => report.employeeId === employeeId && report.date === value.date,
+  );
   if (existing?.status === "submitted") throw conflict(t("phase8.reports.error.locked"));
 
   const draft: DailyReportV2 = {
@@ -130,8 +140,9 @@ export function submitDaily(employeeId: string, id: string): DailyReportV2 {
   if (report.status === "submitted") return structuredClone(report);
   if (isEmptyReport(report)) throw invalid(t("phase8.reports.error.empty"));
 
-  const running = data.breaks.some((entry) =>
-    entry.employeeId === employeeId && !entry.endedAt && dhakaDate(entry.startedAt) <= report.date);
+  const running = data.breaks.some(
+    (entry) => entry.employeeId === employeeId && !entry.endedAt && dhakaDate(entry.startedAt) <= report.date,
+  );
   if (running) throw conflict(t("phase8.reports.error.activeBreak"));
 
   const { employee } = ownerOf(employeeId);
@@ -139,8 +150,10 @@ export function submitDaily(employeeId: string, id: string): DailyReportV2 {
   report.time = timeSnapshot(data, employeeId, report.date);
   report.status = "submitted";
   report.productivitySnapshot = {
-    scheduledSeconds: employee.workingHours !== undefined ? employee.workingHours * 3600
-      : Math.max(0, toMinutes(employee.officeEnd) - toMinutes(employee.officeStart)) * 60,
+    scheduledSeconds:
+      employee.workingHours !== undefined
+        ? employee.workingHours * 3600
+        : Math.max(0, toMinutes(employee.officeEnd) - toMinutes(employee.officeStart)) * 60,
     ...reportItemCounts(report, readWork().tasks),
   };
   report.submittedAt = nowInstant();
@@ -160,10 +173,18 @@ export function submitDaily(employeeId: string, id: string): DailyReportV2 {
   // An on-time report proposes its KPI point; it still waits in the KPI Approve list.
   const work = readWork();
   if (dhakaDate(report.submittedAt) === report.date) {
-    queueAutomaticEvent(work, {
-      id: `report-submitted:${report.id}`, employeeId, date: report.date,
-      event: "report_submitted", condition: "report_on_time", value: 1,
-    }, readPeople().employees);
+    queueAutomaticEvent(
+      work,
+      {
+        id: `report-submitted:${report.id}`,
+        employeeId,
+        date: report.date,
+        event: "report_submitted",
+        condition: "report_on_time",
+        value: 1,
+      },
+      readPeople().employees,
+    );
   }
   // The report and its KPI proposal are saved together or not at all.
   commitMockRecords({ [PHASE8_KEY]: data, [WORK_KEY]: work });
@@ -217,7 +238,8 @@ export function getReport(id: string, viewer: { employeeId?: string; admin: bool
   const data = readPhase8();
   const all: EmployeeReport[] = [...data.dailyReports, ...data.periodReports];
   const report = all.find((item) => item.id === id);
-  const allowed = report && (viewer.admin ? report.status === "submitted" : report.employeeId === viewer.employeeId);
+  const allowed =
+    report && (viewer.admin ? report.status === "submitted" : report.employeeId === viewer.employeeId);
   if (!allowed) throw missing();
   return structuredClone(report);
 }

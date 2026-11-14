@@ -25,7 +25,8 @@ function remind(data: Phase8Data, now: string): boolean {
     entry.remindedAt = now;
     entry.version += 1;
     const startedAt = formatTime(dhakaTime(entry.startedAt));
-    const name = readPeople().employees.find((item) => item.id === entry.employeeId)?.fullName ?? entry.employeeId;
+    const name =
+      readPeople().employees.find((item) => item.id === entry.employeeId)?.fullName ?? entry.employeeId;
     addNotice(data, {
       id: `break-reminder:${entry.id}`,
       to: entry.employeeId,
@@ -58,8 +59,8 @@ export function activeBreak(employeeId: string): BreakEntry | null {
 /** Breaks that started on a Dhaka date inside the range, earliest first. */
 export function listBreaks(range: DateRange, employeeId?: string): BreakEntry[] {
   if (!dateRangeSchema.safeParse(range).success) throw invalid();
-  return readWithReminders().breaks
-    .filter((entry) => !employeeId || entry.employeeId === employeeId)
+  return readWithReminders()
+    .breaks.filter((entry) => !employeeId || entry.employeeId === employeeId)
     .filter((entry) => {
       const date = dhakaDate(entry.startedAt);
       return date >= range.from && date <= range.to;
@@ -68,8 +69,8 @@ export function listBreaks(range: DateRange, employeeId?: string): BreakEntry[] 
 }
 
 export function listActiveBreaks(): BreakEntry[] {
-  return readWithReminders().breaks
-    .filter((entry) => !entry.endedAt)
+  return readWithReminders()
+    .breaks.filter((entry) => !entry.endedAt)
     .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
 }
 
@@ -80,7 +81,9 @@ export function startBreak(employeeId: string): BreakEntry {
     throw new ApiError(t("phase8.lunch.error.active"), 409, "conflict");
   }
   const today = dhakaDate(now);
-  const record = workWithHistory().attendance.find((item) => item.employeeId === employeeId && item.date === today);
+  const record = workWithHistory().attendance.find(
+    (item) => item.employeeId === employeeId && item.date === today,
+  );
   if (record?.status === "leave") throw invalid(t("phase8.lunch.error.onLeave"));
   if (!record?.checkIn) throw invalid(t("phase8.lunch.error.notCheckedIn"));
   if (record.checkOut) throw invalid(t("phase8.lunch.error.checkedOut"));

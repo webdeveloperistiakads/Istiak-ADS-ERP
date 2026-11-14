@@ -59,7 +59,10 @@ export function useStartBreak() {
 
 export function useStopBreak() {
   const client = useQueryClient();
-  return useMutation({ mutationFn: (id: string) => api.breaks.stop(id), onSuccess: () => refreshData(client) });
+  return useMutation({
+    mutationFn: (id: string) => api.breaks.stop(id),
+    onSuccess: () => refreshData(client),
+  });
 }
 
 export function useEndBreak() {

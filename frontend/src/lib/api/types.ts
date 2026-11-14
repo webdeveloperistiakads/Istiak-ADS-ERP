@@ -71,7 +71,10 @@ export interface ApiClient {
     notifications(): Promise<AppNotification[]>;
     markNotificationsRead(): Promise<AppNotification[]>;
   };
-  departments: { list(): Promise<Department[]>; save(value: Pick<Department, "name"> & { id?: string }): Promise<Department> };
+  departments: {
+    list(): Promise<Department[]>;
+    save(value: Pick<Department, "name"> & { id?: string }): Promise<Department>;
+  };
   roles: { list(): Promise<JobRole[]>; save(value: Omit<JobRole, "id"> & { id?: string }): Promise<JobRole> };
   dashboard: { get(): Promise<DashboardData> };
   employees: {

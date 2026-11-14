@@ -135,9 +135,7 @@ export function selectMyData(input: MyDataInput): MyData | null {
   ) as MyData["leaderboard"];
 
   const payroll = recentMonths(input.today, SALARY_HISTORY_MONTHS).flatMap((month) => {
-    const row = payrollRows(employees, work, admin, month).find(
-      (item) => item.employeeId === employeeId,
-    );
+    const row = payrollRows(employees, work, admin, month).find((item) => item.employeeId === employeeId);
     return row ? [{ ...row, month }] : [];
   });
 
@@ -409,9 +407,7 @@ export function pointsChart(points: PointEntry[], months: MonthString[]) {
 /** Where a person would rank with a different total, using the board's own ordering. */
 export function rankWithValue(rows: RankedEmployee[], employeeId: string, value: number): number {
   const changed = rows.map((row) => (row.employee.id === employeeId ? { ...row, value } : row));
-  changed.sort(
-    (a, b) => b.value - a.value || a.employee.fullName.localeCompare(b.employee.fullName),
-  );
+  changed.sort((a, b) => b.value - a.value || a.employee.fullName.localeCompare(b.employee.fullName));
   return changed.findIndex((row) => row.employee.id === employeeId) + 1;
 }
 

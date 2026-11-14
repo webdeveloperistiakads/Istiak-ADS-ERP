@@ -12,7 +12,12 @@ import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { QueryState } from "@/components/surface/query-state";
 import { PeriodReports } from "@/components/surface/period-reports";
 import {
-  DailyPdfButton, DailyReportView, ReportLinkDialog, ReportStatusBadge, ReportTime, usePdfDownload,
+  DailyPdfButton,
+  DailyReportView,
+  ReportLinkDialog,
+  ReportStatusBadge,
+  ReportTime,
+  usePdfDownload,
 } from "@/components/surface/report-view";
 import { SegmentedControl } from "@/components/surface/segmented-control";
 import { useToast } from "@/components/surface/toast";
@@ -28,7 +33,13 @@ import { t } from "@/lib/i18n";
 import { monthLabel } from "@/lib/logic/admin-c";
 import { monthDates } from "@/lib/logic/leave";
 import { shiftMonth } from "@/lib/logic/me";
-import { historyCounts, MAX_ITEM_LENGTH, MAX_NOTE_LENGTH, MAX_REPORT_ITEMS, reportHistory } from "@/lib/logic/reports";
+import {
+  historyCounts,
+  MAX_ITEM_LENGTH,
+  MAX_NOTE_LENGTH,
+  MAX_REPORT_ITEMS,
+  reportHistory,
+} from "@/lib/logic/reports";
 import { formatInstant, dailyReportPdf } from "@/lib/reports/pdf-content";
 import { MyBoundary } from "./shared";
 
@@ -61,7 +72,13 @@ function Reports({ data }: { data: MyData }) {
           />
         }
       />
-      {tab === "daily" ? <DailyTab data={data} /> : tab === "history" ? <HistoryTab data={data} /> : <PeriodReports key={tab} kind={tab} />}
+      {tab === "daily" ? (
+        <DailyTab data={data} />
+      ) : tab === "history" ? (
+        <HistoryTab data={data} />
+      ) : (
+        <PeriodReports key={tab} kind={tab} />
+      )}
     </>
   );
 }
@@ -81,7 +98,13 @@ function DailyTab({ data }: { data: MyData }) {
           <Input id="report-role" readOnly value={data.roleName} />
         </Field>
         <Field htmlFor="report-date" label={t("phase8.reports.date")}>
-          <DatePicker id="report-date" min={data.employee.joiningDate} max={today} value={date} onChange={setDate} />
+          <DatePicker
+            id="report-date"
+            min={data.employee.joiningDate}
+            max={today}
+            value={date}
+            onChange={setDate}
+          />
         </Field>
       </GlassCard>
       {draft.error && <QueryState error={draft.error} retry={() => void draft.refetch()} />}
@@ -116,7 +139,9 @@ function DraftForm({ draft }: { draft: DailyReportV2 }) {
   const error = submit.error ?? save.error;
 
   function saveDraft() {
-    save.mutate(input, { onSuccess: () => toast({ title: t("phase8.reports.draftSaved"), tone: "success" }) });
+    save.mutate(input, {
+      onSuccess: () => toast({ title: t("phase8.reports.draftSaved"), tone: "success" }),
+    });
   }
 
   // One click: lock the report, then build the PDF with jsPDF and download it.
@@ -125,7 +150,11 @@ function DraftForm({ draft }: { draft: DailyReportV2 }) {
       // Invalidation replaces this draft with its locked view. Await the promise
       // so downloading survives that unmount; observer callbacks do not.
       const report = await submit.mutateAsync(input);
-      toast({ title: t("phase8.reports.submitted"), description: t("phase8.reports.submittedBody"), tone: "success" });
+      toast({
+        title: t("phase8.reports.submitted"),
+        description: t("phase8.reports.submittedBody"),
+        tone: "success",
+      });
       await pdf.download(dailyReportPdf(report, nowInstant()));
     } catch {
       // The mutation exposes its validation/storage error beside the form.
@@ -177,12 +206,18 @@ function DraftForm({ draft }: { draft: DailyReportV2 }) {
               onChange={(event) => setDayNote(event.target.value)}
             />
           </Field>
-          {error && <p role="alert" className="mt-3 text-sm text-danger-text">{error.message}</p>}
+          {error && (
+            <p role="alert" className="mt-3 text-sm text-danger-text">
+              {error.message}
+            </p>
+          )}
           <div className="mt-4 flex flex-wrap justify-end gap-2.5">
             <Button
               variant="secondary"
               disabled={pending}
-              onClick={() => void pdf.download(dailyReportPdf({ ...draft, done, upcoming, dayNote }, nowInstant()))}
+              onClick={() =>
+                void pdf.download(dailyReportPdf({ ...draft, done, upcoming, dayNote }, nowInstant()))
+              }
             >
               {t("phase8.reports.previewPdf")}
             </Button>
@@ -248,7 +283,13 @@ function ItemList({ id, title, hint, addLabel, empty, items, onChange }: ItemLis
           </li>
         ))}
       </ol>
-      <Button variant="ghost" size="sm" className="mt-3" disabled={items.length >= MAX_REPORT_ITEMS} onClick={add}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="mt-3"
+        disabled={items.length >= MAX_REPORT_ITEMS}
+        onClick={add}
+      >
         <Plus />
         {addLabel}
       </Button>
@@ -261,7 +302,13 @@ function HistoryTab({ data }: { data: MyData }) {
   const [month, setMonth] = useState(today.slice(0, 7));
   const [viewing, setViewing] = useState<DailyReportV2 | null>(null);
   const dates = monthDates(month);
-  const rows = reportHistory(data.employee, data.attendance, data.reports, { from: dates[0], to: dates[dates.length - 1] }, today);
+  const rows = reportHistory(
+    data.employee,
+    data.attendance,
+    data.reports,
+    { from: dates[0], to: dates[dates.length - 1] },
+    today,
+  );
   const counts = historyCounts(rows);
 
   return (
@@ -283,7 +330,9 @@ function HistoryTab({ data }: { data: MyData }) {
               >
                 <ChevronLeft />
               </Button>
-              <p aria-live="polite" className="min-w-32 text-center text-sm font-semibold text-white">{monthLabel(month)}</p>
+              <p aria-live="polite" className="min-w-32 text-center text-sm font-semibold text-white">
+                {monthLabel(month)}
+              </p>
               <Button
                 variant="secondary"
                 size="icon-sm"
@@ -304,7 +353,11 @@ function HistoryTab({ data }: { data: MyData }) {
             rowKey={(row) => row.date}
             columns={[
               { key: "date", header: t("phase8.reports.date"), cell: (row) => formatDate(row.date) },
-              { key: "status", header: t("common.status"), cell: (row) => <ReportStatusBadge status={row.status} /> },
+              {
+                key: "status",
+                header: t("common.status"),
+                cell: (row) => <ReportStatusBadge status={row.status} />,
+              },
               {
                 key: "submitted",
                 header: t("phase8.reports.status.submitted"),
@@ -332,7 +385,10 @@ function HistoryTab({ data }: { data: MyData }) {
       </GlassCard>
       <Dialog open={viewing !== null} onOpenChange={(open) => !open && setViewing(null)}>
         {viewing && (
-          <DialogContent className="max-w-[640px]" title={t("phase8.reports.viewTitle", { date: formatDate(viewing.date) })}>
+          <DialogContent
+            className="max-w-[640px]"
+            title={t("phase8.reports.viewTitle", { date: formatDate(viewing.date) })}
+          >
             <DailyReportView report={viewing} />
             <div className="mt-5 flex justify-end">
               <DailyPdfButton report={viewing} />

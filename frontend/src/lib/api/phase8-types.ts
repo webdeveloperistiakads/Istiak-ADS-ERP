@@ -37,7 +37,11 @@ export interface KpiCandidate {
   appliedEntryId?: string;
 }
 
-export interface KpiQuery { status?: Decision; employeeId?: string; month?: string }
+export interface KpiQuery {
+  status?: Decision;
+  employeeId?: string;
+  month?: string;
+}
 export interface KpiApi {
   candidates(query?: KpiQuery): Promise<KpiCandidate[]>;
   mine(query?: { month?: string }): Promise<KpiCandidate[]>;
@@ -288,7 +292,10 @@ export interface ComplaintsApi {
   /** Any signed-in user: the accounts that can be @-tagged. */
   mentionAccounts(): Promise<MentionAccount[]>;
   /** Admin only. */
-  setStatus(id: string, input: { resolution: ComplaintResolution; validity: ComplaintValidity }): Promise<Complaint>;
+  setStatus(
+    id: string,
+    input: { resolution: ComplaintResolution; validity: ComplaintValidity },
+  ): Promise<Complaint>;
 }
 
 export interface DailyDraftInput {
@@ -346,7 +353,11 @@ export interface ReportQuery {
 }
 
 export interface ReportsApi {
-  generatePeriod(input: { kind: "weekly" | "monthly"; from: string; regenerate?: boolean }): Promise<PeriodReport>;
+  generatePeriod(input: {
+    kind: "weekly" | "monthly";
+    from: string;
+    regenerate?: boolean;
+  }): Promise<PeriodReport>;
   savePeriodDraft(id: string, input: PeriodDraftInput): Promise<PeriodReport>;
   submitPeriod(id: string): Promise<PeriodReport>;
   /** The caller's report for a day: saved, submitted, or a new auto-filled draft. */

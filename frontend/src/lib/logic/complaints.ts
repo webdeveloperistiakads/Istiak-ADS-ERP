@@ -52,8 +52,12 @@ export function publicComplaint(
   const hidden = Boolean(complaint.hideName) || !author;
 
   const authorLabel = mine
-    ? (hidden ? labels.youHidden : labels.you)
-    : (hidden ? labels.anonymous : author!.displayName);
+    ? hidden
+      ? labels.youHidden
+      : labels.you
+    : hidden
+      ? labels.anonymous
+      : author!.displayName;
 
   const publicMessages = complaint.messages.filter((message) => !message.internal);
   const messages: PublicComplaintMessage[] = publicMessages.map((message) => {
@@ -122,14 +126,23 @@ export function searchAccounts(
   const text = query.toLowerCase();
   return accounts
     .filter((account) => !excludeIds.includes(account.id))
-    .filter((account) =>
-      account.username.toLowerCase().startsWith(text) ||
-      account.displayName.toLowerCase().split(/\s+/).some((word) => word.startsWith(text)))
+    .filter(
+      (account) =>
+        account.username.toLowerCase().startsWith(text) ||
+        account.displayName
+          .toLowerCase()
+          .split(/\s+/)
+          .some((word) => word.startsWith(text)),
+    )
     .slice(0, limit);
 }
 
 /** Replaces the "@query" before the caret with "@username " and returns the new caret. */
-export function insertMention(text: string, caret: number, username: string): { text: string; caret: number } {
+export function insertMention(
+  text: string,
+  caret: number,
+  username: string,
+): { text: string; caret: number } {
   const found = mentionQuery(text, caret);
   if (!found) return { text, caret };
   const inserted = `@${username} `;
@@ -152,7 +165,12 @@ export function cleanComplaint(input: ComplaintInput, authorId: string, knownIds
 }
 
 /** Who to notify about a new complaint: active tagged accounts, never the author. */
-export function mentionRecipients(taggedIds: string[], authorId: string, accounts: MentionAccount[]): MentionAccount[] {
-  return accounts.filter((account) =>
-    account.active && account.id !== authorId && taggedIds.includes(account.id));
+export function mentionRecipients(
+  taggedIds: string[],
+  authorId: string,
+  accounts: MentionAccount[],
+): MentionAccount[] {
+  return accounts.filter(
+    (account) => account.active && account.id !== authorId && taggedIds.includes(account.id),
+  );
 }

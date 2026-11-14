@@ -17,12 +17,7 @@ interface GlassCardProps extends React.HTMLAttributes<HTMLDivElement> {
 export function GlassCard({ surface = "glass", padding = "md", className, ...props }: GlassCardProps) {
   return (
     <div
-      className={cn(
-        surfaces[surface],
-        padding === "md" && "p-[22px]",
-        padding === "sm" && "p-5",
-        className,
-      )}
+      className={cn(surfaces[surface], padding === "md" && "p-[22px]", padding === "sm" && "p-5", className)}
       {...props}
     />
   );
@@ -102,9 +97,7 @@ export function StatCard({
         >
           {icon}
         </span>
-        {trend && (
-          <span className={cn("tabular text-xs font-semibold", trendTones[trendTone])}>{trend}</span>
-        )}
+        {trend && <span className={cn("tabular text-xs font-semibold", trendTones[trendTone])}>{trend}</span>}
       </div>
       <p className="type-label mt-5 text-body">{label}</p>
       <p className="tabular mt-0.5 flex items-baseline gap-2 text-[30px] font-bold leading-9 tracking-tight text-white">

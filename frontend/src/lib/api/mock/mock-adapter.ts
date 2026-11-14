@@ -25,8 +25,14 @@ import { t } from "@/lib/i18n";
 import { readWork, executeWork, writeWork } from "./work-store";
 import { operationalEvents, queueAutomaticEvent } from "@/lib/logic/kpi";
 import {
-  readAdmin, executeAdmin, workWithHistory, withBackupCounts, needsTwoFactorSetup,
-  finishTwoFactorReset, openComplaintCount, sessionEmployees,
+  readAdmin,
+  executeAdmin,
+  workWithHistory,
+  withBackupCounts,
+  needsTwoFactorSetup,
+  finishTwoFactorReset,
+  openComplaintCount,
+  sessionEmployees,
 } from "./admin-c-store";
 import { payrollRows, lateRecords } from "@/lib/logic/admin-c";
 import { applyReadState, readIdsAfterMarkAll } from "@/lib/logic/shell";
@@ -38,7 +44,12 @@ import { listMeetings, saveMeeting } from "./meeting-store";
 import { dailyDraft, getReport, listReports, saveDailyDraft, submitDaily } from "./report-store";
 import { generatePeriod, savePeriodDraft, submitPeriod } from "./period-report-store";
 import { productivityDetails, productivityLeaderboard } from "./productivity-store";
-import { getPublicComplaint, listPublicComplaints, mentionDirectory, setComplaintStatus } from "./complaint-store";
+import {
+  getPublicComplaint,
+  listPublicComplaints,
+  mentionDirectory,
+  setComplaintStatus,
+} from "./complaint-store";
 import { activeBreak, endBreak, listActiveBreaks, listBreaks, startBreak, stopBreak } from "./break-store";
 import { noticesFor, readPhase8 } from "./phase8-store";
 import { approvedLeaveInMonth } from "@/lib/logic/leave";
@@ -130,7 +141,6 @@ function currentUser(): SessionUser | null {
   return session && account ? toUser(account, session.step) : null;
 }
 
-
 /**
  * Company-wide data (everyone's salary, points, attendance) is refused while an
  * employee is signed in. The employee panel uses `me` instead.
@@ -181,15 +191,25 @@ function currentNotifications(): AppNotification[] {
     : [];
   return [
     ...workflowNotices,
-    ...(readWork().kpiCandidates ?? []).filter((candidate) =>
-      candidate.employeeId === user?.employeeId && candidate.status !== "pending" &&
-      candidate.decidedBy && candidate.decidedBy !== "legacy-migration",
-    ).map((candidate) => ({
-      id: `kpi-decision:${candidate.id}`,
-      title: t(candidate.status === "approved" ? "phase8.kpi.approvedNotification" : "phase8.kpi.rejectedNotification"),
-      body: candidate.reason + (candidate.decisionReason ? " · " + candidate.decisionReason : ""),
-      when: candidate.decidedAt ?? candidate.eventDate, read: false,
-    })),
+    ...(readWork().kpiCandidates ?? [])
+      .filter(
+        (candidate) =>
+          candidate.employeeId === user?.employeeId &&
+          candidate.status !== "pending" &&
+          candidate.decidedBy &&
+          candidate.decidedBy !== "legacy-migration",
+      )
+      .map((candidate) => ({
+        id: `kpi-decision:${candidate.id}`,
+        title: t(
+          candidate.status === "approved"
+            ? "phase8.kpi.approvedNotification"
+            : "phase8.kpi.rejectedNotification",
+        ),
+        body: candidate.reason + (candidate.decisionReason ? " · " + candidate.decisionReason : ""),
+        when: candidate.decidedAt ?? candidate.eventDate,
+        read: false,
+      })),
     ...pointAlerts.map((point) => ({
       id: point.id,
       title: t("shell.pointAlert", {
@@ -261,11 +281,12 @@ export const mockAdapter: ApiClient = {
   meetings: {
     mine: (range) => employeeData((id) => listMeetings(id, range)),
     save: (input) => employeeData((id) => saveMeeting(id, input)),
-    list: (query) => adminData(async () => {
-      const known = readPeople().employees.some((employee) => employee.id === query.employeeId);
-      if (!known) throw notFound();
-      return structuredClone(listMeetings(query.employeeId, query));
-    }),
+    list: (query) =>
+      adminData(async () => {
+        const known = readPeople().employees.some((employee) => employee.id === query.employeeId);
+        if (!known) throw notFound();
+        return structuredClone(listMeetings(query.employeeId, query));
+      }),
   },
   complaints: {
     listPublic: (query) => employeeData((id) => listPublicComplaints(id, query)),
@@ -302,7 +323,11 @@ export const mockAdapter: ApiClient = {
     leaderboard: (query) => {
       const user = currentUser();
       if (!user || user.authStep !== "done") return fail(unauthenticated());
-      try { return delay(productivityLeaderboard(query)); } catch (error) { return fail(error as ApiError); }
+      try {
+        return delay(productivityLeaderboard(query));
+      } catch (error) {
+        return fail(error as ApiError);
+      }
     },
   },
   breaks: {
@@ -315,43 +340,49 @@ export const mockAdapter: ApiClient = {
     end: (breakId, input) => adminData(async () => endBreak(breakId, input, currentUser()!.username)),
   },
   calendar: {
-    mine: (month) => employeeData((id) => {
-      validMonth(month);
-      const employee = readPeople().employees.find((item) => item.id === id);
-      return {
-        month,
-        records: workWithHistory().attendance.filter((record) =>
-          record.employeeId === id && record.date.startsWith(month)),
-        leave: approvedLeaveInMonth(listLeave({ employeeId: id }), month),
-        availableFrom: employee?.joiningDate,
-      };
-    }),
-    list: (month, query = {}) => adminData(async () => {
-      validMonth(month);
-      const search = query.search?.trim().toLowerCase() ?? "";
-      const matching = readPeople().employees
-        .filter((employee) => !query.departmentId || employee.departmentId === query.departmentId)
-        .filter((employee) => !search || employee.fullName.toLowerCase().includes(search))
-        .sort((a, b) => a.fullName.localeCompare(b.fullName));
-      const pages = Math.max(1, Math.ceil(matching.length / CALENDAR_PAGE_SIZE));
-      const page = Math.min(Math.max(1, Math.floor(query.page ?? 1)), pages);
-      const shown = matching.slice((page - 1) * CALENDAR_PAGE_SIZE, page * CALENDAR_PAGE_SIZE);
-      const ids = shown.map((employee) => employee.id);
-      const item = {
-        month,
-        // Schedule fields are needed to draw Off and pre-joining days; salary is never included.
-        employees: shown.map((employee) => ({
-          ...toPublicEmployee(employee),
-          weeklyOff: employee.weeklyOff,
-          joiningDate: employee.joiningDate,
-          officeStart: employee.officeStart,
-        })),
-        records: workWithHistory().attendance.filter((record) =>
-          ids.includes(record.employeeId) && record.date.startsWith(month)),
-        leave: approvedLeaveInMonth(listLeave(), month).filter((request) => ids.includes(request.employeeId)),
-      };
-      return structuredClone({ items: [item], total: matching.length, page, pageSize: CALENDAR_PAGE_SIZE });
-    }),
+    mine: (month) =>
+      employeeData((id) => {
+        validMonth(month);
+        const employee = readPeople().employees.find((item) => item.id === id);
+        return {
+          month,
+          records: workWithHistory().attendance.filter(
+            (record) => record.employeeId === id && record.date.startsWith(month),
+          ),
+          leave: approvedLeaveInMonth(listLeave({ employeeId: id }), month),
+          availableFrom: employee?.joiningDate,
+        };
+      }),
+    list: (month, query = {}) =>
+      adminData(async () => {
+        validMonth(month);
+        const search = query.search?.trim().toLowerCase() ?? "";
+        const matching = readPeople()
+          .employees.filter((employee) => !query.departmentId || employee.departmentId === query.departmentId)
+          .filter((employee) => !search || employee.fullName.toLowerCase().includes(search))
+          .sort((a, b) => a.fullName.localeCompare(b.fullName));
+        const pages = Math.max(1, Math.ceil(matching.length / CALENDAR_PAGE_SIZE));
+        const page = Math.min(Math.max(1, Math.floor(query.page ?? 1)), pages);
+        const shown = matching.slice((page - 1) * CALENDAR_PAGE_SIZE, page * CALENDAR_PAGE_SIZE);
+        const ids = shown.map((employee) => employee.id);
+        const item = {
+          month,
+          // Schedule fields are needed to draw Off and pre-joining days; salary is never included.
+          employees: shown.map((employee) => ({
+            ...toPublicEmployee(employee),
+            weeklyOff: employee.weeklyOff,
+            joiningDate: employee.joiningDate,
+            officeStart: employee.officeStart,
+          })),
+          records: workWithHistory().attendance.filter(
+            (record) => ids.includes(record.employeeId) && record.date.startsWith(month),
+          ),
+          leave: approvedLeaveInMonth(listLeave(), month).filter((request) =>
+            ids.includes(request.employeeId),
+          ),
+        };
+        return structuredClone({ items: [item], total: matching.length, page, pageSize: CALENDAR_PAGE_SIZE });
+      }),
   },
   kpi: {
     candidates: (query) => adminData(async () => listKpiCandidates(query)),
@@ -366,32 +397,35 @@ export const mockAdapter: ApiClient = {
   },
   admin: {
     get: () => adminData(() => delay(withBackupCounts(readAdmin()))),
-    execute: (command) => adminData(async () =>
-      withBackupCounts(await executeAdmin(command, currentUser()?.fullName ?? "Sadia Karim"))),
+    execute: (command) =>
+      adminData(async () =>
+        withBackupCounts(await executeAdmin(command, currentUser()?.fullName ?? "Sadia Karim")),
+      ),
   },
   work: {
     get: () => adminData(() => delay(workWithHistory())),
-    execute: (command) => adminData(async () => {
-      const actor = currentUser()!;
-      if (command.kind === "manual" && readAdmin().finalized.some((month) => month.month === MOCK_MONTH)) {
-        throw new ApiError(t("work.payrollFinalized"), 409, "conflict");
-      }
-      const data = await executeWork(command, {
-        username: actor.username,
-        fullName: actor.fullName,
-      });
-      if (command.kind === "sync") {
-        const employees = readPeople().employees;
-        // Paid Leave days must not produce attendance or missing-report events.
-        const effective = { ...data, attendance: workWithHistory(data).attendance };
-        const submitted = readPhase8().dailyReports.filter((report) => report.status === "submitted");
-        for (const event of operationalEvents(effective, employees, submitted)) {
-          queueAutomaticEvent(data, event, employees);
+    execute: (command) =>
+      adminData(async () => {
+        const actor = currentUser()!;
+        if (command.kind === "manual" && readAdmin().finalized.some((month) => month.month === MOCK_MONTH)) {
+          throw new ApiError(t("work.payrollFinalized"), 409, "conflict");
         }
-        writeWork(data);
-      }
-      return workWithHistory(data);
-    }),
+        const data = await executeWork(command, {
+          username: actor.username,
+          fullName: actor.fullName,
+        });
+        if (command.kind === "sync") {
+          const employees = readPeople().employees;
+          // Paid Leave days must not produce attendance or missing-report events.
+          const effective = { ...data, attendance: workWithHistory(data).attendance };
+          const submitted = readPhase8().dailyReports.filter((report) => report.status === "submitted");
+          for (const event of operationalEvents(effective, employees, submitted)) {
+            queueAutomaticEvent(data, event, employees);
+          }
+          writeWork(data);
+        }
+        return workWithHistory(data);
+      }),
   },
   me: {
     get: () => {
@@ -427,8 +461,12 @@ export const mockAdapter: ApiClient = {
       loginLock = initialLockState;
       const session: MockSession = {
         username: account.username,
-        step: account.role === "first_login" ? "new_password" :
-          account.employeeId && needsTwoFactorSetup(account.employeeId) ? "two_factor_setup" : "verify",
+        step:
+          account.role === "first_login"
+            ? "new_password"
+            : account.employeeId && needsTwoFactorSetup(account.employeeId)
+              ? "two_factor_setup"
+              : "verify",
         lock: initialLockState,
       };
       writeSession(session);
@@ -622,12 +660,7 @@ export const mockAdapter: ApiClient = {
           const totals = sumPoints(
             points.filter((p) => p.employeeId === employee.id && p.date.startsWith(MOCK_MONTH)),
           );
-          const lateDays = lateRecords(
-            work.attendance,
-            employee,
-            MOCK_MONTH,
-            readAdmin().settings,
-          ).length;
+          const lateDays = lateRecords(work.attendance, employee, MOCK_MONTH, readAdmin().settings).length;
           return {
             employeeId: employee.id,
             month: MOCK_MONTH,
@@ -706,7 +739,9 @@ export const mockAdapter: ApiClient = {
   salary: {
     breakdown: (employeeId, month) =>
       ownOrAdminData(employeeId, () => {
-        const row = payrollRows(readPeople().employees, workWithHistory(), readAdmin(), month).find((item) => item.employeeId === employeeId);
+        const row = payrollRows(readPeople().employees, workWithHistory(), readAdmin(), month).find(
+          (item) => item.employeeId === employeeId,
+        );
         return delay(row ?? null);
       }),
   },

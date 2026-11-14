@@ -56,9 +56,13 @@ export function useSubmitDaily() {
 
 export function usePeriodActions() {
   const client = useQueryClient();
-  const generate = useMutation({ mutationFn: api.reports.generatePeriod, onSuccess: () => refreshData(client) });
+  const generate = useMutation({
+    mutationFn: api.reports.generatePeriod,
+    onSuccess: () => refreshData(client),
+  });
   const save = useMutation({
-    mutationFn: ({ id, input }: { id: string; input: PeriodDraftInput }) => api.reports.savePeriodDraft(id, input),
+    mutationFn: ({ id, input }: { id: string; input: PeriodDraftInput }) =>
+      api.reports.savePeriodDraft(id, input),
     onSuccess: () => refreshData(client),
   });
   const submit = useMutation({ mutationFn: api.reports.submitPeriod, onSuccess: () => refreshData(client) });

@@ -18,8 +18,7 @@ const Dialog = DialogPrimitive.Root;
 const DialogTrigger = DialogPrimitive.Trigger;
 const DialogClose = DialogPrimitive.Close;
 
-interface DialogContentProps
-  extends Omit<React.ComponentProps<typeof DialogPrimitive.Content>, "title"> {
+interface DialogContentProps extends Omit<React.ComponentProps<typeof DialogPrimitive.Content>, "title"> {
   title: React.ReactNode;
   eyebrow?: React.ReactNode;
   description?: React.ReactNode;

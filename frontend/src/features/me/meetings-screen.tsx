@@ -27,9 +27,13 @@ import { MyBoundary } from "./shared";
 
 export function MeetingsScreen() {
   // Days whose structured daily report is submitted are locked by the API (409).
-  return <MyBoundary>{(data) => <Meetings
-    lockedDates={data.reports.filter((r) => r.status === "submitted").map((r) => r.date)}
-  />}</MyBoundary>;
+  return (
+    <MyBoundary>
+      {(data) => (
+        <Meetings lockedDates={data.reports.filter((r) => r.status === "submitted").map((r) => r.date)} />
+      )}
+    </MyBoundary>
+  );
 }
 
 /** "11:30" → "10:30": one hour earlier, never before midnight. */
@@ -59,7 +63,8 @@ function Meetings({ lockedDates }: { lockedDates: string[] }) {
   const values = { ...blank(), ...useWatch({ control: form.control }) };
 
   const dayMeetings = meetingsOn(meetings.data ?? [], date);
-  const clashes = values.date === date ? overlappingMeetings(dayMeetings, { ...values, id: editing?.id }) : [];
+  const clashes =
+    values.date === date ? overlappingMeetings(dayMeetings, { ...values, id: editing?.id }) : [];
   const locked = lockedDates.includes(date);
   const totalMinutes = toMinutesRounded(meetingSeconds(dayMeetings));
 
@@ -98,7 +103,11 @@ function Meetings({ lockedDates }: { lockedDates: string[] }) {
 
   return (
     <>
-      <PageHeader breadcrumb={t("nav.zones")} title={t("phase8.meetings.title")} subtitle={t("phase8.meetings.intro")} />
+      <PageHeader
+        breadcrumb={t("nav.zones")}
+        title={t("phase8.meetings.title")}
+        subtitle={t("phase8.meetings.intro")}
+      />
       <div className="grid items-start gap-6 [&>*]:min-w-0 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)]">
         <GlassCard>
           <CardHeader title={t(editing ? "phase8.meetings.edit" : "phase8.meetings.log")} />
@@ -106,18 +115,35 @@ function Meetings({ lockedDates }: { lockedDates: string[] }) {
             <Field htmlFor="meeting-date" label={t("phase8.meetings.date")} required>
               <DatePicker id="meeting-date" max={today} value={date} onChange={changeDate} />
             </Field>
-            <Field htmlFor="meeting-title" label={t("phase8.meetings.name")} required error={errors.title?.message}>
-              <Input id="meeting-title" maxLength={200} aria-invalid={Boolean(errors.title)} {...form.register("title")} />
+            <Field
+              htmlFor="meeting-title"
+              label={t("phase8.meetings.name")}
+              required
+              error={errors.title?.message}
+            >
+              <Input
+                id="meeting-title"
+                maxLength={200}
+                aria-invalid={Boolean(errors.title)}
+                {...form.register("title")}
+              />
             </Field>
             <div className="grid grid-cols-2 gap-4">
               <Field htmlFor="meeting-start" label={t("phase8.meetings.start")} required>
                 <Controller
                   control={form.control}
                   name="startTime"
-                  render={({ field }) => <TimePicker id="meeting-start" value={field.value} onChange={field.onChange} />}
+                  render={({ field }) => (
+                    <TimePicker id="meeting-start" value={field.value} onChange={field.onChange} />
+                  )}
                 />
               </Field>
-              <Field htmlFor="meeting-end" label={t("phase8.meetings.end")} required error={errors.endTime?.message}>
+              <Field
+                htmlFor="meeting-end"
+                label={t("phase8.meetings.end")}
+                required
+                error={errors.endTime?.message}
+              >
                 <Controller
                   control={form.control}
                   name="endTime"
@@ -136,14 +162,26 @@ function Meetings({ lockedDates }: { lockedDates: string[] }) {
               <Textarea id="meeting-note" maxLength={1000} {...form.register("note")} />
             </Field>
             {clashes.map((meeting) => (
-              <p key={meeting.id} role="status" className="rounded-button border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning-text">
+              <p
+                key={meeting.id}
+                role="status"
+                className="rounded-button border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning-text"
+              >
                 {t("phase8.meetings.overlapWarning", { title: meeting.title })}
               </p>
             ))}
             {locked && <p className="text-sm text-warning-text">{t("phase8.meetings.locked")}</p>}
-            {save.error && <p role="alert" className="text-sm text-danger-text">{save.error.message}</p>}
+            {save.error && (
+              <p role="alert" className="text-sm text-danger-text">
+                {save.error.message}
+              </p>
+            )}
             <div className="flex flex-wrap justify-end gap-2.5">
-              {editing && <Button variant="secondary" onClick={cancelEdit}>{t("common.cancel")}</Button>}
+              {editing && (
+                <Button variant="secondary" onClick={cancelEdit}>
+                  {t("common.cancel")}
+                </Button>
+              )}
               <Button type="submit" disabled={save.isPending || locked}>
                 <Presentation />
                 {t("phase8.meetings.save")}

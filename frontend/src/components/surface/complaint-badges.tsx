@@ -14,7 +14,13 @@ export function ValidityBadge({ validity }: { validity: ComplaintValidity }) {
 }
 
 /** Both status dimensions of a complaint side by side: progress, then validity. */
-export function ComplaintBadges({ resolution, validity }: { resolution: ComplaintResolution; validity: ComplaintValidity }) {
+export function ComplaintBadges({
+  resolution,
+  validity,
+}: {
+  resolution: ComplaintResolution;
+  validity: ComplaintValidity;
+}) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       <StatusBadge kind="complaint" status={resolution} />

@@ -4,4 +4,6 @@ import { t } from "@/lib/i18n";
 
 export const metadata: Metadata = { title: t("nav.dashboard") };
 
-export default function AdminDashboardPage() { return <DashboardScreen />; }
+export default function AdminDashboardPage() {
+  return <DashboardScreen />;
+}

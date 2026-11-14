@@ -65,7 +65,11 @@ export function NewPasswordForm() {
         className="flex flex-col gap-5"
       >
         <div className="flex flex-col gap-3">
-          <Field label={t("auth.newPassword.password")} htmlFor="new-password" error={errors.password?.message}>
+          <Field
+            label={t("auth.newPassword.password")}
+            htmlFor="new-password"
+            error={errors.password?.message}
+          >
             <PasswordInput
               id="new-password"
               autoComplete="new-password"

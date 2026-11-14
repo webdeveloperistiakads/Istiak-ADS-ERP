@@ -1,4 +1,10 @@
-import type { BreakEntry, ISOInstant, MeetingEntry, ReportTimeSnapshot, TimeTotals } from "@/lib/api/phase8-types";
+import type {
+  BreakEntry,
+  ISOInstant,
+  MeetingEntry,
+  ReportTimeSnapshot,
+  TimeTotals,
+} from "@/lib/api/phase8-types";
 import type { AttendanceRecord, DateString, TimeString } from "@/types";
 
 /**
@@ -90,7 +96,9 @@ export function attendanceInterval(
   const isToday = record.date === dhakaDate(now);
   const end = record.checkOut
     ? Date.parse(dhakaInstant(record.date, record.checkOut))
-    : isToday ? nowMs : null;
+    : isToday
+      ? nowMs
+      : null;
   if (end === null || end <= start) return null;
   return [start, end];
 }
@@ -123,7 +131,12 @@ export function isOverLimit(entry: Pick<BreakEntry, "startedAt" | "endedAt">, no
 /** Break seconds that fall on one Dhaka date (an overnight break is split at midnight). */
 export function breakSecondsOnDate(breaks: BreakEntry[], date: DateString, now: ISOInstant): number {
   const day = dayInterval(date);
-  return unionSeconds(clipAll(breaks.map((entry) => breakInterval(entry, now)), day));
+  return unionSeconds(
+    clipAll(
+      breaks.map((entry) => breakInterval(entry, now)),
+      day,
+    ),
+  );
 }
 
 interface TotalsInput {
@@ -143,7 +156,13 @@ interface TotalsInput {
 export function timeTotals(input: TotalsInput): TimeTotals {
   const office = attendanceInterval(input.record, input.now);
   if (!office) {
-    return { grossSeconds: 0, breakSeconds: 0, workingSeconds: 0, meetingSeconds: 0, approvedOvertimeSeconds: 0 };
+    return {
+      grossSeconds: 0,
+      breakSeconds: 0,
+      workingSeconds: 0,
+      meetingSeconds: 0,
+      approvedOvertimeSeconds: 0,
+    };
   }
   const grossSeconds = unionSeconds([office]);
   const breakParts = input.breaks.map((entry) => breakInterval(entry, input.now));
@@ -153,14 +172,20 @@ export function timeTotals(input: TotalsInput): TimeTotals {
   const approvedParts = clipAll(input.approvedOvertimeWindows ?? [], office);
   const overtimeBreaks = approvedParts.flatMap((part) => clipAll(breakParts, part));
   const overtimeSeconds = input.approvedOvertimeWindows
-    ? Math.max(0, unionSeconds(approvedParts) - unionSeconds(overtimeBreaks)) : (input.approvedOvertimeMinutes ?? 0) * 60;
+    ? Math.max(0, unionSeconds(approvedParts) - unionSeconds(overtimeBreaks))
+    : (input.approvedOvertimeMinutes ?? 0) * 60;
   const overtime = Math.min(overtimeSeconds, MAX_OVERTIME_SECONDS, workingSeconds);
   return {
     grossSeconds,
     breakSeconds: breakTotal,
     workingSeconds,
-    meetingSeconds: Math.min(Math.max(0, unionSeconds(meetingParts)
-      - unionSeconds(meetingParts.flatMap((part) => clipAll(breakParts, part)))), workingSeconds),
+    meetingSeconds: Math.min(
+      Math.max(
+        0,
+        unionSeconds(meetingParts) - unionSeconds(meetingParts.flatMap((part) => clipAll(breakParts, part))),
+      ),
+      workingSeconds,
+    ),
     approvedOvertimeSeconds: Math.max(0, overtime),
   };
 }

@@ -2,7 +2,12 @@
 
 import { Checkbox } from "@/components/ui/checkbox";
 
-export function CheckField({ id, label, checked, onChange }: {
+export function CheckField({
+  id,
+  label,
+  checked,
+  onChange,
+}: {
   id: string;
   label: string;
   checked: boolean;
@@ -10,11 +15,7 @@ export function CheckField({ id, label, checked, onChange }: {
 }) {
   return (
     <label htmlFor={id} className="flex items-center gap-2 text-xs text-body">
-      <Checkbox
-        id={id}
-        checked={checked}
-        onCheckedChange={(v) => onChange(v === true)}
-      />
+      <Checkbox id={id} checked={checked} onCheckedChange={(v) => onChange(v === true)} />
       {label}
     </label>
   );

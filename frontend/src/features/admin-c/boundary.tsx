@@ -5,23 +5,29 @@ import type { AdminData } from "@/lib/api/admin-c-types";
 import { useAdmin } from "./hooks";
 
 export interface AdminView extends WorkView {
-  admin: AdminData
+  admin: AdminData;
 }
 
-export function AdminBoundary({ children }: {
-  children: (view: AdminView) => React.ReactNode
-}) {
+export function AdminBoundary({ children }: { children: (view: AdminView) => React.ReactNode }) {
   const admin = useAdmin();
   if (admin.error)
-    return <QueryState error={admin.error} retry={() => {
-      void admin.refetch();
-    }} />;
-  if (!admin.data)
-    return <QueryState />;
-  return <WorkBoundary>
-    {(view) => children({
-      ...view,
-      admin: admin.data!
-    })}
-  </WorkBoundary>;
+    return (
+      <QueryState
+        error={admin.error}
+        retry={() => {
+          void admin.refetch();
+        }}
+      />
+    );
+  if (!admin.data) return <QueryState />;
+  return (
+    <WorkBoundary>
+      {(view) =>
+        children({
+          ...view,
+          admin: admin.data!,
+        })
+      }
+    </WorkBoundary>
+  );
 }

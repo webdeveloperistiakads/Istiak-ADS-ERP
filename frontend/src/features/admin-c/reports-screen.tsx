@@ -10,7 +10,12 @@ import { Person } from "@/components/surface/person";
 import { QueryState } from "@/components/surface/query-state";
 import { PeriodReports } from "@/components/surface/period-reports";
 import { SegmentedControl } from "@/components/surface/segmented-control";
-import { DailyPdfButton, DailyReportView, ReportLinkDialog, ReportStatusBadge } from "@/components/surface/report-view";
+import {
+  DailyPdfButton,
+  DailyReportView,
+  ReportLinkDialog,
+  ReportStatusBadge,
+} from "@/components/surface/report-view";
 import { Select } from "@/components/surface/select";
 import { WorkBoundary, type WorkView } from "@/components/surface/work-boundary";
 import { Button } from "@/components/ui/button";
@@ -33,14 +38,26 @@ interface Row {
 
 export function ReportsScreen() {
   const [kind, setKind] = useState<"daily" | "weekly" | "monthly">("daily");
-  return <>
-    <ReportLinkDialog />
-    <SegmentedControl value={kind} onChange={setKind} aria-label={t("phase8.reports.tabs")} options={[
-      { value: "daily", label: t("phase8.reports.daily") }, { value: "weekly", label: t("phase8.reports.weekly") },
-      { value: "monthly", label: t("phase8.reports.monthly") },
-    ]} />
-    {kind === "daily" ? <WorkBoundary>{(view) => <DailyReports view={view} />}</WorkBoundary> : <PeriodReports key={kind} kind={kind} admin />}
-  </>;
+  return (
+    <>
+      <ReportLinkDialog />
+      <SegmentedControl
+        value={kind}
+        onChange={setKind}
+        aria-label={t("phase8.reports.tabs")}
+        options={[
+          { value: "daily", label: t("phase8.reports.daily") },
+          { value: "weekly", label: t("phase8.reports.weekly") },
+          { value: "monthly", label: t("phase8.reports.monthly") },
+        ]}
+      />
+      {kind === "daily" ? (
+        <WorkBoundary>{(view) => <DailyReports view={view} />}</WorkBoundary>
+      ) : (
+        <PeriodReports key={kind} kind={kind} admin />
+      )}
+    </>
+  );
 }
 
 function DailyReports({ view }: { view: WorkView }) {
@@ -62,7 +79,13 @@ function DailyReports({ view }: { view: WorkView }) {
     .filter((employee) => !text || employee.fullName.toLowerCase().includes(text))
     .flatMap((employee) => {
       const report = daily.find((item) => item.employeeId === employee.id);
-      const expected = expectedReportDates(employee, view.data.attendance, daily, { from: date, to: date }, today);
+      const expected = expectedReportDates(
+        employee,
+        view.data.attendance,
+        daily,
+        { from: date, to: date },
+        today,
+      );
       if (!report && !expected.length) return [];
       return [{ employee, status: dailyStatus(report), report }];
     })
@@ -81,7 +104,13 @@ function DailyReports({ view }: { view: WorkView }) {
         subtitle={t("phase8.reports.adminIntro", { date: formatDate(date), submitted, total: rows.length })}
       />
       <GlassCard surface="tint" className="flex flex-wrap items-center gap-3">
-        <DatePicker className="w-full sm:w-56" aria-label={t("phase8.reports.date")} max={today} value={date} onChange={setDate} />
+        <DatePicker
+          className="w-full sm:w-56"
+          aria-label={t("phase8.reports.date")}
+          max={today}
+          value={date}
+          onChange={setDate}
+        />
         <Select
           className="w-full sm:w-56"
           aria-label={t("people.department")}
@@ -102,9 +131,27 @@ function DailyReports({ view }: { view: WorkView }) {
         />
       </GlassCard>
       <div className="grid gap-6 sm:grid-cols-3">
-        <StatCard className="min-h-0" icon={<FileCheck />} tone="success" label={t("phase8.reports.status.submitted")} value={String(submitted)} />
-        <StatCard className="min-h-0" icon={<FileClock />} tone="warning" label={t("phase8.reports.status.late")} value={String(count("late"))} />
-        <StatCard className="min-h-0" icon={<FileX />} tone="danger" label={t("phase8.reports.status.missing")} value={String(count("missing"))} />
+        <StatCard
+          className="min-h-0"
+          icon={<FileCheck />}
+          tone="success"
+          label={t("phase8.reports.status.submitted")}
+          value={String(submitted)}
+        />
+        <StatCard
+          className="min-h-0"
+          icon={<FileClock />}
+          tone="warning"
+          label={t("phase8.reports.status.late")}
+          value={String(count("late"))}
+        />
+        <StatCard
+          className="min-h-0"
+          icon={<FileX />}
+          tone="danger"
+          label={t("phase8.reports.status.missing")}
+          value={String(count("missing"))}
+        />
       </div>
       <GlassCard padding="none" className="min-w-0 overflow-hidden">
         <DataTable
@@ -120,7 +167,11 @@ function DailyReports({ view }: { view: WorkView }) {
               sortValue: (row) => row.employee.fullName,
               cell: (row) => <Person employee={row.employee} department={departmentName(row.employee)} />,
             },
-            { key: "status", header: t("common.status"), cell: (row) => <ReportStatusBadge status={row.status} /> },
+            {
+              key: "status",
+              header: t("common.status"),
+              cell: (row) => <ReportStatusBadge status={row.status} />,
+            },
             {
               key: "submitted",
               header: t("phase8.reports.status.submitted"),

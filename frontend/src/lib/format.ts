@@ -69,8 +69,7 @@ export function formatDate(date: Date | DateString): string {
 function dateParts(date: Date | DateString) {
   const parts = shortDate.formatToParts(typeof date === "string" ? parseDate(date) : date);
   // Some browsers shorten September to "Sept" in en-GB; the design uses "Sep".
-  return (type: string) =>
-    (parts.find((part) => part.type === type)?.value ?? "").replace(/^Sept$/, "Sep");
+  return (type: string) => (parts.find((part) => part.type === type)?.value ?? "").replace(/^Sept$/, "Sep");
 }
 
 /** "Thu 12 Nov". */

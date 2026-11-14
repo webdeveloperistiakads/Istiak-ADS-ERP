@@ -39,18 +39,12 @@ export function dayRate(base: number, policy: SalaryPolicy = DEFAULT_SALARY_POLI
   return base / policy.salaryDayDivisor;
 }
 
-export function lateDeductionDays(
-  lateDays: number,
-  policy: SalaryPolicy = DEFAULT_SALARY_POLICY,
-): number {
+export function lateDeductionDays(lateDays: number, policy: SalaryPolicy = DEFAULT_SALARY_POLICY): number {
   return Math.floor(lateDays / policy.latesPerDeduction);
 }
 
 /** Monthly remainder toward the next cut (e.g. 5 lates → 2 of 3). */
-export function latesTowardNextCut(
-  lateDays: number,
-  policy: SalaryPolicy = DEFAULT_SALARY_POLICY,
-): number {
+export function latesTowardNextCut(lateDays: number, policy: SalaryPolicy = DEFAULT_SALARY_POLICY): number {
   return lateDays % policy.latesPerDeduction;
 }
 

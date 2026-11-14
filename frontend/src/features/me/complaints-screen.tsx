@@ -46,7 +46,11 @@ function Complaints({ data }: { data: MyData }) {
 
   return (
     <>
-      <PageHeader breadcrumb={t("nav.daily")} title={t("me.complaints.title")} subtitle={t("phase8.complaints.intro")} />
+      <PageHeader
+        breadcrumb={t("nav.daily")}
+        title={t("me.complaints.title")}
+        subtitle={t("phase8.complaints.intro")}
+      />
       <div className="grid items-start gap-6 [&>*]:min-w-0 xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
         <GlassCard className="flex flex-col gap-4">
           <Button size="lg" onClick={() => setWriting(true)}>
@@ -93,7 +97,11 @@ function Complaints({ data }: { data: MyData }) {
           <ul className="flex flex-col gap-3">
             {result?.items.map((complaint) => (
               <li key={complaint.id}>
-                <ComplaintRow complaint={complaint} viewerId={data.employee.id} open={() => setOpenId(complaint.id)} />
+                <ComplaintRow
+                  complaint={complaint}
+                  viewerId={data.employee.id}
+                  open={() => setOpenId(complaint.id)}
+                />
               </li>
             ))}
           </ul>
@@ -101,10 +109,20 @@ function Complaints({ data }: { data: MyData }) {
             <div className="mt-4 flex items-center justify-between gap-3">
               <p className="type-label">{t("table.page", { page: result.page })}</p>
               <div className="flex gap-2">
-                <Button variant="secondary" size="sm" disabled={result.page <= 1} onClick={() => setPage(result.page - 1)}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={result.page <= 1}
+                  onClick={() => setPage(result.page - 1)}
+                >
                   {t("table.previous")}
                 </Button>
-                <Button variant="secondary" size="sm" disabled={result.page >= lastPage} onClick={() => setPage(result.page + 1)}>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={result.page >= lastPage}
+                  onClick={() => setPage(result.page + 1)}
+                >
                   {t("table.next")}
                 </Button>
               </div>
@@ -114,7 +132,11 @@ function Complaints({ data }: { data: MyData }) {
       </div>
 
       <Dialog open={writing} onOpenChange={setWriting}>
-        <NewComplaintDialog draft={data.complaintDraft} authorId={data.employee.id} close={() => setWriting(false)} />
+        <NewComplaintDialog
+          draft={data.complaintDraft}
+          authorId={data.employee.id}
+          close={() => setWriting(false)}
+        />
       </Dialog>
       <Dialog open={opened !== null} onOpenChange={(open) => !open && setOpenId(null)}>
         {opened && <ComplaintDetail complaint={opened} />}
@@ -123,7 +145,15 @@ function Complaints({ data }: { data: MyData }) {
   );
 }
 
-function ComplaintRow({ complaint, viewerId, open }: { complaint: PublicComplaint; viewerId: string; open: () => void }) {
+function ComplaintRow({
+  complaint,
+  viewerId,
+  open,
+}: {
+  complaint: PublicComplaint;
+  viewerId: string;
+  open: () => void;
+}) {
   const taggedMe = complaint.tagged.some((account) => account.id === viewerId);
   return (
     <button
@@ -138,13 +168,20 @@ function ComplaintRow({ complaint, viewerId, open }: { complaint: PublicComplain
       </span>
       <span className="type-label mt-1 block">
         {t("me.complaints.raisedBy", { name: complaint.authorLabel })} ·{" "}
-        {t("me.complaints.raised", { date: formatShortDate(complaint.raisedAt.slice(0, 10)) })} · {complaint.category}
+        {t("me.complaints.raised", { date: formatShortDate(complaint.raisedAt.slice(0, 10)) })} ·{" "}
+        {complaint.category}
       </span>
       <span className="type-body mt-2 line-clamp-2 block">{complaint.body}</span>
       <span className="mt-3 flex flex-wrap items-center gap-1.5">
-        {taggedMe && <Badge tone="info" dot={false}>{t("me.complaints.taggedYou")}</Badge>}
+        {taggedMe && (
+          <Badge tone="info" dot={false}>
+            {t("me.complaints.taggedYou")}
+          </Badge>
+        )}
         {complaint.tagged.map((account) => (
-          <Badge key={account.id} dot={false}>@{account.username}</Badge>
+          <Badge key={account.id} dot={false}>
+            @{account.username}
+          </Badge>
         ))}
       </span>
     </button>
@@ -158,9 +195,12 @@ function ComplaintDetail({ complaint }: { complaint: PublicComplaint }) {
       className="max-w-[640px]"
       eyebrow={`#${complaint.id} · ${complaint.category}`}
       title={complaint.title}
-      description={`${t("me.complaints.raisedBy", { name: complaint.authorLabel })} · ${t("me.complaints.raised", {
-        date: formatShortDate(complaint.raisedAt.slice(0, 10)),
-      })}`}
+      description={`${t("me.complaints.raisedBy", { name: complaint.authorLabel })} · ${t(
+        "me.complaints.raised",
+        {
+          date: formatShortDate(complaint.raisedAt.slice(0, 10)),
+        },
+      )}`}
     >
       <ComplaintBadges resolution={complaint.resolution} validity={complaint.validity} />
       <h3 className="type-label mt-5">{t("phase8.complaints.messages")}</h3>
@@ -182,9 +222,23 @@ function ComplaintDetail({ complaint }: { complaint: PublicComplaint }) {
   );
 }
 
-const emptyDraft: ComplaintInput = { subject: "", category: "Other", body: "", taggedIds: [], hideName: false };
+const emptyDraft: ComplaintInput = {
+  subject: "",
+  category: "Other",
+  body: "",
+  taggedIds: [],
+  hideName: false,
+};
 
-function NewComplaintDialog({ draft, authorId, close }: { draft: ComplaintInput | null; authorId: string; close: () => void }) {
+function NewComplaintDialog({
+  draft,
+  authorId,
+  close,
+}: {
+  draft: ComplaintInput | null;
+  authorId: string;
+  close: () => void;
+}) {
   const accounts = useMentionAccounts();
   const command = useComplaintCommand();
   const toast = useToast();
@@ -211,7 +265,11 @@ function NewComplaintDialog({ draft, authorId, close }: { draft: ComplaintInput 
   function pick(account: MentionAccount) {
     const element = bodyRef.current;
     if (!element) return;
-    const next = insertMention(element.value, element.selectionStart ?? element.value.length, account.username);
+    const next = insertMention(
+      element.value,
+      element.selectionStart ?? element.value.length,
+      account.username,
+    );
     form.setValue("body", next.text, { shouldDirty: true });
     form.setValue("taggedIds", [...taggedIds, account.id], { shouldDirty: true });
     setMention(null);
@@ -238,26 +296,46 @@ function NewComplaintDialog({ draft, authorId, close }: { draft: ComplaintInput 
   }
 
   function send(values: ComplaintValues) {
-    command.mutate({ kind: "sendComplaint", value: values }, {
-      onSuccess: () => {
-        toast({ title: t("me.complaints.sent"), tone: "success" });
-        form.reset(emptyDraft as ComplaintValues);
-        close();
+    command.mutate(
+      { kind: "sendComplaint", value: values },
+      {
+        onSuccess: () => {
+          toast({ title: t("me.complaints.sent"), tone: "success" });
+          form.reset(emptyDraft as ComplaintValues);
+          close();
+        },
       },
-    });
+    );
   }
 
   function saveDraft() {
-    command.mutate({ kind: "saveComplaintDraft", value: form.getValues() }, {
-      onSuccess: () => toast({ title: t("me.complaints.draftSaved"), tone: "success" }),
-    });
+    command.mutate(
+      { kind: "saveComplaintDraft", value: form.getValues() },
+      {
+        onSuccess: () => toast({ title: t("me.complaints.draftSaved"), tone: "success" }),
+      },
+    );
   }
 
   return (
-    <DialogContent className="max-w-[600px]" eyebrow={t("me.complaints.title")} title={t("phase8.complaints.new")}>
+    <DialogContent
+      className="max-w-[600px]"
+      eyebrow={t("me.complaints.title")}
+      title={t("phase8.complaints.new")}
+    >
       <form noValidate className="flex flex-col gap-4" onSubmit={form.handleSubmit(send)}>
-        <Field htmlFor="complaint-subject" label={t("me.complaints.subject")} required error={errors.subject?.message}>
-          <Input id="complaint-subject" maxLength={120} aria-invalid={Boolean(errors.subject)} {...form.register("subject")} />
+        <Field
+          htmlFor="complaint-subject"
+          label={t("me.complaints.subject")}
+          required
+          error={errors.subject?.message}
+        >
+          <Input
+            id="complaint-subject"
+            maxLength={120}
+            aria-invalid={Boolean(errors.subject)}
+            {...form.register("subject")}
+          />
         </Field>
         <Field htmlFor="complaint-category" label={t("me.complaints.category")}>
           <Controller
@@ -356,7 +434,12 @@ function NewComplaintDialog({ draft, authorId, close }: { draft: ComplaintInput 
                     type="button"
                     aria-label={t("me.complaints.removeTag", { name: account.username })}
                     className="flex size-6 items-center justify-center rounded-full hover:bg-white/15"
-                    onClick={() => form.setValue("taggedIds", taggedIds.filter((item) => item !== id))}
+                    onClick={() =>
+                      form.setValue(
+                        "taggedIds",
+                        taggedIds.filter((item) => item !== id),
+                      )
+                    }
                   >
                     <X className="size-3.5" />
                   </button>
@@ -378,7 +461,11 @@ function NewComplaintDialog({ draft, authorId, close }: { draft: ComplaintInput 
             />
           )}
         />
-        {command.error && <p role="alert" className="text-sm text-danger-text">{command.error.message}</p>}
+        {command.error && (
+          <p role="alert" className="text-sm text-danger-text">
+            {command.error.message}
+          </p>
+        )}
         <DialogFooter>
           <Button variant="secondary" disabled={command.isPending} onClick={saveDraft}>
             {t("me.complaints.saveDraft")}

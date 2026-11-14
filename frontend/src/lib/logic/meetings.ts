@@ -11,7 +11,8 @@ import {
   unionSeconds,
 } from "./time";
 
-export type MeetingError = "endBeforeStart" | "future" | "beforeJoining" | "noAttendance" | "outsideAttendance";
+export type MeetingError =
+  "endBeforeStart" | "future" | "beforeJoining" | "noAttendance" | "outsideAttendance";
 
 interface MeetingCheck {
   date: DateString;
@@ -47,7 +48,9 @@ export function overlappingMeetings(
     Date.parse(dhakaInstant(candidate.date, candidate.endTime)),
   ];
   if (interval[1] <= interval[0]) return [];
-  return meetings.filter((meeting) => meeting.id !== candidate.id && overlaps(meetingInterval(meeting), interval));
+  return meetings.filter(
+    (meeting) => meeting.id !== candidate.id && overlaps(meetingInterval(meeting), interval),
+  );
 }
 
 /** True when the meeting shares time with one of the person's breaks. */

@@ -39,16 +39,29 @@ export function ActiveBreaksCard({ employees }: { employees: Employee[] }) {
   const people = new Set(all.map((entry) => entry.employeeId)).size;
   // Each person's breaks are totalled on their own, then added up.
   const totalSeconds = [...new Set(all.map((entry) => entry.employeeId))]
-    .map((id) => breakSecondsOnDate(all.filter((entry) => entry.employeeId === id), today, now))
+    .map((id) =>
+      breakSecondsOnDate(
+        all.filter((entry) => entry.employeeId === id),
+        today,
+        now,
+      ),
+    )
     .reduce((sum, seconds) => sum + seconds, 0);
 
   return (
     <GlassCard className="min-w-0">
       <CardHeader
         title={t("phase8.lunch.activeTitle")}
-        subtitle={t("phase8.lunch.companyToday", { time: formatDuration(toMinutesRounded(totalSeconds)), count: people })}
+        subtitle={t("phase8.lunch.companyToday", {
+          time: formatDuration(toMinutesRounded(totalSeconds)),
+          count: people,
+        })}
       />
-      {active.error && <p role="alert" className="text-sm text-danger-text">{active.error.message}</p>}
+      {active.error && (
+        <p role="alert" className="text-sm text-danger-text">
+          {active.error.message}
+        </p>
+      )}
       {active.data && !entries.length && <p className="type-label py-2">{t("phase8.lunch.activeEmpty")}</p>}
       <ul className="grid gap-3 lg:grid-cols-2">
         {entries.map((entry) => {
@@ -116,11 +129,22 @@ function EndBreakDialog({ entry, name, close }: { entry: BreakEntry; name: strin
           required
           hint={t("phase8.lunch.endReasonHint")}
         >
-          <Textarea id="end-break-reason" maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
+          <Textarea
+            id="end-break-reason"
+            maxLength={500}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
         </Field>
-        {end.error && <p role="alert" className="text-sm text-danger-text">{end.error.message}</p>}
+        {end.error && (
+          <p role="alert" className="text-sm text-danger-text">
+            {end.error.message}
+          </p>
+        )}
         <DialogFooter>
-          <Button variant="secondary" onClick={close}>{t("common.cancel")}</Button>
+          <Button variant="secondary" onClick={close}>
+            {t("common.cancel")}
+          </Button>
           <Button type="submit" variant="danger" disabled={end.isPending || !reason.trim()}>
             {t("phase8.lunch.end")}
           </Button>
