@@ -1,7 +1,7 @@
 import type { WorkCommand, WorkData } from "@/lib/api/work-types";
 import { manualPointsSchema, ruleSchema } from "@/lib/schemas/work";
 import { overtimeMinutes, overtimePoints } from "@/lib/logic/work";
-import { MOCK_TODAY, nowInstant } from "@/lib/clock";
+import { MOCK_TODAY, nowInstant, nowTime, coherentSyncTime } from "@/lib/clock";
 import { t } from "@/lib/i18n";
 import { ApiError } from "../types";
 import { readPeople } from "./store";
@@ -12,6 +12,7 @@ const key = "ia.mock.work.v1";
 export function readWork(): WorkData {
   const raw = typeof window === "undefined" ? null : window.sessionStorage.getItem(key);
   const data = raw ? (JSON.parse(raw) as WorkData) : initialWork();
+  data.lastSync = coherentSyncTime(data.lastSync);
   if (!data.kpiCandidates) {
     data.kpiCandidates = data.points.filter((point) => point.source.kind === "rule").map(legacyCandidate);
     data.points = data.points.map((point) =>
@@ -81,12 +82,7 @@ export async function executeWork(
     throw new ApiError(t("work.invalid"), 422, "validation");
   };
   if (command.kind === "sync") {
-    data.lastSync = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Dhaka",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).format(new Date());
+    data.lastSync = nowTime();
   } else if (command.kind === "overtime") {
     for (const id of new Set(command.ids)) {
       const row = data.overtime.find((r) => r.id === id);

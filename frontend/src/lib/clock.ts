@@ -10,7 +10,7 @@ export const MOCK_TODAY = "2026-11-10";
 export const MOCK_MONTH = "2026-11";
 
 /** The standard sync time for scanner and system events in mock mode. */
-export const MOCK_SYNC_TIME = "17:20";
+export const MOCK_SYNC_TIME = "11:20";
 
 /** Default fallback date for employee password change history in mock mode. */
 export const MOCK_PASSWORD_CHANGED_FALLBACK = "2026-08-10";
@@ -26,8 +26,15 @@ export const MOCK_NOW_TIME = "11:30";
 /** Current local time as `HH:mm`. */
 export function nowTime(): string {
   if (isMockMode) return MOCK_NOW_TIME;
-  const now = new Date();
-  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dhaka", hour: "2-digit", minute: "2-digit", hour12: false,
+  }).format(new Date());
+}
+
+/** Old mock sessions displayed a future same-day sync; retain every valid past value. */
+export function coherentSyncTime(value: string): string {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return MOCK_SYNC_TIME;
+  return isMockMode && value > nowTime() ? MOCK_SYNC_TIME : value;
 }
 
 export function today(): Date {

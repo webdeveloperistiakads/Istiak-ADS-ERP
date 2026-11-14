@@ -76,6 +76,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Fixed
 
+- Phase 7B clock consistency: initial sync is 11:20 AM before the mock 11:30 AM now; Sync now uses the shared clock. Old future sync labels are corrected without altering domain records or the persisted break clock.
+
 - Final Phase 8 QA: authorized report-ID dialogs, Unicode PDF text shaping through canvas, submitted-day meeting controls, and the submission callback race that previously skipped automatic downloads.
 
 - Phase 8A review fixes: a shared clock (`nowInstant()`, `todayDate()` in `lib/clock.ts`) replaces hard-coded dates on the admin Tasks and Attendance screens. An employee asking for another employee's points, attendance or salary now gets 404 not_found, the same as a missing ID. Manual point entries are stamped with a UTC ISO instant, and the corrections to one entry can never exceed its original amount (422). The hidden day-divisor field is gone from the Settings form, with two unused messages.

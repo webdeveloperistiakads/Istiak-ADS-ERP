@@ -75,6 +75,10 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 
 ## Modules / features
 
+### Clock consistency - Phase 7B
+
+The mock remains anchored to 10 Nov 2026 at 11:30 AM. Initial Last sync is 11:20 AM; explicit Sync now records the same shared `nowTime()` rather than the real computer clock. Old future/invalid same-day sync labels are normalized on read while valid earlier values remain. The elapsed clock and anchor used by Phase 8 breaks remain unchanged. All clock constants and display normalization live in `lib/clock.ts`.
+
 ### Leaderboard QA polish - Phase 7B
 
 KPI ranks and previous matching-period ranks derive from applied point entries, using calendar months and Monday-Sunday weeks. Ties use competition ranks and name/ID ordering; absent history and All-time have no invented arrow. Productivity keeps the Phase 8 scorer and source-derived previous ranks. Shared podiums use gold/silver/bronze accents; KPI tables add a relative points-bar column and Show all/Show less. Ledger writes, pending candidates, salary and productivity calculations are unchanged.
@@ -382,6 +386,11 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-14 - Phase 7B Stage 2: clock consistency
+
+- Branch: `feature/frontend-qa`; Agent: Codex. Corrected future initial sync and removed the scanner's independent real-time clock. Two logic tests verify ordering and legacy label normalization.
+- Required checks run before commit. No API/dependency/database change; breaks, reports, onboarding and KPI policy retain Phase 8 behavior. This completes all seven Stage 2 groups.
 
 ### 2026-11-14 - Phase 7B Stage 2: leaderboards
 
