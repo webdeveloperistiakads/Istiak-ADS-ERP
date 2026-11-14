@@ -28,21 +28,30 @@ export function productivityRange(period: ProductivityPeriod) {
   return { from: dates[0] ?? today, to: addDays(today, -1) };
 }
 
-export function productivityDetails(employeeId: string, query: { period: ProductivityPeriod }, override?: { from: string; to: string }) {
-  validateProductivityQuery(query);
+function sourceData() {
   const employees = readPeople().employees;
-  const employee = employees.find((e) => e.id === employeeId);
-  if (!employee) throw new ApiError(t("phase8.productivity.notFound"), 404, "not_found");
   const data = readPhase8();
   const work = readWork();
   const attendance = effectiveAttendance(work.attendance, data.leave, employees);
+  return { employees, data, work, attendance };
+}
+
+export function productivityDetails(
+  employeeId: string, query: { period: ProductivityPeriod }, override?: { from: string; to: string }, context = sourceData(),
+) {
+  validateProductivityQuery(query);
+  const { employees, data, work } = context;
+  const employee = employees.find((e) => e.id === employeeId);
+  if (!employee) throw new ApiError(t("phase8.productivity.notFound"), 404, "not_found");
+  const attendance = new Map(context.attendance.filter((r) => r.employeeId === employeeId).map((r) => [r.date, r]));
+  const reports = new Map(data.dailyReports.filter((r) => r.employeeId === employeeId && r.status === "submitted").map((r) => [r.date, r]));
   const range = override ?? productivityRange(query.period);
   const inputs: ProductivityInputs[] = [];
   for (let date = range.from; date <= range.to; date = addDays(date, 1)) {
     if (!isScheduledDay(employee, date)) continue;
-    const record = attendance.find((r) => r.employeeId === employeeId && r.date === date);
+    const record = attendance.get(date);
     if (record?.status === "leave" || record?.status === "weekly_off") continue;
-    const report = data.dailyReports.find((r) => r.employeeId === employeeId && r.date === date && r.status === "submitted");
+    const report = reports.get(date);
     const time = report?.time ?? buildTimeSnapshot({
       date, record, meetings: data.meetings.filter((m) => m.employeeId === employeeId),
       breaks: data.breaks.filter((b) => b.employeeId === employeeId), now: liveInstant(),
@@ -68,9 +77,10 @@ export function productivityLeaderboard(query: { period: ProductivityPeriod }): 
   validateProductivityQuery(query);
   const range = productivityRange(query.period);
   const previousRange = query.period === "all" ? undefined : periodRange(query.period, addDays(range.from, -1));
-  const people = readPeople().employees;
+  const context = sourceData();
+  const people = context.employees;
   const rows = (previous: boolean) => competitionRanks(people.map((e) => {
-    const result = productivityDetails(e.id, query, previous ? previousRange : range);
+    const result = productivityDetails(e.id, query, previous ? previousRange : range, context);
     return { employee: { id: e.id, fullName: e.fullName, departmentId: e.departmentId, avatarTone: e.avatarTone },
       score: result.score, coverage: result.coverage };
   }));

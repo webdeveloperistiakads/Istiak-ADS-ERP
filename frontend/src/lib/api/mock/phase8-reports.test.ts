@@ -121,9 +121,9 @@ describe("PDF content builder", () => {
     expect(dailyPdfFileName("rahim.uddin", TODAY)).toBe("IstiakAds_DailyReport_rahim.uddin_2026-11-10.pdf");
   });
 
-  it("keeps Latin-1 text and replaces what jsPDF's fonts cannot print", () => {
+  it("keeps Latin and Unicode text for PDF rendering", () => {
     expect(pdfSafe("Café – “done” → next…")).toBe('Café - "done" -> next...');
-    expect(pdfSafe("বাংলা")).toBe("?????");
+    expect(pdfSafe("বাংলা")).toBe("বাংলা");
   });
 
   it("carries every part of the report, in order", async () => {
@@ -138,7 +138,7 @@ describe("PDF content builder", () => {
       ["Status", "Submitted Tue, 10 Nov 2026, 11:30 AM"],
     ]);
     expect(content.sections.map((section) => section.heading)).toEqual(["Done", "Upcoming", "Meetings", "Time", "Note"]);
-    expect(content.sections[0]).toMatchObject({ kind: "numbered", lines: ['Launched "winter" ads - 4 sets', "????? ???"] });
+    expect(content.sections[0]).toMatchObject({ kind: "numbered", lines: ['Launched "winter" ads - 4 sets', "বাংলা নোট"] });
     expect(content.sections[1].lines).toEqual(["Retargeting audiences"]);
     expect(content.sections[2].lines).toEqual(["10:00 AM - 10:30 AM  Padma Travels weekly sync"]);
     // 9:52 AM → 11:30 AM with no break today.

@@ -42,7 +42,7 @@ describe("productivity formula v1", () => {
     const report = { ...source, done: [
       { id: "a", text: "Task", taskId: "T" }, { id: "b", text: "Task", taskId: "T" },
       { id: "c", text: " Finished   banner " }, { id: "d", text: "finished banner" },
-    ], upcoming: [{ id: "e", text: " Follow UP " }, { id: "f", text: "follow up" }] };
+    ], upcoming: [{ id: "e", text: " Follow UP ", taskId: "NEXT" }, { id: "f", text: "follow up" }] };
     expect(reportItemCounts(report, [{ id: "T", employeeId: RAHIM, title: "Task", client: "", status: "done",
       due: report.date, completed: report.date, priority: "medium" }])).toEqual({ doneCount: 2, upcomingCount: 1 });
   });
@@ -100,5 +100,15 @@ describe("productivity access and sources", () => {
     expect(await api.productivity.details(RAHIM, { period: "monthly" })).toEqual(before);
     const people = readPeople(); people.employees.find((e) => e.id === RAHIM)!.joiningDate = "2026-11-09"; writePeople(people);
     expect(productivityDetails(RAHIM, { period: "monthly" }).eligibleDays).toBe(1);
+  });
+  it("retains submitted schedule and item-count snapshots after later schedule edits", async () => {
+    await signIn("employee");
+    const draft = await api.reports.saveDailyDraft({ date: "2026-11-05", done: [{ id: "free", text: "Delivered banner" }],
+      upcoming: [{ id: "next", text: "Review results" }], dayNote: "" });
+    const report = await api.reports.submitDaily(draft.id);
+    const before = (await api.productivity.mine({ period: "monthly" })).inputs.find((i) => i.date === report.date)!;
+    expect(report.productivitySnapshot).toMatchObject({ doneCount: 1, upcomingCount: 1 });
+    const people = readPeople(); people.employees.find((e) => e.id === RAHIM)!.workingHours = 1; writePeople(people);
+    expect((await api.productivity.mine({ period: "monthly" })).inputs.find((i) => i.date === report.date)).toEqual(before);
   });
 });

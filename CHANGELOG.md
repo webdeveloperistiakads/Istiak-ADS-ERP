@@ -6,7 +6,9 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
-- C-14 deterministic productivity v1: transparent 0?100 daily/period scores, missing-evidence denominator, PL/Off exclusions, task/text deduplication, approved net overtime caps, shared competition ranks and coverage. Employee/admin Productivity tabs, own/admin detailed inputs, dashboard scores and company AI analytics now derive from daily snapshots and activity. KPI points never affect this score.
+- Phase 8 completion: all owner workflows C-1 through C-14, final 306-test suite and browser acceptance for Rahim/Sadia/Ayesha at 1440px and 390px. See `docs/phase-8-verification.md` for handoff inventory, real PDF evidence and specification reconciliation.
+
+- C-14 deterministic productivity v1: transparent 0-100 daily/period scores, missing-evidence denominator, PL/Off exclusions, task/text deduplication, approved net overtime caps, shared competition ranks and coverage. Employee/admin Productivity tabs, own/admin detailed inputs, dashboard scores and company AI analytics now derive from daily snapshots and activity. KPI points never affect this score.
 
 - C-4 weekly/monthly report drafts aggregate submitted daily sources with coverage, time totals, highlights and risks. Employees edit all sections, acknowledge gaps and review before locking submission. New sources require regeneration; admins see submitted summaries only. Both use the branded on-demand jsPDF download.
 
@@ -26,7 +28,7 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 - C-5 employee-owned tasks: Today/Upcoming creation, required upcoming date, own status/date changes and completed history. Admin task Kanban/Table is read-only, including removal of API writes. Legacy ownership metadata migrates without replacing task data; stable completion events await the C-11 approval implementation.
 
-- Frontend Phase 8A checkpoints: imported the specification and implemented C-5 tasks, C-8 late policy, C-10 manual adjustments and C-11 KPI approvals. There are 47 additional logic/access tests (195 total). C-1/C-2 leave/calendars, C-12 meetings and C-13 breaks remain pending; no 8B changes.
+- Frontend Phase 8A checkpoints: imported the specification and implemented C-5 tasks, C-8 late policy, C-10 manual adjustments and C-11 KPI approvals. There are 47 additional logic/access tests (195 total). At that checkpoint C-1/C-2, C-12 and C-13 were pending; they are now implemented as described above.
 - Manual KPI adjustments record session admin/date, require a written reason, deduplicate retried requests and support linked opposite corrections. Admin Points exposes “Correct entry”; employee history shows correction references. Existing entries cannot be edited or deleted.
 
 - Frontend Phase 7A (Review fixes & architectural hardening):
@@ -65,6 +67,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 - Root `.gitignore` (Node/Next defaults; the 25 MB design PDF stays local) and this changelog.
 
 ### Fixed
+
+- Final Phase 8 QA: authorized report-ID dialogs, Unicode PDF text shaping through canvas, submitted-day meeting controls, and the submission callback race that previously skipped automatic downloads.
 
 - Phase 8A review fixes: a shared clock (`nowInstant()`, `todayDate()` in `lib/clock.ts`) replaces hard-coded dates on the admin Tasks and Attendance screens. An employee asking for another employee's points, attendance or salary now gets 404 not_found, the same as a missing ID. Manual point entries are stamped with a UTC ISO instant, and the corrections to one entry can never exceed its original amount (422). The hidden day-divisor field is gone from the Settings form, with two unused messages.
 

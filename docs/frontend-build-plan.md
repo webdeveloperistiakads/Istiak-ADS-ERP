@@ -140,13 +140,13 @@ First login: login → welcome → new password → 2FA setup → backup codes �
 
 ### Admin (`/admin/...`)
 
-`dashboard`, `employees`, `employees/new`, `employees/edit?id=IA-1024`, `departments`, `roles`, `tasks`, `attendance`, `overtime`, `kpi-rules`, `points`, `leaderboards`, `salary`, `salary/breakdown?id=IA-1024`, `daily-reports`, `ai-reports`, `complaints`, `settings`.
+`dashboard`, `employees`, `employees/new`, `employees/edit?id=IA-1024`, `departments`, `roles`, `tasks`, `attendance`, `leave`, `overtime`, `kpi-rules`, `points`, `leaderboards`, `salary`, `salary/breakdown?id=IA-1024`, `daily-reports`, `ai-reports`, `complaints`, `settings`.
 
 "Roles / Post" (`/admin/roles`) is the job title list that older docs call designations. It is not a permission role.
 
 ### Employee (`/me/...`)
 
-`dashboard`, `tasks`, `attendance`, `points`, `salary`, `leaderboards`, `daily-report`, `complaints`, `profile`.
+`dashboard`, `tasks`, `attendance`, `leave`, `meetings`, `lunch`, `points`, `salary`, `leaderboards`, `daily-report`, `complaints`, `profile`.
 
 ### Dev
 
@@ -168,10 +168,10 @@ Mock checks (all in `lib/api/mock/mock-adapter.ts`, rules in `lib/auth/`):
 | --- | --- |
 | Unknown username or wrong password | "Incorrect username or password. N attempts left." |
 | 6-digit code | Only the fixed demo OTP `739184` passes |
-| Backup code | Any of the ten codes from the PDF passes (for example `4K7Q-9MZ2`) |
+| Backup code | Eight unique one-use codes; regeneration invalidates all older codes |
 | 5 wrong attempts | Account locked for 15 minutes; the form is disabled and a correct code is refused until then |
 
-Only the username, the open sign-in step and the wrong-attempt counter are kept, in `sessionStorage`, so a reload stays signed in. No password, code or token is stored. Real auth (Sanctum session cookies) replaces this with the backend.
+Only the username, the open sign-in step and the wrong-attempt counter are kept, in `sessionStorage`, so a reload stays signed in. Only salted credential verifiers and backup-code digests are stored; no plaintext password, raw code or token is persisted. Real auth (Sanctum session cookies) replaces this with the backend.
 
 `/login` shows a mock-only demo card listing the accounts and the OTP. Its **Use** buttons fill the form without signing in. `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the card, and it never appears outside mock mode.
 
@@ -206,7 +206,9 @@ One commit per phase. Stop after each phase and report.
 | 5 | Admin C | Salary, Salary breakdown, Daily reports (PDF list + preview + AI summary), AI reports, Complaint inbox, Settings (all sub-sections) | Done (11 Nov 2026) |
 | 6 | Employee panel | All 9 employee routes, desktop + mobile (mobile dashboard per PDF), notifications dropdown | Done (11 Nov 2026) |
 | 7 | QA pass | Responsive check at 1440 / 1024 / 768 / 390, keyboard focus, contrast, side-by-side comparison of every screen with the PDF. No new features. | In progress (Phase 7A review fixes done) |
-| 8 | Owner changes | [Phase 8 spec](phase-8-spec.md); 8A foundations followed by 8B reports, complaints, onboarding and productivity | In progress: C-5 tasks, C-8 late policy, C-10 manual points and C-11 KPI approval implemented; other 8A items pending |
+| 8 | Owner changes | [Phase 8 spec](phase-8-spec.md); 8A foundations followed by 8B reports, complaints, onboarding and productivity | Done (14 Nov 2026): C-1 through C-14; final acceptance recorded in project-documentation |
+
+Phase 8 owner authorization: one commit per item and push only `feature/frontend-phase-8`; no merge or PR. jsPDF 4.2.1 is the sole added dependency.
 
 ## F. Rules for every phase
 

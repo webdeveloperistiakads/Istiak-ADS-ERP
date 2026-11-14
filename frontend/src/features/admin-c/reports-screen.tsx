@@ -10,7 +10,7 @@ import { Person } from "@/components/surface/person";
 import { QueryState } from "@/components/surface/query-state";
 import { PeriodReports } from "@/components/surface/period-reports";
 import { SegmentedControl } from "@/components/surface/segmented-control";
-import { DailyPdfButton, DailyReportView, ReportStatusBadge } from "@/components/surface/report-view";
+import { DailyPdfButton, DailyReportView, ReportLinkDialog, ReportStatusBadge } from "@/components/surface/report-view";
 import { Select } from "@/components/surface/select";
 import { WorkBoundary, type WorkView } from "@/components/surface/work-boundary";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ interface Row {
 export function ReportsScreen() {
   const [kind, setKind] = useState<"daily" | "weekly" | "monthly">("daily");
   return <>
+    <ReportLinkDialog />
     <SegmentedControl value={kind} onChange={setKind} aria-label={t("phase8.reports.tabs")} options={[
       { value: "daily", label: t("phase8.reports.daily") }, { value: "weekly", label: t("phase8.reports.weekly") },
       { value: "monthly", label: t("phase8.reports.monthly") },

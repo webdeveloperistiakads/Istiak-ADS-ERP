@@ -2,7 +2,7 @@
 
 This file records what Istiak Ads Management actually contains, how implemented features work, and what changed in each task. Update it at the end of **every task**, including documentation, maintenance, tests, and fixes: refresh the current state where necessary, update each affected feature subsection, and prepend a task-log entry. Architecture documents remain the design contracts; this file distinguishes implemented behavior from planned behavior.
 
-Last updated: 2026-11-11
+Last updated: 2026-11-14
 
 ## Table of contents
 
@@ -22,9 +22,9 @@ Task entries use the owner's `Asia/Dhaka` calendar date, newest first. Same-day 
 
 ## Current state of the project
 
-- **Phase 8A is in progress:** C-5 tasks, C-8 late policy, C-10 manual adjustments and C-11 KPI approvals are implemented on `feature/frontend-phase-8`; C-1, C-2, C-12 and C-13 remain pending. The [Phase 8 spec](phase-8-spec.md) defines the remaining contracts. No 8B behavior has changed.
+- **Phase 8 is implemented:** all C-1 through C-14 mock frontend workflows are on `feature/frontend-phase-8`. See the feature sections below and [Phase 8 spec](phase-8-spec.md). Backend, real AI, TOTP provisioning and deployment remain separate work.
 
-Checked against the repository on 2026-11-12.
+Checked against the repository on 2026-11-14.
 
 - **Frontend Phase 1 (Foundation) is built** in `frontend/`: design tokens, UI components, admin and employee app shells, mobile navigation, a typed mock data layer and the `/dev/design-system` page. See [Frontend foundation](#frontend-foundation--implemented-frontend-phase-1).
 - **Frontend Phase 2 (Auth flow) is built:** the seven `/login/*` screens and the route guard. See [Sign-in flow and route guard](#sign-in-flow-and-route-guard--implemented-frontend-phase-2). Note that the route guard is client-side only (navigation convenience); true security is enforced at the backend/API layer.
@@ -61,7 +61,7 @@ npm run dev        # http://localhost:3000
 | `npm test` | Vitest unit tests (salary, points, late rules, mock data consistency, password rules, OTP check, lock counter, route guard, demo logins) |
 | `node scripts/resize-logo.mjs` | Regenerates `public/logo-256.png` and `logo-512.png` from `logo.png` |
 
-Start at `/login/`. Demo logins (mock only): `sadia.karim` / `Glass@Sky7` opens the admin panel, `rahim.uddin` / `Ember@Field9` the employee panel, and `ayesha.siddika` / `Willow@Tide3` the first-login flow. Every 2FA step uses the fixed code `739184`; the ten backup codes also work. Unknown usernames and wrong passwords are rejected, and five wrong attempts lock for 15 minutes. `/dev/design-system/` needs no sign-in. `NEXT_PUBLIC_API_MODE` defaults to `mock`, the only adapter that exists; `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the demo card on `/login`; see `frontend/.env.example`. Note that the route guard is client-side only (for navigation convenience); real security comes from the backend. Note that setting `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the login card, but the fake demo credentials stay in the mock client bundle until the mock is removed.
+Start at `/login/`. Demo logins (mock only): `sadia.karim` / `Glass@Sky7` opens the admin panel, `rahim.uddin` / `Ember@Field9` the employee panel, and `ayesha.siddika` / `Willow@Tide3` the first-login flow. Every 2FA step uses the fixed code `739184`; eight unique one-use backup codes are issued. Unknown usernames and wrong passwords are rejected, and five wrong attempts lock for 15 minutes. `/dev/design-system/` needs no sign-in. `NEXT_PUBLIC_API_MODE` defaults to `mock`, the only adapter that exists; `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the demo card on `/login`; see `frontend/.env.example`. Note that the route guard is client-side only (for navigation convenience); real security comes from the backend. Note that setting `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the login card, but the fake demo credentials stay in the mock client bundle until the mock is removed.
 
 There is nothing to set up for the backend yet.
 
@@ -75,25 +75,36 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 
 ## Modules / features
 
-### Derived productivity ? implemented (Phase 8 C-14)
+### Phase 8 operational and security workflows - implemented
+
+- Paid Leave: `/me/leave/` and `/admin/leave/` share inclusive, reasoned requests and atomic decisions. Approved scheduled dates appear as PL on both calendars, remain paid and are excluded from missing-report/productivity denominators. Off days retain precedence; overlapping requests, punches and finalized payroll conflict. Rejections require a reason; both decisions notify the employee.
+- Attendance: `/admin/attendance/` includes a named roster calendar and selected-day list, filters and pagination. `/me/attendance/` browses past months with selected-month summaries, PL and empty-history states.
+- Meeting Zone: `/me/meetings/` records titled meetings inside attendance and current-time bounds, warns on overlap and counts union time once. Submitted daily dates are locked in both UI and API. Admin reads are view-only.
+- Lunch Zone: `/me/lunch/` persists one active timestamp-based break. A shell dialog locks navigation across refresh until Stop or Log out. One-hour reminders deduplicate; admins can end a flagged break with a reason. Shared selectors subtract overlapping break intervals once, preserve overnight sources and exclude breaks from approved overtime.
+- Complaints: `/me/complaints/` exposes all company complaints through sanitized projections, All/Mine/Tagged search and a centered compose modal. Username mentions include admins; anonymous identity and private notes remain protected. Admin sets independent Review/Resolved/Unsolved and Not assessed/Valid/Invalid dimensions on `/admin/complaints/`.
+- Security: first login follows temporary password, new password, authenticator confirmation, eight backup codes and dashboard. Codes are unique, one-use and stored only as digests. Regeneration invalidates the old generation; admin reset clears setup. Temporary passwords actually authenticate; completed onboarding persists in the tab session. The fixed OTP and non-scannable QR remain explicit mocks.
+- Contracts/logic/hooks/stores follow `lib/api/phase8-types.ts`, `lib/logic/`, `lib/hooks/` and `lib/api/mock/`; details and verification are in each item's task entry and tests. No backend or additional dependency beyond jsPDF.
+
+
+### Derived productivity — implemented (Phase 8 C-14)
 
 The pure v1 scorer in `lib/logic/productivity.ts` implements the documented 40/30/15/10/5 weights, example87, bounded components and zero for absent evidence. Periods average every eligible completed scheduled day, exclude PL/Off/pre-joining and today, and show coverage. Public rankings contain identity/rank/score/coverage only; owner mine and admin details expose numerical inputs. Ties use competition ranks and stable name/ID order. Daily submission captures task counts and schedule as well as time. Net overtime subtracts overlapping breaks; overnight break sources are retained. Dashboard cards, Productivity tabs and admin AI analytics derive from these sources. Edited period summaries and KPI points have no score effect. All-time shows the available history range in details. No external AI or backend.
 
-### Reviewed period reports ? implemented (Phase 8 C-4)
+### Reviewed period reports — implemented (Phase 8 C-4)
 
-Weekly (Monday?Sunday) and calendar-month tabs on employee/admin report routes summarize submitted daily reports directly. Closed periods require sources; coverage includes every scheduled day except PL/Off/pre-joining. All seven sections are editable, review and incomplete coverage gates protect submission, regeneration replaces edits only after confirmation, and stale drafts cannot submit. Submission is immutable/retry-safe and does not award additional KPI points. Ready/submitted notifications and branded PDFs reuse report infrastructure. Admins cannot read drafts or edit reports; employees receive only their own. Pure logic, store and access tests cover these contracts.
+Weekly (Monday-Sunday) and calendar-month tabs on employee/admin report routes summarize submitted daily reports directly. Closed periods require sources; coverage includes every scheduled day except PL/Off/pre-joining. All seven sections are editable, review and incomplete coverage gates protect submission, regeneration replaces edits only after confirmation, and stale drafts cannot submit. Submission is immutable/retry-safe and does not award additional KPI points. Ready/submitted notifications and branded PDFs reuse report infrastructure. Admins cannot read drafts or edit reports; employees receive only their own. Pure logic, store and access tests cover these contracts.
 
 ### Structured daily reports — implemented (Phase 8 C-3)
 
-Employees edit auto-filled Done/Upcoming lists and an optional note on `/me/daily-report/`; meetings, breaks, work and approved overtime use shared source selectors. Submission locks the snapshot and queues eligible KPI approval atomically. History shows Submitted/Late/Missing; admins read submitted reports on `/admin/daily-reports/`. Preview and download use branded paginated PDFs with the company logo, generation timestamp and username/date filename. jsPDF 4.2.1 is dynamically loaded on interaction. Owner-scoped methods deny foreign IDs; admin lists exclude drafts. No backend changes. Non-Latin PDF text is currently replaced because the built-in font covers Latin-1.
+Employees edit auto-filled Done/Upcoming lists and an optional note on `/me/daily-report/`; meetings, breaks, work and approved overtime use shared source selectors. Submission locks the snapshot and queues eligible KPI approval atomically. History shows Submitted/Late/Missing; admins read submitted reports on `/admin/daily-reports/`. Preview and download use branded paginated PDFs with the company logo, generation timestamp and username/date filename. jsPDF 4.2.1 is dynamically loaded on interaction. Owner-scoped methods deny foreign IDs; admin lists exclude drafts. No backend changes. Unicode lines use browser font shaping and are embedded as images; Latin text stays selectable. The unchanged logo is embedded at the top.
 
 
 ### KPI approval queue — implemented (Phase 8A, C-11)
 
 - `/admin/points/` switches between Applied points and KPI Approve list; a desktop table and mobile cards show employee, date, rule snapshot, signed points, BDT impact and Approve/Reject confirmation. Rejection requires a written reason. `/me/points/` shows only the employee's proposals, including pending and decided history; pending/rejected values never feed totals, salary or rankings.
 - `ApiClient.kpi.candidates/decide` require admin (401 signed out, 403 employee). `mine` requires employee and derives ownership. Decision audit and an approved ledger entry share one work-store write; identical retries apply once, conflicting decisions return 409. Finalized payroll blocks approval but permits rejection/current-month manual correction. Notifications are generated once per decision for the affected employee only.
-- New event evaluation snapshots rules/versions and caps proposals per day. Rejected/processed events are never recreated on rule edits, refresh or task toggles. Task completion, overtime time approval and existing report upload submission queue proposals. Scanner Sync evaluates new attendance/checkout/overdue/missing-report sources; legacy source IDs are consumed during migration to avoid duplicating past awards. Off/PL days are excluded from attendance/report-missing events. Rule previews remain read-only.
-- Existing automatic work/historical points remain applied with deterministic approved audit records. Positive/negative pending demos support review. Overtime tracks proposed and actually applied points separately; approval of time alone awards no KPI. The report upload layout/format remains unchanged for 8B, with a rollback-capable mock transaction for its submission/KPI stores.
+- New event evaluation snapshots rules/versions and caps proposals per day. Rejected/processed events are never recreated on rule edits, refresh or task toggles. Task completion, overtime time approval and structured daily submission queue proposals. Scanner Sync evaluates new attendance/checkout/overdue/missing-report sources; legacy source IDs are consumed during migration to avoid duplicating past awards. Off/PL days are excluded from attendance/report-missing events. Rule previews remain read-only.
+- Existing automatic work/historical points remain applied with deterministic approved audit records. Positive/negative pending demos support review. Overtime tracks proposed and actually applied points separately; approval of time alone awards no KPI. C-3 replaces upload submission with structured snapshots using the same rollback-capable report/KPI transaction.
 - Key files: `lib/api/phase8-types.ts`, `lib/logic/kpi.ts`, `lib/hooks/use-kpi.ts`, mock kpi/work/me/adapter stores, `components/surface/kpi-review.tsx`, Points/Overtime screens and messages. No backend/table/dependency change; future Laravel contracts remain in the spec.
 - Build, typecheck, lint and 195 tests pass (14 new KPI tests). Tests cover every new method's access, own-data projection, +/- exclusion, salary/rank changes, concurrent/repeated decisions, rejection, snapshots/caps, overtime stages, historical migration, finalized payroll, notifications and report rollback. Browser verification is recorded in this item's task log.
 
@@ -133,6 +144,8 @@ Employees edit auto-filled Done/Upcoming lists and an optional note on `/me/dail
 | Known limitations | Frontend mock only; no live backend API connected yet. Real credentials, RBAC enforcement, and database will arrive with the backend. |
 
 ### Employee panel — implemented (frontend Phase 6)
+
+Phase 8 sections above supersede the original upload, task ownership, complaint status and productivity behavior described in this baseline.
 
 | Field | Current description |
 | --- | --- |
@@ -209,7 +222,7 @@ Employees edit auto-filled Done/Upcoming lists and an optional note on `/me/dail
 | Database tables | None |
 | Permissions | None. The guard is client-side navigation convenience, not a security boundary. |
 | How to test | `cd frontend; npm run lint; npm run typecheck; npm test; npm run build`. By hand from `/login/`: use the demo card's **Use** buttons (or type a demo account) and sign in with `sadia.karim` / `Glass@Sky7` (admin), `rahim.uddin` / `Ember@Field9` (employee) or `ayesha.siddika` / `Willow@Tide3` (first login). Enter `739184` at every 2FA step; a backup code also works. An unknown username or a wrong password shows the attempts-left error, and five wrong attempts lock the form. Code `000000` shows the error state. Check Back and Log out at each stage. |
-| Known limitations | Mock only: the demo passwords and OTP are fixed values in the source, not real authentication or TOTP. The QR code is a placeholder that cannot be scanned. "Keep me signed in" and "Trust this device" are shown but have no effect. The lock is kept per browser tab session. The first-login flow restarts for `ayesha.siddika` on every sign-in because nothing is persisted. Forgot password has no design and only shows a confirmation. |
+| Known limitations | Mock only: the demo passwords and OTP are fixed values in the source, not real authentication or TOTP. The QR code is a placeholder that cannot be scanned. "Keep me signed in" and "Trust this device" are shown but have no effect. The lock is kept per browser tab session. Onboarding completion and credential digests persist for the tab session; first login follows password, authenticator, eight codes, dashboard. Forgot password has no design and only shows a confirmation. |
 
 ### Demo logins — mock only
 
@@ -221,7 +234,7 @@ The mock adapter accepts only these accounts; each has one fixed password. They 
 | Employee | `rahim.uddin` | `Ember@Field9` |
 | First login | `ayesha.siddika` | `Willow@Tide3` |
 
-The fixed 2FA code for every account is `739184`; the ten PDF backup codes still work. Unknown usernames and wrong passwords return "Incorrect username or password. N attempts left." and the existing five-attempt / 15-minute lock applies. `/login` shows a glass-tint demo card (role, username, password, OTP) with a **Use** button per account that fills the form without signing in. It appears only in mock mode and is hidden when `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false`.
+The fixed 2FA code for every account is `739184`; eight one-use backup codes are generated and shown once. Unknown usernames and wrong passwords return "Incorrect username or password. N attempts left." and the existing five-attempt / 15-minute lock applies. `/login` shows a glass-tint demo card (role, username, password, OTP) with a **Use** button per account that fills the form without signing in. It appears only in mock mode and is hidden when `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false`.
 
 ### Documentation and collaboration system — available
 
@@ -342,7 +355,17 @@ The fixed 2FA code for every account is `739184`; the ten PDF backup codes still
 
 ## Task log
 
-### 2026-11-14 ? Phase 8 C-14: derived productivity
+### 2026-11-14 - Phase 8 C-15: completion and acceptance
+
+- Branch: `feature/frontend-phase-8`; Agent: Codex. C-3 `e4c43d0`, C-4 `ed58d3e`, C-14 `d5798ac` pushed individually. No PR/merge/deployment.
+- Final changes: authorized report-ID dialogs; Unicode PDF line shaping; submitted-date meeting controls; deduplicated Upcoming text; immutable schedule/count regression coverage; reused productivity source snapshots to remove repeated reads. Preserved every unrelated sidebar file and its documentation hunks uncommitted.
+- Feature sections/current state, changelog and build-plan Phase 8 status now reflect all C-1 through C-14. Full handoff file inventory, commits, browser matrix, bundle sizes and spec differences are in [Phase 8 verification](phase-8-verification.md).
+- Validation: build (42 static pages), typecheck, lint and 306 tests pass in the required order, up from 289 at handoff. UTF-8/BOM, changed TypeScript line-length and whitespace audits pass. No timeout increase; the one concurrent timeout was resolved by source reuse.
+- Browser: Rahim, Sadia and Ayesha complete the requested flows at 1440/390 with no runtime/console errors. Actual downloaded PDFs exist, are non-empty and have PDF headers; Unicode daily 357,237 bytes, weekly 273,197 bytes. Additional monthly draft/PDF and admin analytics checks pass. Artifacts remain in system temp; only our isolated browser/server processes are stopped.
+- API/database/dependencies: no backend/database changes; jsPDF 4.2.1 is the sole direct addition, interaction-loaded (main chunk about 409 KiB raw / 130 KiB gzip). Owner's submit-then-download sequence and filename override the original PDF proposal; Unicode lines are rasterized. Mock generation remains on demand; real QR/TOTP, scheduler and AI stay outside this phase.
+
+
+### 2026-11-14 — Phase 8 C-14: derived productivity
 
 - Branch: `feature/frontend-phase-8`; Agent: Codex. No PR/merge.
 - Built formula v1, private input APIs/public ranking, coverage/ties/periods, calculation panel, dashboard cards and company analytics; retained approved-only KPI calculations. Routes: both leaderboards/dashboards and `/admin/ai-reports/`.
@@ -350,13 +373,13 @@ The fixed 2FA code for every account is `739184`; the ten PDF backup codes still
 - Validation: build, typecheck, lint and 305 tests pass. Ten new tests cover example87, clamping/overtime/meetings, missing/no-eligible denominator, item deduplication, ties, API access, public projections, PL/Off/pre-joining, KPI independence and overnight/net-time sources. Final browser evidence follows in C-15.
 - Limitations: today is excluded until complete; mock analytics update while the app is open. Historical seed reports without count snapshots use their recorded lists and existing task records.
 
-### 2026-11-14 ? Phase 8 C-4: weekly/monthly reports
+### 2026-11-14 — Phase 8 C-4: weekly/monthly reports
 
 - Branch: `feature/frontend-phase-8`; Agent: Codex. No merge/PR.
 - Added deterministic summaries, editable/reviewed draft flow, closed-period/source/coverage/staleness guards, notifications, immutable submissions and PDF downloads. Routes: `/me/daily-report/`, `/admin/daily-reports/`.
 - Files: period report logic/store/tests, shared period editor/report view/PDF content, report hooks/API/store and messages. No backend/database/dependency changes.
 - Validation: build, typecheck, lint and 295 tests pass (289 starting). Six new tests cover period boundaries, access on each method, coverage/review/edit/lock, source deduplication, stale regeneration and private drafts. Browser results are recorded with final Phase 8 verification.
-- Limitations: mock summaries run on demand while the app is open; no server scheduler or external AI. Existing PDF font limitation applies.
+- Limitations: mock summaries run on demand while the app is open; no server scheduler or external AI. Unicode lines use the shared canvas fallback in jsPDF.
 
 ### 2026-11-14 — Phase 8 C-3: structured daily reports
 
@@ -364,15 +387,8 @@ The fixed 2FA code for every account is `739184`; the ten PDF backup codes still
 - Agent: Codex. Replaced uploads with editable task lists, automatic meeting/net-time snapshots, immutable submission and approved-only KPI proposals; employee history and admin structured views share the branded jsPDF builder.
 - Key files: report logic/schema/store/hooks, employee/admin report screens, shared report view, PDF content/renderer, messages and report tests. API: owner draft/save/submit/list and shared authorized get; admin submitted-only list. No backend/database change. Dependency: exact jsPDF 4.2.1, MIT, for real client-side PDFs and pagination; existing UI tools cannot emit PDF bytes.
 - Validation: build, typecheck, lint and 289 tests pass. Chromium/CDP verifies real Rahim login, submission, automatic download (270,103 bytes, %PDF- header), locked view at 1440/390 with no runtime/console errors. Fixed an unmount race that skipped mutation observer callbacks; download now awaits the mutation promise. Artifacts remain in system temp.
-- Routes: `/me/daily-report/`, `/admin/daily-reports/`. jsPDF loads only on a preview/download/submit click. Built-in PDF fonts normalize punctuation and replace non-Latin text with question marks; Unicode font embedding remains a limitation. PDF generation follows the owner's submit-then-download sequence; a failed download can be retried on the locked report.
+- Routes: `/me/daily-report/`, `/admin/daily-reports/`. jsPDF loads only on a preview/download/submit click. Final QA adds Unicode canvas rendering while Latin text stays selectable; full font embedding remains a backend option. PDF generation follows the owner's submit-then-download sequence; a failed download can be retried on the locked report.
 
-
-### 2026-11-12 — Slower liquid sidebar highlight
-
-- Agent: Codex. Scope: sidebar presentation/interaction only, with the required documentation updates. Existing uncommitted daily-report work was preserved; no branch switch, commit, push or unrelated source edit.
-- Added one translucent SVG indicator, a 0.78-time-scale spring and fading edge ripples, top reflection and token-based glow. Preserved active-route semantics, added an explicit focus outline/static active accent, and reused the same component in the mobile drawer. Parent-ref timing and transformed-drawer measurements were corrected during browser validation.
-- Files: the five sidebar source/style/test files listed above, this feature reference/task log, and `CHANGELOG.md`. API/database/dependency changes: none.
-- Validation: `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test` (20 files, 289 tests), and `npm.cmd run build` (42 static pages) pass. Six new logic cases verify immediate response, settling at 30/60/120 fps, rapid retargeting and long-frame clamping. Chromium browser checks pass at 1440px and 390px: rapid hovering, pointer exit, navigation, nested routes, browser back/forward, visible keyboard focus, reduced motion, scroll/resize alignment, stopped animation frames after settling, and touch drawer navigation/reopening. No uncaught browser errors.
 
 ### 2026-11-12 — Phase 8A C-11: KPI approval queue
 

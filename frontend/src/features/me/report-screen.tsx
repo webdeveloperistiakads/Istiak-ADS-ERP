@@ -11,7 +11,9 @@ import { Field } from "@/components/surface/field";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { QueryState } from "@/components/surface/query-state";
 import { PeriodReports } from "@/components/surface/period-reports";
-import { DailyPdfButton, DailyReportView, ReportStatusBadge, ReportTime, usePdfDownload } from "@/components/surface/report-view";
+import {
+  DailyPdfButton, DailyReportView, ReportLinkDialog, ReportStatusBadge, ReportTime, usePdfDownload,
+} from "@/components/surface/report-view";
 import { SegmentedControl } from "@/components/surface/segmented-control";
 import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
@@ -40,6 +42,7 @@ function Reports({ data }: { data: MyData }) {
   const [tab, setTab] = useState<Tab>("daily");
   return (
     <>
+      <ReportLinkDialog />
       <PageHeader
         breadcrumb={t("nav.daily")}
         title={t("phase8.reports.title")}

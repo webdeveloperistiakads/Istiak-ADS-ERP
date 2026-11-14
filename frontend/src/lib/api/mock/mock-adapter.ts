@@ -24,7 +24,10 @@ import { isUsernameAvailable } from "@/lib/employees";
 import { t } from "@/lib/i18n";
 import { readWork, executeWork, writeWork } from "./work-store";
 import { operationalEvents, queueAutomaticEvent } from "@/lib/logic/kpi";
-import { readAdmin, executeAdmin, workWithHistory, withBackupCounts, needsTwoFactorSetup, finishTwoFactorReset, openComplaintCount, sessionEmployees } from "./admin-c-store";
+import {
+  readAdmin, executeAdmin, workWithHistory, withBackupCounts, needsTwoFactorSetup,
+  finishTwoFactorReset, openComplaintCount, sessionEmployees,
+} from "./admin-c-store";
 import { payrollRows, lateRecords } from "@/lib/logic/admin-c";
 import { applyReadState, readIdsAfterMarkAll } from "@/lib/logic/shell";
 import { executeMy, readMyData, readNotificationIds, writeNotificationIds } from "./me-store";

@@ -2,6 +2,12 @@
 
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api/client";
+import { useSession } from "@/lib/auth/session";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { QueryState } from "./query-state";
 import { Badge, type BadgeTone } from "@/components/surface/badge";
 import { useToast } from "@/components/surface/toast";
 import { Button, type ButtonProps } from "@/components/ui/button";
@@ -149,4 +155,22 @@ export function ReportView({ report }: { report: EmployeeReport }) {
       <NumberedList items={section.lines} empty={t("phase8.period.empty")} />
     </section>)}
   </div>;
+}
+
+/** Direct links are authorized through the same get endpoint as every other read. */
+export function ReportLinkDialog() {
+  const id = useSearchParams().get("id");
+  const pathname = usePathname();
+  const router = useRouter();
+  const session = useSession();
+  const query = useQuery({
+    queryKey: ["reports", "detail", session.data?.username, id], queryFn: () => api.reports.get(id!), enabled: Boolean(id),
+  });
+  return <Dialog open={Boolean(id)} onOpenChange={(open) => !open && router.replace(pathname)}>
+    <DialogContent className="max-w-[700px]" title={query.data?.nameSnapshot ?? t("phase8.reports.view")}>
+      {query.error ? <QueryState error={query.error} retry={() => void query.refetch()} /> : query.data ? <>
+        <ReportView report={query.data} /><div className="mt-4"><DailyPdfButton report={query.data} /></div>
+      </> : <QueryState />}
+    </DialogContent>
+  </Dialog>;
 }

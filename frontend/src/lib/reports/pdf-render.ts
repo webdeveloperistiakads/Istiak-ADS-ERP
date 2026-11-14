@@ -25,6 +25,38 @@ const LOGO_SIZE = 44;
 const INDENT = 18;
 const LABEL_WIDTH = 78;
 
+/** Canvas uses the browser's shaping/fallback fonts for scripts outside Latin-1.
+ * Those lines are embedded as images; Latin text remains selectable PDF text. */
+function unicodeLines(text: string, width: number): { text: string; image: string; width: number }[] | null {
+  if (!/[^\u0000-\u00ff]/.test(text) || typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error(t("phase8.reports.downloadFailed"));
+  const font = '14px Inter, "Nirmala UI", sans-serif';
+  context.font = font;
+  const lines: string[] = [];
+  for (const paragraph of text.split("\n")) {
+    let line = "";
+    const segments = new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(paragraph);
+    for (const { segment: char } of segments) {
+      if (line && context.measureText(line + char).width > width * 4 / 3) { lines.push(line); line = ""; }
+      line += char;
+    }
+    lines.push(line || " ");
+  }
+  return lines.map((line) => {
+    context.font = font;
+    const pixels = Math.ceil(context.measureText(line).width) + 4;
+    canvas.width = pixels * 2;
+    canvas.height = 44;
+    context.scale(2, 2);
+    context.font = font;
+    context.fillStyle = "#141c2d";
+    context.fillText(line, 0, 16);
+    return { text: line, image: canvas.toDataURL("image/png"), width: pixels * 3 / 4 };
+  });
+}
+
 /** Draws the report: logo and company at the top, then the details, sections and a footer on every page. */
 export function drawPdf(pdf: PdfTarget, content: PdfContent, logo?: string) {
   const width = pdf.internal.pageSize.getWidth();
@@ -40,6 +72,15 @@ export function drawPdf(pdf: PdfTarget, content: PdfContent, logo?: string) {
   };
 
   const write = (text: string, x: number, indentWidth: number) => {
+    const raster = unicodeLines(text, indentWidth);
+    if (raster) {
+      for (const line of raster) {
+        room(LINE);
+        pdf.addImage(line.image, "PNG", x, y - 12, line.width, 16.5);
+        y += LINE;
+      }
+      return;
+    }
     for (const line of pdf.splitTextToSize(text, indentWidth)) {
       room(LINE);
       pdf.text(line, x, y);
@@ -138,6 +179,7 @@ async function loadLogo(): Promise<string | undefined> {
  */
 export async function downloadPdf(content: PdfContent): Promise<void> {
   const [{ jsPDF }, logo] = await Promise.all([import("jspdf"), loadLogo()]);
+  await document.fonts.ready;
   const pdf = new jsPDF({ unit: "pt", format: "a4" });
   drawPdf(pdf as unknown as PdfTarget, content, logo);
   // Use the browser download path directly; FileSaver's environment detection

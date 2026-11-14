@@ -17,8 +17,12 @@ export function reportItemCounts(report: DailyReportV2 | undefined, tasks: WorkT
     const text = normalized(item.text);
     if (text && !taskTexts.has(text)) free.add(text);
   }
-  const distinctItems = (items: ReportItem[]) => new Set(items.filter((item) => item.text.trim()).map((item) =>
-    item.taskId ? `task:${item.taskId}` : normalized(item.text))).size;
+  const distinctItems = (items: ReportItem[]) => {
+    const references = items.filter((item) => item.taskId && item.text.trim());
+    const referenceTexts = new Set(references.map((item) => normalized(item.text)));
+    const freeText = items.filter((item) => !item.taskId && item.text.trim()).map((item) => normalized(item.text));
+    return new Set(references.map((item) => item.taskId)).size + new Set(freeText.filter((text) => !referenceTexts.has(text))).size;
+  };
   return { doneCount: taskIds.size + free.size, upcomingCount: distinctItems(report.upcoming) };
 }
 
@@ -42,7 +46,7 @@ export function scoreDay(input: ProductivityInputs) {
 }
 
 export function scorePeriod(employeeId: string, range: { from: string; to: string }, inputs: ProductivityInputs[]): ProductivityScore {
-  const eligible = inputs.filter((input) => input.scheduledSeconds > 0);
+  const eligible = inputs.filter((input) => Number.isFinite(input.scheduledSeconds) && input.scheduledSeconds > 0);
   const scores = eligible.map(scoreDay);
   const components: Record<string, number> = {};
   for (const result of scores) for (const [key, value] of Object.entries(result.components)) {

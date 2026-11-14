@@ -77,9 +77,11 @@ export function ProductivityBoard({ period, departments, admin = false }: {
 function Formula() {
   return <div className="space-y-4 text-sm text-body">
     <p>{t("phase8.productivity.formula")}</p>
-    <pre className="whitespace-pre-wrap break-words text-xs leading-6">{t("phase8.productivity.equations")}</pre>
-    <p>{t("phase8.productivity.definitions")}</p>
-    <p>{t("phase8.productivity.denominator")}</p>
+    <pre className="whitespace-pre-wrap break-words text-xs leading-6">{([
+      "qualityEquation", "workEquation", "breakEquation", "overtimeEquation", "meetingEquation", "scoreEquation",
+    ] as const).map((key) => t(`phase8.productivity.${key}`)).join("\n")}</pre>
+    {(["timeDefinitions", "reportDefinitions", "bounds", "excluded", "provisional", "heuristic"] as const)
+      .map((key) => <p key={key}>{t(`phase8.productivity.${key}`)}</p>)}
   </div>;
 }
 

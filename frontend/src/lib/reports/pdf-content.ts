@@ -35,11 +35,11 @@ const replacements: Record<string, string> = {
 
 /**
  * jsPDF's built-in fonts cover Latin-1 only. Common typographic characters
- * become plain ones and anything else becomes "?", so nothing prints as garbage.
+ * become plain ones; other scripts are preserved for the renderer's canvas fallback.
  */
 export function pdfSafe(text: string): string {
   return [...text]
-    .map((char) => replacements[char] ?? (char.charCodeAt(0) <= 0xff ? char : "?"))
+    .map((char) => replacements[char] ?? char)
     .join("");
 }
 

@@ -27,7 +27,9 @@ import { MyBoundary } from "./shared";
 
 export function MeetingsScreen() {
   // Days whose structured daily report is submitted are locked by the API (409).
-  return <MyBoundary>{() => <Meetings lockedDates={[]} />}</MyBoundary>;
+  return <MyBoundary>{(data) => <Meetings
+    lockedDates={data.reports.filter((r) => r.status === "submitted").map((r) => r.date)}
+  />}</MyBoundary>;
 }
 
 /** "11:30" → "10:30": one hour earlier, never before midnight. */
