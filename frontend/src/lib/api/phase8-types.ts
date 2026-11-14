@@ -220,9 +220,12 @@ export interface PdfMetadata {
 
 export interface DailyReportV2 {
   id: string;
+  kind: "daily";
   employeeId: string;
   date: string;
   nameSnapshot: string;
+  /** Used in the PDF file name. */
+  usernameSnapshot: string;
   roleSnapshot: string;
   done: ReportItem[];
   upcoming: ReportItem[];
@@ -285,6 +288,73 @@ export interface ComplaintsApi {
   mentionAccounts(): Promise<MentionAccount[]>;
   /** Admin only. */
   setStatus(id: string, input: { resolution: ComplaintResolution; validity: ComplaintValidity }): Promise<Complaint>;
+}
+
+export interface DailyDraftInput {
+  date: string;
+  done: ReportItem[];
+  upcoming: ReportItem[];
+  dayNote: string;
+}
+
+// ───────────────────────── C-4 Weekly and monthly reports ─────────────────────────
+
+/** One editable part of a period report: a heading and its lines. */
+export interface PeriodSection {
+  id: "totals" | "done" | "upcoming" | "meetings" | "time" | "highlights" | "risks";
+  heading: string;
+  lines: string[];
+}
+
+export interface PeriodReport {
+  id: string;
+  employeeId: string;
+  kind: "weekly" | "monthly";
+  /** First and last day of the closed week (Mon–Sun) or month. */
+  from: string;
+  to: string;
+  nameSnapshot: string;
+  usernameSnapshot: string;
+  roleSnapshot: string;
+  sourceReportIds: string[];
+  /** Changes when the daily reports behind the summary change. */
+  sourceVersion: string;
+  /** The deterministic mock-AI summary, exactly as generated. */
+  generatedSummary: PeriodSection[];
+  /** What the employee reviewed and may have corrected. */
+  editedSummary: PeriodSection[];
+  coverage: { submitted: number; expected: number; missingDates: string[] };
+  totals: ReportTimeSnapshot;
+  reviewed: boolean;
+  acknowledgedIncomplete: boolean;
+  status: "draft" | "submitted";
+  submittedAt?: ISOInstant;
+  pdf?: PdfMetadata;
+}
+
+export type EmployeeReport = DailyReportV2 | PeriodReport;
+
+export interface ReportQuery {
+  kind?: "daily" | "weekly" | "monthly";
+  from?: string;
+  to?: string;
+  /** Admin only. Employees always get their own reports. */
+  employeeId?: string;
+  departmentId?: string;
+  page?: number;
+}
+
+export interface ReportsApi {
+  /** The caller's report for a day: saved, submitted, or a new auto-filled draft. */
+  dailyDraft(date: string): Promise<DailyReportV2>;
+  saveDailyDraft(input: DailyDraftInput): Promise<DailyReportV2>;
+  submitDaily(id: string): Promise<DailyReportV2>;
+  /** Employee: own reports only. */
+  mine(query?: ReportQuery): Promise<Page<EmployeeReport>>;
+  /** Admin: everyone's submitted reports. */
+  list(query?: ReportQuery): Promise<Page<EmployeeReport>>;
+  /** The owner or the admin. */
+  get(id: string): Promise<EmployeeReport>;
 }
 
 /** A notification written by a Phase 8 workflow for one recipient. */

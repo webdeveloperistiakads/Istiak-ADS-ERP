@@ -1,8 +1,8 @@
-import { lateRecords, payrollRows, reportStatus } from "@/lib/logic/admin-c";
+import { lateRecords, payrollRows } from "@/lib/logic/admin-c";
 import { type ComplaintLabels, publicComplaint } from "@/lib/logic/complaints";
-import type { MentionAccount } from "@/lib/api/phase8-types";
+import type { DailyReportV2, MentionAccount } from "@/lib/api/phase8-types";
 import { periodContains, rankEmployees } from "@/lib/logic/work";
-import type { AdminData, DailyReport } from "@/lib/api/admin-c-types";
+import type { AdminData } from "@/lib/api/admin-c-types";
 import type {
   ComplaintInput,
   LeaderboardMetric,
@@ -101,6 +101,8 @@ interface MyDataInput {
   /** Accounts used to label complaint authors and tags. */
   accounts: MentionAccount[];
   complaintLabels: ComplaintLabels;
+  /** Every structured daily report; only the employee's own are kept. */
+  dailyReports: DailyReportV2[];
 }
 
 const periods: LeaderboardPeriod[] = ["weekly", "monthly", "all"];
@@ -165,7 +167,7 @@ export function selectMyData(input: MyDataInput): MyData | null {
     points: ownRows(work.points, employeeId),
     payroll,
     increments: ownRows(admin.increments, employeeId),
-    reports: ownRows(admin.reports, employeeId),
+    reports: ownRows(input.dailyReports, employeeId),
     complaints,
     complaintDraft: input.complaintDraft,
     colleagues: publicEmployees.filter((item) => item.id !== employeeId),
@@ -428,72 +430,5 @@ export function latePointsTip(entries: PointEntry[], rows: RankedEmployee[], emp
     netWithout,
     currentRank,
     rankWithout: rankWithValue(rows, employeeId, netWithout),
-  };
-}
-
-// ─────────────────────── Daily report ───────────────────────
-
-export const REPORT_MAX_BYTES = 10 * 1024 * 1024;
-
-export type ReportFileError = "type" | "size" | "empty";
-
-/** PDF only, up to 10 MB. Browsers may leave `type` empty for dropped files. */
-export function validateReportFile(file: {
-  name: string;
-  size: number;
-  type: string;
-}): ReportFileError | null {
-  const isPdfName = file.name.toLowerCase().endsWith(".pdf");
-  const isPdfType = file.type === "application/pdf" || file.type === "";
-  if (!isPdfName || !isPdfType) return "type";
-  if (file.size <= 0) return "empty";
-  if (file.size > REPORT_MAX_BYTES) return "size";
-  return null;
-}
-
-/** "Rahim Uddin", "2026-11-10" → "rahim-uddin-2026-11-10.pdf" (the admin screen's name). */
-export function reportFileName(fullName: string, date: DateString): string {
-  return `${fullName.trim().toLowerCase().replace(/\s+/g, "-")}-${date}.pdf`;
-}
-
-export function bytesToMb(bytes: number): number {
-  return Math.max(0.1, Math.round((bytes / (1024 * 1024)) * 10) / 10);
-}
-
-export type MyReportStatus = "submitted" | "late" | "missing" | "leave";
-
-export interface MyReportRow {
-  date: DateString;
-  status: MyReportStatus;
-  report?: DailyReport;
-}
-
-/** Past days of the month, newest first. Leave days need no report. */
-export function pastReportRows(
-  reports: DailyReport[],
-  attendance: AttendanceRecord[],
-  month: MonthString,
-  today: DateString,
-): MyReportRow[] {
-  const leaveDates = attendance
-    .filter((record) => record.status === "leave")
-    .map((record) => record.date);
-  const dates = new Set([...reports.map((report) => report.date), ...leaveDates]);
-
-  return [...dates]
-    .filter((date) => date.startsWith(month) && date < today)
-    .sort((a, b) => b.localeCompare(a))
-    .map((date) => {
-      const report = reports.find((item) => item.date === date);
-      if (leaveDates.includes(date)) return { date, status: "leave" as const };
-      return { date, status: report ? reportStatus(report) : ("missing" as const), report };
-    });
-}
-
-export function reportTotals(rows: MyReportRow[]) {
-  const required = rows.filter((row) => row.status !== "leave");
-  return {
-    required: required.length,
-    submitted: required.filter((row) => row.status !== "missing").length,
   };
 }

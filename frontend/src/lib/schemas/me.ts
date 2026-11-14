@@ -46,5 +46,3 @@ export const passwordChangeSchema = z
     message: t("me.profile.samePassword"),
   });
 export type PasswordChangeValues = z.infer<typeof passwordChangeSchema>;
-
-export const reportNoteSchema = z.string().trim().max(300);

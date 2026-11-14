@@ -1,4 +1,4 @@
-import type { BreakEntry, ISOInstant, MeetingEntry, TimeTotals } from "@/lib/api/phase8-types";
+import type { BreakEntry, ISOInstant, MeetingEntry, ReportTimeSnapshot, TimeTotals } from "@/lib/api/phase8-types";
 import type { AttendanceRecord, DateString, TimeString } from "@/types";
 
 /**
@@ -157,6 +157,17 @@ export function timeTotals(input: TotalsInput): TimeTotals {
     meetingSeconds: Math.min(unionSeconds(meetingParts), workingSeconds),
     approvedOvertimeSeconds: Math.max(0, overtime),
   };
+}
+
+/** A day's totals together with the meetings and breaks they were computed from. */
+export function buildTimeSnapshot(input: TotalsInput): ReportTimeSnapshot {
+  const meetings = input.meetings
+    .filter((meeting) => meeting.date === input.date)
+    .sort((a, b) => a.startAt.localeCompare(b.startAt));
+  const breaks = input.breaks
+    .filter((entry) => dhakaDate(entry.startedAt) === input.date)
+    .sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+  return { ...timeTotals({ ...input, meetings, breaks }), meetings, breaks };
 }
 
 /** 3725 → "01:02:05". */

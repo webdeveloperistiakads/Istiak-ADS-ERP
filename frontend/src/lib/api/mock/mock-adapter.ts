@@ -32,6 +32,7 @@ import { createOwnTask, rescheduleOwnTask, setOwnTaskStatus } from "./task-store
 import { listKpiCandidates, decideKpiCandidate } from "./kpi-store";
 import { applyForLeave, decideLeave, listLeave } from "./leave-store";
 import { listMeetings, saveMeeting } from "./meeting-store";
+import { dailyDraft, getReport, listReports, saveDailyDraft, submitDaily } from "./report-store";
 import { getPublicComplaint, listPublicComplaints, mentionDirectory, setComplaintStatus } from "./complaint-store";
 import { activeBreak, endBreak, listActiveBreaks, listBreaks, startBreak, stopBreak } from "./break-store";
 import { noticesFor, readPhase8 } from "./phase8-store";
@@ -271,6 +272,22 @@ export const mockAdapter: ApiClient = {
     },
     setStatus: (id, input) => adminData(async () => setComplaintStatus(id, input, currentUser()!.username)),
   },
+  reports: {
+    dailyDraft: (date) => employeeData((id) => dailyDraft(id, date)),
+    saveDailyDraft: (input) => employeeData((id) => saveDailyDraft(id, input)),
+    submitDaily: (reportId) => employeeData((id) => submitDaily(id, reportId)),
+    mine: (query) => employeeData((id) => listReports(query, { ownerId: id, submittedOnly: false })),
+    list: (query) => adminData(async () => listReports(query, { submittedOnly: true })),
+    get: (reportId) => {
+      const user = currentUser();
+      if (!user || user.authStep !== "done") return fail(unauthenticated());
+      try {
+        return delay(getReport(reportId, { employeeId: user.employeeId, admin: user.role === "admin" }));
+      } catch (error) {
+        return fail(error as ApiError);
+      }
+    },
+  },
   breaks: {
     mine: (range) => employeeData((id) => listBreaks(range, id)),
     active: () => employeeData((id) => activeBreak(id)),
@@ -350,7 +367,8 @@ export const mockAdapter: ApiClient = {
         const employees = readPeople().employees;
         // Paid Leave days must not produce attendance or missing-report events.
         const effective = { ...data, attendance: workWithHistory(data).attendance };
-        for (const event of operationalEvents(effective, employees, readAdmin().reports)) {
+        const submitted = readPhase8().dailyReports.filter((report) => report.status === "submitted");
+        for (const event of operationalEvents(effective, employees, submitted)) {
           queueAutomaticEvent(data, event, employees);
         }
         writeWork(data);

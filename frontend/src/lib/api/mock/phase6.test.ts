@@ -8,15 +8,10 @@ import {
   lateWarning,
   latePointsTip,
   monthPoints,
-  pastReportRows,
   pointsChart,
   rankWithValue,
-  REPORT_MAX_BYTES,
-  reportFileName,
-  reportTotals,
   tasksDueSummary,
   toPublicEmployee,
-  validateReportFile,
 } from "@/lib/logic/me";
 import { applyReadState, readIdsAfterMarkAll, unreadCount } from "@/lib/logic/shell";
 import { DEFAULT_SALARY_POLICY } from "@/lib/payroll";
@@ -275,69 +270,6 @@ describe("points totals and the four-month chart", () => {
     expect(tip.rankWithout).toBe(rankWithValue(ranking, RAHIM, 16));
     expect(rankWithValue(ranking, RAHIM, 100)).toBe(1);
     expect(rankWithValue(ranking, RAHIM, -100)).toBe(ranking.length);
-  });
-});
-
-describe("daily report", () => {
-  const pdf = { name: "report.pdf", size: 1_600_000, type: "application/pdf" };
-
-  it("accepts PDFs up to 10 MB and nothing else", () => {
-    expect(validateReportFile(pdf)).toBeNull();
-    expect(validateReportFile({ ...pdf, name: "REPORT.PDF", type: "" })).toBeNull();
-    expect(validateReportFile({ ...pdf, size: REPORT_MAX_BYTES })).toBeNull();
-    expect(validateReportFile({ ...pdf, size: REPORT_MAX_BYTES + 1 })).toBe("size");
-    expect(validateReportFile({ ...pdf, size: 0 })).toBe("empty");
-    expect(validateReportFile({ ...pdf, name: "report.docx" })).toBe("type");
-    expect(validateReportFile({ ...pdf, name: "report.pdf.exe" })).toBe("type");
-    expect(validateReportFile({ ...pdf, type: "image/png" })).toBe("type");
-  });
-
-  it("names the file the way the admin screen does", () => {
-    expect(reportFileName("Rahim Uddin", TODAY)).toBe("rahim-uddin-2026-11-10.pdf");
-  });
-
-  it("lists past days with leave, missing and submitted states", () => {
-    session();
-    const data = readMyData(RAHIM)!;
-    const rows = pastReportRows(data.reports, data.attendance, "2026-11", TODAY);
-
-    expect(rows.map((row) => [row.date.slice(8), row.status])).toEqual([
-      ["09", "submitted"],
-      ["08", "leave"],
-      ["07", "submitted"],
-      ["05", "missing"],
-      ["04", "submitted"],
-      ["03", "submitted"],
-      ["02", "submitted"],
-      ["01", "submitted"],
-    ]);
-    expect(reportTotals(rows)).toEqual({ required: 7, submitted: 6 });
-  });
-
-  it("puts a submitted report on the admin Daily reports screen, once", async () => {
-    session();
-    const todaysReport = () => readAdmin().reports.find((report) => report.id === TODAY + "-" + RAHIM);
-    expect(todaysReport()?.submittedAt).toBeUndefined();
-
-    const command = {
-      kind: "submitReport" as const,
-      fileName: pdf.name,
-      fileSize: pdf.size,
-      fileType: pdf.type,
-      note: "  Ad sets live  ",
-    };
-    await expect(
-      executeMy(RAHIM, "rahim.uddin", { ...command, fileName: "notes.txt" }),
-    ).rejects.toThrow();
-    expect(todaysReport()?.submittedAt).toBeUndefined();
-
-    await executeMy(RAHIM, "rahim.uddin", command);
-    expect(todaysReport()).toMatchObject({
-      submittedAt: "2026-11-10T11:30",
-      sizeMb: 1.5,
-      summary: "Ad sets live",
-    });
-    await expect(executeMy(RAHIM, "rahim.uddin", command)).rejects.toThrow();
   });
 });
 

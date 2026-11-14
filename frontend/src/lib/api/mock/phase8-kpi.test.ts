@@ -143,8 +143,8 @@ describe("KPI review and applied ledger", () => {
   it("existing report submission proposes points without applying them", async () => {
     await login(false);
     const before = sumPoints(readWork().points).net;
-    await api.me.execute({ kind: "submitReport", fileName: "daily.pdf", fileSize: 1024,
-      fileType: "application/pdf", note: "Campaign completed" });
+    const draft = await api.reports.saveDailyDraft({ date: "2026-11-10", done: [], upcoming: [], dayNote: "Campaign completed" });
+    await api.reports.submitDaily(draft.id);
     const proposal = (await api.kpi.mine()).find((item) => item.eventId === "report-submitted:2026-11-10-IA-1024");
     expect(proposal).toMatchObject({ status: "pending", proposedPoints: 1 });
     expect(sumPoints(readWork().points).net).toBe(before);
@@ -152,7 +152,7 @@ describe("KPI review and applied ledger", () => {
 
   it("rolls back report submission if the second store write fails", async () => {
     await login(false);
-    const before = JSON.stringify(readAdmin().reports);
+    const draft = await api.reports.saveDailyDraft({ date: "2026-11-10", done: [], upcoming: [], dayNote: "Campaign completed" });
     const write = window.sessionStorage.setItem.bind(window.sessionStorage);
     let count = 0;
     vi.spyOn(window.sessionStorage, "setItem").mockImplementation((key: string, value: string) => {
@@ -160,9 +160,9 @@ describe("KPI review and applied ledger", () => {
       if (count === 2) throw new Error("Storage full");
       write(key, value);
     });
-    await expect(api.me.execute({ kind: "submitReport", fileName: "daily.pdf", fileSize: 1024,
-      fileType: "application/pdf", note: "Campaign completed" })).rejects.toMatchObject({ code: "storage" });
-    expect(JSON.stringify(readAdmin().reports)).toBe(before);
+    await expect(api.reports.submitDaily(draft.id)).rejects.toMatchObject({ code: "storage" });
+    vi.restoreAllMocks();
+    expect((await api.reports.dailyDraft("2026-11-10")).status).toBe("draft");
     expect((await api.kpi.mine()).some((item) => item.eventId.startsWith("report-submitted:"))).toBe(false);
   });
 

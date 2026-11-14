@@ -136,7 +136,8 @@ describe("meetings API", () => {
   it("locks meetings once that day's report is submitted", async () => {
     const data = readPhase8();
     data.dailyReports.push({
-      id: "R-T", employeeId: RAHIM, date: "2026-11-09", nameSnapshot: "", roleSnapshot: "", done: [], upcoming: [],
+      id: "R-T", kind: "daily", employeeId: RAHIM, date: "2026-11-08", nameSnapshot: "", usernameSnapshot: "",
+      roleSnapshot: "", done: [], upcoming: [],
       dayNote: "", status: "submitted", sourceVersion: "1",
       time: { meetings: [], breaks: [], grossSeconds: 0, breakSeconds: 0, workingSeconds: 0, meetingSeconds: 0, approvedOvertimeSeconds: 0 },
     });

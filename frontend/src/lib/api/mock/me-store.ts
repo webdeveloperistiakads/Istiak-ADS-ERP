@@ -1,4 +1,4 @@
-import { bytesToMb, selectMyData, validateReportFile } from "@/lib/logic/me";
+import { selectMyData } from "@/lib/logic/me";
 import { cleanComplaint, mentionRecipients } from "@/lib/logic/complaints";
 import { mentionDirectory } from "./complaint-store";
 import { addNotice, PHASE8_KEY, readPhase8 } from "./phase8-store";
@@ -6,7 +6,6 @@ import {
   complaintDraftSchema,
   complaintSchema,
   passwordChangeSchema,
-  reportNoteSchema,
 } from "@/lib/schemas/me";
 import { MOCK_NOW_TIME, MOCK_PASSWORD_CHANGED_FALLBACK, MOCK_TODAY } from "@/lib/clock";
 import { t } from "@/lib/i18n";
@@ -17,9 +16,7 @@ import { codesLeft, regenerateCodes } from "./backup-code-store";
 import { findDemoAccount } from "./data/demo-accounts";
 import { readPeople } from "./store";
 import { setOwnTaskStatus } from "./task-store";
-import { readWork } from "./work-store";
 import { commitMockRecords } from "./transaction";
-import { queueAutomaticEvent } from "@/lib/logic/kpi";
 
 /**
  * MOCK ONLY. Small per-person state that belongs to no admin screen:
@@ -94,6 +91,7 @@ export function readMyData(employeeId: string): MyData | null {
     today: MOCK_TODAY,
     complaintDraft: readMe().drafts[employeeId] ?? null,
     accounts: mentionDirectory(),
+    dailyReports: readPhase8().dailyReports,
     complaintLabels: {
       anonymous: t("dashboard.anonymous"),
       you: t("phase8.complaints.you"),
@@ -129,40 +127,6 @@ export async function executeMy(
     case "taskStatus": {
       // An employee may only move their own tasks; the admin board reads the same store.
       setOwnTaskStatus(employeeId, command.id, command.status);
-      break;
-    }
-
-    case "submitReport": {
-      const fileError = validateReportFile({
-        name: command.fileName,
-        size: command.fileSize,
-        type: command.fileType,
-      });
-      if (fileError) throw invalid(t(`me.report.error.${fileError}`));
-      const note = reportNoteSchema.parse(command.note);
-      const admin = readAdmin();
-      const id = MOCK_TODAY + "-" + employeeId;
-      const existing = admin.reports.find((report) => report.id === id);
-      if (existing?.submittedAt) throw invalid(t("me.report.alreadySubmitted"));
-      const report = {
-        id,
-        employeeId,
-        date: MOCK_TODAY,
-        submittedAt: MOCK_TODAY + "T" + MOCK_NOW_TIME,
-        sizeMb: bytesToMb(command.fileSize),
-        // Mock: the PDF is not read, so the preview shows the note.
-        pages: [[t("me.report.mockPageTitle"), note || t("me.report.mockPageBody")]],
-        summary: note || t("me.report.mockSummary"),
-      };
-      admin.reports = existing
-        ? admin.reports.map((item) => (item.id === id ? report : item))
-        : [...admin.reports, report];
-      const work = readWork();
-      queueAutomaticEvent(work, {
-        id: `report-submitted:${id}`, employeeId, date: MOCK_TODAY,
-        event: "report_submitted", condition: "report_on_time", value: 1,
-      }, people.employees);
-      commitMockRecords({ "ia.mock.admin-c.v1": admin, "ia.mock.work.v1": work });
       break;
     }
 

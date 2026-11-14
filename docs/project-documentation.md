@@ -75,6 +75,11 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 
 ## Modules / features
 
+### Structured daily reports — implemented (Phase 8 C-3)
+
+Employees edit auto-filled Done/Upcoming lists and an optional note on `/me/daily-report/`; meetings, breaks, work and approved overtime use shared source selectors. Submission locks the snapshot and queues eligible KPI approval atomically. History shows Submitted/Late/Missing; admins read submitted reports on `/admin/daily-reports/`. Preview and download use branded paginated PDFs with the company logo, generation timestamp and username/date filename. jsPDF 4.2.1 is dynamically loaded on interaction. Owner-scoped methods deny foreign IDs; admin lists exclude drafts. No backend changes. Non-Latin PDF text is currently replaced because the built-in font covers Latin-1.
+
+
 ### KPI approval queue — implemented (Phase 8A, C-11)
 
 - `/admin/points/` switches between Applied points and KPI Approve list; a desktop table and mobile cards show employee, date, rule snapshot, signed points, BDT impact and Approve/Reject confirmation. Rejection requires a written reason. `/me/points/` shows only the employee's proposals, including pending and decided history; pending/rejected values never feed totals, salary or rankings.
@@ -328,6 +333,22 @@ The fixed 2FA code for every account is `739184`; the ten PDF backup codes still
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-14 — Phase 8 C-3: structured daily reports
+
+- Branch: `feature/frontend-phase-8`; continued the existing uncommitted implementation. No merge or PR.
+- Agent: Codex. Replaced uploads with editable task lists, automatic meeting/net-time snapshots, immutable submission and approved-only KPI proposals; employee history and admin structured views share the branded jsPDF builder.
+- Key files: report logic/schema/store/hooks, employee/admin report screens, shared report view, PDF content/renderer, messages and report tests. API: owner draft/save/submit/list and shared authorized get; admin submitted-only list. No backend/database change. Dependency: exact jsPDF 4.2.1, MIT, for real client-side PDFs and pagination; existing UI tools cannot emit PDF bytes.
+- Validation: build, typecheck, lint and 289 tests pass. Chromium/CDP verifies real Rahim login, submission, automatic download (270,103 bytes, %PDF- header), locked view at 1440/390 with no runtime/console errors. Fixed an unmount race that skipped mutation observer callbacks; download now awaits the mutation promise. Artifacts remain in system temp.
+- Routes: `/me/daily-report/`, `/admin/daily-reports/`. jsPDF loads only on a preview/download/submit click. Built-in PDF fonts normalize punctuation and replace non-Latin text with question marks; Unicode font embedding remains a limitation. PDF generation follows the owner's submit-then-download sequence; a failed download can be retried on the locked report.
+
+
+### 2026-11-12 — Slower liquid sidebar highlight
+
+- Agent: Codex. Scope: sidebar presentation/interaction only, with the required documentation updates. Existing uncommitted daily-report work was preserved; no branch switch, commit, push or unrelated source edit.
+- Added one translucent SVG indicator, a 0.78-time-scale spring and fading edge ripples, top reflection and token-based glow. Preserved active-route semantics, added an explicit focus outline/static active accent, and reused the same component in the mobile drawer. Parent-ref timing and transformed-drawer measurements were corrected during browser validation.
+- Files: the five sidebar source/style/test files listed above, this feature reference/task log, and `CHANGELOG.md`. API/database/dependency changes: none.
+- Validation: `npm.cmd run lint`, `npm.cmd run typecheck`, `npm.cmd test` (20 files, 289 tests), and `npm.cmd run build` (42 static pages) pass. Six new logic cases verify immediate response, settling at 30/60/120 fps, rapid retargeting and long-frame clamping. Chromium browser checks pass at 1440px and 390px: rapid hovering, pointer exit, navigation, nested routes, browser back/forward, visible keyboard focus, reduced motion, scroll/resize alignment, stopped animation frames after settling, and touch drawer navigation/reopening. No uncaught browser errors.
 
 ### 2026-11-12 — Phase 8A C-11: KPI approval queue
 

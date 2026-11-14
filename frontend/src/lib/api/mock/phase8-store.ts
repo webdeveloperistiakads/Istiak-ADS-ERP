@@ -4,6 +4,7 @@ import { nowInstant } from "@/lib/clock";
 import type { BreakEntry, DailyReportV2, LeaveRequest, MeetingEntry, Notice } from "../phase8-types";
 import { ApiError } from "../types";
 import { breaks, leaveRequests, meetings, notices } from "./data/phase8";
+import { seedDailyReports } from "./data/phase8-reports";
 
 /**
  * MOCK ONLY. Records of the Phase 8 workflows (leave, notices, …), kept in
@@ -27,7 +28,7 @@ const initial = (): Phase8Data => structuredClone({
   notices,
   meetings,
   breaks,
-  dailyReports: [],
+  dailyReports: seedDailyReports(),
   backupCodes: {},
 });
 
