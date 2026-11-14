@@ -1,6 +1,10 @@
 "use client";
 import { useState } from "react";
-import { Clock3, Users, Hourglass, Star } from "lucide-react";
+import { Clock3, Users, Hourglass, Star, Download } from "lucide-react";
+import { DateRange } from "@/components/surface/date-range";
+import { csvText, dateInRange } from "@/lib/logic/csv";
+import { downloadCsv } from "@/lib/export";
+import { todayDate } from "@/lib/clock";
 import { PageHeader } from "@/components/shell/app-shell";
 import { GlassCard, StatCard } from "@/components/surface/glass-card";
 import { DataTable } from "@/components/surface/data-table";
@@ -9,7 +13,7 @@ import { SegmentedControl } from "@/components/surface/segmented-control";
 import { Select } from "@/components/surface/select";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { formatDuration, formatTime } from "@/lib/format";
+import { addDays, formatDuration, formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { WorkBoundary } from "./boundary";
 import { useWorkCommand } from "./hooks";
@@ -21,11 +25,15 @@ export function OvertimeScreen() {
   const [employee, setEmployee] = useState("all");
   const [selected, setSelected] = useState<string[]>([]);
   const save = useWorkCommand();
+  const [from, setFrom] = useState(() => addDays(todayDate(), -6));
+  const [to, setTo] = useState(todayDate);
   return (
     <WorkBoundary>
       {({ data, employees, departments }) => {
         const rows = data.overtime.filter(
-          (r) => periodContains(r.date, period) && (employee === "all" || r.employeeId === employee),
+          (r) =>
+            (period === "custom" ? dateInRange(r.date, from, to) : periodContains(r.date, period)) &&
+            (employee === "all" || r.employeeId === employee),
         );
         const pending = rows.filter((r) => r.status === "pending");
         const ids = selected.filter((id) => pending.some((r) => r.id === id));
@@ -57,26 +65,68 @@ export function OvertimeScreen() {
               title={t("nav.overtime")}
               subtitle={t("phase8.kpi.overtimeNote")}
               actions={
-                <SegmentedControl
-                  aria-label={t("work.period")}
-                  value={period}
-                  onChange={(v) => {
-                    setPeriod(v);
-                    setSelected([]);
-                  }}
-                  options={[
-                    {
-                      value: "weekly",
-                      label: t("work.thisWeek"),
-                    },
-                    {
-                      value: "monthly",
-                      label: t("work.thisMonth"),
-                    },
-                  ]}
-                />
+                <div className="flex flex-wrap gap-3">
+                  <SegmentedControl
+                    aria-label={t("work.period")}
+                    value={period}
+                    onChange={(v) => {
+                      setPeriod(v);
+                      setSelected([]);
+                    }}
+                    options={[
+                      {
+                        value: "weekly",
+                        label: t("work.thisWeek"),
+                      },
+                      {
+                        value: "monthly",
+                        label: t("work.thisMonth"),
+                      },
+                      { value: "custom", label: t("qa.custom") },
+                    ]}
+                  />
+                  <Button
+                    variant="secondary"
+                    disabled={!rows.length}
+                    onClick={() =>
+                      downloadCsv(
+                        csvText([
+                          [
+                            t("people.employee"),
+                            t("work.date"),
+                            t("work.officeEnd"),
+                            t("work.checkOut"),
+                            t("nav.overtime"),
+                            t("work.reasonTask"),
+                            t("work.count"),
+                            t("work.approval"),
+                          ],
+                          ...rows.map((r) => [
+                            employees.find((e) => e.id === r.employeeId)?.fullName ?? r.employeeId,
+                            r.date,
+                            r.officeEnd,
+                            r.checkOut,
+                            formatDuration(overtimeMinutes(r)),
+                            r.reason,
+                            r.awarded,
+                            r.status === "pending" ? t("phase8.kpi.pending") : t(`work.${r.status}`),
+                          ]),
+                        ]),
+                        "IstiakAds_Overtime.csv",
+                      )
+                    }
+                  >
+                    <Download />
+                    {t("dashboard.export")}
+                  </Button>
+                </div>
               }
             />
+            {period === "custom" && (
+              <GlassCard>
+                <DateRange from={from} to={to} onFrom={setFrom} onTo={setTo} />
+              </GlassCard>
+            )}
             <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
               <StatCard
                 icon={<Clock3 />}

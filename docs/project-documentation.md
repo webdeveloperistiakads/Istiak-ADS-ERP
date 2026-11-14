@@ -75,6 +75,10 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 
 ## Modules / features
 
+### Attendance and overtime exports - Phase 7B
+
+Both admin work screens offer Custom From/To DatePickers and reject reversed ranges with an inline explanation and empty results. Export downloads the exact filtered table rows across pagination, with names, statuses and actual applied overtime points; pending proposals remain separate. CSV cells quote delimiters/newlines and neutralize formula prefixes even after whitespace. `lib/logic/csv.ts`, `lib/export.ts` and the shared DateRange component contain reusable behavior. No permission or KPI transition changed.
+
 ### Employee editor modes - Phase 7B
 
 Create and Edit existing share the existing employee form. The mode control and searchable employee picker load one selected employee with a fresh form key; Create restores a blank new account. Existing direct edit URLs and missing-record handling remain available. No credential, onboarding, validation or API behavior was changed.
@@ -366,6 +370,11 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-14 - Phase 7B Stage 2: ranges and exports
+
+- Branch: `feature/frontend-qa`; Agent: Codex. Added Custom ranges and filtered Attendance/Overtime CSV downloads. Existing calendar/table switch, PL and two-stage overtime/KPI decisions are retained.
+- Three logic tests cover CSV escaping/formula injection and inclusive/reversed/empty ranges. No new dependency, API method or database change. Required build, typecheck, lint, tests and format check run before commit; real downloads are included in browser QA.
 
 ### 2026-11-14 - Phase 7B Stage 2: employee editor modes
 

@@ -1,6 +1,9 @@
 "use client";
 import { useState } from "react";
-import { CalendarCheck, Clock3, LogOut, UserMinus, Palmtree, RefreshCw } from "lucide-react";
+import { CalendarCheck, Clock3, LogOut, UserMinus, Palmtree, RefreshCw, Download } from "lucide-react";
+import { DateRange } from "@/components/surface/date-range";
+import { csvText, dateInRange } from "@/lib/logic/csv";
+import { downloadCsv } from "@/lib/export";
 import { PageHeader } from "@/components/shell/app-shell";
 import { GlassCard, StatCard } from "@/components/surface/glass-card";
 import { DataTable } from "@/components/surface/data-table";
@@ -27,6 +30,8 @@ export function AttendanceScreen() {
   const [flagsOnly, setFlagsOnly] = useState(false);
   const [view, setView] = useState<"table" | "calendar">("table");
   const sync = useWorkCommand();
+  const [from, setFrom] = useState(() => addDays(todayDate(), -6));
+  const [to, setTo] = useState(todayDate);
   return (
     <WorkBoundary>
       {({ data, employees, departments, settings }) => {
@@ -44,6 +49,7 @@ export function AttendanceScreen() {
         });
         const today = todayDate();
         const inPeriod = (recordDate: string) => {
+          if (period === "custom") return dateInRange(recordDate, from, to);
           if (period === "week") return recordDate >= addDays(today, -3) && recordDate <= today;
           if (period === "month") return recordDate.startsWith(MOCK_MONTH);
           return recordDate === date;
@@ -88,6 +94,42 @@ export function AttendanceScreen() {
                     <RefreshCw />
                     {t("work.sync")}
                   </Button>
+                  {view === "table" && (
+                    <Button
+                      variant="secondary"
+                      disabled={!filtered.length}
+                      onClick={() =>
+                        downloadCsv(
+                          csvText([
+                            [
+                              t("people.employee"),
+                              t("work.date"),
+                              t("work.checkIn"),
+                              t("work.checkOut"),
+                              t("work.worked"),
+                              t("work.status"),
+                            ],
+                            ...filtered.map((r) => [
+                              r.employee.fullName,
+                              r.date,
+                              r.checkIn ?? "",
+                              r.checkOut ?? "",
+                              formatDuration(r.flags.worked),
+                              r.status === "leave"
+                                ? t("phase8.leave.paid")
+                                : r.status === "weekly_off"
+                                  ? t("dashboard.weeklyOff")
+                                  : t(`status.attendance.${r.status}`),
+                            ]),
+                          ]),
+                          "IstiakAds_Attendance.csv",
+                        )
+                      }
+                    >
+                      <Download />
+                      {t("dashboard.export")}
+                    </Button>
+                  )}
                 </>
               }
             />
@@ -122,17 +164,21 @@ export function AttendanceScreen() {
                         value: "month",
                         label: t("work.thisMonth"),
                       },
+                      { value: "custom", label: t("qa.custom") },
                     ]}
                   />
-                  <DatePicker
-                    className="w-full sm:w-56"
-                    aria-label={t("work.date")}
-                    value={date}
-                    onChange={(v) => {
-                      setDate(v);
-                      setPeriod(v === today ? "today" : v === addDays(today, -1) ? "yesterday" : "date");
-                    }}
-                  />
+                  {period === "custom" && <DateRange from={from} to={to} onFrom={setFrom} onTo={setTo} />}
+                  {period !== "custom" && (
+                    <DatePicker
+                      className="w-full sm:w-56"
+                      aria-label={t("work.date")}
+                      value={date}
+                      onChange={(v) => {
+                        setDate(v);
+                        setPeriod(v === today ? "today" : v === addDays(today, -1) ? "yesterday" : "date");
+                      }}
+                    />
+                  )}
                   <Select
                     className="w-full sm:w-52"
                     aria-label={t("people.department")}

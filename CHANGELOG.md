@@ -6,6 +6,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Added
 
+- Phase 7B Attendance/Overtime: inclusive Custom ranges with validation and real CSV exports of filtered rows, including names and PL. Shared quoting neutralizes spreadsheet formulas, including whitespace-prefixed formulas.
+
 - Phase 7B employee editor: Create / Edit existing control with a searchable employee picker, reusing the existing form, validation and access rules.
 
 - Phase 7B dashboard polish: recorded-data stat comparisons, canonical task/overtime totals and a 7/30-day attendance toggle. Missing history remains visibly unavailable; Phase 8 paid leave and KPI approvals are preserved.

@@ -1,5 +1,9 @@
 {
   "qa": {
+    "custom": "Custom",
+    "rangeFrom": "From",
+    "rangeTo": "To",
+    "rangeError": "The end date must be on or after the start date.",
     "employeeMode": "Employee form mode",
     "createMode": "Create",
     "editMode": "Edit existing",
