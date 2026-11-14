@@ -1,7 +1,7 @@
 import { t } from "@/lib/i18n";
 import type { BackupCodeState } from "@/lib/auth/backup-codes";
 import { nowInstant } from "@/lib/clock";
-import type { BreakEntry, DailyReportV2, LeaveRequest, MeetingEntry, Notice } from "../phase8-types";
+import type { BreakEntry, DailyReportV2, LeaveRequest, MeetingEntry, Notice, PeriodReport } from "../phase8-types";
 import { ApiError } from "../types";
 import { breaks, leaveRequests, meetings, notices } from "./data/phase8";
 import { seedDailyReports } from "./data/phase8-reports";
@@ -19,6 +19,7 @@ export interface Phase8Data {
   meetings: MeetingEntry[];
   breaks: BreakEntry[];
   dailyReports: DailyReportV2[];
+  periodReports: PeriodReport[];
   /** Backup-code digests per account. Never the codes themselves. */
   backupCodes: Record<string, BackupCodeState>;
 }
@@ -29,6 +30,7 @@ const initial = (): Phase8Data => structuredClone({
   meetings,
   breaks,
   dailyReports: seedDailyReports(),
+  periodReports: [],
   backupCodes: {},
 });
 

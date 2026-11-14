@@ -1,4 +1,5 @@
-import type { DailyReportV2, ISOInstant } from "@/lib/api/phase8-types";
+import type { DailyReportV2, EmployeeReport, ISOInstant, PeriodReport } from "@/lib/api/phase8-types";
+import { periodFileName } from "@/lib/logic/period-reports";
 import { formatDate, formatDuration, formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { dailyPdfFileName } from "@/lib/logic/reports";
@@ -106,4 +107,21 @@ export function sanitize(content: PdfContent): PdfContent {
     })),
     footer: pdfSafe(content.footer),
   };
+}
+
+export function periodReportPdf(report: PeriodReport, generatedAt: ISOInstant): PdfContent {
+  return sanitize({
+    fileName: periodFileName(report), company: t("phase8.reports.pdf.company"), title: t(`phase8.period.${report.kind}Title`),
+    meta: [
+      [t("phase8.reports.employee"), report.nameSnapshot], [t("phase8.reports.role"), report.roleSnapshot],
+      [t("phase8.reports.date"), `${formatDate(report.from)} - ${formatDate(report.to)}`],
+      [t("common.status"), report.submittedAt ? formatInstant(report.submittedAt) : t("phase8.reports.draft")],
+    ],
+    sections: report.editedSummary.map((s) => ({ heading: s.heading, lines: s.lines, kind: "numbered", empty: t("phase8.period.empty") })),
+    footer: t("phase8.reports.pdf.generated", { time: formatInstant(generatedAt) }),
+  });
+}
+
+export function reportPdf(report: EmployeeReport, generatedAt: ISOInstant) {
+  return report.kind === "daily" ? dailyReportPdf(report, generatedAt) : periodReportPdf(report, generatedAt);
 }

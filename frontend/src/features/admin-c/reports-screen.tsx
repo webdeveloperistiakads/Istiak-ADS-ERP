@@ -8,6 +8,8 @@ import { DatePicker } from "@/components/surface/date-picker";
 import { GlassCard, StatCard } from "@/components/surface/glass-card";
 import { Person } from "@/components/surface/person";
 import { QueryState } from "@/components/surface/query-state";
+import { PeriodReports } from "@/components/surface/period-reports";
+import { SegmentedControl } from "@/components/surface/segmented-control";
 import { DailyPdfButton, DailyReportView, ReportStatusBadge } from "@/components/surface/report-view";
 import { Select } from "@/components/surface/select";
 import { WorkBoundary, type WorkView } from "@/components/surface/work-boundary";
@@ -30,7 +32,14 @@ interface Row {
 }
 
 export function ReportsScreen() {
-  return <WorkBoundary>{(view) => <DailyReports view={view} />}</WorkBoundary>;
+  const [kind, setKind] = useState<"daily" | "weekly" | "monthly">("daily");
+  return <>
+    <SegmentedControl value={kind} onChange={setKind} aria-label={t("phase8.reports.tabs")} options={[
+      { value: "daily", label: t("phase8.reports.daily") }, { value: "weekly", label: t("phase8.reports.weekly") },
+      { value: "monthly", label: t("phase8.reports.monthly") },
+    ]} />
+    {kind === "daily" ? <WorkBoundary>{(view) => <DailyReports view={view} />}</WorkBoundary> : <PeriodReports key={kind} kind={kind} admin />}
+  </>;
 }
 
 function DailyReports({ view }: { view: WorkView }) {

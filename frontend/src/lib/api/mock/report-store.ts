@@ -176,7 +176,8 @@ export function listReports(query: ReportQuery = {}, scope: ListScope): Page<Emp
   const departmentOf = (employeeId: string) => people.find((item) => item.id === employeeId)?.departmentId;
   const employeeId = scope.ownerId ?? value.employeeId;
 
-  const all: EmployeeReport[] = readPhase8().dailyReports;
+  const data = readPhase8();
+  const all: EmployeeReport[] = [...data.dailyReports, ...data.periodReports];
   const matching = all
     .filter((report) => !value.kind || report.kind === value.kind)
     .filter((report) => !employeeId || report.employeeId === employeeId)
@@ -204,7 +205,8 @@ export function listReports(query: ReportQuery = {}, scope: ListScope): Page<Emp
 
 /** One report for its owner or the admin. Anyone else's ID is a 404; admins never see drafts. */
 export function getReport(id: string, viewer: { employeeId?: string; admin: boolean }): EmployeeReport {
-  const all: EmployeeReport[] = readPhase8().dailyReports;
+  const data = readPhase8();
+  const all: EmployeeReport[] = [...data.dailyReports, ...data.periodReports];
   const report = all.find((item) => item.id === id);
   const allowed = report && (viewer.admin ? report.status === "submitted" : report.employeeId === viewer.employeeId);
   if (!allowed) throw missing();

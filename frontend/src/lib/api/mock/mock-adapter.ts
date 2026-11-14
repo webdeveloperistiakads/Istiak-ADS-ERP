@@ -33,6 +33,7 @@ import { listKpiCandidates, decideKpiCandidate } from "./kpi-store";
 import { applyForLeave, decideLeave, listLeave } from "./leave-store";
 import { listMeetings, saveMeeting } from "./meeting-store";
 import { dailyDraft, getReport, listReports, saveDailyDraft, submitDaily } from "./report-store";
+import { generatePeriod, savePeriodDraft, submitPeriod } from "./period-report-store";
 import { getPublicComplaint, listPublicComplaints, mentionDirectory, setComplaintStatus } from "./complaint-store";
 import { activeBreak, endBreak, listActiveBreaks, listBreaks, startBreak, stopBreak } from "./break-store";
 import { noticesFor, readPhase8 } from "./phase8-store";
@@ -273,6 +274,9 @@ export const mockAdapter: ApiClient = {
     setStatus: (id, input) => adminData(async () => setComplaintStatus(id, input, currentUser()!.username)),
   },
   reports: {
+    generatePeriod: (input) => employeeData((id) => generatePeriod(id, input)),
+    savePeriodDraft: (reportId, input) => employeeData((id) => savePeriodDraft(id, reportId, input)),
+    submitPeriod: (reportId) => employeeData((id) => submitPeriod(id, reportId)),
     dailyDraft: (date) => employeeData((id) => dailyDraft(id, date)),
     saveDailyDraft: (input) => employeeData((id) => saveDailyDraft(id, input)),
     submitDaily: (reportId) => employeeData((id) => submitDaily(id, reportId)),

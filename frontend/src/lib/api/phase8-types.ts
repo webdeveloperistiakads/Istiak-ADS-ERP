@@ -345,6 +345,9 @@ export interface ReportQuery {
 }
 
 export interface ReportsApi {
+  generatePeriod(input: { kind: "weekly" | "monthly"; from: string; regenerate?: boolean }): Promise<PeriodReport>;
+  savePeriodDraft(id: string, input: PeriodDraftInput): Promise<PeriodReport>;
+  submitPeriod(id: string): Promise<PeriodReport>;
   /** The caller's report for a day: saved, submitted, or a new auto-filled draft. */
   dailyDraft(date: string): Promise<DailyReportV2>;
   saveDailyDraft(input: DailyDraftInput): Promise<DailyReportV2>;
@@ -355,6 +358,12 @@ export interface ReportsApi {
   list(query?: ReportQuery): Promise<Page<EmployeeReport>>;
   /** The owner or the admin. */
   get(id: string): Promise<EmployeeReport>;
+}
+
+export interface PeriodDraftInput {
+  editedSummary: PeriodSection[];
+  reviewed: boolean;
+  acknowledgedIncomplete: boolean;
 }
 
 /** A notification written by a Phase 8 workflow for one recipient. */

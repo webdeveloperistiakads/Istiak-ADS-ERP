@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/surface/empty-state";
 import { Field } from "@/components/surface/field";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { QueryState } from "@/components/surface/query-state";
+import { PeriodReports } from "@/components/surface/period-reports";
 import { DailyPdfButton, DailyReportView, ReportStatusBadge, ReportTime, usePdfDownload } from "@/components/surface/report-view";
 import { SegmentedControl } from "@/components/surface/segmented-control";
 import { useToast } from "@/components/surface/toast";
@@ -29,7 +30,7 @@ import { historyCounts, MAX_ITEM_LENGTH, MAX_NOTE_LENGTH, MAX_REPORT_ITEMS, repo
 import { formatInstant, dailyReportPdf } from "@/lib/reports/pdf-content";
 import { MyBoundary } from "./shared";
 
-type Tab = "daily" | "history";
+type Tab = "daily" | "weekly" | "monthly" | "history";
 
 export function MyReportScreen() {
   return <MyBoundary>{(data) => <Reports data={data} />}</MyBoundary>;
@@ -50,12 +51,14 @@ function Reports({ data }: { data: MyData }) {
             onChange={setTab}
             options={[
               { value: "daily", label: t("phase8.reports.daily") },
+              { value: "weekly", label: t("phase8.reports.weekly") },
+              { value: "monthly", label: t("phase8.reports.monthly") },
               { value: "history", label: t("phase8.reports.history") },
             ]}
           />
         }
       />
-      {tab === "daily" ? <DailyTab data={data} /> : <HistoryTab data={data} />}
+      {tab === "daily" ? <DailyTab data={data} /> : tab === "history" ? <HistoryTab data={data} /> : <PeriodReports key={tab} kind={tab} />}
     </>
   );
 }

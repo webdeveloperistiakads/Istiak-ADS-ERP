@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
-import type { DailyDraftInput, ReportQuery } from "@/lib/api/phase8-types";
+import type { DailyDraftInput, PeriodDraftInput, ReportQuery } from "@/lib/api/phase8-types";
 import { useSession } from "@/lib/auth/session";
 import { refreshData } from "./invalidate";
 
@@ -15,20 +15,22 @@ export function useDailyDraft(date: string) {
   });
 }
 
-export function useMyReports(query: ReportQuery) {
+export function useMyReports(query: ReportQuery, enabled = true) {
   const session = useSession();
   return useQuery({
     queryKey: ["reports", "mine", session.data?.username, query],
     queryFn: () => api.reports.mine(query),
+    enabled,
   });
 }
 
 /** Admin: everyone's submitted reports. */
-export function useAllReports(query: ReportQuery) {
+export function useAllReports(query: ReportQuery, enabled = true) {
   const session = useSession();
   return useQuery({
     queryKey: ["reports", "admin", session.data?.username, query],
     queryFn: () => api.reports.list(query),
+    enabled,
   });
 }
 
@@ -50,4 +52,15 @@ export function useSubmitDaily() {
     },
     onSuccess: () => refreshData(client),
   });
+}
+
+export function usePeriodActions() {
+  const client = useQueryClient();
+  const generate = useMutation({ mutationFn: api.reports.generatePeriod, onSuccess: () => refreshData(client) });
+  const save = useMutation({
+    mutationFn: ({ id, input }: { id: string; input: PeriodDraftInput }) => api.reports.savePeriodDraft(id, input),
+    onSuccess: () => refreshData(client),
+  });
+  const submit = useMutation({ mutationFn: api.reports.submitPeriod, onSuccess: () => refreshData(client) });
+  return { generate, save, submit };
 }

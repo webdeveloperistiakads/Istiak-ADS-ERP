@@ -75,6 +75,10 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 
 ## Modules / features
 
+### Reviewed period reports ? implemented (Phase 8 C-4)
+
+Weekly (Monday?Sunday) and calendar-month tabs on employee/admin report routes summarize submitted daily reports directly. Closed periods require sources; coverage includes every scheduled day except PL/Off/pre-joining. All seven sections are editable, review and incomplete coverage gates protect submission, regeneration replaces edits only after confirmation, and stale drafts cannot submit. Submission is immutable/retry-safe and does not award additional KPI points. Ready/submitted notifications and branded PDFs reuse report infrastructure. Admins cannot read drafts or edit reports; employees receive only their own. Pure logic, store and access tests cover these contracts.
+
 ### Structured daily reports — implemented (Phase 8 C-3)
 
 Employees edit auto-filled Done/Upcoming lists and an optional note on `/me/daily-report/`; meetings, breaks, work and approved overtime use shared source selectors. Submission locks the snapshot and queues eligible KPI approval atomically. History shows Submitted/Late/Missing; admins read submitted reports on `/admin/daily-reports/`. Preview and download use branded paginated PDFs with the company logo, generation timestamp and username/date filename. jsPDF 4.2.1 is dynamically loaded on interaction. Owner-scoped methods deny foreign IDs; admin lists exclude drafts. No backend changes. Non-Latin PDF text is currently replaced because the built-in font covers Latin-1.
@@ -333,6 +337,14 @@ The fixed 2FA code for every account is `739184`; the ten PDF backup codes still
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-14 ? Phase 8 C-4: weekly/monthly reports
+
+- Branch: `feature/frontend-phase-8`; Agent: Codex. No merge/PR.
+- Added deterministic summaries, editable/reviewed draft flow, closed-period/source/coverage/staleness guards, notifications, immutable submissions and PDF downloads. Routes: `/me/daily-report/`, `/admin/daily-reports/`.
+- Files: period report logic/store/tests, shared period editor/report view/PDF content, report hooks/API/store and messages. No backend/database/dependency changes.
+- Validation: build, typecheck, lint and 295 tests pass (289 starting). Six new tests cover period boundaries, access on each method, coverage/review/edit/lock, source deduplication, stale regeneration and private drafts. Browser results are recorded with final Phase 8 verification.
+- Limitations: mock summaries run on demand while the app is open; no server scheduler or external AI. Existing PDF font limitation applies.
 
 ### 2026-11-14 — Phase 8 C-3: structured daily reports
 

@@ -5,13 +5,13 @@ import { useState } from "react";
 import { Badge, type BadgeTone } from "@/components/surface/badge";
 import { useToast } from "@/components/surface/toast";
 import { Button, type ButtonProps } from "@/components/ui/button";
-import type { DailyReportV2, ReportTimeSnapshot } from "@/lib/api/phase8-types";
+import type { DailyReportV2, EmployeeReport, ReportTimeSnapshot } from "@/lib/api/phase8-types";
 import { nowInstant } from "@/lib/clock";
 import { formatDate, formatDuration, formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import type { DailyReportStatus } from "@/lib/logic/reports";
 import { dhakaTime, toMinutesRounded } from "@/lib/logic/time";
-import { dailyReportPdf, formatInstant, type PdfContent } from "@/lib/reports/pdf-content";
+import { reportPdf, formatInstant, type PdfContent } from "@/lib/reports/pdf-content";
 import { downloadPdf } from "@/lib/reports/pdf-render";
 
 const statusTones: Record<DailyReportStatus, BadgeTone> = {
@@ -122,7 +122,7 @@ export function usePdfDownload() {
 }
 
 /** One-click PDF download of a daily report. */
-export function DailyPdfButton({ report, ...props }: { report: DailyReportV2 } & Omit<ButtonProps, "onClick">) {
+export function DailyPdfButton({ report, ...props }: { report: EmployeeReport } & Omit<ButtonProps, "onClick">) {
   const pdf = usePdfDownload();
   return (
     <Button
@@ -130,10 +130,23 @@ export function DailyPdfButton({ report, ...props }: { report: DailyReportV2 } &
       size="sm"
       disabled={pdf.busy}
       {...props}
-      onClick={() => void pdf.download(dailyReportPdf(report, nowInstant()))}
+      onClick={() => void pdf.download(reportPdf(report, nowInstant()))}
     >
       <Download />
       {t("phase8.reports.download")}
     </Button>
   );
+}
+
+export function ReportView({ report }: { report: EmployeeReport }) {
+  if (report.kind === "daily") return <DailyReportView report={report} />;
+  return <div className="flex flex-col gap-5">
+    <p className="type-label">{t("phase8.period.coverage", {
+      submitted: report.coverage.submitted, expected: report.coverage.expected,
+    })}</p>
+    {report.editedSummary.map((section) => <section key={section.id}>
+      <h3 className="type-card mb-2">{section.heading}</h3>
+      <NumberedList items={section.lines} empty={t("phase8.period.empty")} />
+    </section>)}
+  </div>;
 }
