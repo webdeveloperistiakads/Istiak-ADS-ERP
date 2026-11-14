@@ -31,6 +31,12 @@ export function nowTime(): string {
   }).format(new Date());
 }
 
+/** Greeting period from the same local clock used by attendance and sync. */
+export function dayPeriod(time = nowTime()): "morning" | "afternoon" | "evening" {
+  const hour = Number(time.slice(0, 2));
+  return hour < 12 ? "morning" : hour < 17 ? "afternoon" : "evening";
+}
+
 /** Old mock sessions displayed a future same-day sync; retain every valid past value. */
 export function coherentSyncTime(value: string): string {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) return MOCK_SYNC_TIME;

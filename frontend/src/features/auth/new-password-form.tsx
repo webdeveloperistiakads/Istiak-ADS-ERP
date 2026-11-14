@@ -135,6 +135,7 @@ export function NewPasswordForm() {
           />
         </Field>
 
+        <p className="type-label text-xs">{t("qa.credentialNote")}</p>
         <FormError>{authErrorMessage(changePassword.error, "setup")}</FormError>
 
         <Button type="submit" size="lg" disabled={changePassword.isPending} className="w-full">

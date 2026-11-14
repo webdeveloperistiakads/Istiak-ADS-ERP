@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- Phase 7B browser QA: route metadata, clock-derived admin greeting, truthful mock/reset/preview feedback and dialog focus restoration. Added the route-by-user QA checklist; preserved all Phase 8 workflows.
+
 ### Added
 
 - Phase 7B Attendance/Overtime: inclusive Custom ranges with validation and real CSV exports of filtered rows, including names and PL. Shared quoting neutralizes spreadsheet formulas, including whitespace-prefixed formulas.

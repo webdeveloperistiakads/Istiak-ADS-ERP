@@ -75,6 +75,11 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 
 ## Modules / features
 
+### Browser QA - Phase 7B
+
+The production export was checked in local Chromium for 123 route/user cases, refreshes, metadata, guards, internal destinations and four widths. Detailed evidence and remaining follow-up are in [the QA checklist](qa-checklist.md). Individual pages now declare titles and descriptions. Both dashboards derive their greeting from the shared Dhaka clock; the admin subtitle uses its date. Shared dialogs restore focus after close, including autofocus forms. Password resets, roster login slips and preview-only controls clearly state their mock limitations; authentication behavior is unchanged.
+
+
 ### Clock consistency - Phase 7B
 
 The mock remains anchored to 10 Nov 2026 at 11:30 AM. Initial Last sync is 11:20 AM; explicit Sync now records the same shared `nowTime()` rather than the real computer clock. Old future/invalid same-day sync labels are normalized on read while valid earlier values remain. The elapsed clock and anchor used by Phase 8 breaks remain unchanged. All clock constants and display normalization live in `lib/clock.ts`.
@@ -386,6 +391,14 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-14 - Phase 7B Stage 3: browser QA
+
+- Branch: `feature/frontend-qa`; no PR or merge, as requested.
+- Added route metadata, clock-based greeting/date, explicit mock feedback and shared dialog focus restoration. Added `docs/qa-checklist.md` with 123 route/user rows and actual workflow evidence.
+- Verification: production export, typecheck, lint, 316 tests and formatting; browser workflow passes for all three users at 1440/390px, actual PDF files and zero runtime/console errors. Four-width sweep found only a design-preview overflow; Stage 4 handles it.
+- API/data changes: none. Phase 8 ownership, approvals, report snapshots and access rules are preserved.
+
 
 ### 2026-11-14 - Phase 7B Stage 2: clock consistency
 

@@ -13,8 +13,9 @@ import { useToast } from "@/components/surface/toast";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { employeeTotals } from "@/lib/employees";
-import { formatDuration, formatTime } from "@/lib/format";
-import { MOCK_TODAY } from "@/lib/clock";
+import { formatDisplayDate, formatDuration, formatTime } from "@/lib/format";
+import { dayPeriod, MOCK_TODAY, todayDate } from "@/lib/clock";
+import { useSession } from "@/lib/auth/session";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { usePeople } from "@/lib/hooks/use-people";
@@ -35,6 +36,7 @@ function PageLink({ href, children }: { href: string; children: React.ReactNode 
 }
 
 export function DashboardScreen() {
+  const session = useSession();
   const [range, setRange] = useState("7");
   const people = usePeople();
   const dashboard = useDashboard();
@@ -78,8 +80,9 @@ export function DashboardScreen() {
     <>
       <PageHeader
         breadcrumb={t("dashboard.breadcrumb")}
-        title={t("dashboard.greeting")}
+        title={t(`me.dashboard.${dayPeriod()}`, { name: session.data?.fullName.split(" ")[0] ?? "" })}
         subtitle={t("dashboard.subtitle", {
+          date: formatDisplayDate(todayDate(), "weekday"),
           start: formatTime(settings.data.officeStart),
           end: formatTime(settings.data.officeEnd),
           count: totals.total,

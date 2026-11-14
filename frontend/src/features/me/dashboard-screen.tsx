@@ -18,6 +18,7 @@ import {
   formatTime,
 } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { dayPeriod } from "@/lib/clock";
 import { toMinutesRounded } from "@/lib/logic/time";
 import { LunchZoneCard, useTodayTime } from "./lunch-screen";
 import { cn } from "@/lib/utils";
@@ -56,9 +57,7 @@ export function MyDashboardScreen() {
 }
 
 function greetingKey(time: string) {
-  const hour = Number(time.slice(0, 2));
-  if (hour < 12) return "me.dashboard.morning" as const;
-  return hour < 17 ? ("me.dashboard.afternoon" as const) : ("me.dashboard.evening" as const);
+  return `me.dashboard.${dayPeriod(time)}` as const;
 }
 
 function lastDayOfMonth(month: string): string {

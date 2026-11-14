@@ -1,0 +1,165 @@
+# Frontend QA checklist
+
+Branch: `feature/frontend-qa`. Tested against the production static export in local headless Chromium on 2026-11-14 (Asia/Dhaka). All data is synthetic demo data.
+
+## Scope and method
+
+- 41 route cases per user, including the intentional missing-page URL: 123 route/user cases. Each case used a full document load and refresh. Ayesha completed onboarding before the authenticated route sweep.
+- Each case checked title/description, favicon, theme colour, viewport, destination/role guard and document overflow at 1440, 1024, 768 and 390px. A guarded case checks the destination screen, rather than rendering a forbidden panel.
+- The control sweep opened and dismissed 61 menus/selects/tabs; separate workflow passes submitted forms and checked downloaded files. A route pass alone does not claim every possible data combination or external integration was tested.
+- All exported route destinations and visible internal hrefs were checked. Settings/skip links use real anchors; sidebar active states matched the route, including nested employee/salary pages.
+
+## Route ? user results
+
+| Route | User | Load / refresh / guard / metadata | Responsive | Notes |
+| --- | --- | --- | --- | --- |
+| `/admin/ai-reports/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/attendance/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/complaints/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/daily-reports/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/dashboard/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/departments/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/employees/edit/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. Valid Rahim ID used; missing employee ID tested separately. |
+| `/admin/employees/new/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/employees/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/kpi-rules/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/leaderboards/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/leave/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/overtime/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/points/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/roles/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/salary/breakdown/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. Valid Rahim ID used; missing employee ID tested separately. |
+| `/admin/salary/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/settings/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/admin/tasks/` | Sadia | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/login/2fa-setup/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/backup-codes/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/forgot/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/new-password/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/verify/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/welcome/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/me/attendance/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
+| `/me/complaints/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
+| `/me/daily-report/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
+| `/me/dashboard/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
+| `/me/leaderboards/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
+| `/me/leave/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
+| `/me/lunch/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
+| `/me/meetings/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
+| `/me/points/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
+| `/me/profile/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
+| `/me/salary/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
+| `/me/tasks/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
+| `/dev/design-system/` | Sadia | Pass | Pending fix at 390px | Screen rendered; refresh preserved destination. |
+| `/` | Sadia | Pass | Pass: all 4 widths | Redirects to `/admin/dashboard/` as expected. |
+| `/qa-missing/` | Sadia | Pass | Pass: all 4 widths | Intentional 404 rendered; Back to start recovery tested. |
+| `/admin/ai-reports/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/attendance/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/complaints/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/daily-reports/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/dashboard/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/departments/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/employees/edit/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/employees/new/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/employees/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/kpi-rules/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/leaderboards/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/leave/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/overtime/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/points/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/roles/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/salary/breakdown/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/salary/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/settings/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/tasks/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/login/2fa-setup/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/backup-codes/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/forgot/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/new-password/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/verify/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/welcome/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/me/attendance/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/complaints/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/daily-report/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/dashboard/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/leaderboards/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/leave/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/lunch/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/meetings/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/points/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/profile/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/salary/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/tasks/` | Rahim | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/dev/design-system/` | Rahim | Pass | Pending fix at 390px | Screen rendered; refresh preserved destination. |
+| `/` | Rahim | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/qa-missing/` | Rahim | Pass | Pass: all 4 widths | Intentional 404 rendered; Back to start recovery tested. |
+| `/admin/ai-reports/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/attendance/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/complaints/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/daily-reports/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/dashboard/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/departments/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/employees/edit/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/employees/new/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/employees/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/kpi-rules/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/leaderboards/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/leave/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/overtime/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/points/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/roles/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/salary/breakdown/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/salary/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/settings/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/admin/tasks/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/login/2fa-setup/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/backup-codes/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/forgot/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/new-password/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/verify/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/login/welcome/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. Authenticated-user guard; sign-in/onboarding states tested separately. |
+| `/me/attendance/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/complaints/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/daily-report/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/dashboard/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/leaderboards/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/leave/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/lunch/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/meetings/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/points/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/profile/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/salary/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/me/tasks/` | Ayesha | Pass | Pass: all 4 widths | Screen rendered; refresh preserved destination. |
+| `/dev/design-system/` | Ayesha | Pass | Pending fix at 390px | Screen rendered; refresh preserved destination. |
+| `/` | Ayesha | Pass | Pass: all 4 widths | Redirects to `/me/dashboard/` as expected. |
+| `/qa-missing/` | Ayesha | Pass | Pass: all 4 widths | Intentional 404 rendered; Back to start recovery tested. |
+
+## Workflow evidence
+
+| Flow | Result | Evidence |
+| --- | --- | --- |
+| Rahim at 1440 and 390px | Pass | Leave applications; meeting; break start/refresh/stop; own tasks/status/date; structured daily submit; edited weekly draft/submit; anonymous @-tagged complaint; notification read action; productivity formula details. |
+| PDF files | Pass | Daily files 357,237 bytes and weekly files 273,197 bytes; real downloaded files started with `%PDF-`. Admin opened Rahim?s daily/weekly reports and downloaded them. |
+| Sadia at 1440 and 390px | Pass | Leave approve/reject with reason; PL on admin and employee calendars; flagged break ended; KPI approve/reject; complaint resolution/validity; reports; productivity. |
+| Ayesha at 1440 and 390px | Pass | Welcome ? new password ? 2FA ? exactly 8 backup codes ? dashboard ? logout. Setup screens also refreshed and checked at all four widths; invalid password/unchecked backup confirmation validated. |
+| Full load and break lock | Pass | Loader displayed only on a new document. Break lock survived refresh, ignored Escape and trapped eight successive Tab presses inside the modal. |
+| Runtime console | Pass | No application runtime exceptions or console errors in the route sweep or both full workflow passes. |
+
+## Targeted forms and controls
+
+Validated signed-out guards, invalid login, password visibility, invalid/valid mock reset and Enter submission; department/role create and edit; employee create/edit modes, search empty state and CSV; attendance/overtime custom ranges and actual filtered CSV downloads; reversed-range errors; clock-consistent scanner sync; 7/30-day dashboard; KPI chips, validation, rule save/test/delete; manual KPI validation/save; leaderboard periods/bars/Show all; settings anchors/validation/save; Back/Forward; leave/meeting/task validation; break-lock focus; 404 recovery and missing-ID empty state. Save toasts were dismissed before testing controls beneath them.
+
+## Stage 3 corrections and mock limits
+
+- Added individual route metadata where missing, root description/viewport and design-preview metadata.
+- Corrected the admin greeting/date to use the shared clock. No loader timing or behavior changed.
+- Reset requests now explicitly say they are mock requests and do not notify an admin. New roster entries/temporary passwords cannot authenticate; the login slip says so. Password setup/profile changes remain simulated, and original demo credentials continue to work.
+- Preview actions now give explicit sample-only feedback. The design reference page retains its inline reference sample copy; new product/QA copy uses `messages/en.json`.
+- Shared dialogs restore focus to their opening control, including autofocus forms. Targeted keyboard rechecks confirmed focus return for task, department and role dialogs.
+
+## Responsive / keyboard / contrast follow-up
+
+Initial sweep: no document overflow on any product route at any requested width. The design preview overflowed at 390px and is scheduled for Stage 4 correction. Contrast, reduced-motion and final keyboard results will be added after that pass.

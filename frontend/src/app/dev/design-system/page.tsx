@@ -30,7 +30,7 @@ import { ProgressBar } from "@/components/surface/progress-bar";
 import { SegmentedControl } from "@/components/surface/segmented-control";
 import { Select } from "@/components/surface/select";
 import { useToast } from "@/components/surface/toast";
-import { Button, type ButtonProps } from "@/components/ui/button";
+import { Button as SurfaceButton, type ButtonProps } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogTrigger } from "@/components/ui/dialog";
@@ -39,10 +39,18 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatBdt, parseDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { t } from "@/lib/i18n";
 import type { AppNotification, AvatarTone, SessionUser, ShellStatus } from "@/types";
 
 // Dev-only page that recreates page 1 of the design PDF for side-by-side checks.
 // Sample copy is inline on purpose: it is reference content, not product UI.
+
+function Button(props: ButtonProps) {
+  const toast = useToast();
+  return (
+    <SurfaceButton {...props} onClick={props.onClick ?? (() => toast({ title: t("qa.previewAction") }))} />
+  );
+}
 
 const swatches = [
   { name: "Deep Navy", value: "#0B1A37", use: "Background, sidebar", fill: "bg-navy" },
@@ -289,6 +297,7 @@ const Mono = ({ children, className }: { children: React.ReactNode; className?: 
 
 export default function DesignSystemPage() {
   const toast = useToast();
+  const previewAction = () => toast({ title: t("qa.previewAction") });
   const [view, setView] = React.useState<"kanban" | "table">("kanban");
   const [range, setRange] = React.useState<"7" | "30">("7");
   const [department, setDepartment] = React.useState("Digital Marketing");
@@ -309,6 +318,7 @@ export default function DesignSystemPage() {
             Glassy + glossy dark theme for the Admin and Employee panels. Desktop first at 1440px. Inter for
             all text.
           </p>
+          <p className="type-label mt-2">{t("qa.previewNote")}</p>
         </div>
       </header>
 
@@ -585,11 +595,17 @@ export default function DesignSystemPage() {
               panel="admin"
               status={sampleStatus}
               activeHref="/admin/dashboard/"
-              onLogout={() => {}}
+              onLogout={previewAction}
             />
           </div>
           <div className="min-w-0">
-            <Topbar panel="admin" user={sampleUser} notifications={sampleNotifications} onLogout={() => {}} />
+            <Topbar
+              panel="admin"
+              user={sampleUser}
+              notifications={sampleNotifications}
+              onMarkAllRead={previewAction}
+              onLogout={previewAction}
+            />
             <div className="flex flex-col gap-6 px-4 py-7 sm:px-8">
               <p className="type-eyebrow">Content area · padding 28 / 32 · gap 24</p>
               <div className="grid gap-6 sm:grid-cols-3">
@@ -815,7 +831,7 @@ export default function DesignSystemPage() {
         </div>
       </Section>
 
-      <MobileBottomNav panel="employee" status={sampleStatus} onLogout={() => {}} />
+      <MobileBottomNav panel="employee" status={sampleStatus} onLogout={previewAction} />
     </main>
   );
 }

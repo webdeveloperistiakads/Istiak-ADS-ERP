@@ -18,7 +18,13 @@
     "attendanceRange": "Last {days} days from recorded attendance; gaps have no records.",
     "chartRange": "Attendance chart range",
     "sevenDays": "7 days",
-    "thirtyDays": "30 days"
+    "thirtyDays": "30 days",
+    "pageDescription": "{page} in the Istiak Ads Management demo workspace.",
+    "appDescription": "Manage employee attendance, tasks, reports and approved KPI points in the Istiak Ads demo workspace.",
+    "designTitle": "Design system",
+    "credentialNote": "Mock setup: password changes are simulated. Sign in again with the original demo credentials.",
+    "previewAction": "Preview only: this action does not change workspace data.",
+    "previewNote": "Component preview with sample data. Buttons demonstrate appearance and feedback; workspace changes are simulated."
   },
   "phase8": {
     "productivity": {
@@ -513,9 +519,23 @@
     "digit": "Digit {index} of {total}"
   },
   "status": {
-    "task": { "pending": "Pending", "in_progress": "In Progress", "done": "Done", "blocked": "Blocked" },
-    "complaint": { "review": "Review", "resolved": "Resolved", "unsolved": "Unsolved" },
-    "attendance": { "on_time": "On time", "late": "Late", "absent": "Absent", "leave": "PL — Paid Leave" }
+    "task": {
+      "pending": "Pending",
+      "in_progress": "In Progress",
+      "done": "Done",
+      "blocked": "Blocked"
+    },
+    "complaint": {
+      "review": "Review",
+      "resolved": "Resolved",
+      "unsolved": "Unsolved"
+    },
+    "attendance": {
+      "on_time": "On time",
+      "late": "Late",
+      "absent": "Absent",
+      "leave": "PL — Paid Leave"
+    }
   },
   "auth": {
     "loading": "Checking your session…",
@@ -640,9 +660,9 @@
       "subtitle": "Passwords are reset by your admin. Send a request and they'll give you a new temporary password.",
       "submit": "Send request to admin",
       "backToLogin": "Back to sign in",
-      "sentTitle": "Request sent",
-      "sentBody": "If {username} is a valid username, your admin has been notified. They'll hand you a new temporary password in person.",
-      "note": "Lost your phone too? Ask your admin to reset 2FA as well."
+      "sentTitle": "Mock request prepared",
+      "sentBody": "Reset request preview for {username}. In this demo, continue using the original sign-in credentials.",
+      "note": "Mock only: this demonstrates a reset request. No administrator is notified."
     }
   },
   "people": {
@@ -739,7 +759,7 @@
     "copied": "Login slip copied",
     "copyFailed": "Copy failed. Select the username and password to copy.",
     "slipNote": "The temporary password is shown only now. It expires after 7 days if unused.",
-    "mockNote": "Mock only: no password or expiry is stored.",
+    "mockNote": "Mock roster only: new accounts and temporary passwords cannot sign in. Use one of the three demo logins.",
     "existingSlip": "Existing passwords are never shown. Login details are unchanged.",
     "created": "Employee created",
     "required": "This field is required.",
@@ -763,7 +783,7 @@
   "dashboard": {
     "breadcrumb": "Admin · Dashboard",
     "greeting": "Good evening, Sadia",
-    "subtitle": "Tuesday, 10 November 2026 · Office hours {start} – {end} · {count} employees",
+    "subtitle": "{date} · Office hours {start} – {end} · {count} employees",
     "export": "Export",
     "present": "Present today",
     "late": "Late today",
