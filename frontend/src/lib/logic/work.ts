@@ -1,5 +1,7 @@
 import { isLate, minutesAfterStart, toMinutes, pointsToBdt, DEFAULT_SALARY_POLICY } from "@/lib/payroll";
 import { MOCK_MONTH } from "@/lib/clock";
+import { todayDate } from "@/lib/clock";
+import { rankKpi } from "./rankings";
 import type { AttendanceRecord, Employee, SalaryPolicy } from "@/types";
 import type {
   KpiRule,
@@ -157,6 +159,7 @@ export function rankEmployees(
   metric: "kpi" | "productivity",
   period: string,
 ): RankedEmployee[] {
+  if (metric === "kpi") return rankKpi(employees, data.points, period, todayDate());
   return employees
     .map((employee) => {
       const scores = data.productivity.filter(
@@ -166,16 +169,11 @@ export function rankEmployees(
       return {
         employee,
         rank: 0,
-        value:
-          metric === "kpi"
-            ? data.points
-                .filter((p) => p.employeeId === employee.id && periodContains(p.date, period))
-                .reduce((sum, p) => sum + p.points, 0)
-            : scores.length
-              ? period === "all"
-                ? Math.round(scores.reduce((sum, r) => sum + r.score, 0) / scores.length)
-                : latest!.score
-              : 0,
+        value: scores.length
+          ? period === "all"
+            ? Math.round(scores.reduce((sum, r) => sum + r.score, 0) / scores.length)
+            : latest!.score
+          : 0,
         previousRank: latest?.previousRank,
         insight: latest?.insight,
       };

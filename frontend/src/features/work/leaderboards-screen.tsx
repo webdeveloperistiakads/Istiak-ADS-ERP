@@ -89,6 +89,7 @@ export function LeaderboardsScreen() {
                 </GlassCard>
                 <GlassCard padding="none">
                   <LeaderboardTable
+                    maximum={Math.max(1, ...rows.map((row) => Math.abs(row.value)))}
                     rows={rows.slice(3)}
                     departments={departments}
                     productivity={productivity}

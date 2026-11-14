@@ -82,6 +82,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Changed
 
+- Phase 7B leaderboards: gold/silver/bronze podium accents, relative points bars and Show all. KPI rank changes now compare applied-ledger totals for matching periods, with stable competition ties; no seeded rank changes or all-time comparison arrows.
+
 - Phase 7B date labels: one shared Dhaka formatter produces `2 Nov`, `Mon 9 Nov` and `9 Nov · 10:12 AM`. Task, attendance, overtime, point, KPI, report-period and productivity rows use readable labels; stored dates, filenames and CSV data remain machine-readable.
 
 - Phase 7B KPI builder: conditions are keyboard-operable selectable chips in a recessed panel. Existing event/condition compatibility, numeric thresholds and approval behavior are unchanged.

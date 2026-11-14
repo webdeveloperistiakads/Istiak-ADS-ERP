@@ -1,5 +1,8 @@
 {
   "qa": {
+    "pointsBar": "Points bar",
+    "showAll": "Show all",
+    "showLess": "Show less",
     "attendanceTitle": "Attendance · last {days} days",
     "custom": "Custom",
     "rangeFrom": "From",

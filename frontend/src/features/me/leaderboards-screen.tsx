@@ -96,6 +96,7 @@ function Leaderboards({ data }: { data: MyData }) {
           <div className="grid items-start gap-6 [&>*]:min-w-0 xl:grid-cols-[minmax(0,1fr)_300px]">
             <GlassCard padding="none" className="min-w-0">
               <LeaderboardTable
+                maximum={Math.max(1, ...rows.map((row) => Math.abs(row.value)))}
                 rows={rows.slice(3)}
                 departments={data.departments}
                 productivity={productivity}

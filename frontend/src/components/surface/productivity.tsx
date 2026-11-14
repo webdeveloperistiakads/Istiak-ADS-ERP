@@ -18,6 +18,7 @@ import { LeaderboardPodium } from "./leaderboards";
 import { DataTable } from "./data-table";
 import { QueryState } from "./query-state";
 import { Badge } from "./badge";
+import { ProgressBar } from "./progress-bar";
 
 export function ProductivityBoard({
   period,
@@ -31,6 +32,7 @@ export function ProductivityBoard({
   const session = useSession();
   const [selected, setSelected] = useState<string | null>(null);
   const [formula, setFormula] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const query = useQuery({
     queryKey: ["productivity", "leaderboard", session.data?.username, period],
     queryFn: () => api.productivity.leaderboard({ period }),
@@ -78,6 +80,7 @@ export function ProductivityBoard({
         <DataTable
           caption={t("phase8.productivity.title")}
           rows={query.data}
+          pageSize={showAll ? undefined : 10}
           rowKey={(r) => r.employee.id}
           columns={[
             { key: "rank", header: t("work.rank"), cell: (r) => r.rank ?? "—" },
@@ -90,7 +93,15 @@ export function ProductivityBoard({
             {
               key: "score",
               header: t("work.score"),
-              cell: (r) => (r.score === null ? t("phase8.productivity.noData") : `${r.score} / 100`),
+              cell: (r) =>
+                r.score === null ? (
+                  t("phase8.productivity.noData")
+                ) : (
+                  <div className="flex w-36 items-center gap-3">
+                    <ProgressBar value={r.score} label={t("work.score")} />
+                    <strong className="shrink-0">{r.score} / 100</strong>
+                  </div>
+                ),
             },
             {
               key: "coverage",
@@ -117,6 +128,13 @@ export function ProductivityBoard({
               : []),
           ]}
         />
+        {query.data.length > 10 && (
+          <div className="border-t border-line-soft p-4 text-right">
+            <Button variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>
+              {t(showAll ? "qa.showLess" : "qa.showAll")}
+            </Button>
+          </div>
+        )}
       </GlassCard>
       <Dialog open={formula} onOpenChange={setFormula}>
         <DialogContent title={t("phase8.productivity.how")}>

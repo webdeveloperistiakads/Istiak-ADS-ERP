@@ -75,6 +75,10 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 
 ## Modules / features
 
+### Leaderboard QA polish - Phase 7B
+
+KPI ranks and previous matching-period ranks derive from applied point entries, using calendar months and Monday-Sunday weeks. Ties use competition ranks and name/ID ordering; absent history and All-time have no invented arrow. Productivity keeps the Phase 8 scorer and source-derived previous ranks. Shared podiums use gold/silver/bronze accents; KPI tables add a relative points-bar column and Show all/Show less. Ledger writes, pending candidates, salary and productivity calculations are unchanged.
+
 ### Compact date labels - Phase 7B
 
 `lib/format.ts` centralizes compact day, weekday and timestamp labels in Asia/Dhaka; existing short-date helpers delegate to it. Visible task/work/point/KPI/period/productivity dates use those helpers. Full date-picker and branded PDF metadata retain their unambiguous full-date form; storage, query parameters, IDs, filenames and CSV dates retain ISO values. Tests cover month/year rollover, leap day, invalid values and timezone conversion.
@@ -378,6 +382,11 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-14 - Phase 7B Stage 2: leaderboards
+
+- Branch: `feature/frontend-qa`; Agent: Codex. Added medal treatment, points bars, Show all and ledger-derived KPI rank changes. Three logic tests cover previous periods, Monday-week boundaries, ties and absent comparison data.
+- Required checks run before commit. No new dependency, API method or database change. The old PDF productivity scores/insights are intentionally not restored because Phase 8 requires derived scores and private inputs.
 
 ### 2026-11-14 - Phase 7B Stage 2: date labels
 

@@ -1,4 +1,6 @@
 "use client";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Avatar } from "./avatar";
 import { Badge, PointsBadge } from "./badge";
 import { GlassCard } from "./glass-card";
@@ -39,7 +41,18 @@ export function LeaderboardPodium({
               padding="sm"
               className={cn("mt-3 w-full rounded-b-none", i === 0 ? "min-h-44" : "min-h-32")}
             >
-              <Badge tone={i === 0 ? "warning" : "neutral"} dot={false}>
+              <Badge
+                tone={row.rank === 1 ? "warning" : "neutral"}
+                dot={false}
+                className={cn(
+                  "size-9 justify-center rounded-full border-2 shadow-lg",
+                  row.rank === 1
+                    ? "border-warning/70 bg-warning/30 text-warning-text"
+                    : row.rank === 2
+                      ? "border-white/50 bg-white/20 text-body"
+                      : "border-warning/50 bg-gradient-to-br from-warning/40 to-danger/25 text-warning-text",
+                )}
+              >
                 {row.rank}
               </Badge>
               <p className="tabular mt-3 text-3xl font-bold text-white">{row.value}</p>
@@ -57,102 +70,132 @@ export function LeaderboardTable({
   departments,
   productivity = false,
   highlightId,
+  maximum,
 }: {
   rows: RankedEmployee[];
   departments: Department[];
   productivity?: boolean;
   /** Employee panel: highlights this person's row and marks it "You". */
   highlightId?: string;
+  maximum?: number;
 }) {
+  const [showAll, setShowAll] = useState(false);
+  const max = maximum ?? Math.max(1, ...rows.map((row) => Math.abs(row.value)));
   return (
-    <DataTable
-      caption={t("nav.leaderboards")}
-      rows={rows}
-      rowKey={(r) => r.employee.id}
-      selectedRowKey={highlightId}
-      pageSize={10}
-      summary={({ from, to, total }) =>
-        t("table.showing", {
-          from: from + (rows[0]?.rank ?? 1) - 1,
-          to: to + (rows[0]?.rank ?? 1) - 1,
-          total: total + (rows[0]?.rank ?? 1) - 1,
-        })
-      }
-      columns={[
-        {
-          key: "rank",
-          header: t("work.rank"),
-          sortValue: (r) => r.rank,
-          cell: (r) => r.rank,
-        },
-        {
-          key: "employee",
-          header: t("people.employee"),
-          sortValue: (r) => r.employee.fullName,
-          cell: (r) => (
-            <div className="flex items-center gap-3 py-3">
-              <Avatar name={r.employee.fullName} tone={r.employee.avatarTone} />
-              <div>
-                <p className="font-semibold text-white">{r.employee.fullName}</p>
-                <p className="type-label text-xs">
-                  {departments.find((d) => d.id === r.employee.departmentId)?.name}
-                  {r.employee.id === highlightId && (
-                    <span className="text-sky-text">{" · " + t("me.leaderboards.you")}</span>
-                  )}
-                </p>
-              </div>
-            </div>
-          ),
-        },
-        {
-          key: "value",
-          header: t(productivity ? "work.score" : "work.count"),
-          sortValue: (r) => r.value,
-          cell: (r) =>
-            productivity ? (
-              <div className="flex w-28 items-center gap-3">
-                <ProgressBar value={r.value} label={t("work.score")} />
-                <strong>{r.value}</strong>
-              </div>
-            ) : (
-              <PointsBadge points={r.value} />
-            ),
-        },
-        {
-          key: "change",
-          header: t("work.change"),
-          cell: (r) =>
-            r.previousRank ? (
-              <span
-                className={
-                  r.previousRank > r.rank
-                    ? "text-success-text"
-                    : r.previousRank < r.rank
-                      ? "text-danger-text"
-                      : "text-muted"
-                }
-              >
-                {r.previousRank > r.rank ? "▲ " : r.previousRank < r.rank ? "▼ " : ""}
-                {Math.abs(r.previousRank - r.rank) || "—"}
-              </span>
-            ) : (
-              "—"
-            ),
-        },
-        ...(productivity
-          ? [
-              {
-                key: "insight",
-                header: t("work.insight"),
-                cell: (r: RankedEmployee) => (
-                  <p className="max-w-lg whitespace-normal py-3 text-xs">
-                    {r.insight ?? t("work.notAvailable")}
+    <>
+      <DataTable
+        caption={t("nav.leaderboards")}
+        rows={rows}
+        rowKey={(r) => r.employee.id}
+        selectedRowKey={highlightId}
+        pageSize={showAll ? undefined : 10}
+        summary={({ from, to, total }) =>
+          t("table.showing", {
+            from: from + (rows[0]?.rank ?? 1) - 1,
+            to: to + (rows[0]?.rank ?? 1) - 1,
+            total: total + (rows[0]?.rank ?? 1) - 1,
+          })
+        }
+        columns={[
+          {
+            key: "rank",
+            header: t("work.rank"),
+            sortValue: (r) => r.rank,
+            cell: (r) => r.rank,
+          },
+          {
+            key: "employee",
+            header: t("people.employee"),
+            sortValue: (r) => r.employee.fullName,
+            cell: (r) => (
+              <div className="flex items-center gap-3 py-3">
+                <Avatar name={r.employee.fullName} tone={r.employee.avatarTone} />
+                <div>
+                  <p className="font-semibold text-white">{r.employee.fullName}</p>
+                  <p className="type-label text-xs">
+                    {departments.find((d) => d.id === r.employee.departmentId)?.name}
+                    {r.employee.id === highlightId && (
+                      <span className="text-sky-text">{" · " + t("me.leaderboards.you")}</span>
+                    )}
                   </p>
-                ),
-              },
-            ]
-          : []),
-      ]}
-    />
+                </div>
+              </div>
+            ),
+          },
+          {
+            key: "value",
+            header: t(productivity ? "work.score" : "work.count"),
+            sortValue: (r) => r.value,
+            cell: (r) =>
+              productivity ? (
+                <div className="flex w-28 items-center gap-3">
+                  <ProgressBar value={r.value} label={t("work.score")} />
+                  <strong>{r.value}</strong>
+                </div>
+              ) : (
+                <PointsBadge points={r.value} />
+              ),
+          },
+          ...(!productivity
+            ? [
+                {
+                  key: "bar",
+                  header: t("qa.pointsBar"),
+                  cell: (r: RankedEmployee) => (
+                    <div className="w-32">
+                      <ProgressBar
+                        value={(Math.abs(r.value) / max) * 100}
+                        tone={r.value < 0 ? "danger" : "sky"}
+                        label={t("qa.pointsBar")}
+                      />
+                    </div>
+                  ),
+                },
+              ]
+            : []),
+          {
+            key: "change",
+            header: t("work.change"),
+            cell: (r) =>
+              r.previousRank ? (
+                <span
+                  className={
+                    r.previousRank > r.rank
+                      ? "text-success-text"
+                      : r.previousRank < r.rank
+                        ? "text-danger-text"
+                        : "text-muted"
+                  }
+                >
+                  {r.previousRank > r.rank ? "▲ " : r.previousRank < r.rank ? "▼ " : ""}
+                  {Math.abs(r.previousRank - r.rank) || "—"}
+                </span>
+              ) : (
+                "—"
+              ),
+          },
+          ...(productivity
+            ? [
+                {
+                  key: "insight",
+                  header: t("work.insight"),
+                  cell: (r: RankedEmployee) => (
+                    <p className="max-w-lg whitespace-normal py-3 text-xs">
+                      {r.insight ?? t("work.notAvailable")}
+                    </p>
+                  ),
+                },
+              ]
+            : []),
+        ]}
+      />
+      {rows.length > 10 && (
+        <div className="border-t border-line-soft p-4 text-right">
+          <Button variant="ghost" size="sm" onClick={() => setShowAll(!showAll)}>
+            {t(showAll ? "qa.showLess" : "qa.showAll")}
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
