@@ -1,5 +1,7 @@
 "use client";
 
+import { formatShortDate } from "@/lib/format";
+
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -167,7 +169,8 @@ function ScoreDetails({ score }: { score: ProductivityScore }) {
   return (
     <div className="space-y-5">
       <p className="type-body">
-        {score.from} – {score.to} · {score.score ?? t("phase8.productivity.noData")} / 100
+        {formatShortDate(score.from)} – {formatShortDate(score.to)} ·{" "}
+        {score.score ?? t("phase8.productivity.noData")} / 100
       </p>
       <p className="type-label">
         {t("phase8.productivity.coverage", { percent: Math.round(score.coverage * 100) })}
@@ -178,7 +181,7 @@ function ScoreDetails({ score }: { score: ProductivityScore }) {
         rows={score.inputs}
         rowKey={(r) => r.date}
         columns={[
-          { key: "date", header: t("phase8.reports.date"), cell: (r) => r.date },
+          { key: "date", header: t("phase8.reports.date"), cell: (r) => formatShortDate(r.date) },
           ...(
             [
               "scheduledSeconds",

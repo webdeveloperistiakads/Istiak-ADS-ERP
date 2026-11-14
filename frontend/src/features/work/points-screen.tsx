@@ -1,4 +1,6 @@
 "use client";
+
+import { formatShortDate } from "@/lib/format";
 import { useState } from "react";
 import { Plus, Minus, Star, History } from "lucide-react";
 import { PageHeader } from "@/components/shell/app-shell";
@@ -148,7 +150,7 @@ export function PointsScreen() {
                       key: "when",
                       header: t("work.when"),
                       sortValue: (r) => r.date + (r.time ?? ""),
-                      cell: (r) => r.date + (r.time ? " " + formatTime(r.time) : ""),
+                      cell: (r) => formatShortDate(r.date) + (r.time ? " \u00b7 " + formatTime(r.time) : ""),
                     },
                     {
                       key: "who",

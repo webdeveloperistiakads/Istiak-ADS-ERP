@@ -1,5 +1,7 @@
 "use client";
 
+import { formatShortDate } from "@/lib/format";
+
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -58,7 +60,7 @@ export function MyTasksScreen() {
                           {task.due < MOCK_TODAY && <Badge tone="warning">{t("work.overdue")}</Badge>}
                         </div>
                         <p className="type-label mt-2">
-                          {task.client} · {task.due} · {t(`work.${task.priority}`)}
+                          {task.client} · {formatShortDate(task.due)} · {t(`work.${task.priority}`)}
                         </p>
                         {task.note && <p className="type-body mt-2 whitespace-pre-wrap">{task.note}</p>}
                         {task.legacyAssignedBy && (
@@ -98,7 +100,7 @@ export function MyTasksScreen() {
                 {sections.done.map((task) => (
                   <li key={task.id} className="type-body">
                     <span className="font-semibold text-white">{task.title}</span> ·{" "}
-                    {task.completed ?? task.due}
+                    {formatShortDate(task.completed ?? task.due)}
                   </li>
                 ))}
               </ul>

@@ -66,22 +66,48 @@ export function formatDate(date: Date | DateString): string {
   return `${get("weekday")}, ${get("day")} ${get("month")} ${get("year")}`;
 }
 
-function dateParts(date: Date | DateString) {
-  const parts = shortDate.formatToParts(typeof date === "string" ? parseDate(date) : date);
-  // Some browsers shorten September to "Sept" in en-GB; the design uses "Sep".
-  return (type: string) => (parts.find((part) => part.type === type)?.value ?? "").replace(/^Sept$/, "Sep");
-}
-
-/** "Thu 12 Nov". */
+/** "Mon 9 Nov", through the shared Dhaka display formatter. */
 export function formatShortDate(date: Date | DateString): string {
-  const get = dateParts(date);
-  return `${get("weekday")} ${get("day")} ${get("month")}`;
+  return formatDisplayDate(date, "weekday");
 }
 
 /** "12 Nov". */
 export function formatDayMonth(date: Date | DateString): string {
-  const get = dateParts(date);
-  return `${get("day")} ${get("month")}`;
+  return formatDisplayDate(date);
+}
+
+/** Compact PDF-style labels, with timestamps interpreted in Asia/Dhaka. */
+export function formatDisplayDate(
+  value: Date | string,
+  style: "day" | "weekday" | "timestamp" = "day",
+): string {
+  const date =
+    value instanceof Date
+      ? value
+      : new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00+06:00` : value);
+  if (!Number.isFinite(date.getTime())) return "—";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dhaka",
+    day: "numeric",
+    month: "short",
+    weekday: "short",
+  }).formatToParts(date);
+  const get = (type: string) =>
+    (parts.find((part) => part.type === type)?.value ?? "").replace(/^Sept$/, "Sep");
+  const day = `${get("day")} ${get("month")}`;
+  if (style === "weekday") return `${get("weekday")} ${day}`;
+  if (style === "timestamp") {
+    const time = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Dhaka",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    })
+      .format(date)
+      .replace(/\s+/g, " ");
+    return `${day} · ${time}`;
+  }
+  return day;
 }
 
 /** "Rahim Uddin" → "RU". */

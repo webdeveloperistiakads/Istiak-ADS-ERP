@@ -1,4 +1,6 @@
 "use client";
+
+import { formatShortDate } from "@/lib/format";
 import { useState } from "react";
 
 import { Search } from "lucide-react";
@@ -181,7 +183,7 @@ export function TasksScreen() {
                             </div>
                             <p className="mt-3 font-semibold text-white">{task.title}</p>
                             <Person employee={employees.find((e) => e.id === task.employeeId)} />
-                            <p className="type-label mb-3">{task.due}</p>
+                            <p className="type-label mb-3">{formatShortDate(task.due)}</p>
                             <StatusBadge kind="task" status={task.status} />
                           </GlassCard>
                         ))}

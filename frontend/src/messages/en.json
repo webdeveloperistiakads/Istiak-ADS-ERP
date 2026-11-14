@@ -1,5 +1,6 @@
 {
   "qa": {
+    "attendanceTitle": "Attendance · last {days} days",
     "custom": "Custom",
     "rangeFrom": "From",
     "rangeTo": "To",

@@ -154,7 +154,7 @@ export function DashboardScreen() {
       <div className="grid gap-6 xl:grid-cols-[1.75fr_1fr]">
         <GlassCard className="min-w-0">
           <CardHeader
-            title={t("dashboard.attendance")}
+            title={t("qa.attendanceTitle", { days: range })}
             subtitle={t("qa.attendanceRange", { days: range })}
             action={
               <SegmentedControl

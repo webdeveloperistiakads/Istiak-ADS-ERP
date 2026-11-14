@@ -1,5 +1,7 @@
 "use client";
 
+import { formatShortDate } from "@/lib/format";
+
 import { useState } from "react";
 import { DatePicker } from "./date-picker";
 import { Field } from "./field";
@@ -66,7 +68,7 @@ export function PeriodReports({ kind, admin = false }: { kind: "weekly" | "month
             <GlassCard key={r.id}>
               <CardHeader
                 title={r.nameSnapshot}
-                subtitle={`${r.kind === "daily" ? r.date : r.from} · ${t("phase8.reports.status.submitted")}`}
+                subtitle={`${formatShortDate(r.kind === "daily" ? r.date : r.from)} · ${t("phase8.reports.status.submitted")}`}
               />
               <div className="flex gap-2">
                 <Button variant="secondary" onClick={() => setSelected(r)}>

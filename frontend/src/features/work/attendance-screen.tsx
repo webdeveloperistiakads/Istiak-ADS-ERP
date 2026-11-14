@@ -1,4 +1,6 @@
 "use client";
+
+import { formatShortDate } from "@/lib/format";
 import { useState } from "react";
 import { CalendarCheck, Clock3, LogOut, UserMinus, Palmtree, RefreshCw, Download } from "lucide-react";
 import { DateRange } from "@/components/surface/date-range";
@@ -248,7 +250,7 @@ export function AttendanceScreen() {
                         key: "date",
                         header: t("work.date"),
                         sortValue: (r) => r.date,
-                        cell: (r) => r.date,
+                        cell: (r) => formatShortDate(r.date),
                       },
                       {
                         key: "office",

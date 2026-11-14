@@ -1,5 +1,7 @@
 "use client";
 
+import { formatShortDate } from "@/lib/format";
+
 import { useState } from "react";
 import { GlassCard, CardHeader } from "./glass-card";
 import { Badge, PointsBadge } from "./badge";
@@ -96,7 +98,11 @@ export function KpiReview({
                   employees.find((employee) => employee.id === candidate.employeeId)?.fullName ??
                   candidate.employeeId,
               },
-              { key: "date", header: t("work.date"), cell: (candidate) => candidate.eventDate },
+              {
+                key: "date",
+                header: t("work.date"),
+                cell: (candidate) => formatShortDate(candidate.eventDate),
+              },
               { key: "rule", header: t("work.rule"), cell: (candidate) => candidate.ruleName },
               {
                 key: "reason",
@@ -151,7 +157,7 @@ export function KpiReview({
               </Badge>
             </div>
             <p className="type-label mt-2">
-              {candidate.eventDate} · {candidate.ruleName}
+              {formatShortDate(candidate.eventDate)} · {candidate.ruleName}
             </p>
             <p className="type-body my-3">{candidate.reason}</p>
             <div className="flex flex-wrap items-center gap-3">

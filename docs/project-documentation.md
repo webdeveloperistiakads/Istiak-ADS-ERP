@@ -75,6 +75,10 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 
 ## Modules / features
 
+### Compact date labels - Phase 7B
+
+`lib/format.ts` centralizes compact day, weekday and timestamp labels in Asia/Dhaka; existing short-date helpers delegate to it. Visible task/work/point/KPI/period/productivity dates use those helpers. Full date-picker and branded PDF metadata retain their unambiguous full-date form; storage, query parameters, IDs, filenames and CSV dates retain ISO values. Tests cover month/year rollover, leap day, invalid values and timezone conversion.
+
 ### KPI condition chips - Phase 7B
 
 The rule builder presents compatible conditions as selectable chips with pressed state, keyboard focus and wrapped labels. The existing numeric threshold, schema, preview evaluator and pending-approval semantics remain unchanged. The PDF's extra Add condition action is omitted because the approved rule contract has one condition per rule; this task does not introduce compound rules.
@@ -374,6 +378,11 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-14 - Phase 7B Stage 2: date labels
+
+- Branch: `feature/frontend-qa`; Agent: Codex. Added the shared compact date formatter and replaced visible ISO labels across work and report surfaces without modifying stored Phase 8 snapshots.
+- Three formatter tests added; all required checks run before commit. No dependency, API or database change. Export/storage ISO values remain intentional.
 
 ### 2026-11-14 - Phase 7B Stage 2: KPI condition chips
 

@@ -1,4 +1,8 @@
 "use client";
+
+import { formatDayMonth } from "@/lib/format";
+
+import { formatShortDate } from "@/lib/format";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -168,7 +172,7 @@ export function SalaryBreakdown() {
                           {
                             key: "date",
                             header: t("work.date"),
-                            cell: (point) => point.date,
+                            cell: (point) => formatShortDate(point.date),
                           },
                           {
                             key: "reason",
@@ -237,7 +241,7 @@ export function SalaryBreakdown() {
                           <div className="flex flex-col gap-1 py-3">
                             {group.records.map((record) => (
                               <Badge key={record.date} tone="warning">
-                                {record.date} · {formatTime(record.checkIn!)}
+                                {formatDayMonth(record.date)} · {formatTime(record.checkIn!)}
                               </Badge>
                             ))}
                           </div>

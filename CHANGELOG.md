@@ -82,6 +82,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ### Changed
 
+- Phase 7B date labels: one shared Dhaka formatter produces `2 Nov`, `Mon 9 Nov` and `9 Nov · 10:12 AM`. Task, attendance, overtime, point, KPI, report-period and productivity rows use readable labels; stored dates, filenames and CSV data remain machine-readable.
+
 - Phase 7B KPI builder: conditions are keyboard-operable selectable chips in a recessed panel. Existing event/condition compatibility, numeric thresholds and approval behavior are unchanged.
 
 - Audited Phase 8 files and UI messages as UTF-8 without BOM; restored the salary policy's division glyph. Existing middle dots, arrows, dashes and apostrophes are correctly encoded; Windows readers must explicitly select UTF-8.

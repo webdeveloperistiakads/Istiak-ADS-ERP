@@ -1,4 +1,6 @@
 "use client";
+
+import { formatShortDate } from "@/lib/format";
 import { useState } from "react";
 import { Clock3, Users, Hourglass, Star, Download } from "lucide-react";
 import { DateRange } from "@/components/surface/date-range";
@@ -232,7 +234,7 @@ export function OvertimeScreen() {
                     key: "date",
                     header: t("work.date"),
                     sortValue: (r) => r.date,
-                    cell: (r) => r.date,
+                    cell: (r) => formatShortDate(r.date),
                   },
                   {
                     key: "end",
