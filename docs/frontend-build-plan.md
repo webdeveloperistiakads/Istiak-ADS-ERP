@@ -52,7 +52,7 @@ Exact values from page 1 of the PDF. Single dark theme; there is no light theme.
 | Sky Blue | `#47ACE4` | Primary, active, charts |
 | Sky Soft | `rgba(71,172,228,.18)` | Glow, hover, focus ring |
 | White | `#FFFFFF` | Headings, main text |
-| Muted | `#9FB0CC` | Labels, sub-text |
+| Muted | `#BECBDE` | Labels, sub-text (raised for ≥ 4.5:1 on glass) |
 | Body text | `#C9D5E8` | Body copy |
 | Success | `#22C55E` / text `#86EFAC` | Done, +points, bonus |
 | Warning | `#F59E0B` / text `#FCD34D` | In progress, late |
@@ -72,7 +72,7 @@ Inter only. Format is size/line-height, weight, tracking.
 | Section | 18/26 · 600 | `type-section` |
 | Card title | 16/24 · 600 | `type-card` |
 | Body | 14/22 · 400 · `#C9D5E8` | `type-body` |
-| Label | 13/18 · 500 · `#9FB0CC` | `type-label` |
+| Label | 13/18 · 500 · `#BECBDE` | `type-label` |
 | Eyebrow | 11/16 · 600 · caps · +10% | `type-eyebrow` |
 | Numbers | tabular figures | `tabular` |
 
@@ -87,7 +87,7 @@ Inter only. Format is size/line-height, weight, tracking.
 - **Radius:** card 16, button 10, badge pill.
 - **Shadow:** `0 1px 2px rgba(2,8,24,.45), 0 10px 28px -8px rgba(4,16,48,.65), 0 28px 64px -28px rgba(71,172,228,.28)`.
 - **Status colors** are always a tinted fill plus the lighter text shade (contrast ≥ 4.5:1). Never color alone: every status has a text label.
-- **Primary button** is navy text on sky gloss (7:1).
+- **Primary button** is navy text on sky gloss (≥ 5:1).
 - **Layout:** sidebar 256px, topbar 80px, content padding 28 (top) / 32 (sides), gap 24.
 
 ## B. Component list
@@ -205,7 +205,7 @@ One commit per phase. Stop after each phase and report.
 | 4 | Admin B | Tasks (Kanban + Table), Attendance, Overtime, KPI rules (with rule builder), Points (+ manual points modal), Leaderboards | Done (11 Nov 2026) |
 | 5 | Admin C | Salary, Salary breakdown, Daily reports (PDF list + preview + AI summary), AI reports, Complaint inbox, Settings (all sub-sections) | Done (11 Nov 2026) |
 | 6 | Employee panel | All 9 employee routes, desktop + mobile (mobile dashboard per PDF), notifications dropdown | Done (11 Nov 2026) |
-| 7 | QA pass | Responsive check at 1440 / 1024 / 768 / 390, keyboard focus, contrast, side-by-side comparison of every screen with the PDF. No new features. | In progress (Phase 7A review fixes done) |
+| 7 | QA pass | Responsive check at 1440 / 1024 / 768 / 390, keyboard focus, contrast, side-by-side comparison of every screen with the PDF. No new features. | Done (14 Nov 2026): all four widths, keyboard/focus, contrast and reduced motion verified; see [QA checklist](qa-checklist.md) |
 | 8 | Owner changes | [Phase 8 spec](phase-8-spec.md); 8A foundations followed by 8B reports, complaints, onboarding and productivity | Done (14 Nov 2026): C-1 through C-14; final acceptance recorded in project-documentation |
 
 Phase 8 owner authorization: one commit per item and push only `feature/frontend-phase-8`; no merge or PR. jsPDF 4.2.1 is the sole added dependency.

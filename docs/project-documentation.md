@@ -32,7 +32,8 @@ Checked against the repository on 2026-11-14.
 - **Frontend Phase 4 (Admin B) is built:** tasks, attendance, overtime, KPI rules, points and admin leaderboards.
 - **Frontend Phase 5 (Admin C) is built:** salary and breakdown, daily/AI reports, complaints and settings.
 - **Frontend Phase 6 (Employee panel) is built:** all nine `/me/*` routes and the notifications dropdown. See [Employee panel](#employee-panel--implemented-frontend-phase-6).
-- **Frontend Phase 7A (Review fixes & architectural hardening) is built:** enforced strict admin/employee access checks (401 unauthenticated / 403 forbidden), inverted dependency direction (`lib/**` never imports from `features/**`, removed cross-feature imports), unified fixture constants (`MOCK_MONTH`, `MOCK_SYNC_TIME`, `MOCK_PASSWORD_CHANGED_FALLBACK`), extracted text into `messages/en.json`, removed dead code and unused exports, formatted files to <= 160 chars, added `.htaccess` for Apache/cPanel with `404.html` fallback, and aligned documentation. Phase 7B will complete the final QA verification.
+- **Frontend Phase 7A (Review fixes & architectural hardening) is built:** enforced strict admin/employee access checks (401 unauthenticated / 403 forbidden), inverted dependency direction (`lib/**` never imports from `features/**`, removed cross-feature imports), unified fixture constants (`MOCK_MONTH`, `MOCK_SYNC_TIME`, `MOCK_PASSWORD_CHANGED_FALLBACK`), extracted text into `messages/en.json`, removed dead code and unused exports, formatted files to <= 160 chars, added `.htaccess` for Apache/cPanel with `404.html` fallback, and aligned documentation. Phase 7B completed the final QA verification.
+- **Frontend Phase 7B (QA pass) is complete:** every product route was checked at 1440/1024/768/390 with no page-level horizontal overflow, text meets 4.5:1 on glass (muted token raised to `#BECBDE`), Escape closes dialogs, menus and pickers while focus returns to the opener, reduced motion removes animation entirely, and the loader click-block time was measured without changing its configuration. Evidence is in [the QA checklist](qa-checklist.md).
 - **Document-load Edge Sweep is built:** the root layout initially paints the stationary logo overlay on all routes, including sign-in. Client navigation does not restart it.
 - The frontend runs on mock data only. Sign-in is a mock: there is no real authentication and no network calls. Note that `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the card, but the fake demo credentials stay in the mock bundle until the mock is removed.
 - **No backend exists in this repository.** `backend/` and `server/` contain only empty folders: no Laravel application, migrations, Docker files or CI workflow.
@@ -78,6 +79,8 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 ### Browser QA - Phase 7B
 
 The production export was checked in local Chromium for 123 route/user cases, refreshes, metadata, guards, internal destinations and four widths. Detailed evidence and remaining follow-up are in [the QA checklist](qa-checklist.md). Individual pages now declare titles and descriptions. Both dashboards derive their greeting from the shared Dhaka clock; the admin subtitle uses its date. Shared dialogs restore focus after close, including autofocus forms. Password resets, roster login slips and preview-only controls clearly state their mock limitations; authentication behavior is unchanged.
+
+Stage 4 closed the remaining accessibility and responsive gaps: `--color-muted` is `#BECBDE`, neutral badges use white text and danger badges navy, the 390px design-system overflow is fixed, and reduced motion disables animation and transition instead of using near-zero durations. Stage 5 recorded loader timing without changing it (`minimumTime` 1200ms, 600ms fade): after `load` the overlay blocks clicks for 1,091ms on `/admin/dashboard/` and 1,136ms on `/login/`, then is removed 1,812–1,818ms after navigation start. A 320-check four-width sweep and a 6,879-node rendered-pixel contrast sweep found no failures.
 
 
 ### Clock consistency - Phase 7B
@@ -391,6 +394,15 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-14 - Phase 7B Stage 4-5: accessibility, responsive QA and phase completion
+
+- Branch: `feature/frontend-qa`; no PR or merge, as requested. Stage 4 commit `fix(a11y): contrast, reduced motion and responsive fixes`.
+- Stage 4: raised `--color-muted` to `#BECBDE`, made neutral badge text white and danger badges navy, replaced near-zero-duration motion tricks with explicit `prefers-reduced-motion` rules (`animation`/`transition: none`), and fixed `/dev/design-system/` overflow at 390px with `min-w-0` glass cards.
+- Browser verification in headless Microsoft Edge against the production export: 320 four-width checks (40 routes × 1440/1024/768/390 × admin/employee) with zero page-level overflow; 6,879 rendered text nodes swept for contrast with zero results below 4.5:1; login tab order, visible focus rings, Enter submission, Esc close and focus return confirmed for dialogs, menus, pickers and the mobile More sheet.
+- Reduced motion: computed `animation` is `none` and `transition` is `0s`; the loader glint is hidden and content parity holds (4,947 characters, 88 buttons in both modes). Phase 8 break lock still ignores Escape by design.
+- Loader timing was measured without changing it (`minimumTime` 1200ms, 600ms fade, 8s safety): after `load` the overlay blocks clicks for 1,091ms on `/admin/dashboard/` and 1,136ms on `/login/`; it starts fading at 1,212–1,219ms and is removed at 1,812–1,818ms after navigation start.
+- Verification: build (42 pages), typecheck, lint, 316 tests in 26 files and Prettier check all pass. No API, dependency or database change; Phase 8 approvals, ownership and access rules are preserved.
 
 ### 2026-11-14 - Phase 7B Stage 3: browser QA
 

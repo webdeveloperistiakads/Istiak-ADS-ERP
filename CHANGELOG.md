@@ -6,6 +6,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 - Phase 7B browser QA: route metadata, clock-derived admin greeting, truthful mock/reset/preview feedback and dialog focus restoration. Added the route-by-user QA checklist; preserved all Phase 8 workflows.
 
+- Phase 7B QA completion: `--color-muted` raised to `#BECBDE`, neutral badge text set to white, danger badges switched to navy text, reduced motion now disables animation and transition outright instead of running near-zero-duration tricks, and the `/dev/design-system/` overflow at 390px fixed. A 320-check four-width sweep (1440/1024/768/390) found no page-level overflow; keyboard, focus-return, contrast, reduced-motion and loader click-block results are recorded in `docs/qa-checklist.md`. Phase 8 behaviour is unchanged.
+
 ### Added
 
 - Phase 7B Attendance/Overtime: inclusive Custom ranges with validation and real CSV exports of filtered rows, including names and PL. Shared quoting neutralizes spreadsheet formulas, including whitespace-prefixed formulas.
