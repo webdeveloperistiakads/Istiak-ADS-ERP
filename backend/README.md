@@ -27,6 +27,12 @@ six-digit code. Rahim's key is `NV5FSWL4JH7PV5VFBJW3CSQFTRXXAYUT`. Ayesha is a f
 then scan the setup QR (`/api/v1/auth/two-factor/qr`). These keys are public dev fixtures; rerunning
 `seed_demo` resets the three users.
 
+## Attendance sync (Stellar RAMS)
+
+`.\.venv\Scripts\python manage.py sync_stellar` imports punches and is safe to rerun. In development
+`STELLAR_CLIENT=fake` reads `attendance/fixtures/stellar_fake.json`; the real RAMS client
+(`STELLAR_CLIENT=rams`) is not implemented until the vendor confirms its API (see `attendance/stellar.py`).
+
 ## Switch to PostgreSQL
 
 1. In a PowerShell window (asks for the `postgres` superuser password):

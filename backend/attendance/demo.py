@@ -145,3 +145,108 @@ def seed_attendance(company) -> tuple[int, int]:
             kpi_status="pending" if status == "approved" else "",
         )
     return len(records), len(OVERTIME)
+
+
+# Leave requests from frontend/src/lib/api/mock/data/phase8.ts (decided by sadia.karim).
+LEAVE = [
+    (
+        "L-0001",
+        "IA-1009",
+        "2026-11-01",
+        "2026-11-14",
+        "Family wedding in Sylhet",
+        "approved",
+        "2026-10-26T05:10:00Z",
+        "2026-10-27T04:30:00Z",
+        "",
+    ),
+    (
+        "L-0002",
+        "IA-1018",
+        "2026-11-01",
+        "2026-11-12",
+        "Recovering from surgery",
+        "approved",
+        "2026-10-28T06:00:00Z",
+        "2026-10-28T09:15:00Z",
+        "",
+    ),
+    (
+        "L-0003",
+        "IA-1024",
+        "2026-11-08",
+        "2026-11-08",
+        "Cousin's wedding",
+        "approved",
+        "2026-11-04T07:20:00Z",
+        "2026-11-04T10:05:00Z",
+        "",
+    ),
+    (
+        "L-0004",
+        "IA-1024",
+        "2026-10-29",
+        "2026-10-30",
+        "Trip to Cox's Bazar",
+        "rejected",
+        "2026-10-20T05:40:00Z",
+        "2026-10-21T04:45:00Z",
+        "Campaign launch week. Please pick dates after 5 Nov.",
+    ),
+    (
+        "L-0005",
+        "IA-1003",
+        "2026-11-27",
+        "2026-12-01",
+        "Visiting parents in Rajshahi",
+        "pending",
+        "2026-11-09T08:30:00Z",
+        None,
+        "",
+    ),
+    (
+        "L-0006",
+        "IA-1015",
+        "2026-11-16",
+        "2026-11-17",
+        "Passport renewal appointment",
+        "pending",
+        "2026-11-10T03:50:00Z",
+        None,
+        "",
+    ),
+]
+
+
+def seed_leave(company, decided_by) -> int:
+    from attendance.models import LeaveDecision, LeaveRequest
+
+    employees = {
+        e.employee_code: e for e in Employee.all_companies.filter(company_id=company.company_id)
+    }
+    LeaveDecision.all_companies.filter(company_id=company.company_id).delete()
+    LeaveRequest.all_companies.filter(company_id=company.company_id).delete()
+    for public_id, code, first, last, reason, status, requested, decided, note in LEAVE:
+        leave = LeaveRequest.all_companies.create(
+            company_id=company.company_id,
+            public_id=public_id,
+            employee=employees[code],
+            from_date=dt.date.fromisoformat(first),
+            to_date=dt.date.fromisoformat(last),
+            reason=reason,
+            status=status,
+            requested_at=dt.datetime.fromisoformat(requested),
+            decided_by=decided_by if decided else None,
+            decided_at=dt.datetime.fromisoformat(decided) if decided else None,
+            decision_reason=note,
+        )
+        if decided:
+            LeaveDecision.all_companies.create(
+                company_id=company.company_id,
+                leave_request=leave,
+                status=status,
+                reason=note,
+                decided_by=decided_by,
+                decided_at=leave.decided_at,
+            )
+    return len(LEAVE)

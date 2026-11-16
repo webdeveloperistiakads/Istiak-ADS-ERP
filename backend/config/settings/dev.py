@@ -12,3 +12,4 @@ SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False
 # Without FIELD_ENCRYPTION_KEYS, derive a development-only key from SECRET_KEY.
 ALLOW_DERIVED_ENCRYPTION_KEY = True
+STELLAR_CLIENT = env("STELLAR_CLIENT", default="fake")

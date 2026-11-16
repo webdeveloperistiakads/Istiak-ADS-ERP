@@ -22,6 +22,7 @@ INSTALLED_APPS = [
     "accounts",
     "people",
     "attendance",
+    "notifications",
 ]
 
 MIDDLEWARE = [
@@ -80,6 +81,14 @@ CSRF_FAILURE_VIEW = "core.errors.csrf_failure"
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
+# Stellar RAMS attendance sync (attendance/stellar.py). The real client is not implemented yet.
+STELLAR_CLIENT = env("STELLAR_CLIENT", default="disabled")  # disabled | fake | rams
+STELLAR_FAKE_FILE = env("STELLAR_FAKE_FILE", default="")
+STELLAR_BASE_URL = env("STELLAR_BASE_URL", default="")
+STELLAR_ACCOUNT = env("STELLAR_ACCOUNT", default="")
+STELLAR_API_KEY = env("STELLAR_API_KEY", default="")
+STELLAR_TIMEOUT_SECONDS = env.float("STELLAR_TIMEOUT_SECONDS", default=15.0)
 
 # Field encryption / HMAC keys are used from B2 on.
 FIELD_ENCRYPTION_KEYS = env.list("FIELD_ENCRYPTION_KEYS", default=[])

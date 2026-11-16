@@ -89,7 +89,17 @@ def monthly_late_summary(employee, month: str, policy: LatePolicy | None = None)
         work_date__year=year,
         work_date__month=mon,
     )
-    late_days = sum(1 for r in records if effective_status(r, employee, policy) == "late")
+    from attendance.leave import approved_leave, leave_by_day
+
+    first = dt.date(year, mon, 1)
+    last = dt.date(year + mon // 12, mon % 12 + 1, 1) - dt.timedelta(days=1)
+    covered = leave_by_day(approved_leave([employee.pk], first, last))
+    late_days = sum(
+        1
+        for r in records
+        if (employee.pk, r.work_date) not in covered
+        and effective_status(r, employee, policy) == "late"
+    )
     return late_summary(late_days, policy)
 
 

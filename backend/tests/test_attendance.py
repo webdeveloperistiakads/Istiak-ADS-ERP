@@ -193,7 +193,7 @@ def test_employee_attendance_is_own_or_admin(sadia, rahim, other_company):
 
 def test_my_calendar_matches_mock(rahim):
     body = rahim.get("/api/v1/me/attendance?month=2026-11").json()
-    assert body["month"] == "2026-11" and body["leave"] == []
+    assert body["month"] == "2026-11" and [x["id"] for x in body["leave"]] == ["L-0003"]
     assert body["availableFrom"] == "2025-01-12"
     days = {r["date"]: r for r in body["records"]}
     assert len(days) == 10
@@ -211,7 +211,9 @@ def test_my_calendar_matches_mock(rahim):
         "date": "2026-11-06",
         "status": "weekly_off",
     }
-    assert days["2026-11-08"]["status"] == "leave"
+    assert (
+        days["2026-11-08"]["status"] == "leave" and days["2026-11-08"]["leaveRequestId"] == "L-0003"
+    )
     assert days["2026-11-10"] == {
         "employeeId": "IA-1024",
         "date": "2026-11-10",

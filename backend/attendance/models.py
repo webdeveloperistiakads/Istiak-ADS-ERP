@@ -4,7 +4,7 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
-from core.models import PublicIdMixin, TenantModel
+from core.models import AppendOnlyTenantModel, PublicIdMixin, TenantModel
 
 
 class DayStatus(models.TextChoices):
@@ -102,3 +102,139 @@ class OvertimeEntry(TenantModel, PublicIdMixin):
 
     def __str__(self) -> str:
         return self.public_id
+
+
+class LeaveStatus(models.TextChoices):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class LeaveRequest(TenantModel, PublicIdMixin):
+    """Paid leave (PL) for inclusive dates. Approved leave overlays the calendar as "leave"."""
+
+    employee = models.ForeignKey("people.Employee", on_delete=models.PROTECT, related_name="+")
+    from_date = models.DateField()
+    to_date = models.DateField()
+    type = models.CharField(max_length=8, default="paid")
+    reason = models.CharField(max_length=1000)
+    status = models.CharField(
+        max_length=16, choices=LeaveStatus.choices, default=LeaveStatus.PENDING
+    )
+    requested_at = models.DateTimeField()
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_reason = models.CharField(max_length=1000, blank=True, default="")
+
+    class Meta:
+        db_table = "leave_requests"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "public_id"], name="leave_requests_public_id_uq"
+            ),
+            models.CheckConstraint(
+                condition=Q(to_date__gte=models.F("from_date")), name="leave_requests_range"
+            ),
+            models.CheckConstraint(condition=Q(type="paid"), name="leave_requests_paid_only"),
+            models.CheckConstraint(
+                condition=Q(status__in=LeaveStatus.values), name="leave_requests_status_valid"
+            ),
+        ]
+        indexes = [models.Index(fields=["company", "employee", "from_date", "to_date", "status"])]
+
+    def __str__(self) -> str:
+        return self.public_id
+
+
+class LeaveDecision(AppendOnlyTenantModel):
+    """The one final decision on a leave request (append-only)."""
+
+    leave_request = models.OneToOneField(LeaveRequest, on_delete=models.PROTECT, related_name="+")
+    status = models.CharField(max_length=16)
+    reason = models.CharField(max_length=1000, blank=True, default="")
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    decided_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "leave_decisions"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(status__in=["approved", "rejected"]), name="leave_decisions_status"
+            ),
+            models.CheckConstraint(
+                condition=~Q(status="rejected") | ~Q(reason=""),
+                name="leave_decisions_reject_reason",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.leave_request_id}:{self.status}"
+
+
+class SyncRun(TenantModel, PublicIdMixin):
+    """One provider sync for a company (table `attendance_sync_runs`)."""
+
+    provider = models.CharField(max_length=32, default="stellar_rams")
+    status = models.CharField(max_length=16, default="running")
+    cursor_before = models.CharField(max_length=200, blank=True, default="")
+    cursor_after = models.CharField(max_length=200, blank=True, default="")
+    started_at = models.DateTimeField()
+    finished_at = models.DateTimeField(null=True, blank=True)
+    inserted_count = models.IntegerField(default=0)
+    duplicate_count = models.IntegerField(default=0)
+    unmapped_count = models.IntegerField(default=0)
+    safe_error_code = models.CharField(max_length=80, blank=True, default="")
+
+    class Meta:
+        db_table = "attendance_sync_runs"
+        constraints = [
+            models.UniqueConstraint(fields=["company", "public_id"], name="sync_runs_public_id_uq"),
+            models.CheckConstraint(
+                condition=Q(status__in=["running", "succeeded", "failed"]), name="sync_runs_status"
+            ),
+            models.CheckConstraint(
+                condition=Q(inserted_count__gte=0, duplicate_count__gte=0, unmapped_count__gte=0),
+                name="sync_runs_counts",
+            ),
+        ]
+        indexes = [models.Index(fields=["company", "provider", "status", "created_at"])]
+
+    def __str__(self) -> str:
+        return self.public_id
+
+
+class AttendancePunch(AppendOnlyTenantModel):
+    """A raw provider punch, kept as evidence (table `attendance_punches`).
+
+    Unmapped persons stay stored with employee NULL; nobody is guessed by name.
+    """
+
+    sync_run = models.ForeignKey(SyncRun, on_delete=models.PROTECT, related_name="+")
+    employee = models.ForeignKey(
+        "people.Employee", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    provider_person_id = models.CharField(max_length=150)
+    provider_event_id = models.CharField(max_length=200, blank=True, default="")
+    provider_device_id = models.CharField(max_length=150, blank=True, default="")
+    direction = models.CharField(max_length=20, blank=True, default="")
+    dedupe_key = models.CharField(max_length=64)
+    punched_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "attendance_punches"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "dedupe_key"], name="attendance_punches_dedupe_uq"
+            )
+        ]
+        indexes = [
+            models.Index(fields=["company", "employee", "punched_at"]),
+            models.Index(fields=["company", "provider_person_id", "punched_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return self.dedupe_key
