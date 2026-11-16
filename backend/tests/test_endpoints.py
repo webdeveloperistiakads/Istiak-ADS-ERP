@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from config.urls import urlpatterns as real_urlpatterns
-from core.access import IsActiveAdmin
+from core.access import IsAdmin
 
 ERROR_KEYS = {"message", "code", "details", "errors", "requestId"}
 
@@ -81,7 +81,7 @@ class RaiseView(APIView):
 
 
 class AdminOnlyView(APIView):
-    permission_classes = [IsActiveAdmin]
+    permission_classes = [IsAdmin]
 
     def get(self, request):
         return Response({})
@@ -142,11 +142,11 @@ def test_forbidden_is_403(api):
 
 @with_test_urls
 @pytest.mark.django_db
-def test_wrong_role_is_403_before_lookup(api, company_a):
-    from tests.conftest import make_user
+def test_wrong_role_is_403_before_lookup(company_a):
+    from tests.conftest import make_user, signed_in
 
-    api.force_authenticate(make_user(company_a, "emp.one"))
-    assert_error(api.get("/t/admin"), 403, "forbidden")
+    client = signed_in(make_user(company_a, "emp.one"))
+    assert_error(client.get("/t/admin"), 403, "forbidden")
 
 
 @with_test_urls
