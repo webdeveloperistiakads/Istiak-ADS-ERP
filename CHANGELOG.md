@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- Final acceptance preparation: confirmed unique task-log/changelog entries, complete phase ancestry and synchronized dev/main; production build, typecheck, lint, 316 tests and formatting passed.
+
 - Document the Laravel/Sanctum/PostgreSQL backend plan and live API contract: 71 frontend methods, 96 planned endpoints, 67 tables, B1-B19 delivery phases and cPanel/RAMS integration; supersede conflicting legacy backend guidance.
 
 - Phase 7B browser QA: route metadata, clock-derived admin greeting, truthful mock/reset/preview feedback and dialog focus restoration. Added the route-by-user QA checklist; preserved all Phase 8 workflows.

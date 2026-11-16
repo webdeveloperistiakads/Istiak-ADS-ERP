@@ -2,7 +2,7 @@
 
 This file records what Istiak Ads Management actually contains, how implemented features work, and what changed in each task. Update it at the end of **every task**, including documentation, maintenance, tests, and fixes: refresh the current state where necessary, update each affected feature subsection, and prepend a task-log entry. Architecture documents remain the design contracts; this file distinguishes implemented behavior from planned behavior.
 
-Last updated: 2026-11-14
+Last updated: 2026-11-16
 
 ## Table of contents
 
@@ -404,6 +404,16 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-16 - Final acceptance preparation and duplicate-log audit
+
+- Branch / PR: docs/backend-plan; owner-authorized audit, commit and push, PR into dev left for review.
+- Agent: Codex. Working tree clean at 5d66e63; no extra worktrees, stashes, unpublished commits or Python static servers. All Phase 2-8/QA branches and 153ee3b are ancestors; no main-only commits; origin/dev equals origin/main.
+- Summary: Audited task-log headings and changelog bullets; the current branch already contains one copy of each, including Phase 7B Stage 3. No valid history removed.
+- Files changed: this reference and CHANGELOG.md; application behavior unchanged.
+- Validation: production build (42 pages), typecheck, lint, 316 tests in 26 files and format:check passed. The build needed network access for Google Fonts. Browser acceptance follows separately in qa-checklist.md.
+- Database / API / dependencies: none.
+- Follow-ups: final browser acceptance, isolated sidebar evaluation and PR.
 
 ### 2026-11-14 - Backend plan and API contract (docs only)
 
