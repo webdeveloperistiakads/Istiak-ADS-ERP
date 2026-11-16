@@ -4,6 +4,8 @@ Development only: the command refuses to run unless DEBUG is on. These are publi
 credentials; production companies are created with `bootstrap_company` (planned) instead.
 """
 
+import datetime as dt
+
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
@@ -12,6 +14,11 @@ from django.utils import timezone
 from accounts import twofactor
 from accounts.models import AuthChallenge, AuthLockout, User
 from core.models import Company
+from people import demo_data
+from people.models import Department, Employee, JobRole
+from people.validation import normalize_name
+
+DEFAULT_JOINING = "2024-01-01"  # the mock has no joining date for most of the roster
 
 DEMO_COMPANY = {"slug": "istiak-ads-demo", "name": "Istiak Ads (Demo)"}
 
@@ -21,7 +28,7 @@ DEMO_USERS = [
         "password": "Glass@Sky7",
         "full_name": "Sadia Karim",
         "role": "admin",
-        "avatar_tone": "lavender",
+        "avatar_tone": "sky",
         "onboarded": True,
         # Public demo secret (dev only). Add it to Google Authenticator from the printed link.
         "totp_secret": "LAOQIEEV7CBLUYFANHGY3ZIM3UR6R63Y",
@@ -31,7 +38,7 @@ DEMO_USERS = [
         "password": "Ember@Field9",
         "full_name": "Rahim Uddin",
         "role": "employee",
-        "avatar_tone": "sky",
+        "avatar_tone": "peach",
         "onboarded": True,
         "totp_secret": "NV5FSWL4JH7PV5VFBJW3CSQFTRXXAYUT",
     },
@@ -41,7 +48,7 @@ DEMO_USERS = [
         "password": "Willow@Tide3",
         "full_name": "Ayesha Siddika",
         "role": "employee",
-        "avatar_tone": "mint",
+        "avatar_tone": "pink",
         "onboarded": False,
         "totp_secret": None,
     },
@@ -94,4 +101,64 @@ class Command(BaseCommand):
             else:
                 self.stdout.write("    first login: change password, then scan the setup QR")
 
+        count = _seed_people(company)
+        self.stdout.write(f"  roster: {count} employees, departments and roles from the mock")
         self.stdout.write(self.style.SUCCESS(f"Demo company '{company.name}' is ready."))
+
+
+def _seed_people(company) -> int:
+    """Departments, roles and the mock roster. Only Rahim and Ayesha can sign in."""
+    company_id = company.company_id
+    departments = {}
+    for public_id, name, short_name, _lead in demo_data.DEPARTMENTS:
+        departments[public_id], _ = Department.all_companies.update_or_create(
+            company_id=company_id,
+            public_id=public_id,
+            defaults={
+                "name": name,
+                "normalized_name": normalize_name(name),
+                "short_name": short_name,
+            },
+        )
+    roles = {}
+    for public_id, name, department_id in demo_data.ROLES:
+        roles[public_id], _ = JobRole.all_companies.update_or_create(
+            company_id=company_id,
+            public_id=public_id,
+            defaults={
+                "name": name,
+                "normalized_name": normalize_name(name),
+                "department": departments[department_id],
+            },
+        )
+    employees = {}
+    for code, name, username, dept, role, salary, start, end, tone, extra in demo_data.EMPLOYEES:
+        user = User.objects.filter(username=username).first()
+        if user is None:
+            user = User(company_id=company_id, username=username, role="employee")
+            user.set_unusable_password()  # roster only: no sign-in
+            user.credential_ready = False
+        user.full_name, user.avatar_tone = name, tone
+        user.save()
+        employees[code], _ = Employee.all_companies.update_or_create(
+            company_id=company_id,
+            employee_code=code,
+            defaults={
+                "user": user,
+                "department": departments[dept],
+                "job_role": roles[role],
+                "joining_date": dt.date.fromisoformat(extra.get("joiningDate", DEFAULT_JOINING)),
+                "base_salary": salary,
+                "office_start": dt.time.fromisoformat(start),
+                "office_end": dt.time.fromisoformat(end),
+                "working_hours": 8,
+                "grace_minutes": 10,
+                "weekly_off": ["fri"],
+                "fingerprint_id": extra.get("fingerprintId", ""),
+                "status": extra.get("status", "active"),
+            },
+        )
+    for public_id, _name, _short, lead in demo_data.DEPARTMENTS:
+        departments[public_id].lead_employee = employees.get(lead)
+        departments[public_id].save()
+    return len(employees)

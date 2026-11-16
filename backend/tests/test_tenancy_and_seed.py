@@ -85,7 +85,9 @@ def test_seed_demo_creates_frontend_demo_logins(settings):
 
     assert Company.objects.filter(slug="istiak-ads-demo").count() == 1
     users = {u.username: u for u in User.objects.all()}
-    assert set(users) == {"sadia.karim", "rahim.uddin", "ayesha.siddika"}
+    assert {"sadia.karim", "rahim.uddin", "ayesha.siddika"} <= set(users) and len(users) == 28
+    roster_only = users["nusrat.jahan"]
+    assert not roster_only.credential_ready and not roster_only.has_usable_password()
     assert users["sadia.karim"].role == "admin"
     assert users["rahim.uddin"].role == "employee"
     assert users["sadia.karim"].check_password("Glass@Sky7")

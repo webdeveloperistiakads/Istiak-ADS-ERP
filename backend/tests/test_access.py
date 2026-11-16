@@ -81,7 +81,9 @@ def _event(actor):
 
 def test_tenant_context_comes_from_signed_in_users_company(demo, other_company):
     response = signed_in(demo["sadia.karim"]).get("/t/users")
-    assert response.json() == ["ayesha.siddika", "rahim.uddin", "sadia.karim"]
+    names = response.json()
+    assert len(names) == 28 and {"ayesha.siddika", "rahim.uddin", "sadia.karim"} <= set(names)
+    assert "other.admin" not in names
     response = signed_in(other_company[1]).get("/t/users")
     assert response.json() == ["other.admin"]
 
