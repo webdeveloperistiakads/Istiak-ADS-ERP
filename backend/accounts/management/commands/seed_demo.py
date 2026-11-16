@@ -13,7 +13,8 @@ from django.utils import timezone
 
 from accounts import twofactor
 from accounts.models import AuthChallenge, AuthLockout, User
-from core.models import Company
+from attendance.demo import seed_attendance
+from core.models import Company, CompanySettings
 from people import demo_data
 from people.models import Department, Employee, JobRole
 from people.validation import normalize_name
@@ -101,8 +102,16 @@ class Command(BaseCommand):
             else:
                 self.stdout.write("    first login: change password, then scan the setup QR")
 
+        CompanySettings.all_companies.get_or_create(
+            company=company,
+            defaults={"office_start": dt.time(10), "office_end": dt.time(19)},
+        )
         count = _seed_people(company)
         self.stdout.write(f"  roster: {count} employees, departments and roles from the mock")
+        days, overtime = seed_attendance(company)
+        self.stdout.write(
+            f"  attendance: {days} employee-days (1-10 Nov 2026), {overtime} overtime"
+        )
         self.stdout.write(self.style.SUCCESS(f"Demo company '{company.name}' is ready."))
 
 
