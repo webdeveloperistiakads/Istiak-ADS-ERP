@@ -84,9 +84,7 @@ function Salary({ data }: { data: MyData }) {
               variant="secondary"
               disabled={!closed}
               title={closed ? undefined : t("me.salary.payslipOpenMonth")}
-              onClick={() =>
-                toast({ title: t("me.salary.payslipMock"), description: t("adminC.mockOnly") })
-              }
+              onClick={() => toast({ title: t("me.salary.payslipMock"), description: t("adminC.mockOnly") })}
             >
               <FileDown />
               {t("me.salary.payslip")}
@@ -117,6 +115,12 @@ function Salary({ data }: { data: MyData }) {
                 value={formatSigned(-row.lateDeductions)}
                 tone="warning"
               />
+              {Boolean(row.paidLeaveDays) && (
+                <MoneyRow
+                  label={`${t("phase8.leave.paidNote")} (${row.paidLeaveDays})`}
+                  value={formatSigned(0)}
+                />
+              )}
               <div className="glass-tint mt-4 flex items-center justify-between gap-4 px-5 py-4">
                 <span className="text-sm font-semibold text-white">{t("me.salary.net")}</span>
                 <span className="tabular text-xl font-bold text-white">{formatNumber(row.net)}</span>
@@ -143,7 +147,9 @@ function Salary({ data }: { data: MyData }) {
                               })}
                         </p>
                       </div>
-                      <span className={cn("tabular text-sm font-semibold", open ? "text-sky-text" : "text-white")}>
+                      <span
+                        className={cn("tabular text-sm font-semibold", open ? "text-sky-text" : "text-white")}
+                      >
                         {formatNumber(item.net)}
                       </span>
                     </li>
@@ -201,9 +207,7 @@ function Breakdown({ data, row }: { data: MyData; row: MyPayrollMonth }) {
       <div className="flex items-center justify-between gap-4 border-b border-line-soft pb-5">
         <div>
           <h2 className="type-card">{t("adminC.baseSalary")}</h2>
-          <p className="type-label text-xs">
-            {t("me.salary.fixedMonthly", { role: data.roleName })}
-          </p>
+          <p className="type-label text-xs">{t("me.salary.fixedMonthly", { role: data.roleName })}</p>
         </div>
         <p className="tabular text-lg font-bold text-white">{formatBdt(row.base)}</p>
       </div>

@@ -1,11 +1,12 @@
-import { lateRecords, payrollRows, reportStatus, visibleMessages } from "@/lib/logic/admin-c";
+import { lateRecords, payrollRows } from "@/lib/logic/admin-c";
+import { type ComplaintLabels, publicComplaint } from "@/lib/logic/complaints";
+import type { DailyReportV2, MentionAccount } from "@/lib/api/phase8-types";
 import { periodContains, rankEmployees } from "@/lib/logic/work";
-import type { AdminData, Complaint, DailyReport } from "@/lib/api/admin-c-types";
+import type { AdminData } from "@/lib/api/admin-c-types";
 import type {
   ComplaintInput,
   LeaderboardMetric,
   LeaderboardPeriod,
-  MyComplaint,
   MyData,
   MySecurity,
 } from "@/lib/api/me-types";
@@ -86,44 +87,6 @@ export function toPublicEmployee(employee: PublicEmployee): PublicEmployee {
   };
 }
 
-/**
- * What one person may see of a complaint: only the author and tagged people
- * see it at all, internal notes are removed, and a hidden author shows as
- * "Anonymous" to tagged people.
- */
-export function complaintForViewer(
-  complaint: Complaint,
-  viewerId: string,
-  employees: PublicEmployee[],
-  anonymousLabel: string,
-): MyComplaint | null {
-  const mine = complaint.employeeId === viewerId;
-  const tagged = complaint.taggedIds.includes(viewerId);
-  if (!mine && !tagged) return null;
-
-  const nameOf = (id?: string) => employees.find((employee) => employee.id === id)?.fullName;
-  const realAuthor = nameOf(complaint.employeeId);
-  const hidden = !mine && (complaint.hideName || !realAuthor);
-  const viewerName = nameOf(viewerId);
-
-  const replies = visibleMessages(complaint.messages, "employee").filter(
-    (message) => message.author !== realAuthor && message.author !== viewerName,
-  );
-  const lastReply = replies.at(-1);
-
-  return {
-    id: complaint.id,
-    title: complaint.title,
-    category: complaint.category,
-    status: complaint.status,
-    raisedAt: complaint.raisedAt,
-    mine,
-    authorName: hidden ? anonymousLabel : (realAuthor ?? anonymousLabel),
-    taggedNames: complaint.taggedIds.flatMap((id) => nameOf(id) ?? []),
-    lastReply: lastReply ? { author: lastReply.author, body: lastReply.body } : undefined,
-  };
-}
-
 interface MyDataInput {
   employeeId: string;
   employees: Employee[];
@@ -135,7 +98,11 @@ interface MyDataInput {
   today: DateString;
   complaintDraft: ComplaintInput | null;
   security: MySecurity;
-  anonymousLabel: string;
+  /** Accounts used to label complaint authors and tags. */
+  accounts: MentionAccount[];
+  complaintLabels: ComplaintLabels;
+  /** Every structured daily report; only the employee's own are kept. */
+  dailyReports: DailyReportV2[];
 }
 
 const periods: LeaderboardPeriod[] = ["weekly", "monthly", "all"];
@@ -168,17 +135,12 @@ export function selectMyData(input: MyDataInput): MyData | null {
   ) as MyData["leaderboard"];
 
   const payroll = recentMonths(input.today, SALARY_HISTORY_MONTHS).flatMap((month) => {
-    const row = payrollRows(employees, work, admin, month).find(
-      (item) => item.employeeId === employeeId,
-    );
+    const row = payrollRows(employees, work, admin, month).find((item) => item.employeeId === employeeId);
     return row ? [{ ...row, month }] : [];
   });
 
   const complaints = admin.complaints
-    .flatMap(
-      (complaint) =>
-        complaintForViewer(complaint, employeeId, publicEmployees, input.anonymousLabel) ?? [],
-    )
+    .map((complaint) => publicComplaint(complaint, employeeId, input.accounts, input.complaintLabels))
     .sort((a, b) => b.raisedAt.localeCompare(a.raisedAt));
 
   const earlyRule = work.rules.find((rule) => rule.condition === "hours_early" && rule.enabled);
@@ -203,7 +165,7 @@ export function selectMyData(input: MyDataInput): MyData | null {
     points: ownRows(work.points, employeeId),
     payroll,
     increments: ownRows(admin.increments, employeeId),
-    reports: ownRows(admin.reports, employeeId),
+    reports: ownRows(input.dailyReports, employeeId),
     complaints,
     complaintDraft: input.complaintDraft,
     colleagues: publicEmployees.filter((item) => item.id !== employeeId),
@@ -445,9 +407,7 @@ export function pointsChart(points: PointEntry[], months: MonthString[]) {
 /** Where a person would rank with a different total, using the board's own ordering. */
 export function rankWithValue(rows: RankedEmployee[], employeeId: string, value: number): number {
   const changed = rows.map((row) => (row.employee.id === employeeId ? { ...row, value } : row));
-  changed.sort(
-    (a, b) => b.value - a.value || a.employee.fullName.localeCompare(b.employee.fullName),
-  );
+  changed.sort((a, b) => b.value - a.value || a.employee.fullName.localeCompare(b.employee.fullName));
   return changed.findIndex((row) => row.employee.id === employeeId) + 1;
 }
 
@@ -466,112 +426,5 @@ export function latePointsTip(entries: PointEntry[], rows: RankedEmployee[], emp
     netWithout,
     currentRank,
     rankWithout: rankWithValue(rows, employeeId, netWithout),
-  };
-}
-
-// ─────────────────────── Daily report ───────────────────────
-
-export const REPORT_MAX_BYTES = 10 * 1024 * 1024;
-
-export type ReportFileError = "type" | "size" | "empty";
-
-/** PDF only, up to 10 MB. Browsers may leave `type` empty for dropped files. */
-export function validateReportFile(file: {
-  name: string;
-  size: number;
-  type: string;
-}): ReportFileError | null {
-  const isPdfName = file.name.toLowerCase().endsWith(".pdf");
-  const isPdfType = file.type === "application/pdf" || file.type === "";
-  if (!isPdfName || !isPdfType) return "type";
-  if (file.size <= 0) return "empty";
-  if (file.size > REPORT_MAX_BYTES) return "size";
-  return null;
-}
-
-/** "Rahim Uddin", "2026-11-10" → "rahim-uddin-2026-11-10.pdf" (the admin screen's name). */
-export function reportFileName(fullName: string, date: DateString): string {
-  return `${fullName.trim().toLowerCase().replace(/\s+/g, "-")}-${date}.pdf`;
-}
-
-export function bytesToMb(bytes: number): number {
-  return Math.max(0.1, Math.round((bytes / (1024 * 1024)) * 10) / 10);
-}
-
-export type MyReportStatus = "submitted" | "late" | "missing" | "leave";
-
-export interface MyReportRow {
-  date: DateString;
-  status: MyReportStatus;
-  report?: DailyReport;
-}
-
-/** Past days of the month, newest first. Leave days need no report. */
-export function pastReportRows(
-  reports: DailyReport[],
-  attendance: AttendanceRecord[],
-  month: MonthString,
-  today: DateString,
-): MyReportRow[] {
-  const leaveDates = attendance
-    .filter((record) => record.status === "leave")
-    .map((record) => record.date);
-  const dates = new Set([...reports.map((report) => report.date), ...leaveDates]);
-
-  return [...dates]
-    .filter((date) => date.startsWith(month) && date < today)
-    .sort((a, b) => b.localeCompare(a))
-    .map((date) => {
-      const report = reports.find((item) => item.date === date);
-      if (leaveDates.includes(date)) return { date, status: "leave" as const };
-      return { date, status: report ? reportStatus(report) : ("missing" as const), report };
-    });
-}
-
-export function reportTotals(rows: MyReportRow[]) {
-  const required = rows.filter((row) => row.status !== "leave");
-  return {
-    required: required.length,
-    submitted: required.filter((row) => row.status !== "missing").length,
-  };
-}
-
-// ─────────────────────── Complaints ───────────────────────
-
-/** "@sab" or "sab" → colleagues whose name matches, minus those already tagged. */
-export function searchColleagues(
-  query: string,
-  colleagues: PublicEmployee[],
-  taggedIds: string[],
-  limit = 5,
-): PublicEmployee[] {
-  const text = query.trim().replace(/^@/, "").toLowerCase();
-  if (!text) return [];
-  return colleagues
-    .filter((person) => !taggedIds.includes(person.id))
-    .filter((person) =>
-      person.fullName
-        .toLowerCase()
-        .split(/\s+/)
-        .some((word) => word.startsWith(text)),
-    )
-    .slice(0, limit);
-}
-
-/** Trims the text and keeps only real colleagues as tags, each once, never the author. */
-export function cleanComplaint(
-  input: ComplaintInput,
-  authorId: string,
-  knownIds: string[],
-): ComplaintInput {
-  const taggedIds = [...new Set(input.taggedIds)].filter(
-    (id) => id !== authorId && knownIds.includes(id),
-  );
-  return {
-    subject: input.subject.trim(),
-    category: input.category,
-    body: input.body.trim(),
-    taggedIds,
-    hideName: input.hideName,
   };
 }

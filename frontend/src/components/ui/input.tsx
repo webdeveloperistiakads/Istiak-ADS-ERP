@@ -37,7 +37,7 @@ function Input({ className, icon, trailing, readOnly, disabled, ...props }: Inpu
   );
 }
 
-function Textarea({ className, ...props }: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+function Textarea({ className, ...props }: React.ComponentProps<"textarea">) {
   return (
     <textarea
       className={cn(

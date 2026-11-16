@@ -61,14 +61,12 @@ function NotificationsButton({
   return (
     <Popover>
       <PopoverTrigger
-        aria-label={
-          unread ? t("shell.notificationsUnread", { count: unread }) : t("shell.notifications")
-        }
+        aria-label={unread ? t("shell.notificationsUnread", { count: unread }) : t("shell.notifications")}
         className={cn(chip, "relative w-11 justify-center text-white hover:bg-white/15")}
       >
         <Bell className="size-[18px]" />
         {unread > 0 && (
-          <span className="tabular absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-navy bg-danger px-1 text-[10px] font-bold leading-none text-white">
+          <span className="tabular absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-navy bg-danger px-1 text-[10px] font-bold leading-none text-navy">
             {unread}
           </span>
         )}
@@ -128,10 +126,7 @@ function UserMenu({ panel, user, onLogout }: Pick<TopbarProps, "panel" | "user" 
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={t("shell.userMenu")}
-        className={cn(
-          chip,
-          "gap-2.5 rounded-full p-1 hover:bg-white/15 lg:rounded-button lg:pl-1.5 lg:pr-3",
-        )}
+        className={cn(chip, "gap-2.5 rounded-full p-1 hover:bg-white/15 lg:rounded-button lg:pl-1.5 lg:pr-3")}
       >
         <Avatar name={user?.fullName ?? ""} tone={user?.avatarTone} />
         <span className="hidden min-w-0 text-left lg:block">
@@ -180,7 +175,11 @@ export function Topbar({ panel, user, notifications, onMarkAllRead, onLogout }: 
         <span className="whitespace-nowrap text-[15px] font-bold text-white">{t("app.name")}</span>
       </Link>
 
-      <form role="search" onSubmit={(event) => event.preventDefault()} className="hidden min-w-0 max-w-[380px] flex-1 md:block">
+      <form
+        role="search"
+        onSubmit={(event) => event.preventDefault()}
+        className="hidden min-w-0 max-w-[380px] flex-1 md:block"
+      >
         <Input
           ref={searchRef}
           type="search"
@@ -196,7 +195,12 @@ export function Topbar({ panel, user, notifications, onMarkAllRead, onLogout }: 
       </form>
 
       <div className="ml-auto flex shrink-0 items-center gap-3">
-        <p className={cn(chip, "tabular hidden gap-2 whitespace-nowrap px-3.5 text-sm font-semibold text-white sm:flex")}>
+        <p
+          className={cn(
+            chip,
+            "tabular hidden gap-2 whitespace-nowrap px-3.5 text-sm font-semibold text-white sm:flex",
+          )}
+        >
           <CalendarDays className="size-4 text-muted" />
           {formatDate(today())}
         </p>

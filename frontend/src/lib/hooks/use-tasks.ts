@@ -19,9 +19,11 @@ export function useTaskAction() {
       return api.tasks.setStatus(action.id, action.status);
     },
     onSuccess: async () => {
-      await Promise.all(["my-data", "work", "dashboard", "shell", "kpi"].map((key) =>
-        client.invalidateQueries({ queryKey: [key] }),
-      ));
+      await Promise.all(
+        ["my-data", "work", "dashboard", "shell", "kpi"].map((key) =>
+          client.invalidateQueries({ queryKey: [key] }),
+        ),
+      );
     },
   });
 }

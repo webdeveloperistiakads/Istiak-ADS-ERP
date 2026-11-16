@@ -15,11 +15,13 @@ const methods = [
 
 beforeEach(() => {
   const values = new Map<string, string>();
-  vi.stubGlobal("window", { sessionStorage: {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => values.set(key, value),
-    removeItem: (key: string) => values.delete(key),
-  } });
+  vi.stubGlobal("window", {
+    sessionStorage: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    },
+  });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -30,7 +32,8 @@ async function login(admin = false) {
 
 describe("employee-owned tasks", () => {
   it.each(methods.map((method, index) => [index, method] as const))(
-    "method %i requires completed employee session", async (_, method) => {
+    "method %i requires completed employee session",
+    async (_, method) => {
       await expect(method()).rejects.toMatchObject({ status: 401 });
       await login(true);
       await expect(method()).rejects.toMatchObject({ status: 403 });
@@ -43,7 +46,12 @@ describe("employee-owned tasks", () => {
   it("creates today's task owned by the session and ignores spoofed fields", async () => {
     await login();
     const task = await api.tasks.create({ ...input, ...{ employeeId: "IA-1001", status: "done" } });
-    expect(task).toMatchObject({ employeeId: "IA-1024", createdBy: "IA-1024", due: "2026-11-10", status: "pending" });
+    expect(task).toMatchObject({
+      employeeId: "IA-1024",
+      createdBy: "IA-1024",
+      due: "2026-11-10",
+      status: "pending",
+    });
     expect((await api.tasks.mine()).every((item) => item.employeeId === "IA-1024")).toBe(true);
     expect(readWork().tasks.find((item) => item.id === task.id)).toEqual(task);
   });
@@ -51,7 +59,9 @@ describe("employee-owned tasks", () => {
   it("requires a future upcoming date and optional client remains optional", async () => {
     await login();
     for (const due of [undefined, "2026-11-10", "2026-02-30"]) {
-      await expect(api.tasks.create({ ...input, bucket: "upcoming", due })).rejects.toMatchObject({ status: 422 });
+      await expect(api.tasks.create({ ...input, bucket: "upcoming", due })).rejects.toMatchObject({
+        status: 422,
+      });
     }
     const task = await api.tasks.create({ ...input, bucket: "upcoming", due: "2026-11-12" });
     expect(task.originalDue).toBe("2026-11-12");
@@ -94,7 +104,9 @@ describe("employee-owned tasks", () => {
     await login(true);
     const before = readWork().tasks;
     for (const kind of ["createTask", "taskStatus"]) {
-      await expect(api.work.execute({ kind } as unknown as WorkCommand)).rejects.toMatchObject({ status: 422 });
+      await expect(api.work.execute({ kind } as unknown as WorkCommand)).rejects.toMatchObject({
+        status: 422,
+      });
     }
     expect((await api.work.get()).tasks).toEqual(before);
   });

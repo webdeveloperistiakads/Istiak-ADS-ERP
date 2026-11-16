@@ -137,9 +137,7 @@ export function SplitValue({
     <span className={cn("tabular font-bold tracking-tight text-white", className)}>
       {main}
       {rest.length > 0 && (
-        <span className={cn("ml-1.5 text-[0.55em] font-semibold", smallClassName)}>
-          {rest.join(" ")}
-        </span>
+        <span className={cn("ml-1.5 text-[0.55em] font-semibold", smallClassName)}>{rest.join(" ")}</span>
       )}
     </span>
   );

@@ -1,5 +1,1 @@
-export {
-  useShellStatus,
-  useNotifications,
-  useMarkNotificationsRead,
-} from "@/lib/hooks/use-shell";
+export { useShellStatus, useNotifications, useMarkNotificationsRead } from "@/lib/hooks/use-shell";

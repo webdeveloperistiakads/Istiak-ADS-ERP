@@ -65,7 +65,6 @@ export function useRequestPasswordReset() {
   return useMutation({ mutationFn: api.auth.requestPasswordReset });
 }
 
-
 /** Turns an API failure into the sentence shown under the field. */
 export function authErrorMessage(error: unknown, kind: "login" | "verify" | "setup"): string | null {
   if (!error) return null;

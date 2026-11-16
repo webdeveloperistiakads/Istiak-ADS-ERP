@@ -4,7 +4,12 @@ export type UserRole = "admin" | "employee";
 export type Weekday = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
 
 export type TaskStatus = "pending" | "in_progress" | "done" | "blocked";
-export type ComplaintStatus = "open" | "in_review" | "resolved";
+/** Progress of a complaint. Only the admin changes it. */
+export type ComplaintResolution = "review" | "resolved" | "unsolved";
+/** Whether the admin found the complaint valid. Independent of its progress. */
+export type ComplaintValidity = "unassessed" | "valid" | "invalid";
+/** Kept as a name for the progress status shown in badges and lists. */
+export type ComplaintStatus = ComplaintResolution;
 export type AttendanceStatus = "on_time" | "late" | "absent" | "leave";
 /** Daily record status also covers days nobody is expected in. */
 export type DayStatus = AttendanceStatus | "weekly_off";
@@ -82,9 +87,7 @@ export interface TwoFactorSetup {
   otpauthUri: string;
 }
 
-export type PointSource =
-  | { kind: "rule"; ruleName: string }
-  | { kind: "manual"; by: string };
+export type PointSource = { kind: "rule"; ruleName: string } | { kind: "manual"; by: string };
 
 export interface PointEntry {
   id: string;
@@ -109,6 +112,8 @@ export interface AttendanceRecord {
   checkOut?: TimeString;
   status: DayStatus;
   overtimeMinutes?: number;
+  /** Set when an approved Paid Leave request covers the day. */
+  leaveRequestId?: string;
 }
 
 /** Month-to-date inputs for payroll. */

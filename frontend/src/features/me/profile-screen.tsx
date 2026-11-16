@@ -77,7 +77,12 @@ function Profile({ data }: { data: MyData }) {
       <div className="grid items-start gap-6 [&>*]:min-w-0 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
         <GlassCard className="lg:p-8">
           <div className="flex items-center gap-4 border-b border-line-soft pb-5">
-            <Avatar name={employee.fullName} tone={employee.avatarTone} size="xl" className="size-20 text-2xl" />
+            <Avatar
+              name={employee.fullName}
+              tone={employee.avatarTone}
+              size="xl"
+              className="size-20 text-2xl"
+            />
             <div className="min-w-0">
               <h2 className="type-title">{employee.fullName}</h2>
               <p className="type-body">
@@ -171,7 +176,11 @@ function PasswordCard({ data }: { data: MyData }) {
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-3">
-            <Field label={t("auth.newPassword.password")} htmlFor="next-password" error={errors.next?.message}>
+            <Field
+              label={t("auth.newPassword.password")}
+              htmlFor="next-password"
+              error={errors.next?.message}
+            >
               <PasswordInput
                 id="next-password"
                 autoComplete="new-password"

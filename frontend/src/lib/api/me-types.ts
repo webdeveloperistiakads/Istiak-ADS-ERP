@@ -1,14 +1,14 @@
 import type {
   AttendanceRecord,
   CompanySettings,
-  ComplaintStatus,
   Department,
   Employee,
   MonthString,
   PointEntry,
   TaskStatus,
 } from "@/types";
-import type { DailyReport, PayrollRow, SalaryIncrement } from "./admin-c-types";
+import type { PayrollRow, SalaryIncrement } from "./admin-c-types";
+import type { DailyReportV2, PublicComplaint } from "./phase8-types";
 import type { PublicEmployee, RankedEmployee, WorkTask } from "./work-types";
 
 export type LeaderboardPeriod = "weekly" | "monthly" | "all";
@@ -19,26 +19,11 @@ export interface MyPayrollMonth extends PayrollRow {
   month: MonthString;
 }
 
-/** A complaint as its author or a tagged colleague may see it. */
-export interface MyComplaint {
-  id: string;
-  title: string;
-  category: string;
-  status: ComplaintStatus;
-  raisedAt: string;
-  /** True when the viewer raised it; false when the viewer is only tagged. */
-  mine: boolean;
-  /** "Anonymous" when the author hid their name from tagged people. */
-  authorName: string;
-  taggedNames: string[];
-  /** Latest reply from someone else, never an internal note. */
-  lastReply?: { author: string; body: string };
-}
-
 export interface ComplaintInput {
   subject: string;
   category: string;
   body: string;
+  /** Account IDs: employee IDs, or an admin's username. */
   taggedIds: string[];
   hideName: boolean;
 }
@@ -68,8 +53,10 @@ export interface MyData {
   /** Oldest first; the last entry is the open month. */
   payroll: MyPayrollMonth[];
   increments: SalaryIncrement[];
-  reports: DailyReport[];
-  complaints: MyComplaint[];
+  /** The employee's own structured daily reports, drafts included. */
+  reports: DailyReportV2[];
+  /** Every company complaint, sanitized for this employee. */
+  complaints: PublicComplaint[];
   complaintDraft: ComplaintInput | null;
   colleagues: PublicEmployee[];
   leaderboard: Record<LeaderboardMetric, Record<LeaderboardPeriod, RankedEmployee[]>>;
@@ -80,7 +67,6 @@ export interface MyData {
 
 export type MyCommand =
   | { kind: "taskStatus"; id: string; status: TaskStatus }
-  | { kind: "submitReport"; fileName: string; fileSize: number; fileType: string; note: string }
   | { kind: "saveComplaintDraft"; value: ComplaintInput }
   | { kind: "sendComplaint"; value: ComplaintInput }
   | { kind: "changePassword"; current: string; next: string }

@@ -1,5 +1,7 @@
 "use client";
 
+import { formatShortDate } from "@/lib/format";
+
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,55 +29,95 @@ type Editor = { bucket: "today" | "upcoming" } | { task: WorkTask };
 export function MyTasksScreen() {
   const [editor, setEditor] = useState<Editor | null>(null);
   const action = useTaskAction();
-  return <MyBoundary>{(data) => {
-    const sections = ownTaskSections(data.tasks, MOCK_TODAY);
-    return <>
-      <PageHeader breadcrumb={t("nav.me")} title={t("me.tasks.title")} subtitle={t("phase8.tasks.selfOwned")} />
-      {action.error && <p role="alert" className="text-danger-text">{action.error.message}</p>}
-      <div className="grid items-start gap-6 xl:grid-cols-2">
-        {(["today", "upcoming"] as const).map((bucket) => <GlassCard key={bucket} className="min-w-0">
-          <CardHeader title={t(`phase8.tasks.${bucket}`)} />
-          <Button className="mb-4" onClick={() => setEditor({ bucket })}>
-            {t(bucket === "today" ? "phase8.tasks.addToday" : "phase8.tasks.addUpcoming")}
-          </Button>
-          <div className="flex flex-col gap-4">
-            {sections[bucket].map((task) => <div key={task.id} className="rounded-card border border-line-soft p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold text-white">{task.title}</h3>
-                {task.due < MOCK_TODAY && <Badge tone="warning">{t("work.overdue")}</Badge>}
-              </div>
-              <p className="type-label mt-2">{task.client} · {task.due} · {t(`work.${task.priority}`)}</p>
-              {task.note && <p className="type-body mt-2 whitespace-pre-wrap">{task.note}</p>}
-              {task.legacyAssignedBy && <p className="type-label mt-2 text-xs">
-                {t("phase8.tasks.legacy", { name: task.legacyAssignedBy })}
-              </p>}
-              <div className="mt-4 flex flex-wrap items-center gap-3">
-                <Select aria-label={`${t("work.status")} · ${task.title}`} value={task.status}
-                  disabled={action.isPending}
-                  onChange={(status) => action.mutate({ kind: "status", id: task.id, status: status as TaskStatus })}
-                  options={(["pending", "in_progress", "done", "blocked"] as const).map((status) => ({
-                    value: status, label: t(`status.task.${status}`),
-                  }))} />
-                <Button variant="secondary" size="sm" onClick={() => setEditor({ task })}>
-                  {t("phase8.tasks.changeDate")}
-                </Button>
-              </div>
-            </div>)}
-            {!sections[bucket].length && <p className="type-label py-4">{t("me.tasks.empty")}</p>}
-          </div>
-        </GlassCard>)}
-      </div>
-      <GlassCard>
-        <CardHeader title={t("phase8.tasks.doneHistory")} />
-        <ul className="space-y-3">{sections.done.map((task) => <li key={task.id} className="type-body">
-          <span className="font-semibold text-white">{task.title}</span> · {task.completed ?? task.due}
-        </li>)}</ul>
-      </GlassCard>
-      <Dialog open={editor !== null} onOpenChange={(open) => { if (!open) setEditor(null); }}>
-        {editor && <TaskEditor editor={editor} close={() => setEditor(null)} />}
-      </Dialog>
-    </>;
-  }}</MyBoundary>;
+  return (
+    <MyBoundary>
+      {(data) => {
+        const sections = ownTaskSections(data.tasks, MOCK_TODAY);
+        return (
+          <>
+            <PageHeader
+              breadcrumb={t("nav.me")}
+              title={t("me.tasks.title")}
+              subtitle={t("phase8.tasks.selfOwned")}
+            />
+            {action.error && (
+              <p role="alert" className="text-danger-text">
+                {action.error.message}
+              </p>
+            )}
+            <div className="grid items-start gap-6 xl:grid-cols-2">
+              {(["today", "upcoming"] as const).map((bucket) => (
+                <GlassCard key={bucket} className="min-w-0">
+                  <CardHeader title={t(`phase8.tasks.${bucket}`)} />
+                  <Button className="mb-4" onClick={() => setEditor({ bucket })}>
+                    {t(bucket === "today" ? "phase8.tasks.addToday" : "phase8.tasks.addUpcoming")}
+                  </Button>
+                  <div className="flex flex-col gap-4">
+                    {sections[bucket].map((task) => (
+                      <div key={task.id} className="rounded-card border border-line-soft p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <h3 className="font-semibold text-white">{task.title}</h3>
+                          {task.due < MOCK_TODAY && <Badge tone="warning">{t("work.overdue")}</Badge>}
+                        </div>
+                        <p className="type-label mt-2">
+                          {task.client} · {formatShortDate(task.due)} · {t(`work.${task.priority}`)}
+                        </p>
+                        {task.note && <p className="type-body mt-2 whitespace-pre-wrap">{task.note}</p>}
+                        {task.legacyAssignedBy && (
+                          <p className="type-label mt-2 text-xs">
+                            {t("phase8.tasks.legacy", { name: task.legacyAssignedBy })}
+                          </p>
+                        )}
+                        <div className="mt-4 flex flex-wrap items-center gap-3">
+                          <Select
+                            aria-label={`${t("work.status")} · ${task.title}`}
+                            value={task.status}
+                            disabled={action.isPending}
+                            onChange={(status) =>
+                              action.mutate({ kind: "status", id: task.id, status: status as TaskStatus })
+                            }
+                            options={(["pending", "in_progress", "done", "blocked"] as const).map(
+                              (status) => ({
+                                value: status,
+                                label: t(`status.task.${status}`),
+                              }),
+                            )}
+                          />
+                          <Button variant="secondary" size="sm" onClick={() => setEditor({ task })}>
+                            {t("phase8.tasks.changeDate")}
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
+                    {!sections[bucket].length && <p className="type-label py-4">{t("me.tasks.empty")}</p>}
+                  </div>
+                </GlassCard>
+              ))}
+            </div>
+            <GlassCard>
+              <CardHeader title={t("phase8.tasks.doneHistory")} />
+              <ul className="space-y-3">
+                {sections.done.map((task) => (
+                  <li key={task.id} className="type-body">
+                    <span className="font-semibold text-white">{task.title}</span> ·{" "}
+                    {formatShortDate(task.completed ?? task.due)}
+                  </li>
+                ))}
+              </ul>
+            </GlassCard>
+            <Dialog
+              open={editor !== null}
+              onOpenChange={(open) => {
+                if (!open) setEditor(null);
+              }}
+            >
+              {editor && <TaskEditor editor={editor} close={() => setEditor(null)} />}
+            </Dialog>
+          </>
+        );
+      }}
+    </MyBoundary>
+  );
 }
 
 function TaskEditor({ editor, close }: { editor: Editor; close: () => void }) {
@@ -85,50 +127,123 @@ function TaskEditor({ editor, close }: { editor: Editor; close: () => void }) {
   const form = useForm<TaskInput>({
     resolver: zodResolver(ownTaskSchema),
     defaultValues: {
-      title: "", client: "", note: "", priority: "medium",
+      title: "",
+      client: "",
+      note: "",
+      priority: "medium",
       bucket: "bucket" in editor ? editor.bucket : "today",
     },
   });
-  const title = task ? t("phase8.tasks.changeDate")
-    : t("bucket" in editor && editor.bucket === "today" ? "phase8.tasks.addToday" : "phase8.tasks.addUpcoming");
-  return <DialogContent title={title} description={task?.title}>
-    {task ? <form className="space-y-4" onSubmit={(event) => {
-      event.preventDefault();
-      action.mutate({ kind: "reschedule", id: task.id, due }, { onSuccess: close });
-    }}>
-      <Field htmlFor="reschedule-due" label={t("work.due")} required>
-        <DatePicker id="reschedule-due" min={MOCK_TODAY} value={due} onChange={setDue} />
-      </Field>
-      {action.error && <p role="alert" className="text-danger-text">{action.error.message}</p>}
-      <DialogFooter><Button type="submit" disabled={action.isPending}>{t("phase8.tasks.save")}</Button></DialogFooter>
-    </form> : <form noValidate className="space-y-4" onSubmit={form.handleSubmit((input) =>
-      action.mutate({ kind: "create", input }, { onSuccess: close }),
-    )}>
-      {(["title", "client"] as const).map((name) => <Field key={name} htmlFor={`own-task-${name}`}
-        label={t(name === "title" ? "work.title" : "work.client")}
-        required={name === "title"} error={form.formState.errors[name]?.message}>
-        <Input id={`own-task-${name}`} {...form.register(name)} />
-      </Field>)}
-      <Field htmlFor="own-task-note" label={t("phase8.tasks.note")} error={form.formState.errors.note?.message}>
-        <Textarea id="own-task-note" {...form.register("note")} />
-      </Field>
-      <Field htmlFor="own-task-priority" label={t("work.priority")}>
-        <Controller control={form.control} name="priority" render={({ field }) => <Select
-          id="own-task-priority" value={field.value} onChange={field.onChange}
-          options={(["low", "medium", "high"] as const).map((value) => ({ value, label: t(`work.${value}`) }))}
-        />} />
-      </Field>
-      {"bucket" in editor && editor.bucket === "upcoming" && <Field htmlFor="own-task-due"
-        label={t("work.due")} required error={form.formState.errors.due?.message}>
-        <Controller control={form.control} name="due" render={({ field }) => <DatePicker
-          id="own-task-due" min={MOCK_TODAY} value={field.value ?? ""} onChange={field.onChange}
-        />} />
-      </Field>}
-      {action.error && <p role="alert" className="text-danger-text">{action.error.message}</p>}
-      <DialogFooter>
-        <Button variant="secondary" onClick={close}>{t("common.cancel")}</Button>
-        <Button type="submit" disabled={action.isPending}>{t("work.addTask")}</Button>
-      </DialogFooter>
-    </form>}
-  </DialogContent>;
+  const title = task
+    ? t("phase8.tasks.changeDate")
+    : t(
+        "bucket" in editor && editor.bucket === "today"
+          ? "phase8.tasks.addToday"
+          : "phase8.tasks.addUpcoming",
+      );
+  return (
+    <DialogContent title={title} description={task?.title}>
+      {task ? (
+        <form
+          className="space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            action.mutate({ kind: "reschedule", id: task.id, due }, { onSuccess: close });
+          }}
+        >
+          <Field htmlFor="reschedule-due" label={t("work.due")} required>
+            <DatePicker id="reschedule-due" min={MOCK_TODAY} value={due} onChange={setDue} />
+          </Field>
+          {action.error && (
+            <p role="alert" className="text-danger-text">
+              {action.error.message}
+            </p>
+          )}
+          <DialogFooter>
+            <Button type="submit" disabled={action.isPending}>
+              {t("phase8.tasks.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      ) : (
+        <form
+          noValidate
+          className="space-y-4"
+          onSubmit={form.handleSubmit((input) =>
+            action.mutate({ kind: "create", input }, { onSuccess: close }),
+          )}
+        >
+          {(["title", "client"] as const).map((name) => (
+            <Field
+              key={name}
+              htmlFor={`own-task-${name}`}
+              label={t(name === "title" ? "work.title" : "work.client")}
+              required={name === "title"}
+              error={form.formState.errors[name]?.message}
+            >
+              <Input id={`own-task-${name}`} {...form.register(name)} />
+            </Field>
+          ))}
+          <Field
+            htmlFor="own-task-note"
+            label={t("phase8.tasks.note")}
+            error={form.formState.errors.note?.message}
+          >
+            <Textarea id="own-task-note" {...form.register("note")} />
+          </Field>
+          <Field htmlFor="own-task-priority" label={t("work.priority")}>
+            <Controller
+              control={form.control}
+              name="priority"
+              render={({ field }) => (
+                <Select
+                  id="own-task-priority"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={(["low", "medium", "high"] as const).map((value) => ({
+                    value,
+                    label: t(`work.${value}`),
+                  }))}
+                />
+              )}
+            />
+          </Field>
+          {"bucket" in editor && editor.bucket === "upcoming" && (
+            <Field
+              htmlFor="own-task-due"
+              label={t("work.due")}
+              required
+              error={form.formState.errors.due?.message}
+            >
+              <Controller
+                control={form.control}
+                name="due"
+                render={({ field }) => (
+                  <DatePicker
+                    id="own-task-due"
+                    min={MOCK_TODAY}
+                    value={field.value ?? ""}
+                    onChange={field.onChange}
+                  />
+                )}
+              />
+            </Field>
+          )}
+          {action.error && (
+            <p role="alert" className="text-danger-text">
+              {action.error.message}
+            </p>
+          )}
+          <DialogFooter>
+            <Button variant="secondary" onClick={close}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={action.isPending}>
+              {t("work.addTask")}
+            </Button>
+          </DialogFooter>
+        </form>
+      )}
+    </DialogContent>
+  );
 }

@@ -6,7 +6,7 @@ import type { AdminCommand } from "@/lib/api/admin-c-types";
 export function useAdmin() {
   return useQuery({
     queryKey: ["admin-c"],
-    queryFn: api.admin.get
+    queryFn: api.admin.get,
   });
 }
 
@@ -16,7 +16,17 @@ export function useAdminCommand() {
     mutationFn: (command: AdminCommand) => api.admin.execute(command),
     onSuccess: async (data) => {
       client.setQueryData(["admin-c"], data);
-      const { name, timezone, currency, officeStart, officeEnd, pointValue, latesPerDeduction, salaryDayDivisor, graceMinutes } = data.settings;
+      const {
+        name,
+        timezone,
+        currency,
+        officeStart,
+        officeEnd,
+        pointValue,
+        latesPerDeduction,
+        salaryDayDivisor,
+        graceMinutes,
+      } = data.settings;
       client.setQueryData(["settings"], {
         name,
         timezone,
@@ -31,16 +41,16 @@ export function useAdminCommand() {
       await Promise.all([
         client.invalidateQueries({ queryKey: ["my-data"] }),
         client.invalidateQueries({
-          queryKey: ["people"]
+          queryKey: ["people"],
         }),
         client.invalidateQueries({
-          queryKey: ["work"]
+          queryKey: ["work"],
         }),
         client.invalidateQueries({
-          queryKey: ["dashboard"]
+          queryKey: ["dashboard"],
         }),
         client.invalidateQueries({
-          queryKey: ["shell"]
+          queryKey: ["shell"],
         }),
       ]);
     },

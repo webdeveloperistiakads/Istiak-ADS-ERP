@@ -17,7 +17,12 @@ import { demoOtp } from "@/lib/api/mock/data/demo-accounts";
 describe("password rules", () => {
   it("needs 8+ characters, 1 uppercase, 1 number and 1 symbol", () => {
     expect(isPasswordValid("Ads@7k2Q9m")).toBe(true);
-    expect(checkPassword("Ads@7k2Q9m")).toEqual({ length: true, uppercase: true, number: true, symbol: true });
+    expect(checkPassword("Ads@7k2Q9m")).toEqual({
+      length: true,
+      uppercase: true,
+      number: true,
+      symbol: true,
+    });
   });
 
   it("reports each missing rule", () => {
@@ -72,7 +77,10 @@ describe("OTP check (mock)", () => {
 describe("lock counter", () => {
   const start = 1_000_000;
   const fail = (times: number, now = start) =>
-    Array.from({ length: times }).reduce((state: typeof initialLockState) => registerFailure(state, now), initialLockState);
+    Array.from({ length: times }).reduce(
+      (state: typeof initialLockState) => registerFailure(state, now),
+      initialLockState,
+    );
 
   it("counts down the attempts left", () => {
     expect(attemptsLeft(initialLockState)).toBe(5);

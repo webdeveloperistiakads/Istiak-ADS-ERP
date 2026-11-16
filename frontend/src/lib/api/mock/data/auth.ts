@@ -6,6 +6,7 @@ export const twoFactorSetup: TwoFactorSetup = {
   otpauthUri: "otpauth://totp/Istiak%20Ads%20Management?secret=JBSWY3DPEHPK3PXP&issuer=Istiak%20Ads",
 };
 
+// Eight codes (owner decision, Phase 8). Each works once per account.
 export const backupCodes = [
   "4K7Q-9MZ2",
   "T8XD-3PLN",
@@ -15,6 +16,4 @@ export const backupCodes = [
   "W3EP-7UHD",
   "Z6LR-2CXV",
   "F1NG-4QSB",
-  "Y7KT-5DMW",
-  "B8HA-0VJR",
 ];

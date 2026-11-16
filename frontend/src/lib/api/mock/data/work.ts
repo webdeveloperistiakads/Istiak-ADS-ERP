@@ -4,94 +4,17 @@ import { rahimAttendance, rahimPoints } from "./rahim";
 import { toMinutes } from "@/lib/payroll";
 import { MOCK_SYNC_TIME } from "@/lib/clock";
 const taskRows: [string, string, string, string, WorkTask["status"], WorkTask["priority"]][] = [
-  [
-    "Retargeting audience setup",
-    "Meghna Textiles",
-    "IA-1024",
-    "2026-11-12",
-    "pending",
-    "medium"
-  ],
-  [
-    "Booking page bug fixes",
-    "Padma Travels",
-    "IA-1007",
-    "2026-11-14",
-    "pending",
-    "high"
-  ],
-  [
-    "Blog: 10 winter offer ideas",
-    "Shapla Foods",
-    "IA-1009",
-    "2026-11-15",
-    "pending",
-    "low"
-  ],
-  [
-    "Winter reel — final cut",
-    "Shapla Foods",
-    "IA-1002",
-    "2026-11-11",
-    "in_progress",
-    "high"
-  ],
-  [
-    "Festive banners ×6",
-    "Meghna Textiles",
-    "IA-1001",
-    "2026-11-12",
-    "in_progress",
-    "medium"
-  ],
-  [
-    "Winter campaign ad sets",
-    "Shapla Foods",
-    "IA-1024",
-    "2026-11-11",
-    "in_progress",
-    "high"
-  ],
-  [
-    "Carousel ad copy",
-    "Shapla Foods",
-    "IA-1024",
-    "2026-11-09",
-    "done",
-    "medium"
-  ],
-  [
-    "Logo animation 5s",
-    "Nodi Fashion",
-    "IA-1019",
-    "2026-11-08",
-    "done",
-    "low"
-  ],
-  [
-    "Landing page — hero section",
-    "Meghna Textiles",
-    "IA-1015",
-    "2026-11-07",
-    "done",
-    "medium"
-  ],
-  [
-    "Pixel event check",
-    "Nodi Fashion",
-    "IA-1024",
-    "2026-11-10",
-    "blocked",
-    "high"
-  ],
-  [
-    "Product shoot edit",
-    "Padma Travels",
-    "IA-1016",
-    "2026-11-08",
-    "blocked",
-    "medium"
-  ],
+  ["Retargeting audience setup", "Meghna Textiles", "IA-1024", "2026-11-12", "pending", "medium"],
+  ["Booking page bug fixes", "Padma Travels", "IA-1007", "2026-11-14", "pending", "high"],
+  ["Blog: 10 winter offer ideas", "Shapla Foods", "IA-1009", "2026-11-15", "pending", "low"],
+  ["Winter reel — final cut", "Shapla Foods", "IA-1002", "2026-11-11", "in_progress", "high"],
+  ["Festive banners ×6", "Meghna Textiles", "IA-1001", "2026-11-12", "in_progress", "medium"],
+  ["Winter campaign ad sets", "Shapla Foods", "IA-1024", "2026-11-11", "in_progress", "high"],
+  ["Carousel ad copy", "Shapla Foods", "IA-1024", "2026-11-09", "done", "medium"],
+  ["Logo animation 5s", "Nodi Fashion", "IA-1019", "2026-11-08", "done", "low"],
+  ["Landing page — hero section", "Meghna Textiles", "IA-1015", "2026-11-07", "done", "medium"],
+  ["Pixel event check", "Nodi Fashion", "IA-1024", "2026-11-10", "blocked", "high"],
+  ["Product shoot edit", "Padma Travels", "IA-1016", "2026-11-08", "blocked", "medium"],
 ];
 // Rahim Uddin's own list from the "My tasks" page of the PDF.
 taskRows.push(
@@ -194,7 +117,7 @@ const rules: KpiRule[] = [
     points: 1,
     departmentIds: [],
     maxPerDay: 1,
-    enabled: true
+    enabled: true,
   },
   {
     id: "R2",
@@ -206,7 +129,7 @@ const rules: KpiRule[] = [
     points: 1,
     departmentIds: [],
     maxPerDay: 1,
-    enabled: false
+    enabled: false,
   },
   {
     id: "R3",
@@ -218,7 +141,7 @@ const rules: KpiRule[] = [
     points: 5,
     departmentIds: [],
     maxPerDay: 5,
-    enabled: true
+    enabled: true,
   },
   {
     id: "R4",
@@ -230,7 +153,7 @@ const rules: KpiRule[] = [
     points: 2,
     departmentIds: [],
     maxPerDay: 6,
-    enabled: true
+    enabled: true,
   },
   {
     id: "R5",
@@ -242,7 +165,7 @@ const rules: KpiRule[] = [
     points: 1,
     departmentIds: [],
     maxPerDay: 3,
-    enabled: true
+    enabled: true,
   },
   {
     id: "R6",
@@ -254,7 +177,7 @@ const rules: KpiRule[] = [
     points: 1,
     departmentIds: [],
     maxPerDay: 1,
-    enabled: true
+    enabled: true,
   },
   {
     id: "R7",
@@ -266,7 +189,7 @@ const rules: KpiRule[] = [
     points: 1,
     departmentIds: [],
     maxPerDay: 1,
-    enabled: true
+    enabled: true,
   },
   {
     id: "R8",
@@ -278,7 +201,7 @@ const rules: KpiRule[] = [
     points: 1,
     departmentIds: ["video-editing", "web-development"],
     maxPerDay: 3,
-    enabled: true
+    enabled: true,
   },
   {
     id: "R9",
@@ -290,129 +213,49 @@ const rules: KpiRule[] = [
     points: 3,
     departmentIds: ["graphic-design", "digital-marketing"],
     maxPerDay: 3,
-    enabled: true
+    enabled: true,
   },
 ];
 const otRows: [string, string, string, string, string, OvertimeEntry["status"]][] = [
-  [
-    "IA-1002",
-    "2026-11-09",
-    "19:00",
-    "20:30",
-    "Shapla Foods reel — client revisions",
-    "pending"
-  ],
-  [
-    "IA-1015",
-    "2026-11-09",
-    "20:00",
-    "21:15",
-    "Meghna Textiles landing page deploy",
-    "pending"
-  ],
-  [
-    "IA-1001",
-    "2026-11-09",
-    "19:00",
-    "19:42",
-    "Festive banners ×6",
-    "pending"
-  ],
-  [
-    "IA-1019",
-    "2026-11-08",
-    "19:00",
-    "21:05",
-    "Nodi Fashion logo animation",
-    "pending"
-  ],
-  [
-    "IA-1002",
-    "2026-11-08",
-    "19:00",
-    "21:40",
-    "Shapla Foods reel — rough cut",
-    "approved"
-  ],
-  [
-    "IA-1024",
-    "2026-11-07",
-    "19:00",
-    "21:00",
-    "Winter campaign launch monitoring",
-    "approved"
-  ],
-  [
-    "IA-1007",
-    "2026-11-07",
-    "20:00",
-    "22:10",
-    "Padma Travels server migration",
-    "approved"
-  ],
-  [
-    "IA-1003",
-    "2026-11-07",
-    "19:00",
-    "20:05",
-    "Client call (no linked task)",
-    "rejected"
-  ],
-  [
-    "IA-1001",
-    "2026-11-07",
-    "19:00",
-    "20:20",
-    "Meghna Textiles key visual",
-    "approved"
-  ],
+  ["IA-1002", "2026-11-09", "19:00", "20:30", "Shapla Foods reel — client revisions", "pending"],
+  ["IA-1015", "2026-11-09", "20:00", "21:15", "Meghna Textiles landing page deploy", "pending"],
+  ["IA-1001", "2026-11-09", "19:00", "19:42", "Festive banners ×6", "pending"],
+  ["IA-1019", "2026-11-08", "19:00", "21:05", "Nodi Fashion logo animation", "pending"],
+  ["IA-1002", "2026-11-08", "19:00", "21:40", "Shapla Foods reel — rough cut", "approved"],
+  ["IA-1024", "2026-11-07", "19:00", "21:00", "Winter campaign launch monitoring", "approved"],
+  ["IA-1007", "2026-11-07", "20:00", "22:10", "Padma Travels server migration", "approved"],
+  ["IA-1003", "2026-11-07", "19:00", "20:05", "Client call (no linked task)", "rejected"],
+  ["IA-1001", "2026-11-07", "19:00", "20:20", "Meghna Textiles key visual", "approved"],
 ];
-const overtime: OvertimeEntry[] = otRows.map(([employeeId, date, officeEnd, checkOut, reason, status], i) => ({
-  id: `OT-${i + 1}`,
-  employeeId,
-  date,
-  officeEnd,
-  checkOut,
-  reason,
-  status,
-  awarded: status === "approved" ? Math.min(3, Math.floor((toMinutes(checkOut) - toMinutes(officeEnd)) / 60)) : 0
-}));
+const overtime: OvertimeEntry[] = otRows.map(
+  ([employeeId, date, officeEnd, checkOut, reason, status], i) => ({
+    id: `OT-${i + 1}`,
+    employeeId,
+    date,
+    officeEnd,
+    checkOut,
+    reason,
+    status,
+    awarded:
+      status === "approved" ? Math.min(3, Math.floor((toMinutes(checkOut) - toMinutes(officeEnd)) / 60)) : 0,
+  }),
+);
 // Additional fictional rows complete the PDF's 19 entries without hard-coded screen totals.
-for (let i = 0;i < 10;i++) {
-  const e = employees[[
-    2,
-    4,
-    5,
-    6,
-    7,
-    8,
-    9,
-    10,
-    0,
-    1
-  ][i]];
-  const minutes = [
-    180,
-    180,
-    180,
-    120,
-    180,
-    180,
-    180,
-    180,
-    231,
-    292
-  ][i];
+for (let i = 0; i < 10; i++) {
+  const e = employees[[2, 4, 5, 6, 7, 8, 9, 10, 0, 1][i]];
+  const minutes = [180, 180, 180, 120, 180, 180, 180, 180, 231, 292][i];
   const end = toMinutes(e.officeEnd) + minutes;
   overtime.push({
     id: `OT-${i + 10}`,
     employeeId: e.id,
     date: i < 8 ? "2026-11-10" : "2026-11-08",
     officeEnd: e.officeEnd,
-    checkOut: `${Math.floor(end / 60).toString().padStart(2, "0")}:${(end % 60).toString().padStart(2, "0")}`,
+    checkOut: `${Math.floor(end / 60)
+      .toString()
+      .padStart(2, "0")}:${(end % 60).toString().padStart(2, "0")}`,
     reason: "Campaign delivery and client revisions",
     status: i < 4 ? "approved" : "rejected",
-    awarded: 0
+    awarded: 0,
   });
 }
 
@@ -429,55 +272,66 @@ export function initialWork(): WorkData {
     "IA-1009": [],
     "IA-1016": [],
   };
-  const attendance = employees.flatMap((e) => Array.from({
-    length: 10
-  }, (_, i) => {
-    const date = `2026-11-${String(i + 1).padStart(2, "0")}`;
-    if (e.id === "IA-1024")
-      return structuredClone(rahimAttendance.find((r) => r.date === date)!);
-    if (date === "2026-11-06")
-      return {
-        employeeId: e.id,
-        date,
-        status: "weekly_off" as const
-      };
-    if (date === "2026-11-09" && punch[e.id]) {
-      const [checkIn, checkOut] = punch[e.id];
-      return {
-        employeeId: e.id,
-        date,
-        checkIn,
-        checkOut,
-        status: !checkIn ? (e.status === "on_leave" ? "leave" as const : "absent" as const) : "on_time" as const
-      };
-    }
-    if (e.status === "on_leave")
-      return {
-        employeeId: e.id,
-        date,
-        status: "leave" as const
-      };
-    const lateDates: Record<string, number[]> = {
-      "IA-1002": [2],
-      "IA-1011": [2],
-      "IA-1013": [3],
-      "IA-1019": [
-        0,
-        2,
-        4
-      ],
-      "IA-1016": [4]
-    };
-    const historicalLate = lateDates[e.id]?.includes(i);
-    const lateMinute = toMinutes(e.officeStart) + (historicalLate ? 14 : 24);
-    return {
-      employeeId: e.id,
-      date,
-      status: e.todayStatus === "absent" ? "absent" as const : "on_time" as const,
-      checkIn: e.todayStatus === "absent" ? undefined : (historicalLate || e.todayStatus === "late" && i === 9 ? `${Math.floor(lateMinute / 60).toString().padStart(2, "0")}:${(lateMinute % 60).toString().padStart(2, "0")}` : e.officeStart),
-      checkOut: i === 9 ? undefined : e.officeEnd
-    };
-  }));
+  const attendance = employees.flatMap((e) =>
+    Array.from(
+      {
+        length: 10,
+      },
+      (_, i) => {
+        const date = `2026-11-${String(i + 1).padStart(2, "0")}`;
+        if (e.id === "IA-1024") return structuredClone(rahimAttendance.find((r) => r.date === date)!);
+        if (date === "2026-11-06")
+          return {
+            employeeId: e.id,
+            date,
+            status: "weekly_off" as const,
+          };
+        if (date === "2026-11-09" && punch[e.id]) {
+          const [checkIn, checkOut] = punch[e.id];
+          return {
+            employeeId: e.id,
+            date,
+            checkIn,
+            checkOut,
+            status: !checkIn
+              ? e.status === "on_leave"
+                ? ("leave" as const)
+                : ("absent" as const)
+              : ("on_time" as const),
+          };
+        }
+        if (e.status === "on_leave")
+          return {
+            employeeId: e.id,
+            date,
+            status: "leave" as const,
+          };
+        const lateDates: Record<string, number[]> = {
+          "IA-1002": [2],
+          "IA-1011": [2],
+          "IA-1013": [3],
+          "IA-1019": [0, 2, 4],
+          "IA-1016": [4],
+        };
+        const historicalLate = lateDates[e.id]?.includes(i);
+        const lateMinute = toMinutes(e.officeStart) + (historicalLate ? 14 : 24);
+        return {
+          employeeId: e.id,
+          date,
+          status: e.todayStatus === "absent" ? ("absent" as const) : ("on_time" as const),
+          checkIn:
+            e.todayStatus === "absent"
+              ? undefined
+              : historicalLate || (e.todayStatus === "late" && i === 9)
+                ? `${Math.floor(lateMinute / 60)
+                    .toString()
+                    .padStart(2, "0")}:${(lateMinute % 60).toString().padStart(2, "0")}`
+                : e.officeStart,
+          checkOut: i === 9 ? undefined : e.officeEnd,
+        };
+      },
+    ),
+  );
   const points = structuredClone(rahimPoints);
   for (const s of monthlySummaries.filter((s) => s.employeeId !== "IA-1024")) {
     if (s.pointsEarned)
@@ -489,8 +343,8 @@ export function initialWork(): WorkData {
         reason: "November KPI rewards",
         source: {
           kind: "rule",
-          ruleName: "Task done early"
-        }
+          ruleName: "Task done early",
+        },
       });
     if (s.pointsDeducted)
       points.push({
@@ -501,8 +355,8 @@ export function initialWork(): WorkData {
         reason: "November KPI deductions",
         source: {
           kind: "rule",
-          ruleName: "Late check-in"
-        }
+          ruleName: "Late check-in",
+        },
       });
   }
   points.push({
@@ -513,8 +367,8 @@ export function initialWork(): WorkData {
     reason: "Client delivery and report quality",
     source: {
       kind: "manual",
-      by: "Sadia Karim"
-    }
+      by: "Sadia Karim",
+    },
   });
   const scores: Record<string, number> = {
     "IA-1002": 92,
@@ -527,13 +381,12 @@ export function initialWork(): WorkData {
     "IA-1009": 74,
     "IA-1011": 68,
     "IA-1016": 62,
-    "IA-1019": 54
+    "IA-1019": 54,
   };
   const seededOvertime = structuredClone(overtime);
   const approvedMinutes = new Map<string, number>();
   for (const row of seededOvertime) {
-    if (row.status !== "approved")
-      continue;
+    if (row.status !== "approved") continue;
     const key = row.employeeId + row.date,
       previous = approvedMinutes.get(key) ?? 0;
     const minutes = toMinutes(row.checkOut) - toMinutes(row.officeEnd);
@@ -543,8 +396,7 @@ export function initialWork(): WorkData {
   // Approved awards are part of the month-to-date totals, not extra rewards.
   for (const row of seededOvertime.filter((r) => r.awarded > 0 && r.employeeId !== "IA-1024")) {
     const balance = points.find((p) => p.id === `BASE+${row.employeeId}`);
-    if (balance)
-      balance.points -= row.awarded;
+    if (balance) balance.points -= row.awarded;
     points.push({
       id: "SEED-" + row.id,
       employeeId: row.employeeId,
@@ -553,8 +405,8 @@ export function initialWork(): WorkData {
       reason: row.reason,
       source: {
         kind: "rule",
-        ruleName: "Overtime approved"
-      }
+        ruleName: "Overtime approved",
+      },
     });
   }
   const examples = [
@@ -563,34 +415,33 @@ export function initialWork(): WorkData {
       points: 2,
       time: "16:42",
       reason: "Task done 1 day before deadline — Shapla Foods reel",
-      ruleName: "Task done early"
+      ruleName: "Task done early",
     },
     {
       employeeId: "IA-1003",
       points: 3,
       time: "14:15",
       reason: "Client approved creative on first review",
-      ruleName: "First-review approval"
+      ruleName: "First-review approval",
     },
     {
       employeeId: "IA-1019",
       points: -1,
       time: "10:31",
       reason: "Late check-in 10:31 AM (office 10:00)",
-      ruleName: "Late check-in"
+      ruleName: "Late check-in",
     },
     {
       employeeId: "IA-1011",
       points: -1,
       time: "10:24",
       reason: "Late check-in 9:54 AM (office 9:30)",
-      ruleName: "Late check-in"
+      ruleName: "Late check-in",
     },
   ];
   for (const example of examples) {
     const balance = points.find((p) => p.id === `BASE${example.points > 0 ? "+" : "-"}${example.employeeId}`);
-    if (balance)
-      balance.points -= example.points;
+    if (balance) balance.points -= example.points;
     points.push({
       id: "EX-" + example.employeeId,
       employeeId: example.employeeId,
@@ -600,8 +451,8 @@ export function initialWork(): WorkData {
       reason: example.reason,
       source: {
         kind: "rule",
-        ruleName: example.ruleName
-      }
+        ruleName: example.ruleName,
+      },
     });
   }
   for (const e of employees.slice(11))
@@ -613,8 +464,8 @@ export function initialWork(): WorkData {
       reason: "October client delivery",
       source: {
         kind: "rule",
-        ruleName: "Task done early"
-      }
+        ruleName: "Task done early",
+      },
     });
   return structuredClone({
     tasks,
@@ -624,35 +475,43 @@ export function initialWork(): WorkData {
     points: points.filter((p) => p.points !== 0),
     lastSync: MOCK_SYNC_TIME,
     events: [
-      ...Array.from({
-        length: 13
-      }, (_, i) => ({
-        id: `EV-L${i}`,
-        employeeId: employees[i % 8].id,
-        date: i < 8 ? "2026-11-03" : "2026-11-05",
-        event: "check_in" as const,
-        condition: "late_minutes" as const,
-        value: 12 + i
-      })),
-      ...rules.filter((r) => r.id !== "R1").map((r, i) => ({
-        id: `EV-${r.id}`,
-        employeeId: employees[i].id,
-        date: "2026-11-04",
-        event: r.event,
-        condition: r.condition,
-        value: r.threshold + 1
-      })),
+      ...Array.from(
+        {
+          length: 13,
+        },
+        (_, i) => ({
+          id: `EV-L${i}`,
+          employeeId: employees[i % 8].id,
+          date: i < 8 ? "2026-11-03" : "2026-11-05",
+          event: "check_in" as const,
+          condition: "late_minutes" as const,
+          value: 12 + i,
+        }),
+      ),
+      ...rules
+        .filter((r) => r.id !== "R1")
+        .map((r, i) => ({
+          id: `EV-${r.id}`,
+          employeeId: employees[i].id,
+          date: "2026-11-04",
+          event: r.event,
+          condition: r.condition,
+          value: r.threshold + 1,
+        })),
     ],
-    productivity: employees.flatMap((e, i) => [
-      "2026-10-25",
-      "2026-11-04",
-      "2026-11-10"
-    ].map((date, j) => ({
-      employeeId: e.id,
-      date,
-      score: Math.max(0, (scores[e.id] ?? 50 + i % 10) - (2 - j) * 2),
-      previousRank: i + 2,
-      insight: i === 0 ? "11 creatives approved first time; zero late days." : i === 1 ? "Delivered 2 reels a day early; reports are clear and specific." : "Mock task delivery, attendance and report quality."
-    })))
+    productivity: employees.flatMap((e, i) =>
+      ["2026-10-25", "2026-11-04", "2026-11-10"].map((date, j) => ({
+        employeeId: e.id,
+        date,
+        score: Math.max(0, (scores[e.id] ?? 50 + (i % 10)) - (2 - j) * 2),
+        previousRank: i + 2,
+        insight:
+          i === 0
+            ? "11 creatives approved first time; zero late days."
+            : i === 1
+              ? "Delivered 2 reels a day early; reports are clear and specific."
+              : "Mock task delivery, attendance and report quality.",
+      })),
+    ),
   });
 }

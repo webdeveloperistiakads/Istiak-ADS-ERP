@@ -81,7 +81,7 @@ Every dropdown in the frontend uses the shared custom `<Select>` component from 
 - [ ] Pending decisions and any docs/code conflict received owner resolution.
 - [ ] Tenant, ownership, role, and inactive-account checks are covered.
 - [ ] Validation, error, loading, and empty states work where applicable.
-- [ ] Meaningful tests, lint, typecheck, and formatting checks passed; exact commands/results are reported.
+- [ ] Meaningful tests, lint, typecheck, and formatting checks (`npm.cmd run format:check`) passed; exact commands/results are reported.
 - [ ] Relevant docs and safe environment templates are updated.
 - [ ] `docs/project-documentation.md` affected feature section, task log, and current state where needed are updated.
 - [ ] `CHANGELOG.md` records this task under `Unreleased`, or under the dated version during release preparation.

@@ -69,11 +69,7 @@ export function AuthScreen({
       >
         <header className="flex flex-col items-center text-center">
           {step && (
-            <div
-              role="img"
-              aria-label={t("auth.stepOf", { step, total: 3 })}
-              className="mb-3 flex gap-1.5"
-            >
+            <div role="img" aria-label={t("auth.stepOf", { step, total: 3 })} className="mb-3 flex gap-1.5">
               {[1, 2, 3].map((index) => (
                 <span
                   key={index}
@@ -97,9 +93,7 @@ export function AuthScreen({
           <div className="flex flex-col sm:mt-6">{children}</div>
         </div>
 
-        {footer && (
-          <div className="type-label mt-auto pt-8 text-center sm:mt-5 sm:pt-0">{footer}</div>
-        )}
+        {footer && <div className="type-label mt-auto pt-8 text-center sm:mt-5 sm:pt-0">{footer}</div>}
       </div>
 
       {notes && (
