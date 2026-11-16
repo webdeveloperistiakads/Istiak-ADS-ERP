@@ -29,12 +29,12 @@ def role_dto(role) -> dict:
     return {"id": role.public_id, "name": role.name, "departmentId": role.department.public_id}
 
 
-def today_status(employee) -> str:
-    """Placeholder until attendance exists (B4): on_leave -> "leave", otherwise "absent"."""
+def fallback_today_status(employee) -> str:
+    """No attendance record today: on_leave -> "leave", otherwise "absent"."""
     return "leave" if employee.status == "on_leave" else "absent"
 
 
-def employee_dto(employee, *, two_factor_on: bool) -> dict:
+def employee_dto(employee, *, two_factor_on: bool, today: str | None = None) -> dict:
     user = employee.user
     body = {
         "id": employee.employee_code,
@@ -51,7 +51,7 @@ def employee_dto(employee, *, two_factor_on: bool) -> dict:
         "weeklyOff": list(employee.weekly_off),
         "status": employee.status,
         "twoFactor": "on" if two_factor_on else "not_set",
-        "todayStatus": today_status(employee),
+        "todayStatus": today or fallback_today_status(employee),
         "avatarTone": user.avatar_tone,
     }
     if employee.fingerprint_id:

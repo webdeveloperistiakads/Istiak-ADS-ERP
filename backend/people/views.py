@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.models import TotpCredential, User
+from attendance.views import today_statuses
 from core.access import IsAdmin, get_scoped_or_404
 from people import services
 from people.dto import department_dto, employee_dto, role_dto
@@ -27,7 +28,11 @@ def _two_factor_user_ids(user_ids) -> set[int]:
 
 
 def _one(employee: Employee) -> dict:
-    return employee_dto(employee, two_factor_on=bool(_two_factor_user_ids([employee.user_id])))
+    return employee_dto(
+        employee,
+        two_factor_on=bool(_two_factor_user_ids([employee.user_id])),
+        today=today_statuses([employee]).get(employee.pk),
+    )
 
 
 class DepartmentListView(APIView):
@@ -80,7 +85,13 @@ class EmployeeListView(APIView):
     def get(self, request):
         employees = list(_employees())
         on = _two_factor_user_ids(e.user_id for e in employees)
-        return Response([employee_dto(e, two_factor_on=e.user_id in on) for e in employees])
+        today = today_statuses(employees)
+        return Response(
+            [
+                employee_dto(e, two_factor_on=e.user_id in on, today=today.get(e.pk))
+                for e in employees
+            ]
+        )
 
     def post(self, request):
         values = validate_employee_input(request.data, creating=True)

@@ -2,6 +2,7 @@ from django.urls import path, re_path
 
 from accounts import views as account_views
 from accounts import views_2fa as v2fa
+from attendance import views as attendance_views
 from core import errors, views
 from people import views as people_views
 
@@ -41,6 +42,15 @@ urlpatterns = [
     ),
     path("api/v1/admin/employees/<str:employee_id>", people_views.EmployeeDetailView.as_view()),
     path("api/v1/me/password", account_views.MyPasswordView.as_view()),
+    path(
+        "api/v1/employees/<str:employee_id>/attendance",
+        attendance_views.EmployeeAttendanceView.as_view(),
+    ),
+    path("api/v1/me/attendance", attendance_views.MyAttendanceView.as_view()),
+    path("api/v1/admin/attendance", attendance_views.AdminAttendanceView.as_view()),
+    path("api/v1/me/overtime", attendance_views.MyOvertimeView.as_view()),
+    path("api/v1/admin/overtime", attendance_views.AdminOvertimeListView.as_view()),
+    path("api/v1/admin/overtime/decision", attendance_views.AdminOvertimeDecisionView.as_view()),
     # Unknown API paths return the contract's JSON 404, also when DEBUG is on.
     re_path(r"^api/", errors.api_not_found),
 ]

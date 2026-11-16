@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "core",
     "accounts",
     "people",
+    "attendance",
 ]
 
 MIDDLEWARE = [
