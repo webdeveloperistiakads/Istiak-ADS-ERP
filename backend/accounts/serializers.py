@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
 from accounts.security import password_problems
+from accounts.twofactor import is_code_shape, normalize_code
 
 
 def session_user(user, step: str) -> dict:
@@ -37,3 +38,52 @@ class ChangePasswordSerializer(serializers.Serializer):
         if user.check_password(value):
             raise serializers.ValidationError("Choose a password different from the current one.")
         return value
+
+
+class CodeSerializer(serializers.Serializer):
+    """Six-digit TOTP, or (where allowed) a XXXX-XXXX backup code. Trimmed and uppercased."""
+
+    code = serializers.CharField(max_length=32)
+    trustDevice = serializers.BooleanField(required=False, default=False)  # noqa: N815
+
+    def validate_code(self, value: str) -> str:
+        code = normalize_code(value)
+        if not is_code_shape(code, allow_backup=self.context.get("allow_backup", False)):
+            raise serializers.ValidationError("Enter the code in the expected format.")
+        return code
+
+
+class ReauthSerializer(serializers.Serializer):
+    currentPassword = serializers.CharField(max_length=256, trim_whitespace=False)  # noqa: N815
+    code = serializers.CharField(max_length=32)
+    purpose = serializers.ChoiceField(
+        choices=["backup_codes", "authenticator_move", "credential_admin"]
+    )
+
+    def validate_code(self, value: str) -> str:
+        code = normalize_code(value)
+        if not is_code_shape(code, allow_backup=True):
+            raise serializers.ValidationError("Enter the code in the expected format.")
+        return code
+
+
+class ResetRequestSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=80)
+
+    def validate_username(self, value: str) -> str:
+        return value.strip().lower()
+
+
+class TemporaryPasswordSerializer(serializers.Serializer):
+    temporaryPassword = serializers.CharField(max_length=256, trim_whitespace=False)  # noqa: N815
+    reason = serializers.CharField(max_length=200)
+
+    def validate_temporaryPassword(self, value: str) -> str:  # noqa: N802
+        problems = password_problems(value)
+        if problems:
+            raise serializers.ValidationError(problems)
+        return value
+
+
+class ReasonSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=200)

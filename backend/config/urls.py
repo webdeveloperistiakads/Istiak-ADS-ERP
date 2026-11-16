@@ -1,6 +1,7 @@
 from django.urls import path, re_path
 
 from accounts import views as account_views
+from accounts import views_2fa as v2fa
 from core import errors, views
 
 urlpatterns = [
@@ -10,6 +11,24 @@ urlpatterns = [
     path("api/v1/auth/login", account_views.LoginView.as_view(), name="auth-login"),
     path("api/v1/auth/logout", account_views.LogoutView.as_view(), name="auth-logout"),
     path("api/v1/auth/password", account_views.ChangePasswordView.as_view(), name="auth-password"),
+    path("api/v1/auth/two-factor/setup", v2fa.TwoFactorSetupView.as_view()),
+    path("api/v1/auth/two-factor/qr", v2fa.TwoFactorQrView.as_view()),
+    path("api/v1/auth/two-factor/confirm", v2fa.TwoFactorConfirmView.as_view()),
+    path("api/v1/auth/backup-codes", v2fa.BackupCodesView.as_view()),
+    path("api/v1/auth/backup-codes/reissue", v2fa.BackupCodesReissueView.as_view()),
+    path("api/v1/auth/onboarding/finish", v2fa.FinishOnboardingView.as_view()),
+    path("api/v1/auth/verify", v2fa.VerifyView.as_view()),
+    path("api/v1/auth/reauthenticate", v2fa.ReauthenticateView.as_view()),
+    path("api/v1/auth/password-reset-requests", v2fa.PasswordResetRequestView.as_view()),
+    path("api/v1/me/security/backup-codes/regenerate", v2fa.RegenerateBackupCodesView.as_view()),
+    path(
+        "api/v1/admin/employees/<str:user_ref>/temporary-password",
+        v2fa.AdminTemporaryPasswordView.as_view(),
+    ),
+    path(
+        "api/v1/admin/employees/<str:user_ref>/two-factor/reset",
+        v2fa.AdminResetTwoFactorView.as_view(),
+    ),
     # Unknown API paths return the contract's JSON 404, also when DEBUG is on.
     re_path(r"^api/", errors.api_not_found),
 ]

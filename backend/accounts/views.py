@@ -1,4 +1,4 @@
-"""Auth endpoints for B2a: login, logout, me, first-login password change."""
+"""Auth endpoints: login, logout, me, first-login password change (B2a)."""
 
 from django.contrib.auth import login, update_session_auth_hash
 from django.db import transaction
@@ -20,6 +20,7 @@ from accounts.security import (
     record_attempt,
 )
 from accounts.serializers import ChangePasswordSerializer, LoginSerializer, session_user
+from accounts.twofactor import step_after_password
 from core.access import IsSignedInAnyStep, in_auth_step
 from core.errors import ContractError
 
@@ -82,7 +83,7 @@ class LoginView(APIView):
             )
 
         login(request._request, user)  # rotates the session key and CSRF token
-        step = AuthStep.NEW_PASSWORD if user.must_change_password else AuthStep.VERIFY
+        step = step_after_password(user)
         start_challenge(request._request, user, step)
         User.objects.filter(pk=user.pk).update(last_login=timezone.now())
         return Response(session_user(user, step))
@@ -97,7 +98,7 @@ class LogoutView(APIView):
 
 
 class ChangePasswordView(APIView):
-    """First-login step: replace the admin-set temporary password, then go to 2FA setup."""
+    """First-login step: replace the admin-set temporary password, then 2FA setup or verify."""
 
     permission_classes = [in_auth_step(AuthStep.NEW_PASSWORD)]
 
@@ -111,5 +112,6 @@ class ChangePasswordView(APIView):
             user.password_changed_at = timezone.now()
             user.save()
             update_session_auth_hash(request._request, user)  # keep this session signed in
-            advance_challenge(request._request, request.auth, AuthStep.TWO_FACTOR_SETUP)
-        return Response(session_user(user, AuthStep.TWO_FACTOR_SETUP))
+            step = step_after_password(user)
+            advance_challenge(request._request, request.auth, step)
+        return Response(session_user(user, step))

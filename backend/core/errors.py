@@ -25,6 +25,8 @@ MESSAGES = {
     "internal_error": "Something went wrong. Please try again.",
     "invalid_credentials": "The username or password is incorrect.",
     "locked": "Too many failed attempts. Try again later.",
+    "invalid_code": "That code is not valid. Check your authenticator or backup code.",
+    "conflict": "This action conflicts with the current state.",
 }
 
 
