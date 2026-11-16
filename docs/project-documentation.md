@@ -71,6 +71,8 @@ There is nothing to set up for the backend yet.
 
 ### Static host deployment (cPanel / Apache)
 
+Final acceptance on 16 Nov adds `frontend/scripts/export-rsc.mjs` as the build's postbuild step. It preserves generated files and adds dotted aliases for nested `__next.*` segment payloads emitted on Windows. This resolves the previously recorded RSC prefetch 404s on a plain static host; three filesystem regression tests cover payload contents, flat exports and repeat runs. Run `npm.cmd run build` to generate the complete deployable output. Python's server does not apply Apache's `ErrorDocument`; custom missing-URL rendering still needs the supplied `.htaccess` on the target host.
+
 Next.js static export generates static files in `frontend/out/` (with `trailingSlash: true`). For Apache/cPanel deployment:
 - `frontend/public/.htaccess` is copied to `frontend/out/.htaccess` during the build.
 - It configures `Options -Indexes`, `DirectoryIndex index.html`, clean URLs (redirecting non-trailing-slash directories to trailing slash and serving `index.html`), and `ErrorDocument 404 /404.html`.
@@ -141,6 +143,8 @@ Prettier 3.10.1 (MIT, development only) provides one reproducible formatter for 
 The pure v1 scorer in `lib/logic/productivity.ts` implements the documented 40/30/15/10/5 weights, example87, bounded components and zero for absent evidence. Periods average every eligible completed scheduled day, exclude PL/Off/pre-joining and today, and show coverage. Public rankings contain identity/rank/score/coverage only; owner mine and admin details expose numerical inputs. Ties use competition ranks and stable name/ID order. Daily submission captures task counts and schedule as well as time. Net overtime subtracts overlapping breaks; overnight break sources are retained. Dashboard cards, Productivity tabs and admin AI analytics derive from these sources. Edited period summaries and KPI points have no score effect. All-time shows the available history range in details. No external AI or backend.
 
 ### Reviewed period reports — implemented (Phase 8 C-4)
+
+The review and incomplete-coverage acknowledgements use the shared visible Checkbox component. Final acceptance found that the text-input wrapper collapsed the native checkbox controls; the labels worked but their checked state was invisible. Submission rules are unchanged.
 
 Weekly (Monday-Sunday) and calendar-month tabs on employee/admin report routes summarize submitted daily reports directly. Closed periods require sources; coverage includes every scheduled day except PL/Off/pre-joining. All seven sections are editable, review and incomplete coverage gates protect submission, regeneration replaces edits only after confirmation, and stale drafts cannot submit. Submission is immutable/retry-safe and does not award additional KPI points. Ready/submitted notifications and branded PDFs reuse report infrastructure. Admins cannot read drafts or edit reports; employees receive only their own. Pure logic, store and access tests cover these contracts.
 
@@ -404,6 +408,15 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-16 - Final acceptance fixes: static payloads and period review
+
+- Branch / PR: `docs/backend-plan`, owner-authorized final acceptance; PR targets `dev`, no merge or deployment.
+- Agent: Codex. Fixed console 404s caused by nested Windows RSC segment output with an additive postbuild alias step. Replaced collapsed native period-review inputs with the existing Checkbox component; review and incomplete-coverage rules remain unchanged.
+- Files changed: `frontend/scripts/export-rsc.mjs`, its tests, package build scripts, Vitest discovery, `components/surface/period-reports.tsx`, this feature reference and CHANGELOG.md.
+- Validation: build (42 pages plus 40 RSC aliases), typecheck, lint, 319 tests in 27 files and formatting passed. Three new filesystem tests cover payload preservation, existing flat exports and repeated runs. Edge verified Sadia's full desktop workflow and Rahim's full desktop workflow, including edited weekly submission, with zero console errors; mobile/onboarding evidence follows in the final acceptance entry.
+- Database / API / dependencies: none; browser tooling is installed only in system temp.
+- Follow-ups: finish both-width acceptance, sidebar evaluation and the unmerged PR. Python does not interpret Apache ErrorDocument; target-host 404 mapping remains a hosting verification limitation.
 
 ### 2026-11-16 - Final acceptance preparation and duplicate-log audit
 

@@ -9,7 +9,8 @@ import { GlassCard, CardHeader } from "./glass-card";
 import { QueryState } from "./query-state";
 import { DailyPdfButton, ReportView, usePdfDownload } from "./report-view";
 import { Button } from "@/components/ui/button";
-import { Input, Textarea } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import type { EmployeeReport, PeriodReport } from "@/lib/api/phase8-types";
 import { useAllReports, useMyReports, usePeriodActions } from "@/lib/hooks/use-reports";
@@ -147,12 +148,7 @@ function PeriodEditor({ report }: { report: PeriodReport }) {
       </div>
       <div className="my-5 flex flex-col gap-3">
         <label className="flex min-h-11 items-center gap-3 text-sm">
-          <Input
-            type="checkbox"
-            checked={reviewed}
-            className="size-5"
-            onChange={(e) => setReviewed(e.target.checked)}
-          />
+          <Checkbox checked={reviewed} onCheckedChange={(checked) => setReviewed(checked === true)} />
           {t("phase8.period.review")}
         </label>
         {report.coverage.missingDates.length > 0 && (
@@ -161,11 +157,9 @@ function PeriodEditor({ report }: { report: PeriodReport }) {
               {t("phase8.period.missing", { dates: report.coverage.missingDates.join(", ") })}
             </p>
             <label className="flex min-h-11 items-center gap-3 text-sm">
-              <Input
-                type="checkbox"
+              <Checkbox
                 checked={acknowledgedIncomplete}
-                className="size-5"
-                onChange={(e) => setIncomplete(e.target.checked)}
+                onCheckedChange={(checked) => setIncomplete(checked === true)}
               />
               {t("phase8.period.acknowledge")}
             </label>

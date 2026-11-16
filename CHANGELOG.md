@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- Final acceptance fixes: add build-time RSC filename aliases for Windows static exports to prevent prefetch console 404s (three regression tests), and use visible shared checkboxes for weekly/monthly review acknowledgements.
+
 - Final acceptance preparation: confirmed unique task-log/changelog entries, complete phase ancestry and synchronized dev/main; production build, typecheck, lint, 316 tests and formatting passed.
 
 - Document the Laravel/Sanctum/PostgreSQL backend plan and live API contract: 71 frontend methods, 96 planned endpoints, 67 tables, B1-B19 delivery phases and cPanel/RAMS integration; supersede conflicting legacy backend guidance.
