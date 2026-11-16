@@ -6,38 +6,100 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
-        ('core', '0001_initial'),
+        ("core", "0001_initial"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='User',
+            name="User",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('password', models.CharField(max_length=128, verbose_name='password')),
-                ('last_login', models.DateTimeField(blank=True, null=True, verbose_name='last login')),
-                ('created_at', models.DateTimeField(auto_now_add=True)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('username', models.CharField(max_length=80, unique=True)),
-                ('full_name', models.CharField(max_length=80)),
-                ('role', models.CharField(choices=[('admin', 'Admin'), ('employee', 'Employee')], max_length=16)),
-                ('avatar_tone', models.CharField(choices=[('sky', 'Sky'), ('lavender', 'Lavender'), ('mint', 'Mint'), ('peach', 'Peach'), ('pink', 'Pink'), ('slate', 'Slate'), ('gold', 'Gold')], default='sky', max_length=16)),
-                ('is_active', models.BooleanField(default=True)),
-                ('credential_ready', models.BooleanField(default=False)),
-                ('must_change_password', models.BooleanField(default=True)),
-                ('password_changed_at', models.DateTimeField(blank=True, null=True)),
-                ('onboarding_completed_at', models.DateTimeField(blank=True, null=True)),
-                ('company', models.ForeignKey(db_column='company_id', on_delete=django.db.models.deletion.PROTECT, related_name='+', to='core.company')),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True, primary_key=True, serialize=False, verbose_name="ID"
+                    ),
+                ),
+                ("password", models.CharField(max_length=128, verbose_name="password")),
+                (
+                    "last_login",
+                    models.DateTimeField(blank=True, null=True, verbose_name="last login"),
+                ),
+                ("created_at", models.DateTimeField(auto_now_add=True)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                ("username", models.CharField(max_length=80, unique=True)),
+                ("full_name", models.CharField(max_length=80)),
+                (
+                    "role",
+                    models.CharField(
+                        choices=[("admin", "Admin"), ("employee", "Employee")], max_length=16
+                    ),
+                ),
+                (
+                    "avatar_tone",
+                    models.CharField(
+                        choices=[
+                            ("sky", "Sky"),
+                            ("lavender", "Lavender"),
+                            ("mint", "Mint"),
+                            ("peach", "Peach"),
+                            ("pink", "Pink"),
+                            ("slate", "Slate"),
+                            ("gold", "Gold"),
+                        ],
+                        default="sky",
+                        max_length=16,
+                    ),
+                ),
+                ("is_active", models.BooleanField(default=True)),
+                ("credential_ready", models.BooleanField(default=False)),
+                ("must_change_password", models.BooleanField(default=True)),
+                ("password_changed_at", models.DateTimeField(blank=True, null=True)),
+                ("onboarding_completed_at", models.DateTimeField(blank=True, null=True)),
+                (
+                    "company",
+                    models.ForeignKey(
+                        db_column="company_id",
+                        on_delete=django.db.models.deletion.PROTECT,
+                        related_name="+",
+                        to="core.company",
+                    ),
+                ),
             ],
             options={
-                'db_table': 'users',
-                'base_manager_name': 'objects',
-                'indexes': [models.Index(fields=['company', 'role', 'is_active'], name='users_company_cd3dde_idx')],
-                'constraints': [models.UniqueConstraint(django.db.models.functions.text.Lower('username'), name='users_username_lower_uq'), models.UniqueConstraint(fields=('company', 'id'), name='users_company_id_uq'), models.CheckConstraint(condition=models.Q(('role__in', ['admin', 'employee'])), name='users_role_valid'), models.CheckConstraint(condition=models.Q(('avatar_tone__in', ['sky', 'lavender', 'mint', 'peach', 'pink', 'slate', 'gold'])), name='users_avatar_tone_valid'), models.CheckConstraint(condition=models.Q(('username__regex', '^[a-z0-9][a-z0-9._-]{1,79}$')), name='users_username_grammar')],
+                "db_table": "users",
+                "base_manager_name": "objects",
+                "indexes": [
+                    models.Index(
+                        fields=["company", "role", "is_active"], name="users_company_cd3dde_idx"
+                    )
+                ],
+                "constraints": [
+                    models.UniqueConstraint(
+                        django.db.models.functions.text.Lower("username"),
+                        name="users_username_lower_uq",
+                    ),
+                    models.UniqueConstraint(fields=("company", "id"), name="users_company_id_uq"),
+                    models.CheckConstraint(
+                        condition=models.Q(("role__in", ["admin", "employee"])),
+                        name="users_role_valid",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(
+                            (
+                                "avatar_tone__in",
+                                ["sky", "lavender", "mint", "peach", "pink", "slate", "gold"],
+                            )
+                        ),
+                        name="users_avatar_tone_valid",
+                    ),
+                    models.CheckConstraint(
+                        condition=models.Q(("username__regex", "^[a-z0-9][a-z0-9._-]{1,79}$")),
+                        name="users_username_grammar",
+                    ),
+                ],
             },
         ),
     ]

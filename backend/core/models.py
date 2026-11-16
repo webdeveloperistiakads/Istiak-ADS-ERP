@@ -48,7 +48,7 @@ class TenantModel(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     objects = TenantManager()
-    all_companies = models.Manager()
+    all_companies = models.Manager()  # noqa: DJ012 (a manager, not a field)
 
     class Meta:
         abstract = True
@@ -64,7 +64,7 @@ class AppendOnlyTenantModel(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = TenantManager()
-    all_companies = models.Manager()
+    all_companies = models.Manager()  # noqa: DJ012 (a manager, not a field)
 
     class Meta:
         abstract = True
