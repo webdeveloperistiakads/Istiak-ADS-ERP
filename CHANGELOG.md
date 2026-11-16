@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B1 remaining tables: `company_settings` (plan defaults and CHECKs), append-only `audit_events`, `outbox_events` (unique key per company/type) and `jobs` queue, with migration and 16 tests (37 total, SQLite locally).
+
 - B1 backend foundation: Django 6.1 + DRF project in `backend/` (split settings, `.env`, pinned requirements), tenant-scoped base models, custom User with argon2, `GET /api/v1/health` and `GET /api/v1/auth/csrf` with the contract error format, `seed_demo` demo logins, 21 pytest tests and ruff. Local dev/tests currently run on SQLite until the PostgreSQL role exists (see `backend/README.md`).
 
 - B0 follow-up (docs only): CSRF bootstrap renamed to `/api/v1/auth/csrf`; owner-approved libraries and Django system-table exception recorded; Agents.md moved to the Django stack; backend.md/Database.md/Server.md marked superseded.
