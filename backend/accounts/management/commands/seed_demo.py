@@ -18,6 +18,7 @@ from core.models import Company, CompanySettings
 from people import demo_data
 from people.models import Department, Employee, JobRole
 from people.validation import normalize_name
+from tasks.demo import seed_tasks
 
 DEFAULT_JOINING = "2024-01-01"  # the mock has no joining date for most of the roster
 
@@ -111,6 +112,7 @@ class Command(BaseCommand):
         days, overtime = seed_attendance(company)
         leave_count = seed_leave(company, User.objects.get(username="sadia.karim"))
         self.stdout.write(f"  leave: {leave_count} requests (approved, rejected and pending)")
+        self.stdout.write(f"  tasks: {seed_tasks(company)} (board totals as in the mock)")
         self.stdout.write(
             f"  attendance: {days} employee-days (1-10 Nov 2026), {overtime} overtime"
         )
