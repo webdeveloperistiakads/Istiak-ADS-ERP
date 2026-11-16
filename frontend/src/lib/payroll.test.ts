@@ -14,9 +14,7 @@ import {
 // Owner-approved three-late policy supersedes the original PDF examples.
 describe("salary", () => {
   it("matches Rahim's November breakdown: 32,000 + 1,800 − 500 − 1,067 = 32,233", () => {
-    expect(
-      calculateSalary({ base: 32000, pointsEarned: 18, pointsDeducted: 5, lateDays: 3 }),
-    ).toEqual({
+    expect(calculateSalary({ base: 32000, pointsEarned: 18, pointsDeducted: 5, lateDays: 3 })).toEqual({
       base: 32000,
       bonus: 1800,
       pointDeductions: 500,
@@ -29,15 +27,21 @@ describe("salary", () => {
 
   it("calculates the revised three-late policy", () => {
     // Farhana: two lates do not complete a salary-day cut.
-    expect(calculateSalary({ base: 42000, pointsEarned: 20, pointsDeducted: 1, lateDays: 2 }).net).toBe(43900);
+    expect(calculateSalary({ base: 42000, pointsEarned: 20, pointsDeducted: 1, lateDays: 2 }).net).toBe(
+      43900,
+    );
     // Imran: four lates complete one cut and leave one late this month.
     expect(calculateSalary({ base: 28000, pointsEarned: 3, pointsDeducted: 5, lateDays: 4 }).net).toBe(26867);
     // Mehedi: 3 lates, base 24,000 → 1 day = 800
-    expect(calculateSalary({ base: 24000, pointsEarned: 10, pointsDeducted: 4, lateDays: 3 }).net).toBe(23800);
+    expect(calculateSalary({ base: 24000, pointsEarned: 10, pointsDeducted: 4, lateDays: 3 }).net).toBe(
+      23800,
+    );
   });
 
   it("has no late deduction below 3 lates", () => {
-    expect(calculateSalary({ base: 38000, pointsEarned: 21, pointsDeducted: 0, lateDays: 1 }).net).toBe(40100);
+    expect(calculateSalary({ base: 38000, pointsEarned: 21, pointsDeducted: 0, lateDays: 1 }).net).toBe(
+      40100,
+    );
   });
 });
 

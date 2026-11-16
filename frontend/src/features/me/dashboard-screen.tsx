@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Badge, PointsBadge, StatusBadge } from "@/components/surface/badge";
 import { CardHeader, GlassCard, StatCard } from "@/components/surface/glass-card";
 import { ProgressBar } from "@/components/surface/progress-bar";
+import { ProductivityCard } from "@/components/surface/productivity";
 import { Button } from "@/components/ui/button";
 import type { MyData, MyPayrollMonth } from "@/lib/api/me-types";
 import {
@@ -17,6 +18,9 @@ import {
   formatTime,
 } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { dayPeriod } from "@/lib/clock";
+import { toMinutesRounded } from "@/lib/logic/time";
+import { LunchZoneCard, useTodayTime } from "./lunch-screen";
 import { cn } from "@/lib/utils";
 import type { PointEntry } from "@/types";
 import {
@@ -53,9 +57,7 @@ export function MyDashboardScreen() {
 }
 
 function greetingKey(time: string) {
-  const hour = Number(time.slice(0, 2));
-  if (hour < 12) return "me.dashboard.morning" as const;
-  return hour < 17 ? ("me.dashboard.afternoon" as const) : ("me.dashboard.evening" as const);
+  return `me.dashboard.${dayPeriod(time)}` as const;
 }
 
 function lastDayOfMonth(month: string): string {
@@ -98,6 +100,7 @@ function Dashboard({ data }: { data: MyData }) {
 
   return (
     <>
+      <ProductivityCard />
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[26px] font-bold leading-9 tracking-tight text-white lg:type-display">
@@ -111,7 +114,8 @@ function Dashboard({ data }: { data: MyData }) {
             </Badge>
           </p>
           <p className="type-body mt-1 text-muted lg:hidden">
-            {formatShortDate(now.date).replace(" ", ", ")} · {t("me.dashboard.office", { hours: officeHours })}
+            {formatShortDate(now.date).replace(" ", ", ")} ·{" "}
+            {t("me.dashboard.office", { hours: officeHours })}
           </p>
         </div>
         {submitButton("hidden lg:inline-flex")}
@@ -123,6 +127,8 @@ function Dashboard({ data }: { data: MyData }) {
       </div>
 
       {submitButton("w-full lg:hidden")}
+
+      <LunchZoneCard data={data} />
 
       {/* Desktop: five stat cards */}
       <div className="hidden gap-6 lg:grid lg:grid-cols-3 xl:grid-cols-5">
@@ -145,7 +151,9 @@ function Dashboard({ data }: { data: MyData }) {
         <StatCard
           icon={<Clock />}
           label={t("me.dashboard.overtime", { month: shortMonth })}
-          value={<SplitValue value={formatDuration(attendance.overtimeMinutes)} smallClassName="text-muted" />}
+          value={
+            <SplitValue value={formatDuration(attendance.overtimeMinutes)} smallClassName="text-muted" />
+          }
           trend={t(attendance.overtimeDays === 1 ? "me.dashboard.day" : "me.dashboard.days", {
             count: attendance.overtimeDays,
           })}
@@ -186,8 +194,7 @@ function Dashboard({ data }: { data: MyData }) {
             label={t("me.dashboard.lateThisMonth")}
           />
           <p className="mt-3 text-xs leading-4 text-warning-text">
-            {lateText}{" "}
-            {t("me.dashboard.latesSoFar", { count: warning.lateDays, days: warning.daysCut })}
+            {lateText} {t("me.dashboard.latesSoFar", { count: warning.lateDays, days: warning.daysCut })}
           </p>
         </GlassCard>
       </div>
@@ -281,6 +288,8 @@ const todayBadge = {
 } as const;
 
 function TodayCard({ data }: { data: MyData }) {
+  // Break time is subtracted, so "Worked so far" is real working time.
+  const workingMinutes = toMinutesRounded(useTodayTime(data).totals.workingSeconds);
   const now = currentMoment();
   const { employee, settings } = data;
   const record = data.attendance.find((item) => item.date === now.date);
@@ -347,7 +356,7 @@ function TodayCard({ data }: { data: MyData }) {
             <SplitValue
               className="text-xl lg:text-[32px] lg:leading-10"
               smallClassName="text-[0.7em] lg:text-[0.6em]"
-              value={formatDuration(status.workedMinutes)}
+              value={formatDuration(Math.min(status.workedMinutes, workingMinutes))}
             />
             <p className="type-label mt-1 hidden text-xs lg:block">
               {t("me.dashboard.ofHours", { hours: Math.round(status.officeMinutes / 60) })}
@@ -404,10 +413,7 @@ function SalaryPreview({
           </Link>
         }
       />
-      <MoneyRow
-        label={t(compact ? "adminC.base" : "adminC.baseSalary")}
-        value={formatNumber(salary.base)}
-      />
+      <MoneyRow label={t(compact ? "adminC.base" : "adminC.baseSalary")} value={formatNumber(salary.base)} />
       <MoneyRow
         label={t("me.dashboard.bonusPoints", { points: earnedPoints })}
         value={formatSigned(salary.bonus)}

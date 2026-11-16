@@ -17,7 +17,17 @@ import type { DashboardData } from "./admin-types";
 import type { WorkData, WorkCommand } from "./work-types";
 import type { AdminData, AdminCommand } from "./admin-c-types";
 import type { MyCommand, MyCommandResult, MyData } from "./me-types";
-import type { TasksApi, KpiApi } from "./phase8-types";
+import type {
+  BreaksApi,
+  CalendarApi,
+  ComplaintsApi,
+  KpiApi,
+  LeaveApi,
+  MeetingsApi,
+  ReportsApi,
+  ProductivityApi,
+  TasksApi,
+} from "./phase8-types";
 
 /**
  * The only door between the UI and data. Feature code calls this interface;
@@ -26,6 +36,13 @@ import type { TasksApi, KpiApi } from "./phase8-types";
  */
 export interface ApiClient {
   tasks: TasksApi;
+  leave: LeaveApi;
+  calendar: CalendarApi;
+  meetings: MeetingsApi;
+  breaks: BreaksApi;
+  complaints: ComplaintsApi;
+  reports: ReportsApi;
+  productivity: ProductivityApi;
   kpi: KpiApi;
   admin: { get(): Promise<AdminData>; execute(command: AdminCommand): Promise<AdminData> };
   work: { get(): Promise<WorkData>; execute(command: WorkCommand): Promise<WorkData> };
@@ -40,7 +57,7 @@ export interface ApiClient {
     /** First login, step 2: key and QR for the authenticator app. */
     twoFactorSetup(): Promise<TwoFactorSetup>;
     confirmTwoFactor(code: string): Promise<SessionUser>;
-    /** First login, step 3: the ten backup codes, shown once. */
+    /** First login, step 3: the eight backup codes, shown once. */
     backupCodes(): Promise<string[]>;
     finishOnboarding(): Promise<SessionUser>;
     /** Every later login. `code` is a 6-digit code or a backup code. */
@@ -54,7 +71,10 @@ export interface ApiClient {
     notifications(): Promise<AppNotification[]>;
     markNotificationsRead(): Promise<AppNotification[]>;
   };
-  departments: { list(): Promise<Department[]>; save(value: Pick<Department, "name"> & { id?: string }): Promise<Department> };
+  departments: {
+    list(): Promise<Department[]>;
+    save(value: Pick<Department, "name"> & { id?: string }): Promise<Department>;
+  };
   roles: { list(): Promise<JobRole[]>; save(value: Omit<JobRole, "id"> & { id?: string }): Promise<JobRole> };
   dashboard: { get(): Promise<DashboardData> };
   employees: {

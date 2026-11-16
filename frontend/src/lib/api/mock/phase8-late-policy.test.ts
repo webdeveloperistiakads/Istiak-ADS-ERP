@@ -26,7 +26,12 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe("Phase 8 monthly late policy", () => {
   it.each([
-    [0, 0], [1, 0], [2, 0], [3, 1067], [5, 1067], [6, 2133],
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [3, 1067],
+    [5, 1067],
+    [6, 2133],
   ])("%i late dates cost %i BDT at base 32,000", (count, expected) => {
     expect(lateDeduction(32000, count)).toBe(expected);
   });
@@ -51,8 +56,9 @@ describe("Phase 8 monthly late policy", () => {
       { employeeId: rahim.id, date: "2026-11-03", checkIn: "10:30", status: "leave" },
       { employeeId: rahim.id, date: "2026-11-04", checkIn: "10:30", status: "weekly_off" },
     ];
-    expect(lateRecords(records, rahim, "2026-11", DEFAULT_SALARY_POLICY).map((row) => row.date))
-      .toEqual(["2026-11-01"]);
+    expect(lateRecords(records, rahim, "2026-11", DEFAULT_SALARY_POLICY).map((row) => row.date)).toEqual([
+      "2026-11-01",
+    ]);
   });
 
   it("groups six lates into two cuts with a single rounded total", () => {
@@ -69,7 +75,9 @@ describe("Phase 8 monthly late policy", () => {
 
   it("allows thresholds 1–31 but refuses divisor changes", () => {
     for (const threshold of [1, 3, 31]) {
-      expect(settingsSchema.safeParse({ ...initialAdmin().settings, latesPerDeduction: threshold }).success).toBe(true);
+      expect(
+        settingsSchema.safeParse({ ...initialAdmin().settings, latesPerDeduction: threshold }).success,
+      ).toBe(true);
     }
     for (const patch of [{ latesPerDeduction: 0 }, { latesPerDeduction: 32 }, { salaryDayDivisor: 26 }]) {
       expect(settingsSchema.safeParse({ ...initialAdmin().settings, ...patch }).success).toBe(false);
@@ -82,13 +90,15 @@ describe("Phase 8 monthly late policy", () => {
     old.settings.latesPerDeduction = 2;
     old.settings.salaryDayDivisor = 26;
     const work = initialWork();
-    old.finalized = [{
-      month: "2026-10",
-      rows: payrollRows(employees, work, old, "2026-10"),
-      policy: { ...old.settings },
-      points: work.points,
-      attendance: work.attendance,
-    }];
+    old.finalized = [
+      {
+        month: "2026-10",
+        rows: payrollRows(employees, work, old, "2026-10"),
+        policy: { ...old.settings },
+        points: work.points,
+        attendance: work.attendance,
+      },
+    ];
     writeAdmin(old);
     const migrated = readAdmin();
     expect(migrated.settings).toMatchObject({ latesPerDeduction: 3, salaryDayDivisor: 30 });

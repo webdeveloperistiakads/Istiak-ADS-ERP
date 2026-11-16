@@ -2,11 +2,14 @@ import {
   Building2,
   CalendarCheck,
   Clock,
+  Coffee,
   CreditCard,
   FileText,
   IdCard,
   LayoutDashboard,
   type LucideIcon,
+  Palmtree,
+  Presentation,
   MessageSquareWarning,
   Settings,
   SlidersVertical,
@@ -65,6 +68,7 @@ export const sidebarNav: Record<UserRole, NavGroup[]> = {
       items: [
         admin.tasks,
         admin.attendance,
+        { href: "/admin/leave/", label: "nav.leave", icon: Palmtree },
         { href: "/admin/overtime/", label: "nav.overtime", icon: Clock },
       ],
     },
@@ -87,13 +91,33 @@ export const sidebarNav: Record<UserRole, NavGroup[]> = {
     {
       label: "nav.support",
       items: [
-        { href: "/admin/complaints/", label: "nav.complaints", icon: MessageSquareWarning, badge: "complaints" },
+        {
+          href: "/admin/complaints/",
+          label: "nav.complaints",
+          icon: MessageSquareWarning,
+          badge: "complaints",
+        },
         { href: "/admin/settings/", label: "nav.settings", icon: Settings },
       ],
     },
   ],
   employee: [
-    { label: "nav.me", items: [me.dashboard, me.tasks, me.attendance] },
+    {
+      label: "nav.me",
+      items: [
+        me.dashboard,
+        me.tasks,
+        me.attendance,
+        { href: "/me/leave/", label: "nav.myLeave", icon: Palmtree },
+      ],
+    },
+    {
+      label: "nav.zones",
+      items: [
+        { href: "/me/meetings/", label: "nav.meetingZone", icon: Presentation },
+        { href: "/me/lunch/", label: "nav.lunchZone", icon: Coffee },
+      ],
+    },
     {
       label: "nav.rewards",
       items: [
@@ -115,12 +139,7 @@ export const sidebarNav: Record<UserRole, NavGroup[]> = {
 
 /** Four shortcuts in the mobile bottom bar; "More" opens the full list. */
 export const bottomNav: Record<UserRole, NavItem[]> = {
-  admin: [
-    { ...admin.dashboard, label: "nav.home" },
-    admin.employees,
-    admin.tasks,
-    admin.attendance,
-  ],
+  admin: [{ ...admin.dashboard, label: "nav.home" }, admin.employees, admin.tasks, admin.attendance],
   employee: [
     { ...me.dashboard, label: "nav.home" },
     { ...me.tasks, label: "nav.tasks" },

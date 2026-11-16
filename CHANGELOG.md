@@ -4,13 +4,59 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B1 remaining tables: `company_settings` (plan defaults and CHECKs), append-only `audit_events`, `outbox_events` (unique key per company/type) and `jobs` queue, with migration and 16 tests (37 total, SQLite locally).
+
+- B1 backend foundation: Django 6.1 + DRF project in `backend/` (split settings, `.env`, pinned requirements), tenant-scoped base models, custom User with argon2, `GET /api/v1/health` and `GET /api/v1/auth/csrf` with the contract error format, `seed_demo` demo logins, 21 pytest tests and ruff. Local dev/tests currently run on SQLite until the PostgreSQL role exists (see `backend/README.md`).
+
+- B0 follow-up (docs only): CSRF bootstrap renamed to `/api/v1/auth/csrf`; owner-approved libraries and Django system-table exception recorded; Agents.md moved to the Django stack; backend.md/Database.md/Server.md marked superseded.
+
+- B0 backend re-plan (docs only): `docs/backend-plan.md` now targets Python 3.12+/Django 6.1 + DRF in `backend/`, PostgreSQL (MySQL 8 fallback), session+CSRF login with pyotp TOTP and eight hashed backup codes, cron + management commands (no Celery), pytest + ruff and `.env` settings. Same 67 tables, access rules and business rules; phases are now B1-B13 and deployment is deferred. API contract wording made framework-neutral (endpoints/JSON unchanged); backend branch rules added to `docs/rules.md`.
+
+- Final acceptance on 16 Nov 2026: Sadia, Rahim and Ayesha workflows pass at 1440px/390px with real demo login, PDFs, guards and zero user-workflow console errors; 319 tests pass. Custom 404 artifact verified, Apache error-document mapping remains a host check. Optional sidebar evaluated locally and excluded (formatting fails); see `docs/qa-checklist.md`.
+
+- Final acceptance fixes: add build-time RSC filename aliases for Windows static exports to prevent prefetch console 404s (three regression tests), and use visible shared checkboxes for weekly/monthly review acknowledgements.
+
+- Final acceptance preparation: confirmed unique task-log/changelog entries, complete phase ancestry and synchronized dev/main; production build, typecheck, lint, 316 tests and formatting passed.
+
+- Document the Laravel/Sanctum/PostgreSQL backend plan and live API contract: 71 frontend methods, 96 planned endpoints, 67 tables, B1-B19 delivery phases and cPanel/RAMS integration; supersede conflicting legacy backend guidance.
+
+- Phase 7B browser QA: route metadata, clock-derived admin greeting, truthful mock/reset/preview feedback and dialog focus restoration. Added the route-by-user QA checklist; preserved all Phase 8 workflows.
+
+- Phase 7B QA completion: `--color-muted` raised to `#BECBDE`, neutral badge text set to white, danger badges switched to navy text, reduced motion now disables animation and transition outright instead of running near-zero-duration tricks, and the `/dev/design-system/` overflow at 390px fixed. A 320-check four-width sweep (1440/1024/768/390) found no page-level overflow; keyboard, focus-return, contrast, reduced-motion and loader click-block results are recorded in `docs/qa-checklist.md`. Phase 8 behaviour is unchanged.
+
 ### Added
+
+- Phase 7B Attendance/Overtime: inclusive Custom ranges with validation and real CSV exports of filtered rows, including names and PL. Shared quoting neutralizes spreadsheet formulas, including whitespace-prefixed formulas.
+
+- Phase 7B employee editor: Create / Edit existing control with a searchable employee picker, reusing the existing form, validation and access rules.
+
+- Phase 7B dashboard polish: recorded-data stat comparisons, canonical task/overtime totals and a 7/30-day attendance toggle. Missing history remains visibly unavailable; Phase 8 paid leave and KPI approvals are preserved.
+
+- Phase 7B formatting setup: exact Prettier 3.10.1 dev dependency, double quotes, semicolons, two-space indentation and 110-character print width. `format` and `format:check` operate only on `frontend/src`; generated output, dependencies, lock files and PDFs are ignored.
+
+- Phase 8 completion: all owner workflows C-1 through C-14, final 306-test suite and browser acceptance for Rahim/Sadia/Ayesha at 1440px and 390px. See `docs/phase-8-verification.md` for handoff inventory, real PDF evidence and specification reconciliation.
+
+- C-14 deterministic productivity v1: transparent 0-100 daily/period scores, missing-evidence denominator, PL/Off exclusions, task/text deduplication, approved net overtime caps, shared competition ranks and coverage. Employee/admin Productivity tabs, own/admin detailed inputs, dashboard scores and company AI analytics now derive from daily snapshots and activity. KPI points never affect this score.
+
+- C-4 weekly/monthly report drafts aggregate submitted daily sources with coverage, time totals, highlights and risks. Employees edit all sections, acknowledge gaps and review before locking submission. New sources require regeneration; admins see submitted summaries only. Both use the branded on-demand jsPDF download.
+
+- C-3 structured daily report (replaces the PDF upload): name and role filled in, a date picker, Done and Upcoming numbered lists auto-filled from the employee's tasks and fully editable (add, remove), meetings and break/working time added automatically, and an optional note. Submit locks a snapshot, keeps the KPI proposal, notifies the admin and downloads a real PDF made with jsPDF 4.2.1 (`IstiakAds_DailyReport_<username>_<YYYY-MM-DD>.pdf`, logo at the top, footer with the generated time and page numbers). jsPDF is loaded with a dynamic `import()` only when a download is clicked. Past reports list Submitted / Late / Missing with View and Download PDF; admin Daily reports shows everyone's structured reports with the same actions. The upload command and file validators are removed.
+
+- C-6/C-7 complaints: every employee now sees all company complaints on `/me/complaints/` (New complaint button on the left, everyone's complaints with status badges on the right, All / Mine / Tagged me, search and a detail view). New complaint opens a centred modal that fades and scales in and out (reduced motion respected); typing `@` lists every account's username, including the admin, and tagged people are notified once. "Hide my name" shows Anonymous to everyone except the admin, also in messages and notifications. Statuses are two dimensions set only by the admin: progress (Review, Resolved, Unsolved) and validity (Not assessed, Valid, Invalid). Internal notes never leave the admin view. The sidebar badge counts Review + Unsolved.
+
+- C-9 first login and backup codes: the order is temporary password → new password → Google Authenticator → 8 backup codes → dashboard, and each step is refused until the one before it is done. Every account has 8 one-use codes kept only as digests; only the authenticator code confirms a new setup. "Regenerate codes" in My profile gives 8 new random codes, shown once, and every old code stops working. An admin 2FA reset clears the codes and sends the employee through setup again. Profile and the admin 2FA table show "N of 8 left".
+
+- C-13 Lunch Zone on `/me/lunch/`: Start break opens a centred timer that locks the rest of the employee app (no Escape, no outside click; only Stop break or Log out). Stopping saves first, then a confirmation shows the time taken. The running break is stored, so it survives a refresh, and the timer is measured from timestamps. After 1 hour the employee and the admin each get one reminder; the admin dashboard lists everyone on a break, flags breaks over 1 hour and can end one with a required reason, which unlocks the employee within 15 seconds. Break time shows on both dashboards and is subtracted from working time (shared helper in `lib/logic/time.ts`).
+
+- C-12 Meeting Zone on `/me/meetings/`: employees log meetings (title, date, start, end, optional note) and edit them. The end must be after the start, a meeting must sit inside that day's check-in and check-out and cannot end in the future, and overlapping meetings show a warning and are counted once. Meetings are part of working time, never added to it, and are stored ready for the daily reports; the admin can read them through a view-only API.
+
+- C-1/C-2 Paid Leave and calendars: employees apply for PL on `/me/leave/` (date range and reason, no yearly limit); the admin approves or rejects on `/admin/leave/`, and rejecting needs a reason. Approved leave shows as PL on the employee calendar and on the new admin attendance calendar (every employee by name, month browsing, department and name filters, a named day list). Pending and rejected requests never reach a calendar. PL is paid in full and counts as neither absent nor late; both decisions notify the employee. Weekly off days inside a range stay Off, and ranges with punches, overlaps or finalized payroll are refused.
 
 - C-11 KPI Approve list on admin Points, with pending/approved/rejected history, required rejection reason, immutable rule snapshots and exactly-once approved ledger entries. Employees see their own proposals separately from applied totals. Task/report/overtime/scanner events queue proposals; manual adjustments remain immediate, reasoned admin actions. Historical paid points retain approved migration audits.
 
 - C-5 employee-owned tasks: Today/Upcoming creation, required upcoming date, own status/date changes and completed history. Admin task Kanban/Table is read-only, including removal of API writes. Legacy ownership metadata migrates without replacing task data; stable completion events await the C-11 approval implementation.
 
-- Frontend Phase 8A checkpoints: imported the specification and implemented C-5 tasks, C-8 late policy, C-10 manual adjustments and C-11 KPI approvals. There are 47 additional logic/access tests (195 total). C-1/C-2 leave/calendars, C-12 meetings and C-13 breaks remain pending; no 8B changes.
+- Frontend Phase 8A checkpoints: imported the specification and implemented C-5 tasks, C-8 late policy, C-10 manual adjustments and C-11 KPI approvals. There are 47 additional logic/access tests (195 total). At that checkpoint C-1/C-2, C-12 and C-13 were pending; they are now implemented as described above.
 - Manual KPI adjustments record session admin/date, require a written reason, deduplicate retried requests and support linked opposite corrections. Admin Points exposes “Correct entry”; employee history shows correction references. Existing entries cannot be edited or deleted.
 
 - Frontend Phase 7A (Review fixes & architectural hardening):
@@ -48,11 +94,27 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 - `docs/frontend-build-plan.md` as the source of truth for the frontend (tokens, components, routes, phases, rules).
 - Root `.gitignore` (Node/Next defaults; the 25 MB design PDF stays local) and this changelog.
 
+### Fixed
+
+- Phase 7B clock consistency: initial sync is 11:20 AM before the mock 11:30 AM now; Sync now uses the shared clock. Old future sync labels are corrected without altering domain records or the persisted break clock.
+
+- Final Phase 8 QA: authorized report-ID dialogs, Unicode PDF text shaping through canvas, submitted-day meeting controls, and the submission callback race that previously skipped automatic downloads.
+
+- Phase 8A review fixes: a shared clock (`nowInstant()`, `todayDate()` in `lib/clock.ts`) replaces hard-coded dates on the admin Tasks and Attendance screens. An employee asking for another employee's points, attendance or salary now gets 404 not_found, the same as a missing ID. Manual point entries are stamped with a UTC ISO instant, and the corrections to one entry can never exceed its original amount (422). The hidden day-divisor field is gone from the Settings form, with two unused messages.
+
 ### Changed
+
+- Phase 7B leaderboards: gold/silver/bronze podium accents, relative points bars and Show all. KPI rank changes now compare applied-ledger totals for matching periods, with stable competition ties; no seeded rank changes or all-time comparison arrows.
+
+- Phase 7B date labels: one shared Dhaka formatter produces `2 Nov`, `Mon 9 Nov` and `9 Nov · 10:12 AM`. Task, attendance, overtime, point, KPI, report-period and productivity rows use readable labels; stored dates, filenames and CSV data remain machine-readable.
+
+- Phase 7B KPI builder: conditions are keyboard-operable selectable chips in a recessed panel. Existing event/condition compatibility, numeric thresholds and approval behavior are unchanged.
 
 - Audited Phase 8 files and UI messages as UTF-8 without BOM; restored the salary policy's division glyph. Existing middle dots, arrows, dashes and apostrophes are correctly encoded; Windows readers must explicitly select UTF-8.
 
 - Late salary policy now defaults to three late dates per cut, with a fixed base/30 day rate and a monthly remainder reset. Settings permits thresholds 1–31. Duplicate late punches count once per date; admin attendance uses each displayed record's month. Existing default policy migrates once while customized thresholds and finalized payroll snapshots are retained. Updated payroll expectations, warning copy and Settings query invalidation.
+
+- Late-policy v2 migration tradeoff: the one-time mock migration cannot tell an old default of two lates from a threshold an admin deliberately set to two before the migration ran, so both become three once. A threshold of two saved afterwards is kept, and finalized payroll snapshots are never rewritten.
 
 - Reformatted the Phase 4 files in a separate formatting-only commit, with unchanged compiled behavior and all 93 baseline tests passing.
 - Attendance flags, employee “today” states, dashboard attendance and salary calculations now share the session late policy. The existing manual points modal is reused for salary adjustments.

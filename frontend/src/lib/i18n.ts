@@ -12,7 +12,5 @@ export function t(key: MessageKey, values?: Record<string, string | number>): st
   let message: unknown = en;
   for (const part of key.split(".")) message = (message as Record<string, unknown>)?.[part];
   if (typeof message !== "string") return key;
-  return values
-    ? message.replace(/\{(\w+)\}/g, (match, name) => String(values[name] ?? match))
-    : message;
+  return values ? message.replace(/\{(\w+)\}/g, (match, name) => String(values[name] ?? match)) : message;
 }

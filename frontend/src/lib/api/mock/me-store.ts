@@ -1,22 +1,19 @@
-import { cleanComplaint, bytesToMb, selectMyData, validateReportFile } from "@/lib/logic/me";
-import {
-  complaintDraftSchema,
-  complaintSchema,
-  passwordChangeSchema,
-  reportNoteSchema,
-} from "@/lib/schemas/me";
+import { selectMyData } from "@/lib/logic/me";
+import { cleanComplaint, mentionRecipients } from "@/lib/logic/complaints";
+import { mentionDirectory } from "./complaint-store";
+import { addNotice, PHASE8_KEY, readPhase8 } from "./phase8-store";
+import { complaintDraftSchema, complaintSchema, passwordChangeSchema } from "@/lib/schemas/me";
 import { MOCK_NOW_TIME, MOCK_PASSWORD_CHANGED_FALLBACK, MOCK_TODAY } from "@/lib/clock";
 import { t } from "@/lib/i18n";
 import type { ComplaintInput, MyCommand, MyCommandResult, MyData } from "../me-types";
 import { ApiError } from "../types";
-import { readAdmin, workWithHistory, writeAdmin } from "./admin-c-store";
-import { backupCodes } from "./data/auth";
+import { readAdmin, workWithHistory } from "./admin-c-store";
+import { codesLeft, regenerateCodes } from "./backup-code-store";
 import { findDemoAccount } from "./data/demo-accounts";
 import { readPeople } from "./store";
 import { setOwnTaskStatus } from "./task-store";
-import { readWork } from "./work-store";
+import { productivityLeaderboard } from "./productivity-store";
 import { commitMockRecords } from "./transaction";
-import { queueAutomaticEvent } from "@/lib/logic/kpi";
 
 /**
  * MOCK ONLY. Small per-person state that belongs to no admin screen:
@@ -81,7 +78,7 @@ export function readMyData(employeeId: string): MyData | null {
   const employee = people.employees.find((item) => item.id === employeeId);
   const security = admin.security.find((item) => item.employeeId === employeeId);
 
-  return selectMyData({
+  const result = selectMyData({
     employeeId,
     employees: people.employees,
     departments: people.departments,
@@ -90,15 +87,32 @@ export function readMyData(employeeId: string): MyData | null {
     admin,
     today: MOCK_TODAY,
     complaintDraft: readMe().drafts[employeeId] ?? null,
-    anonymousLabel: t("dashboard.anonymous"),
+    accounts: mentionDirectory(),
+    dailyReports: readPhase8().dailyReports,
+    complaintLabels: {
+      anonymous: t("dashboard.anonymous"),
+      you: t("phase8.complaints.you"),
+      youHidden: t("phase8.complaints.youHidden"),
+    },
     security: {
-      backupCodesLeft: security?.backupCodesLeft ?? 0,
+      backupCodesLeft: codesLeft(employeeId),
       lastLogin: security?.lastLogin,
       passwordChangedOn: readMe().passwordChangedOn[employeeId] ?? MOCK_PASSWORD_CHANGED_FALLBACK,
       twoFactorSetOn: employee?.twoFactor === "on" ? employee.joiningDate : undefined,
       authenticatorDevice: authenticatorDevices[employeeId] ?? "Pixel 7",
     },
   });
+  if (result)
+    for (const period of ["weekly", "monthly", "all"] as const) {
+      result.leaderboard.productivity[period] = productivityLeaderboard({ period }).map((row) => ({
+        employee: row.employee,
+        rank: row.rank ?? 0,
+        value: row.score ?? 0,
+        previousRank: row.previousRank,
+        insight: t("phase8.productivity.coverage", { percent: Math.round(row.coverage * 100) }),
+      }));
+    }
+  return result;
 }
 
 function nextComplaintId(ids: string[]): string {
@@ -124,40 +138,6 @@ export async function executeMy(
       break;
     }
 
-    case "submitReport": {
-      const fileError = validateReportFile({
-        name: command.fileName,
-        size: command.fileSize,
-        type: command.fileType,
-      });
-      if (fileError) throw invalid(t(`me.report.error.${fileError}`));
-      const note = reportNoteSchema.parse(command.note);
-      const admin = readAdmin();
-      const id = MOCK_TODAY + "-" + employeeId;
-      const existing = admin.reports.find((report) => report.id === id);
-      if (existing?.submittedAt) throw invalid(t("me.report.alreadySubmitted"));
-      const report = {
-        id,
-        employeeId,
-        date: MOCK_TODAY,
-        submittedAt: MOCK_TODAY + "T" + MOCK_NOW_TIME,
-        sizeMb: bytesToMb(command.fileSize),
-        // Mock: the PDF is not read, so the preview shows the note.
-        pages: [[t("me.report.mockPageTitle"), note || t("me.report.mockPageBody")]],
-        summary: note || t("me.report.mockSummary"),
-      };
-      admin.reports = existing
-        ? admin.reports.map((item) => (item.id === id ? report : item))
-        : [...admin.reports, report];
-      const work = readWork();
-      queueAutomaticEvent(work, {
-        id: `report-submitted:${id}`, employeeId, date: MOCK_TODAY,
-        event: "report_submitted", condition: "report_on_time", value: 1,
-      }, people.employees);
-      commitMockRecords({ "ia.mock.admin-c.v1": admin, "ia.mock.work.v1": work });
-      break;
-    }
-
     case "saveComplaintDraft": {
       const draft = complaintDraftSchema.parse(command.value);
       const store = readMe();
@@ -167,18 +147,21 @@ export async function executeMy(
     }
 
     case "sendComplaint": {
-      const knownIds = people.employees.map((item) => item.id);
+      const accounts = mentionDirectory();
+      const knownIds = accounts.map((item) => item.id);
       const value = complaintSchema.parse(cleanComplaint(command.value, employeeId, knownIds));
       const admin = readAdmin();
+      const complaintId = nextComplaintId(admin.complaints.map((item) => item.id));
       admin.complaints.unshift({
-        id: nextComplaintId(admin.complaints.map((item) => item.id)),
+        id: complaintId,
         title: value.subject,
         category: value.category,
         employeeId,
         taggedIds: value.taggedIds,
         hideName: value.hideName,
         raisedAt: MOCK_TODAY + "T" + MOCK_NOW_TIME,
-        status: "open",
+        resolution: "review",
+        validity: "unassessed",
         messages: [
           {
             id: crypto.randomUUID(),
@@ -189,7 +172,26 @@ export async function executeMy(
           },
         ],
       });
-      writeAdmin(admin);
+      // Only a sent complaint notifies people; drafts and typing never do.
+      const phase8 = readPhase8();
+      const authorLabel = value.hideName ? t("dashboard.anonymous") : employee.fullName;
+      addNotice(phase8, {
+        id: `complaint-new:${complaintId}`,
+        to: "admin",
+        title: t("phase8.complaints.notice.new", { category: value.category }),
+        body: value.subject,
+      });
+      // A tagged admin already gets the inbox alert above, so only employees are told here.
+      for (const account of mentionRecipients(value.taggedIds, employeeId, accounts)) {
+        if (account.role !== "employee") continue;
+        addNotice(phase8, {
+          id: `complaint-tag:${complaintId}:${account.id}`,
+          to: account.id,
+          title: t("phase8.complaints.notice.tagged"),
+          body: `${value.subject} · ${authorLabel}`,
+        });
+      }
+      commitMockRecords({ "ia.mock.admin-c.v1": admin, [PHASE8_KEY]: phase8 });
       const store = readMe();
       delete store.drafts[employeeId];
       writeMe(store);
@@ -214,12 +216,9 @@ export async function executeMy(
       break;
 
     case "regenerateBackupCodes": {
-      const admin = readAdmin();
-      admin.security = admin.security.map((item) =>
-        item.employeeId === employeeId ? { ...item, backupCodesLeft: backupCodes.length } : item,
-      );
-      writeAdmin(admin);
-      newCodes = [...backupCodes];
+      if (employee.twoFactor !== "on") throw invalid(t("me.profile.twoFactorFirst"));
+      // Eight new codes, returned once. Every old code stops working.
+      newCodes = regenerateCodes(employeeId);
       break;
     }
   }

@@ -1,394 +1,401 @@
 "use client";
 
-import { Check, Eye, Minus, Upload, X } from "lucide-react";
-import * as React from "react";
+import { ChevronLeft, ChevronRight, Eye, FileText, Plus, Send, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
 import { PageHeader } from "@/components/shell/app-shell";
-import { Badge, type BadgeTone } from "@/components/surface/badge";
+import { DataTable } from "@/components/surface/data-table";
+import { DatePicker } from "@/components/surface/date-picker";
+import { EmptyState } from "@/components/surface/empty-state";
 import { Field } from "@/components/surface/field";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
-import { ProgressBar } from "@/components/surface/progress-bar";
-import { Select } from "@/components/surface/select";
+import { QueryState } from "@/components/surface/query-state";
+import { PeriodReports } from "@/components/surface/period-reports";
+import {
+  DailyPdfButton,
+  DailyReportView,
+  ReportLinkDialog,
+  ReportStatusBadge,
+  ReportTime,
+  usePdfDownload,
+} from "@/components/surface/report-view";
+import { SegmentedControl } from "@/components/surface/segmented-control";
 import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import type { DailyReport } from "@/lib/api/admin-c-types";
+import { Input, Textarea } from "@/components/ui/input";
 import type { MyData } from "@/lib/api/me-types";
-import { formatDayMonth, formatDuration, formatShortDate, formatTime } from "@/lib/format";
+import type { DailyReportV2, ReportItem } from "@/lib/api/phase8-types";
+import { nowInstant, todayDate } from "@/lib/clock";
+import { formatDate } from "@/lib/format";
+import { useDailyDraft, useSaveDailyDraft, useSubmitDaily } from "@/lib/hooks/use-reports";
 import { t } from "@/lib/i18n";
-import { toMinutes } from "@/lib/payroll";
-import { cn } from "@/lib/utils";
-import { useMyCommand } from "./hooks";
+import { monthLabel } from "@/lib/logic/admin-c";
+import { monthDates } from "@/lib/logic/leave";
+import { shiftMonth } from "@/lib/logic/me";
 import {
-  bytesToMb,
-  type MyReportRow,
-  type MyReportStatus,
-  pastReportRows,
-  recentMonths,
-  reportFileName,
-  reportTotals,
-  SALARY_HISTORY_MONTHS,
-  validateReportFile,
-} from "./logic";
-import { currentMoment, monthName, MyBoundary } from "./shared";
+  historyCounts,
+  MAX_ITEM_LENGTH,
+  MAX_NOTE_LENGTH,
+  MAX_REPORT_ITEMS,
+  reportHistory,
+} from "@/lib/logic/reports";
+import { formatInstant, dailyReportPdf } from "@/lib/reports/pdf-content";
+import { MyBoundary } from "./shared";
 
-const DEADLINE = "23:59";
-const NOTE_MAX = 300;
-
-const statusBadge: Record<MyReportStatus, { tone: BadgeTone; label: "adminC.submitted" | "adminC.late" | "adminC.missing" | "status.attendance.leave" }> = {
-  submitted: { tone: "success", label: "adminC.submitted" },
-  late: { tone: "warning", label: "adminC.late" },
-  missing: { tone: "danger", label: "adminC.missing" },
-  leave: { tone: "violet", label: "status.attendance.leave" },
-};
+type Tab = "daily" | "weekly" | "monthly" | "history";
 
 export function MyReportScreen() {
-  return <MyBoundary>{(data) => <Report data={data} />}</MyBoundary>;
+  return <MyBoundary>{(data) => <Reports data={data} />}</MyBoundary>;
 }
 
-function Report({ data }: { data: MyData }) {
-  const now = currentMoment();
-  const months = recentMonths(now.date, SALARY_HISTORY_MONTHS);
-  const [month, setMonth] = React.useState(now.month);
-  const [preview, setPreview] = React.useState<DailyReport | null>(null);
-  const rows = pastReportRows(data.reports, data.attendance, month, now.date);
-  const totals = reportTotals(rows);
-  const fileName = (date: string) => reportFileName(data.employee.fullName, date);
-
+function Reports({ data }: { data: MyData }) {
+  const [tab, setTab] = useState<Tab>("daily");
   return (
     <>
+      <ReportLinkDialog />
       <PageHeader
         breadcrumb={t("nav.daily")}
-        title={t("me.report.title")}
-        subtitle={t("me.report.intro", { time: formatTime(DEADLINE) })}
-      />
-      <div className="grid items-start gap-6 [&>*]:min-w-0 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <TodayReport data={data} />
-
-        <GlassCard>
-          <CardHeader
-            className="items-center"
-            title={t("me.report.past")}
-            subtitle={t("me.report.pastSummary", {
-              month: monthName(month),
-              submitted: totals.submitted,
-              total: totals.required,
-            })}
-            action={
-              <Select
-                className="w-36"
-                aria-label={t("adminC.month")}
-                value={month}
-                onChange={setMonth}
-                options={[...months].reverse().map((value) => ({ value, label: monthName(value) }))}
-              />
-            }
+        title={t("phase8.reports.title")}
+        subtitle={t("phase8.reports.intro")}
+        actions={
+          <SegmentedControl
+            aria-label={t("phase8.reports.tabs")}
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: "daily", label: t("phase8.reports.daily") },
+              { value: "weekly", label: t("phase8.reports.weekly") },
+              { value: "monthly", label: t("phase8.reports.monthly") },
+              { value: "history", label: t("phase8.reports.history") },
+            ]}
           />
-          {rows.length === 0 && <p className="type-label py-8 text-center">{t("me.report.noPast")}</p>}
-          <ul>
-            {rows.map((row) => (
-              <PastRow key={row.date} row={row} onPreview={setPreview} />
-            ))}
-          </ul>
-        </GlassCard>
-      </div>
-
-      <Dialog open={preview !== null} onOpenChange={(open) => !open && setPreview(null)}>
-        {preview && (
-          <DialogContent
-            eyebrow={t("adminC.dailyWorkReport")}
-            title={fileName(preview.date)}
-            description={`${formatShortDate(preview.date)} · ${preview.sizeMb} MB`}
-          >
-            <div className="well flex flex-col gap-2 p-4 text-sm text-body">
-              {preview.pages[0]?.map((line, index) => (
-                <p key={index} className={cn(index % 2 === 0 && "font-semibold text-white")}>
-                  {line}
-                </p>
-              ))}
-            </div>
-            <p className="type-label mt-4 text-xs">{t("adminC.aiSummary")}</p>
-            <p className="mt-1 text-sm text-body">{preview.summary}</p>
-          </DialogContent>
-        )}
-      </Dialog>
+        }
+      />
+      {tab === "daily" ? (
+        <DailyTab data={data} />
+      ) : tab === "history" ? (
+        <HistoryTab data={data} />
+      ) : (
+        <PeriodReports key={tab} kind={tab} />
+      )}
     </>
   );
 }
 
-function PastRow({ row, onPreview }: { row: MyReportRow; onPreview: (report: DailyReport) => void }) {
-  const badge = statusBadge[row.status];
-  const report = row.report;
-  const hasFile = Boolean(report?.submittedAt);
-
-  let detail = t("me.report.missingDetail", { time: formatTime(DEADLINE) });
-  if (row.status === "leave") detail = t("me.report.leaveDetail");
-  if (report?.submittedAt) {
-    const time = formatTime(report.submittedAt.slice(11, 16));
-    const size = `${report.sizeMb} MB`;
-    detail =
-      row.status === "late"
-        ? t("me.report.lateDetail", { date: formatDayMonth(report.submittedAt.slice(0, 10)), time, size })
-        : t("me.report.submittedDetail", { time, size });
-  }
+function DailyTab({ data }: { data: MyData }) {
+  const today = todayDate();
+  const [date, setDate] = useState(today);
+  const draft = useDailyDraft(date);
 
   return (
-    <li className="flex items-center gap-3 border-b border-line-soft py-3.5 last:border-b-0">
-      <span
-        aria-hidden
-        className="flex size-10 shrink-0 items-center justify-center rounded-button border border-danger/40 bg-danger/15 text-[10px] font-bold text-danger-text"
-      >
-        {hasFile ? "PDF" : <Minus className="size-4" />}
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-white">{formatShortDate(row.date)}</p>
-        <p className="type-label truncate text-xs">{detail}</p>
-      </div>
-      <Badge tone={badge.tone}>{t(badge.label)}</Badge>
-      {hasFile && report && (
-        <Button
-          variant="secondary"
-          size="icon-sm"
-          aria-label={t("me.report.view", { date: formatShortDate(row.date) })}
-          onClick={() => onPreview(report)}
-        >
-          <Eye />
-        </Button>
+    <>
+      <GlassCard surface="tint" className="grid gap-4 sm:grid-cols-3">
+        <Field htmlFor="report-name" label={t("phase8.reports.employee")}>
+          <Input id="report-name" readOnly value={data.employee.fullName} />
+        </Field>
+        <Field htmlFor="report-role" label={t("phase8.reports.role")}>
+          <Input id="report-role" readOnly value={data.roleName} />
+        </Field>
+        <Field htmlFor="report-date" label={t("phase8.reports.date")}>
+          <DatePicker
+            id="report-date"
+            min={data.employee.joiningDate}
+            max={today}
+            value={date}
+            onChange={setDate}
+          />
+        </Field>
+      </GlassCard>
+      {draft.error && <QueryState error={draft.error} retry={() => void draft.refetch()} />}
+      {!draft.data && !draft.error && <QueryState />}
+      {draft.data?.status === "submitted" && (
+        <GlassCard>
+          <CardHeader
+            title={t("phase8.reports.viewTitle", { date: formatDate(draft.data.date) })}
+            action={<DailyPdfButton report={draft.data} />}
+          />
+          <DailyReportView report={draft.data} />
+        </GlassCard>
       )}
-    </li>
+      {draft.data?.status === "draft" && (
+        // A new key resets the form when the date or the saved draft changes.
+        <DraftForm key={`${draft.data.id}:${draft.data.sourceVersion}`} draft={draft.data} />
+      )}
+    </>
   );
 }
 
-/**
- * The chosen file with a fake upload that counts up to 100%.
- * Mock only: nothing is sent anywhere. Mounted once per file (`key`), so each file starts at 0.
- */
-function UploadingFile({
-  name,
-  sizeMb,
-  onReady,
-  onRemove,
-}: {
-  name: string;
-  sizeMb: number;
-  onReady: () => void;
-  onRemove: () => void;
-}) {
-  const [progress, setProgress] = React.useState(0);
-  const done = progress >= 100;
-
-  React.useEffect(() => {
-    if (done) {
-      onReady();
-      return;
-    }
-    const timer = window.setTimeout(() => setProgress((current) => Math.min(100, current + 9)), 110);
-    return () => window.clearTimeout(timer);
-  }, [progress, done, onReady]);
-
-  return (
-    <FileRow name={name} detail={`${sizeMb} MB · ${progress}%`} progress={progress} onRemove={onRemove} />
-  );
-}
-
-function TodayReport({ data }: { data: MyData }) {
-  const now = currentMoment();
+function DraftForm({ draft }: { draft: DailyReportV2 }) {
+  const [done, setDone] = useState(draft.done);
+  const [upcoming, setUpcoming] = useState(draft.upcoming);
+  const [dayNote, setDayNote] = useState(draft.dayNote);
+  const save = useSaveDailyDraft();
+  const submit = useSubmitDaily();
+  const pdf = usePdfDownload();
   const toast = useToast();
-  const command = useMyCommand();
-  const inputRef = React.useRef<HTMLInputElement>(null);
-  const [file, setFile] = React.useState<File | null>(null);
-  const [fileError, setFileError] = React.useState<string | null>(null);
-  const [note, setNote] = React.useState("");
-  const [dragging, setDragging] = React.useState(false);
-  const [uploaded, setUploaded] = React.useState(false);
-  const markUploaded = React.useCallback(() => setUploaded(true), []);
+  const input = { date: draft.date, done, upcoming, dayNote };
+  const pending = save.isPending || submit.isPending || pdf.busy;
+  const error = submit.error ?? save.error;
 
-  const report = data.reports.find((item) => item.date === now.date);
-  const submitted = Boolean(report?.submittedAt);
-  const attendance = data.attendance.find((item) => item.date === now.date);
-  const notRequired = attendance?.status === "leave" || attendance?.status === "weekly_off";
-  const minutesLeft = Math.max(0, toMinutes(DEADLINE) - toMinutes(now.time));
-  const name = reportFileName(data.employee.fullName, now.date);
-
-  function choose(chosen: File | undefined) {
-    if (!chosen) return;
-    const error = validateReportFile(chosen);
-    setFileError(error ? t(`me.report.error.${error}`) : null);
-    setFile(error ? null : chosen);
-    setUploaded(false);
+  function saveDraft() {
+    save.mutate(input, {
+      onSuccess: () => toast({ title: t("phase8.reports.draftSaved"), tone: "success" }),
+    });
   }
 
-  function submit() {
-    if (!file) return;
-    command.mutate(
-      {
-        kind: "submitReport",
-        fileName: file.name,
-        fileSize: file.size,
-        fileType: file.type,
-        note,
-      },
-      {
-        onSuccess: () => {
-          setFile(null);
-          setNote("");
-          toast({ title: t("me.report.sent"), description: t("me.report.sentBody"), tone: "success" });
-        },
-      },
-    );
+  // One click: lock the report, then build the PDF with jsPDF and download it.
+  async function submitReport() {
+    try {
+      // Invalidation replaces this draft with its locked view. Await the promise
+      // so downloading survives that unmount; observer callbacks do not.
+      const report = await submit.mutateAsync(input);
+      toast({
+        title: t("phase8.reports.submitted"),
+        description: t("phase8.reports.submittedBody"),
+        tone: "success",
+      });
+      await pdf.download(dailyReportPdf(report, nowInstant()));
+    } catch {
+      // The mutation exposes its validation/storage error beside the form.
+    }
   }
 
   return (
-    <GlassCard surface="tint" className="lg:p-8">
-      <CardHeader
-        title={<span className="text-lg">{t("me.report.today", { date: formatShortDate(now.date) })}</span>}
-        subtitle={
-          submitted && report?.submittedAt
-            ? t("me.report.submittedDetail", {
-                time: formatTime(report.submittedAt.slice(11, 16)),
-                size: `${report.sizeMb} MB`,
-              })
-            : t("me.report.dueBy", { time: formatTime(DEADLINE), left: formatDuration(minutesLeft) })
-        }
-        action={
-          <Badge tone={submitted ? "success" : "neutral"}>
-            {t(submitted ? "adminC.submitted" : "me.report.notSubmitted")}
-          </Badge>
-        }
-      />
-
-      {submitted && report ? (
-        <>
-          <FileRow name={name} detail={`${report.sizeMb} MB · 100%`} progress={100} />
-          <p className="type-label mt-4 text-xs">{t("me.report.note")}</p>
-          <p className="mt-1 text-sm text-body">{report.summary}</p>
-        </>
-      ) : notRequired ? (
-        <p className="type-body py-6 text-center">{t("me.report.notRequired")}</p>
-      ) : (
-        <>
-          <div
-            onDragOver={(event) => {
-              event.preventDefault();
-              setDragging(true);
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(event) => {
-              event.preventDefault();
-              setDragging(false);
-              choose(event.dataTransfer.files[0]);
-            }}
-            className={cn(
-              "flex flex-col items-center rounded-card border border-dashed border-sky/40 bg-sky/[0.06] px-4 py-8 text-center transition-colors",
-              dragging && "border-sky bg-sky/15",
-            )}
-          >
-            <span className="flex size-14 items-center justify-center rounded-card border border-sky/40 bg-sky/15 text-sky-text">
-              <Upload className="size-6" />
-            </span>
-            <p className="type-card mt-4">{t("me.report.drop")}</p>
-            <p className="type-body mt-2">
-              {t("me.report.or")}{" "}
-              <button
-                type="button"
-                className="font-semibold text-sky-text hover:text-white"
-                onClick={() => inputRef.current?.click()}
-              >
-                {t("me.report.browse")}
-              </button>{" "}
-              · {t("me.report.limits")}
-            </p>
-            <input
-              ref={inputRef}
-              type="file"
-              accept="application/pdf,.pdf"
-              className="sr-only"
-              aria-label={t("me.report.chooseFile")}
-              onChange={(event) => {
-                choose(event.target.files?.[0]);
-                event.target.value = "";
-              }}
-            />
+    <div className="grid items-start gap-6 [&>*]:min-w-0 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+      <div className="flex flex-col gap-6">
+        <ItemList
+          id="done"
+          title={t("phase8.reports.done")}
+          hint={t("phase8.reports.doneHint")}
+          addLabel={t("phase8.reports.addDone")}
+          empty={t("phase8.reports.noDone")}
+          items={done}
+          onChange={setDone}
+        />
+        <ItemList
+          id="upcoming"
+          title={t("phase8.reports.upcoming")}
+          hint={t("phase8.reports.upcomingHint")}
+          addLabel={t("phase8.reports.addUpcoming")}
+          empty={t("phase8.reports.noUpcoming")}
+          items={upcoming}
+          onChange={setUpcoming}
+        />
+      </div>
+      <div className="flex flex-col gap-6">
+        <GlassCard>
+          <CardHeader title={t("phase8.reports.time")} subtitle={t("phase8.reports.automatic")} />
+          <ReportTime time={draft.time} />
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/me/meetings/">{t("phase8.reports.openMeetings")}</Link>
+            </Button>
+            <Button asChild variant="ghost" size="sm">
+              <Link href="/me/lunch/">{t("phase8.reports.openLunch")}</Link>
+            </Button>
           </div>
-
-          {fileError && (
-            <p role="alert" className="mt-3 text-sm text-danger-text">
-              {fileError}
-            </p>
-          )}
-
-          {file && (
-            <UploadingFile
-              key={`${file.name}-${file.size}-${file.lastModified}`}
-              name={name}
-              sizeMb={bytesToMb(file.size)}
-              onReady={markUploaded}
-              onRemove={() => setFile(null)}
-            />
-          )}
-
-          <Field className="mt-5" label={t("me.report.note")} htmlFor="report-note">
-            <Input
+        </GlassCard>
+        <GlassCard>
+          <Field htmlFor="report-note" label={t("phase8.reports.noteOptional")}>
+            <Textarea
               id="report-note"
-              maxLength={NOTE_MAX}
-              placeholder={t("me.report.notePlaceholder")}
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
+              rows={4}
+              maxLength={MAX_NOTE_LENGTH}
+              value={dayNote}
+              onChange={(event) => setDayNote(event.target.value)}
             />
           </Field>
-
-          {command.error && (
+          {error && (
             <p role="alert" className="mt-3 text-sm text-danger-text">
-              {command.error.message}
+              {error.message}
             </p>
           )}
+          <div className="mt-4 flex flex-wrap justify-end gap-2.5">
+            <Button
+              variant="secondary"
+              disabled={pending}
+              onClick={() =>
+                void pdf.download(dailyReportPdf({ ...draft, done, upcoming, dayNote }, nowInstant()))
+              }
+            >
+              {t("phase8.reports.previewPdf")}
+            </Button>
+            <Button variant="secondary" disabled={pending} onClick={saveDraft}>
+              {t("phase8.reports.saveDraft")}
+            </Button>
+            <Button disabled={pending} onClick={submitReport}>
+              <Send />
+              {t("phase8.reports.submit")}
+            </Button>
+          </div>
+        </GlassCard>
+      </div>
+    </div>
+  );
+}
 
-          <Button
-            size="lg"
-            className="mt-5 w-full"
-            disabled={!file || !uploaded || command.isPending}
-            onClick={submit}
-          >
-            <Check />
-            {t("me.report.submit")}
-          </Button>
-        </>
-      )}
+interface ItemListProps {
+  id: string;
+  title: string;
+  hint: string;
+  addLabel: string;
+  empty: string;
+  items: ReportItem[];
+  onChange: (items: ReportItem[]) => void;
+}
+
+/** An editable numbered list: change the text, add a line, remove a line. */
+function ItemList({ id, title, hint, addLabel, empty, items, onChange }: ItemListProps) {
+  function setText(itemId: string, text: string) {
+    onChange(items.map((item) => (item.id === itemId ? { ...item, text } : item)));
+  }
+
+  function add() {
+    onChange([...items, { id: `new:${crypto.randomUUID()}`, text: "" }]);
+  }
+
+  return (
+    <GlassCard>
+      <CardHeader title={title} subtitle={hint} />
+      {!items.length && <p className="type-label mb-3">{empty}</p>}
+      <ol className="flex flex-col gap-2.5">
+        {items.map((item, index) => (
+          <li key={item.id} className="flex items-center gap-2.5">
+            <span className="tabular flex size-7 shrink-0 items-center justify-center rounded-full bg-sky/15 text-xs font-bold text-sky-text">
+              {index + 1}
+            </span>
+            <Input
+              id={`${id}-item-${index + 1}`}
+              aria-label={t("phase8.reports.item", { list: title, number: index + 1 })}
+              maxLength={MAX_ITEM_LENGTH}
+              value={item.text}
+              onChange={(event) => setText(item.id, event.target.value)}
+            />
+            <Button
+              variant="secondary"
+              size="icon"
+              aria-label={t("phase8.reports.remove", { list: title, number: index + 1 })}
+              onClick={() => onChange(items.filter((other) => other.id !== item.id))}
+            >
+              <Trash2 />
+            </Button>
+          </li>
+        ))}
+      </ol>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="mt-3"
+        disabled={items.length >= MAX_REPORT_ITEMS}
+        onClick={add}
+      >
+        <Plus />
+        {addLabel}
+      </Button>
     </GlassCard>
   );
 }
 
-function FileRow({
-  name,
-  detail,
-  progress,
-  onRemove,
-}: {
-  name: string;
-  detail: string;
-  progress: number;
-  onRemove?: () => void;
-}) {
+function HistoryTab({ data }: { data: MyData }) {
+  const today = todayDate();
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [viewing, setViewing] = useState<DailyReportV2 | null>(null);
+  const dates = monthDates(month);
+  const rows = reportHistory(
+    data.employee,
+    data.attendance,
+    data.reports,
+    { from: dates[0], to: dates[dates.length - 1] },
+    today,
+  );
+  const counts = historyCounts(rows);
+
   return (
-    <div className="glass mt-4 flex items-center gap-3 p-3.5">
-      <span
-        aria-hidden
-        className="flex size-10 shrink-0 items-center justify-center rounded-button border border-danger/40 bg-danger/15 text-[10px] font-bold text-danger-text"
-      >
-        PDF
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="flex items-baseline justify-between gap-3">
-          <span className="truncate text-sm font-semibold text-white">{name}</span>
-          <span className="type-label tabular shrink-0 text-xs">{detail}</span>
-        </p>
-        <ProgressBar className="mt-2" value={progress} label={t("me.report.uploadProgress")} />
-      </div>
-      {onRemove && (
-        <Button variant="secondary" size="icon-sm" aria-label={t("me.report.remove")} onClick={onRemove}>
-          <X />
-        </Button>
-      )}
-    </div>
+    <>
+      <GlassCard padding="none" className="min-w-0 overflow-hidden">
+        <CardHeader
+          className="mb-0 flex-col p-[22px] sm:flex-row sm:items-center"
+          title={t("phase8.reports.pastReports")}
+          subtitle={`${t("phase8.reports.status.submitted")} ${counts.submitted} · ${t("phase8.reports.status.late")} ${counts.late} · ${t(
+            "phase8.reports.status.missing",
+          )} ${counts.missing}`}
+          action={
+            <div className="flex items-center gap-2">
+              <Button
+                variant="secondary"
+                size="icon-sm"
+                aria-label={t("common.previousMonth")}
+                onClick={() => setMonth(shiftMonth(month, -1))}
+              >
+                <ChevronLeft />
+              </Button>
+              <p aria-live="polite" className="min-w-32 text-center text-sm font-semibold text-white">
+                {monthLabel(month)}
+              </p>
+              <Button
+                variant="secondary"
+                size="icon-sm"
+                aria-label={t("common.nextMonth")}
+                disabled={month >= today.slice(0, 7)}
+                onClick={() => setMonth(shiftMonth(month, 1))}
+              >
+                <ChevronRight />
+              </Button>
+            </div>
+          }
+        />
+        {!rows.length && <EmptyState icon={<FileText />} title={t("phase8.reports.noHistory")} />}
+        {rows.length > 0 && (
+          <DataTable
+            caption={t("phase8.reports.pastReports")}
+            rows={rows}
+            rowKey={(row) => row.date}
+            columns={[
+              { key: "date", header: t("phase8.reports.date"), cell: (row) => formatDate(row.date) },
+              {
+                key: "status",
+                header: t("common.status"),
+                cell: (row) => <ReportStatusBadge status={row.status} />,
+              },
+              {
+                key: "submitted",
+                header: t("phase8.reports.status.submitted"),
+                cell: (row) => (row.report?.submittedAt ? formatInstant(row.report.submittedAt) : "—"),
+              },
+              {
+                key: "actions",
+                header: t("people.actions"),
+                cell: (row) =>
+                  row.report ? (
+                    <div className="flex flex-wrap gap-2 py-2">
+                      <Button variant="secondary" size="sm" onClick={() => setViewing(row.report!)}>
+                        <Eye />
+                        {t("phase8.reports.view")}
+                      </Button>
+                      <DailyPdfButton report={row.report} />
+                    </div>
+                  ) : (
+                    "—"
+                  ),
+              },
+            ]}
+          />
+        )}
+      </GlassCard>
+      <Dialog open={viewing !== null} onOpenChange={(open) => !open && setViewing(null)}>
+        {viewing && (
+          <DialogContent
+            className="max-w-[640px]"
+            title={t("phase8.reports.viewTitle", { date: formatDate(viewing.date) })}
+          >
+            <DailyReportView report={viewing} />
+            <div className="mt-5 flex justify-end">
+              <DailyPdfButton report={viewing} />
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
+    </>
   );
 }

@@ -1,4 +1,28 @@
-import type { AttendanceRecord, CompanySettings, ComplaintStatus, PointEntry, SalaryBreakdown, SalaryPolicy } from "@/types";
+import type {
+  AttendanceRecord,
+  CompanySettings,
+  ComplaintResolution,
+  ComplaintValidity,
+  PointEntry,
+  SalaryBreakdown,
+  SalaryPolicy,
+} from "@/types";
+
+/** The single status complaints had before Phase 8; migrated on read. */
+export type LegacyComplaintStatus = "open" | "in_review" | "resolved";
+
+/** Audit entry for one admin status change. */
+export interface ComplaintStatusEvent {
+  id: string;
+  complaintId: string;
+  by: string;
+  /** UTC ISO instant. */
+  at: string;
+  fromResolution: ComplaintResolution;
+  toResolution: ComplaintResolution;
+  fromValidity: ComplaintValidity;
+  toValidity: ComplaintValidity;
+}
 
 export interface AdminSettings extends CompanySettings {
   phone: string;
@@ -7,7 +31,9 @@ export interface AdminSettings extends CompanySettings {
   syncInterval: number;
   stellarKey: string;
   notifications: {
-    points: boolean; complaints: boolean; overtime: boolean
+    points: boolean;
+    complaints: boolean;
+    overtime: boolean;
   };
 }
 
@@ -24,6 +50,8 @@ export interface PayrollRow extends SalaryBreakdown {
   lateDays: number;
   pointsEarned: number;
   pointsDeducted: number;
+  /** Approved Paid Leave days in the month. Paid in full: never a deduction. */
+  paidLeaveDays?: number;
 }
 
 export interface DailyReport {
@@ -49,11 +77,14 @@ export interface Complaint {
   title: string;
   category: string;
   employeeId?: string;
+  /** Tagged account IDs: employee IDs, or an admin's username. */
   taggedIds: string[];
-  /** Tagged people see "Anonymous"; the admin still sees the name. */
+  /** Every other employee sees "Anonymous"; the admin still sees the name. */
   hideName?: boolean;
   raisedAt: string;
-  status: ComplaintStatus;
+  resolution: ComplaintResolution;
+  validity: ComplaintValidity;
+  events?: ComplaintStatusEvent[];
   messages: ComplaintMessage[];
 }
 
@@ -66,22 +97,30 @@ export interface AiReport {
   summary: string;
   suggestions: string[];
   departments: {
-    departmentId: string; score: number; previous: number
+    departmentId: string;
+    score: number;
+    previous: number;
   }[];
   trend: {
-    label: string; score: number
+    label: string;
+    score: number;
   }[];
   tasks: {
-    id: string; onTime: boolean
+    id: string;
+    onTime: boolean;
   }[];
   submittedReports: number;
   expectedReports: number;
   lateEvents: string[];
   highlights: {
-    employeeId: string; title: string; body: string
+    employeeId: string;
+    title: string;
+    body: string;
   }[];
   attention: {
-    employeeId: string; title: string; body: string
+    employeeId: string;
+    title: string;
+    body: string;
   }[];
 }
 
@@ -93,35 +132,56 @@ export interface AdminData {
   aiReports: AiReport[];
   complaints: Complaint[];
   resets: {
-    employeeId: string; reason: string; by: string; pending: boolean
+    employeeId: string;
+    reason: string;
+    by: string;
+    pending: boolean;
   }[];
   security: {
-    employeeId: string; backupCodesLeft: number; lastLogin?: string
+    employeeId: string;
+    backupCodesLeft: number;
+    lastLogin?: string;
   }[];
   devices: {
-    id: string; name: string; serial: string; location: string; lastPunch: string
+    id: string;
+    name: string;
+    serial: string;
+    location: string;
+    lastPunch: string;
   }[];
   finalized: {
-    month: string; rows: PayrollRow[]; policy: SalaryPolicy; points: PointEntry[]; attendance: AttendanceRecord[]
+    month: string;
+    rows: PayrollRow[];
+    policy: SalaryPolicy;
+    points: PointEntry[];
+    attendance: AttendanceRecord[];
   }[];
 }
 
 export type AdminCommand =
   | {
-    kind: "settings"; value: AdminSettings
-  }
+      kind: "settings";
+      value: AdminSettings;
+    }
   | {
-    kind: "increment"; employeeId: string; amount: number; effectiveDate: string; reason: string
-  }
+      kind: "increment";
+      employeeId: string;
+      amount: number;
+      effectiveDate: string;
+      reason: string;
+    }
   | {
-    kind: "finalize"; month: string
-  }
+      kind: "finalize";
+      month: string;
+    }
   | {
-    kind: "complaintStatus"; id: string; status: ComplaintStatus
-  }
+      kind: "reply";
+      id: string;
+      body: string;
+      internal: boolean;
+    }
   | {
-    kind: "reply"; id: string; body: string; internal: boolean
-  }
-  | {
-    kind: "reset2fa"; employeeId: string; reason: string
-  };
+      kind: "reset2fa";
+      employeeId: string;
+      reason: string;
+    };

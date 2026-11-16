@@ -15,6 +15,7 @@ import { EmptyState } from "@/components/surface/empty-state";
 import { Field } from "@/components/surface/field";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { Select } from "@/components/surface/select";
+import { SegmentedControl } from "@/components/surface/segmented-control";
 import { TimePicker } from "@/components/surface/time-picker";
 import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
@@ -48,9 +49,7 @@ function initialValues(
     baseSalary: 0,
     fingerprintId: "",
     reportsTo: "",
-    workingHours: settings
-      ? (toMinutes(settings.officeEnd) - toMinutes(settings.officeStart)) / 60
-      : 9,
+    workingHours: settings ? (toMinutes(settings.officeEnd) - toMinutes(settings.officeStart)) / 60 : 9,
     officeStart: settings?.officeStart ?? "10:00",
     officeEnd: settings?.officeEnd ?? "19:00",
     graceMinutes: settings?.graceMinutes ?? 10,
@@ -65,6 +64,9 @@ export function EmployeeEditor({ editing = false }: { editing?: boolean }) {
   const id = params.get("id");
   const people = usePeople();
   const settings = useCompanySettings();
+  const router = useRouter();
+  const [mode, setMode] = useState<"create" | "edit">(editing ? "edit" : "create");
+  const [selectedId, setSelectedId] = useState(id ?? "");
 
   if (people.error || settings.error) {
     return (
@@ -80,7 +82,8 @@ export function EmployeeEditor({ editing = false }: { editing?: boolean }) {
 
   if (people.loading || !settings.data) return <QueryState />;
 
-  const employee = people.employees.data!.find((e) => e.id === id);
+  const employeeId = selectedId || (mode === "edit" && !editing ? people.employees.data![0]?.id : id);
+  const employee = people.employees.data!.find((e) => e.id === employeeId);
 
   if (editing && !employee) {
     return (
@@ -97,14 +100,43 @@ export function EmployeeEditor({ editing = false }: { editing?: boolean }) {
   }
 
   return (
-    <EmployeeForm
-      key={editing ? id : "new"}
-      employees={people.employees.data!}
-      departments={people.departments.data!}
-      roles={people.roles.data!}
-      employee={editing ? employee : undefined}
-      companySettings={settings.data}
-    />
+    <>
+      <GlassCard surface="tint" className="flex flex-wrap items-end gap-4">
+        <SegmentedControl
+          value={mode}
+          aria-label={t("qa.employeeMode")}
+          onChange={(value) => {
+            if (value === "create" && editing) router.push("/admin/employees/new/");
+            else setMode(value);
+          }}
+          options={[
+            { value: "create", label: t("qa.createMode") },
+            { value: "edit", label: t("qa.editMode") },
+          ]}
+        />
+        {mode === "edit" && (
+          <Field label={t("people.employee")} htmlFor="existing-employee" className="w-full sm:w-80">
+            <Select
+              id="existing-employee"
+              value={employeeId ?? ""}
+              onChange={setSelectedId}
+              options={people.employees.data!.map((person) => ({
+                value: person.id,
+                label: `${person.fullName} · ${person.id}`,
+              }))}
+            />
+          </Field>
+        )}
+      </GlassCard>
+      <EmployeeForm
+        key={mode === "edit" ? employeeId : "new"}
+        employees={people.employees.data!}
+        departments={people.departments.data!}
+        roles={people.roles.data!}
+        employee={mode === "edit" ? employee : undefined}
+        companySettings={settings.data}
+      />
+    </>
   );
 }
 
@@ -226,8 +258,7 @@ function EmployeeForm({
           className="flex min-w-0 flex-col gap-6"
           noValidate
           onSubmit={(event) => {
-            const another =
-              (event.nativeEvent as SubmitEvent).submitter?.getAttribute("name") === "another";
+            const another = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("name") === "another";
             void form.handleSubmit((input) => submit(input, another))(event);
           }}
         >
@@ -262,11 +293,9 @@ function EmployeeForm({
                   {...form.register("fullName", {
                     onBlur: (event) => {
                       if (!employee && !form.getValues("username")) {
-                        form.setValue(
-                          "username",
-                          generateUsername(event.target.value, employees),
-                          { shouldValidate: true },
-                        );
+                        form.setValue("username", generateUsername(event.target.value, employees), {
+                          shouldValidate: true,
+                        });
                       }
                     },
                   })}
@@ -279,9 +308,7 @@ function EmployeeForm({
                 required
                 error={errors.username?.message}
                 hint={
-                  <span className={available.data ? "text-success-text" : "text-muted"}>
-                    {usernameHint}
-                  </span>
+                  <span className={available.data ? "text-success-text" : "text-muted"}>{usernameHint}</span>
                 }
               >
                 <Input
@@ -367,11 +394,7 @@ function EmployeeForm({
                   )}
                 />
               </Field>
-              <Field
-                htmlFor="baseSalary"
-                label={t("employeeForm.salary")}
-                error={errors.baseSalary?.message}
-              >
+              <Field htmlFor="baseSalary" label={t("employeeForm.salary")} error={errors.baseSalary?.message}>
                 <Input
                   {...fieldProps("baseSalary")}
                   type="number"
@@ -423,11 +446,7 @@ function EmployeeForm({
                 <Field
                   key={name}
                   htmlFor={name}
-                  label={t(
-                    name === "officeStart"
-                      ? "employeeForm.officeStart"
-                      : "employeeForm.officeEnd",
-                  )}
+                  label={t(name === "officeStart" ? "employeeForm.officeStart" : "employeeForm.officeEnd")}
                   error={errors[name]?.message}
                 >
                   <Controller
@@ -465,25 +484,23 @@ function EmployeeForm({
                   name="weeklyOff"
                   render={({ field }) => (
                     <div className="flex flex-wrap gap-2">
-                      {(["sat", "sun", "mon", "tue", "wed", "thu", "fri"] as Weekday[]).map(
-                        (day) => (
-                          <Button
-                            key={day}
-                            size="sm"
-                            variant={field.value.includes(day) ? "primary" : "secondary"}
-                            aria-pressed={field.value.includes(day)}
-                            onClick={() =>
-                              field.onChange(
-                                field.value.includes(day)
-                                  ? field.value.filter((d) => d !== day)
-                                  : [...field.value, day],
-                              )
-                            }
-                          >
-                            {t(`employeeForm.${day}`).slice(0, 3)}
-                          </Button>
-                        ),
-                      )}
+                      {(["sat", "sun", "mon", "tue", "wed", "thu", "fri"] as Weekday[]).map((day) => (
+                        <Button
+                          key={day}
+                          size="sm"
+                          variant={field.value.includes(day) ? "primary" : "secondary"}
+                          aria-pressed={field.value.includes(day)}
+                          onClick={() =>
+                            field.onChange(
+                              field.value.includes(day)
+                                ? field.value.filter((d) => d !== day)
+                                : [...field.value, day],
+                            )
+                          }
+                        >
+                          {t(`employeeForm.${day}`).slice(0, 3)}
+                        </Button>
+                      ))}
                     </div>
                   )}
                 />
@@ -495,7 +512,11 @@ function EmployeeForm({
               </fieldset>
             </div>
           </GlassCard>
-          {saveError && <p role="alert" className="text-danger-text">{saveError}</p>}
+          {saveError && (
+            <p role="alert" className="text-danger-text">
+              {saveError}
+            </p>
+          )}
           <div className="flex flex-wrap items-center justify-end gap-3">
             <Button asChild variant="ghost" className="mr-auto">
               <Link href="/admin/employees/">{t("common.cancel")}</Link>
@@ -520,13 +541,10 @@ function EmployeeForm({
                 size="xl"
                 tone={employee?.avatarTone ?? "pink"}
               />
-              <p className="type-card mt-4 break-words">
-                {values.fullName || t("employeeForm.previewName")}
-              </p>
+              <p className="type-card mt-4 break-words">{values.fullName || t("employeeForm.previewName")}</p>
               <p className="type-label mt-1">
                 {roles.find((r) => r.id === values.roleId)?.name ?? t("people.role")} ·{" "}
-                {departments.find((d) => d.id === values.departmentId)?.name ??
-                  t("people.department")}
+                {departments.find((d) => d.id === values.departmentId)?.name ?? t("people.department")}
               </p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 <Badge dot={false}>{values.id}</Badge>
@@ -542,9 +560,7 @@ function EmployeeForm({
                 {formatBdt(Number.isFinite(values.baseSalary) ? values.baseSalary : 0)}
               </dd>
               <dt className="text-muted">{t("employeeForm.weeklyOff")}</dt>
-              <dd>
-                {values.weeklyOff.map((day) => t(`employeeForm.${day}`)).join(", ") || "—"}
-              </dd>
+              <dd>{values.weeklyOff.map((day) => t(`employeeForm.${day}`)).join(", ") || "—"}</dd>
               <dt className="text-muted">{t("employeeForm.fingerprintShort")}</dt>
               <dd className="break-all">{values.fingerprintId || "—"}</dd>
               <dt className="text-muted">{t("people.twoFactor")}</dt>

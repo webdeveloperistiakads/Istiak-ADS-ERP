@@ -19,8 +19,8 @@ function command(patch: Partial<typeof input> = {}): Extract<WorkCommand, { kind
 }
 
 async function signIn(role: "admin" | "employee" = "admin") {
-  const [username, password] = role === "admin"
-    ? ["sadia.karim", "Glass@Sky7"] : ["rahim.uddin", "Ember@Field9"];
+  const [username, password] =
+    role === "admin" ? ["sadia.karim", "Glass@Sky7"] : ["rahim.uddin", "Ember@Field9"];
   await mockAdapter.auth.login(username, password);
   await mockAdapter.auth.verifyCode("739184");
 }
@@ -88,7 +88,12 @@ describe("Phase 8 immutable manual points", () => {
     const corrected = await mockAdapter.work.execute({
       kind: "manual",
       idempotencyKey: "manual-correction",
-      value: { ...input, direction: "deduct", reason: "Correct duplicate award", adjustsEntryId: original.id },
+      value: {
+        ...input,
+        direction: "deduct",
+        reason: "Correct duplicate award",
+        adjustsEntryId: original.id,
+      },
     });
     expect(corrected.points[0]).toMatchObject({ points: -2, adjustsEntryId: original.id });
     expect(corrected.points.find((point) => point.id === original.id)).toEqual(original);
@@ -98,6 +103,36 @@ describe("Phase 8 immutable manual points", () => {
       value: { ...input, adjustsEntryId: original.id },
     };
     await expect(mockAdapter.work.execute(wrongDirection)).rejects.toMatchObject({ status: 422 });
+  });
+
+  it("never lets the corrections to one entry exceed its original amount", async () => {
+    await signIn();
+    const original = (await mockAdapter.work.execute(command({ points: 3 }))).points[0];
+    const correct = (key: string, points: number) =>
+      mockAdapter.work.execute({
+        kind: "manual",
+        idempotencyKey: key,
+        value: {
+          ...input,
+          direction: "deduct",
+          points,
+          reason: "Partial correction",
+          adjustsEntryId: original.id,
+        },
+      });
+    await expect(correct("too-much", 4)).rejects.toMatchObject({ status: 422 });
+    await correct("first-part", 2);
+    await expect(correct("over-total", 2)).rejects.toMatchObject({ status: 422 });
+    const data = await correct("rest", 1);
+    const linked = data.points.filter((point) => point.adjustsEntryId === original.id);
+    expect(linked.reduce((sum, point) => sum + point.points, 0)).toBe(-3);
+    await expect(correct("nothing-left", 1)).rejects.toMatchObject({ status: 422 });
+  });
+
+  it("stamps new entries with a UTC ISO instant", async () => {
+    await signIn();
+    const data = await mockAdapter.work.execute(command());
+    expect(data.points[0].createdAt).toBe("2026-11-10T05:30:00.000Z");
   });
 
   it("uses the current date and ignores attempted backdating or audit spoofing", async () => {
@@ -112,17 +147,22 @@ describe("Phase 8 immutable manual points", () => {
     await mockAdapter.work.execute(command({ notify: false }));
     await mockAdapter.auth.logout();
     await signIn("employee");
-    expect((await mockAdapter.shell.notifications()).some((item) => item.body === "Extra client support")).toBe(false);
+    expect(
+      (await mockAdapter.shell.notifications()).some((item) => item.body === "Extra client support"),
+    ).toBe(false);
     await mockAdapter.auth.logout();
     await signIn();
     const admin = readAdmin();
     admin.finalized.push({
       month: "2026-11",
       rows: payrollRows(readPeople().employees, readWork(), admin, "2026-11"),
-      policy: { ...admin.settings }, points: readWork().points, attendance: readWork().attendance,
+      policy: { ...admin.settings },
+      points: readWork().points,
+      attendance: readWork().attendance,
     });
     writeAdmin(admin);
-    await expect(mockAdapter.work.execute({ ...command(), idempotencyKey: "closed" }))
-      .rejects.toMatchObject({ status: 409 });
+    await expect(mockAdapter.work.execute({ ...command(), idempotencyKey: "closed" })).rejects.toMatchObject({
+      status: 409,
+    });
   });
 });

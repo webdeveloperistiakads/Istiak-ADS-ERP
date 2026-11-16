@@ -8,7 +8,7 @@ export const events = [
   "task_overdue",
   "report_submitted",
   "report_missing",
-  "overtime_approved"
+  "overtime_approved",
 ] as const;
 
 export const conditions = [
@@ -20,7 +20,7 @@ export const conditions = [
   "report_on_time",
   "report_missing",
   "approved_hours",
-  "first_review"
+  "first_review",
 ] as const;
 
 export const conditionEvent = {
@@ -32,7 +32,7 @@ export const conditionEvent = {
   report_on_time: "report_submitted",
   report_missing: "report_missing",
   approved_hours: "overtime_approved",
-  first_review: "task_completed"
+  first_review: "task_completed",
 } as const;
 const required = z.string().trim().min(1, t("employeeForm.required"));
 
@@ -41,17 +41,8 @@ export const taskSchema = z.object({
   client: required.max(80),
   employeeId: required,
   due: z.iso.date(),
-  priority: z.enum([
-    "low",
-    "medium",
-    "high"
-  ]),
-  status: z.enum([
-    "pending",
-    "in_progress",
-    "done",
-    "blocked"
-  ]),
+  priority: z.enum(["low", "medium", "high"]),
+  status: z.enum(["pending", "in_progress", "done", "blocked"]),
 });
 
 export const manualPointsSchema = z.object({
@@ -63,18 +54,20 @@ export const manualPointsSchema = z.object({
   adjustsEntryId: required.optional(),
 });
 
-export const ruleSchema = z.object({
-  id: z.string(),
-  name: required.max(100),
-  event: z.enum(events),
-  condition: z.enum(conditions),
-  threshold: z.number().min(0).max(10000),
-  direction: z.enum(["reward", "deduct"]),
-  points: z.number().int().min(1).max(100),
-  departmentIds: z.array(z.string()),
-  maxPerDay: z.number().int().min(1).max(100),
-  enabled: z.boolean(),
-}).refine((r) => conditionEvent[r.condition] === r.event, {
-  path: ["condition"],
-  message: t("work.conditionError")
-});
+export const ruleSchema = z
+  .object({
+    id: z.string(),
+    name: required.max(100),
+    event: z.enum(events),
+    condition: z.enum(conditions),
+    threshold: z.number().min(0).max(10000),
+    direction: z.enum(["reward", "deduct"]),
+    points: z.number().int().min(1).max(100),
+    departmentIds: z.array(z.string()),
+    maxPerDay: z.number().int().min(1).max(100),
+    enabled: z.boolean(),
+  })
+  .refine((r) => conditionEvent[r.condition] === r.event, {
+    path: ["condition"],
+    message: t("work.conditionError"),
+  });

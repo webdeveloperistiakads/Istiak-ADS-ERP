@@ -65,7 +65,11 @@ export function NewPasswordForm() {
         className="flex flex-col gap-5"
       >
         <div className="flex flex-col gap-3">
-          <Field label={t("auth.newPassword.password")} htmlFor="new-password" error={errors.password?.message}>
+          <Field
+            label={t("auth.newPassword.password")}
+            htmlFor="new-password"
+            error={errors.password?.message}
+          >
             <PasswordInput
               id="new-password"
               autoComplete="new-password"
@@ -131,6 +135,7 @@ export function NewPasswordForm() {
           />
         </Field>
 
+        <p className="type-label text-xs">{t("qa.credentialNote")}</p>
         <FormError>{authErrorMessage(changePassword.error, "setup")}</FormError>
 
         <Button type="submit" size="lg" disabled={changePassword.isPending} className="w-full">

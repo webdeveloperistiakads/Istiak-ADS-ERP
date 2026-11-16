@@ -8,6 +8,7 @@ import { Avatar } from "@/components/surface/avatar";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { LeaderboardPodium, LeaderboardTable } from "@/components/surface/leaderboards";
 import { SegmentedControl } from "@/components/surface/segmented-control";
+import { ProductivityBoard } from "@/components/surface/productivity";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { monthLabel } from "@/lib/logic/admin-c";
@@ -29,9 +30,7 @@ function Leaderboards({ data }: { data: MyData }) {
   const productivity = metric === "productivity";
   const rows = data.leaderboard[metric][period];
   const myId = data.employee.id;
-  const average = rows.length
-    ? Math.round(rows.reduce((sum, row) => sum + row.value, 0) / rows.length)
-    : 0;
+  const average = rows.length ? Math.round(rows.reduce((sum, row) => sum + row.value, 0) / rows.length) : 0;
   const periodLabel = {
     weekly: t("work.weekly"),
     monthly: monthLabel(now.month),
@@ -71,34 +70,49 @@ function Leaderboards({ data }: { data: MyData }) {
         </TabsList>
       </Tabs>
 
-      <GlassCard surface="tint" className="overflow-hidden pb-0">
-        <CardHeader
-          title={t(productivity ? "work.productive" : "work.top")}
-          subtitle={<span className="type-eyebrow">{periodLabel}</span>}
-          action={
-            <span className="type-label">
-              {productivity
-                ? t("work.average", { score: average })
-                : t("work.ranked", { count: rows.length })}
-            </span>
-          }
-        />
-        <LeaderboardPodium rows={rows.slice(0, 3)} departments={data.departments} productivity={productivity} />
-      </GlassCard>
+      {productivity ? (
+        <ProductivityBoard period={period} departments={data.departments} />
+      ) : (
+        <>
+          <GlassCard surface="tint" className="overflow-hidden pb-0">
+            <CardHeader
+              title={t(productivity ? "work.productive" : "work.top")}
+              subtitle={<span className="type-eyebrow">{periodLabel}</span>}
+              action={
+                <span className="type-label">
+                  {productivity
+                    ? t("work.average", { score: average })
+                    : t("work.ranked", { count: rows.length })}
+                </span>
+              }
+            />
+            <LeaderboardPodium
+              rows={rows.slice(0, 3)}
+              departments={data.departments}
+              productivity={productivity}
+            />
+          </GlassCard>
 
-      <div className="grid items-start gap-6 [&>*]:min-w-0 xl:grid-cols-[minmax(0,1fr)_300px]">
-        <GlassCard padding="none" className="min-w-0">
-          <LeaderboardTable
-            rows={rows.slice(3)}
-            departments={data.departments}
-            productivity={productivity}
-            highlightId={myId}
-          />
-        </GlassCard>
-        <PositionCard rows={rows} myId={myId} fullName={data.employee.fullName} tone={data.employee.avatarTone} productivity={productivity} />
-      </div>
-
-      {productivity && <p className="type-label">{t("work.guidance")}</p>}
+          <div className="grid items-start gap-6 [&>*]:min-w-0 xl:grid-cols-[minmax(0,1fr)_300px]">
+            <GlassCard padding="none" className="min-w-0">
+              <LeaderboardTable
+                maximum={Math.max(1, ...rows.map((row) => Math.abs(row.value)))}
+                rows={rows.slice(3)}
+                departments={data.departments}
+                productivity={productivity}
+                highlightId={myId}
+              />
+            </GlassCard>
+            <PositionCard
+              rows={rows}
+              myId={myId}
+              fullName={data.employee.fullName}
+              tone={data.employee.avatarTone}
+              productivity={productivity}
+            />
+          </div>
+        </>
+      )}
     </>
   );
 }

@@ -3,10 +3,7 @@
 import { Avatar } from "@/components/surface/avatar";
 import type { Employee } from "@/types";
 
-export function Person({ employee, department }: {
-  employee?: Employee;
-  department?: string;
-}) {
+export function Person({ employee, department }: { employee?: Employee; department?: string }) {
   return employee ? (
     <div className="flex items-center gap-3 py-2">
       <Avatar name={employee.fullName} tone={employee.avatarTone} />

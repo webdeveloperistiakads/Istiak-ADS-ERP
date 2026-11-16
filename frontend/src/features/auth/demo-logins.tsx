@@ -2,12 +2,7 @@
 
 import { Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  demoAccounts,
-  demoLoginsVisible,
-  demoOtp,
-  demoRoleLabels,
-} from "@/lib/api/mock/data/demo-accounts";
+import { demoAccounts, demoLoginsVisible, demoOtp, demoRoleLabels } from "@/lib/api/mock/data/demo-accounts";
 import { t } from "@/lib/i18n";
 
 interface DemoLoginsProps {

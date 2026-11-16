@@ -1,3 +1,5 @@
+> Superseded — see [backend-plan.md](backend-plan.md). Laravel content below is historical.
+
 # Database design and data lifecycle
 
 This document specifies the planned PostgreSQL schema, company isolation constraints, relationships, migration rules, and backup expectations. Phase 1 tables are specified in full; Phases 2–5 have outline tables that are finalized when each phase is authorized. It is a design contract for later Laravel migrations; no database or migrations exist yet.
@@ -56,21 +58,21 @@ No parent `company_id`. Deletion is restricted while dependent data exists. SaaS
 | --- | --- |
 | `id`, `company_id` | bigint PK; company FK |
 | `name` | varchar(160), full name; authoritative name shared with employee profile |
-| `email` | varchar(254), normalized lowercase, globally unique |
+| `username` | varchar(80), normalized lowercase, globally unique for the current username-only login |
 | `email_verified_at` | timestamptz?, reserved for a later verification flow |
 | `password` | varchar(255), framework hash only |
 | `remember_token` | varchar(100)?, framework-managed, never serialized |
 | `is_active` | boolean, default true; sole account/employee active-status authority |
 | `must_change_password` | boolean, default true; set when an admin issues a temporary password, cleared by a successful password change |
 | `password_changed_at` | timestamptz? |
-| `security_questions_set_at` | timestamptz?; null until three answers are saved |
+| `two_factor_confirmed_at` | timestamptz?; null until TOTP setup is confirmed; eight backup-code hashes are stored separately in the new schema |
 | `first_login_at` | timestamptz?; supports the Phase 4 first-login welcome message |
 | `last_login_at` | timestamptz? |
 | `created_at`, `updated_at` | timestamptz |
 
-> Decision pending — default assumed: Login emails are globally unique and each login belongs to one company in Phase 1. A person needing accounts at multiple companies uses distinct emails. Shared identities, memberships, tenant discovery, and company switching require a later approved authentication redesign.
+> Decision pending — default assumed: Login usernames are globally unique and each login belongs to one company in Phase 1. A person needing accounts at multiple companies uses distinct usernames. Shared identities, memberships, tenant discovery, and company switching require a later approved authentication redesign.
 
-Index `(company_id, is_active)` and add `UNIQUE(company_id, id)`. Phase 1 does not hard-delete users. Employee deactivation updates this flag, avoiding two conflicting active-status sources. A user is onboarded when `must_change_password` is false and `security_questions_set_at` is not null; until then the API allows only onboarding endpoints. Future Super Admin identities may need a separately reviewed model; nullable company membership is not enabled now.
+Index `(company_id, is_active)` and add `UNIQUE(company_id, id)`. Phase 1 does not hard-delete users. Employee deactivation updates this flag, avoiding two conflicting active-status sources. A user is onboarded when `must_change_password` is false and TOTP is confirmed and eight-code onboarding is acknowledged; until then the API allows only onboarding endpoints. Future Super Admin identities may need a separately reviewed model; nullable company membership is not enabled now.
 
 ### Roles and permissions (Spatie teams mode)
 
@@ -128,9 +130,9 @@ Designations are independent of departments in Phase 1, allowing the same job ti
 | `working_hours` | numeric(4,2); check `> 0 AND <= 24`; total daily working hours set by admin, stored independently of start/end |
 | `created_at`, `updated_at` | timestamptz |
 
-Name, login email, and active status come from the linked user; do not duplicate them here. Index `(company_id, department_id)` and `(company_id, designation_id)`. Keep profile history after deactivation; no hard deletion or soft-delete workflow for employees. Schedule changes are audited and apply to future attendance evaluation only.
+Name, login username, and active status come from the linked user; do not duplicate them here. Index `(company_id, department_id)` and `(company_id, designation_id)`. Keep profile history after deactivation; no hard deletion or soft-delete workflow for employees. Schedule changes are audited and apply to future attendance evaluation only.
 
-### security_questions
+### security_questions (retired proposal; do not build)
 
 | Column | Type / rule |
 | --- | --- |
@@ -140,9 +142,9 @@ Name, login email, and active status come from the linked user; do not duplicate
 | `display_order` | integer, default 0 |
 | `created_at`, `updated_at` | timestamptz |
 
-A shared, seeded catalog (not tenant-owned), like `permissions`. Deactivate rather than delete questions that users have answered.
+Retired historical table definition. No question catalog is part of the final owner decisions; use totp_credentials, backup_code_generations and backup_codes in backend-plan.md.
 
-### user_security_answers
+### user_security_answers (retired proposal; do not build)
 
 | Column | Type / rule |
 | --- | --- |
@@ -152,9 +154,9 @@ A shared, seeded catalog (not tenant-owned), like `permissions`. Deactivate rath
 | `answer_hash` | varchar(255), framework password hash of the normalized answer; never plaintext |
 | `created_at`, `updated_at` | timestamptz |
 
-Unique `(user_id, security_question_id)`. Exactly three rows per onboarded user, written together in one transaction by the set-answers Action, which replaces any previous set. Never serialize `answer_hash`. Normalization (trim, lower-case, collapse whitespace) happens before hashing and before verification.
+Retired historical definition; do not create or collect security answers. Confirmed TOTP and eight hashed one-use backup codes replace this onboarding step.
 
-### password_recovery_tokens
+### password_recovery_tokens (retired security-answer recovery proposal)
 
 | Column | Type / rule |
 | --- | --- |
@@ -165,7 +167,7 @@ Unique `(user_id, security_question_id)`. Exactly three rows per onboarded user,
 | `used_at` | timestamptz?, set on successful reset; single use |
 | `created_at` | timestamptz |
 
-Issued only after all three answers verify. A successful reset marks the token used, invalidates other unused tokens for the user, and revokes the user's sessions. Failed answer attempts are counted with the database-backed rate limiter; delete expired rows on a schedule.
+Retired historical recovery design. Generic username reset requests go to the admin; temporary-password issuance and reasoned 2FA resets revoke sessions, with five wrong attempts producing a 15-minute lock.
 
 ### activity_logs
 
@@ -188,16 +190,16 @@ Laravel also needs its migration ledger, database-backed `sessions` for revocati
 
 ## Relationships
 
-- Company has many users, departments, designations, employees, roles, security answers, recovery tokens, and activity logs; later attendance, point, message, and agent rows.
+- Company owns users/employees and their TOTP/backup-code records, reset audit, attendance, applied points and other domain records; see backend-plan.md for the current inventory.
 - User has zero or one employee profile; each employee must have one user. Initial Company Admin need not have an employee profile.
-- User has exactly three security answers once onboarded; each answer references one catalog question.
-- User has many password recovery tokens, at most one usable at a time.
+- User has confirmed TOTP and a generation of exactly eight hashed one-use backup codes; the historical security-answer diagram below is superseded.
+- Password reset requests and reasoned 2FA reset audit replace the historical public security-answer recovery flow.
 - Department/designation each has many employees; employee belongs to zero or one of each.
 - Company roles attach to company users through Spatie pivots; global permissions attach to roles. Direct permission assignments remain exceptional and are not exposed.
 
 ## ER diagram
 
-The diagram summarizes relationships; tables above specify exact keys and tenant constraints. Infrastructure tables are omitted for clarity.
+This historical diagram includes retired security-answer/recovery tables; do not build it. The current tenant schema and relationships are specified in backend-plan.md.
 
 ```mermaid
 erDiagram
@@ -233,9 +235,9 @@ Outlines only; columns, indexes, and constraints are finalized and reviewed in t
 
 | Phase | Table | Outline |
 | --- | --- | --- |
-| 2 | `attendance_devices` | Device name, serial/identifier, location, `last_synced_at`, active flag; owns a revocable Sanctum token used by the office PC sync tool |
+| 2 | `attendance_devices` | Device name, serial/identifier, location, `last_synced_at`, active flag; is discovered from the Stellar RAMS cloud account; adapter details await vendor confirmation |
 | 2 | `employee_device_ids` | `employee_id`, `attendance_device_id?`, `device_user_id varchar(32)`; unique `(company_id, attendance_device_id, device_user_id)` so one device user ID maps to one employee |
-| 2 | `attendance_punches` | Raw events: `device_user_id`, `employee_id?` (null while unmapped), `punched_at timestamptz`, `source` (`device` or `import`), `attendance_import_id?`; unique `(company_id, device_user_id, punched_at)` for idempotent re-sync. Append-only |
+| 2 | `attendance_punches` | RAMS-cloud raw events: `device_user_id`, `employee_id?` (null while unmapped), `punched_at timestamptz`, `source` (`device` or `import`), `attendance_import_id?`; unique `(company_id, device_user_id, punched_at)` for idempotent re-sync. Append-only |
 | 2 | `attendance_imports` | Excel/CSV fallback: uploaded file reference (private storage), uploader, row counts, status, error summary |
 | 2 | `attendance_records` | Derived per employee per `work_date date`: `check_in_at?`, `check_out_at?`, `status` (`present`, `late`, `absent`, `incomplete`), worked minutes, schedule snapshot (`office_start_time`, `office_end_time`, `working_hours`); unique `(company_id, employee_id, work_date)`. Recomputed from punches |
 | 3 | `point_entries` | `employee_id`, `points integer` (non-zero, positive or negative), `point_value_bdt numeric(12,2)` snapshot (100.00), `amount_bdt numeric(12,2)` = points × value, `reason text` (required), `given_by` user, `reverses_point_entry_id?`, `created_at`; append-only, no `updated_at`, corrections are reversing entries. Each insert also writes `activity_logs` |
@@ -251,11 +253,11 @@ Leaderboards and reports are computed from `point_entries`, `attendance_records`
 
 ## Migrations and seed data
 
-Create Phase 1 tables in dependency order: companies → users → roles/permissions/pivots → security questions → user security answers → password recovery tokens → departments/designations → employees → activity logs → framework session/cache/queue tables. Run PostgreSQL-backed tests for constraints and team context. Inspect vendor migrations before publication; adapt them before first application to meet the documented team schema.
+Create Phase 1 tables in dependency order: companies → users → TOTP/backup-code and auth audit tables → departments/job roles/employees → domain tables; follow the new plan for exact dependencies rather than the retired question tables; include framework session/cache/queue infrastructure. Run PostgreSQL-backed tests for constraints and team context. Inspect vendor migrations before publication; adapt them before first application to meet the documented team schema.
 
 Never edit, reorder, delete, or squash a migration already applied in production. Create new forward migrations. Prefer expand/contract changes that remain compatible with the previous application release; separate backfills and removal steps. Document locks, duration, data impact, and reversibility. `migrate:fresh`, reset, and destructive seeders are restricted to disposable local/test databases.
 
-Production seed/setup operations are explicit and idempotent: create Istiak Ads with defaults, seed the global permission and security-question catalogs, create company roles/grants, and establish the first Company Admin using securely supplied credentials. Never ship a default password. Do not overwrite existing credentials on rerun. Development factories create synthetic companies, employees, and later attendance and points only; no real employee data becomes a fixture.
+Production seed/setup operations are explicit and idempotent: create Istiak Ads with defaults, configure admin/employee roles and second-factor onboarding, and establish the first Company Admin using securely supplied credentials. Never ship a default password. Do not overwrite existing credentials on rerun. Development factories create synthetic companies, employees, and later attendance and points only; no real employee data becomes a fixture.
 
 ## Backups and retention
 

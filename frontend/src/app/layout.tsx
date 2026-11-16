@@ -10,10 +10,16 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "sw
 
 export const metadata: Metadata = {
   title: { default: t("app.fullName"), template: `%s · ${t("app.fullName")}` },
+  description: t("qa.appDescription"),
   icons: { icon: "/favicon.ico" },
 };
 
-export const viewport: Viewport = { themeColor: "#0b1a37", colorScheme: "dark" };
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: "#0b1a37",
+  colorScheme: "dark",
+};
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

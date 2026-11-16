@@ -180,9 +180,11 @@ function Points({ data }: { data: MyData }) {
                 <PointsBadge points={entry.points} />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-white">{entry.reason}</p>
-                  {entry.adjustsEntryId && <p className="type-label text-xs">
-                    {t("work.correctionFor", { id: entry.adjustsEntryId })}
-                  </p>}
+                  {entry.adjustsEntryId && (
+                    <p className="type-label text-xs">
+                      {t("work.correctionFor", { id: entry.adjustsEntryId })}
+                    </p>
+                  )}
                   <p className="type-label text-xs">
                     <span className="sm:hidden">{formatDayMonth(entry.date)} · </span>
                     {entry.source.kind === "manual"

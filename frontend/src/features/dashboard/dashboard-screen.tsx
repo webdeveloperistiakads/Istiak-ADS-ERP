@@ -1,14 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import {
-  CalendarCheck,
-  Clock3,
-  ClipboardCheck,
-  Download,
-  Plus,
-  TrendingUp,
-} from "lucide-react";
+import { useState } from "react";
+import { SegmentedControl } from "@/components/surface/segmented-control";
+import { CalendarCheck, Clock3, ClipboardCheck, Download, Plus, TrendingUp } from "lucide-react";
 import { PageHeader } from "@/components/shell/app-shell";
 import { Avatar } from "@/components/surface/avatar";
 import { Badge, PointsBadge, StatusBadge } from "@/components/surface/badge";
@@ -18,15 +13,18 @@ import { useToast } from "@/components/surface/toast";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { employeeTotals } from "@/lib/employees";
-import { formatDuration, formatTime } from "@/lib/format";
-import { MOCK_TODAY } from "@/lib/clock";
+import { formatDisplayDate, formatDuration, formatTime } from "@/lib/format";
+import { dayPeriod, MOCK_TODAY, todayDate } from "@/lib/clock";
+import { useSession } from "@/lib/auth/session";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { usePeople } from "@/lib/hooks/use-people";
 import { exportEmployees } from "@/lib/export";
 import { QueryState } from "@/components/surface/query-state";
+import { ProductivityCard } from "@/components/surface/productivity";
 import { useDashboard } from "./hooks";
 import { AttendanceChart } from "./attendance-chart";
+import { ActiveBreaksCard } from "./active-breaks";
 import { dashboardTotals, kpiLeaders } from "./logic";
 
 function PageLink({ href, children }: { href: string; children: React.ReactNode }) {
@@ -38,6 +36,8 @@ function PageLink({ href, children }: { href: string; children: React.ReactNode 
 }
 
 export function DashboardScreen() {
+  const session = useSession();
+  const [range, setRange] = useState("7");
   const people = usePeople();
   const dashboard = useDashboard();
   const settings = useQuery({ queryKey: ["settings"], queryFn: api.settings.get });
@@ -64,7 +64,14 @@ export function DashboardScreen() {
   const departments = people.departments.data!;
   const data = dashboard.data;
   const totals = employeeTotals(employees);
-  const stats = dashboardTotals(data);
+  const chartDays = data.attendance.slice(-Number(range));
+  const stats = dashboardTotals({ ...data, attendance: chartDays });
+  const comparison = (value: number | null | undefined, weekly = false, minutes = false) => {
+    if (value === null || value === undefined) return t("qa.noComparison");
+    return t(weekly ? "qa.vsLastWeek" : "qa.vsYesterday", {
+      change: `${value > 0 ? "▲" : value < 0 ? "▼" : "—"} ${minutes ? formatDuration(Math.abs(value)) : Math.abs(value)}`,
+    });
+  };
   const leaders = kpiLeaders(employees, data).slice(0, 3);
   const person = (id: string) => employees.find((e) => e.id === id)!;
   const percent = totals.total ? Math.round((totals.present / totals.total) * 100) : 0;
@@ -73,8 +80,9 @@ export function DashboardScreen() {
     <>
       <PageHeader
         breadcrumb={t("dashboard.breadcrumb")}
-        title={t("dashboard.greeting")}
+        title={t(`me.dashboard.${dayPeriod()}`, { name: session.data?.fullName.split(" ")[0] ?? "" })}
         subtitle={t("dashboard.subtitle", {
+          date: formatDisplayDate(todayDate(), "weekday"),
           start: formatTime(settings.data.officeStart),
           end: formatTime(settings.data.officeEnd),
           count: totals.total,
@@ -100,6 +108,7 @@ export function DashboardScreen() {
           </>
         }
       />
+      <ProductivityCard admin />
       <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={<CalendarCheck />}
@@ -107,7 +116,7 @@ export function DashboardScreen() {
           label={t("dashboard.present")}
           value={totals.present}
           valueSuffix={`/ ${totals.total}`}
-          trend={`${percent}%`}
+          trend={comparison(data.trends?.present)}
           progress={percent}
         />
         <StatCard
@@ -115,6 +124,7 @@ export function DashboardScreen() {
           tone="warning"
           label={t("dashboard.late")}
           value={totals.late}
+          trend={comparison(data.trends?.late)}
           hint={t("dashboard.lateNames", {
             names: employees
               .filter((e) => e.todayStatus === "late")
@@ -127,6 +137,7 @@ export function DashboardScreen() {
           icon={<TrendingUp />}
           label={t("dashboard.overtime")}
           value={formatDuration(stats.overtimeMinutes)}
+          trend={comparison(data.trends?.overtimeMinutes, true, true)}
           hint={t("dashboard.overtimeHint", {
             count: stats.overtimeEmployees,
             pending: stats.overtimePending,
@@ -137,23 +148,30 @@ export function DashboardScreen() {
           tone="danger"
           label={t("dashboard.pending")}
           value={stats.pending}
-          trend={t("dashboard.overdue", { count: stats.overdue })}
+          trend={comparison(data.trends?.pending)}
           trendTone="danger"
           hint={t("dashboard.dueWeek", { count: stats.dueWeek })}
         />
       </div>
+      <ActiveBreaksCard employees={employees} />
       <div className="grid gap-6 xl:grid-cols-[1.75fr_1fr]">
         <GlassCard className="min-w-0">
           <CardHeader
-            title={t("dashboard.attendance")}
-            subtitle={t("dashboard.attendanceHint")}
+            title={t("qa.attendanceTitle", { days: range })}
+            subtitle={t("qa.attendanceRange", { days: range })}
             action={
-              <Badge tone="info" dot={false}>
-                {t("dashboard.sevenDays")}
-              </Badge>
+              <SegmentedControl
+                value={range}
+                onChange={setRange}
+                aria-label={t("qa.chartRange")}
+                options={[
+                  { value: "7", label: t("qa.sevenDays") },
+                  { value: "30", label: t("qa.thirtyDays") },
+                ]}
+              />
             }
           />
-          <AttendanceChart days={data.attendance} total={totals.total} />
+          <AttendanceChart days={chartDays} total={totals.total} />
           <div className="type-label mt-4 flex flex-wrap gap-4 border-t border-line-soft pt-4">
             <span>{t("dashboard.average", { count: stats.averagePresent })}</span>
             <span>{t("dashboard.lateWeek", { count: stats.lateWeek })}</span>
@@ -172,10 +190,7 @@ export function DashboardScreen() {
               if (!leader) return null;
               const employee = leader.employee;
               return (
-                <div
-                  key={employee.id}
-                  className="flex min-w-0 flex-1 flex-col items-center text-center"
-                >
+                <div key={employee.id} className="flex min-w-0 flex-1 flex-col items-center text-center">
                   <Avatar
                     name={employee.fullName}
                     tone={employee.avatarTone}
@@ -229,11 +244,7 @@ export function DashboardScreen() {
                       {person(task.employeeId).fullName} · {t(task.when)}
                     </p>
                   </div>
-                  <StatusBadge
-                    kind="task"
-                    status={task.status}
-                    className="h-5 px-2 text-[10px]"
-                  />
+                  <StatusBadge kind="task" status={task.status} className="h-5 px-2 text-[10px]" />
                 </div>
               ))}
           </div>
@@ -248,9 +259,7 @@ export function DashboardScreen() {
               <div key={i} className="flex items-start gap-3 py-4">
                 <PointsBadge points={entry.points} className="h-6 min-w-10 px-2 text-xs" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold text-white">
-                    {person(entry.employeeId).fullName}
-                  </p>
+                  <p className="text-xs font-semibold text-white">{person(entry.employeeId).fullName}</p>
                   <p className="type-label text-xs">{t(entry.reason)}</p>
                 </div>
                 <span className="type-label shrink-0 text-[10px]">
@@ -271,17 +280,11 @@ export function DashboardScreen() {
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-semibold text-white">{t(entry.title)}</p>
                   <p className="type-label text-xs">
-                    {entry.employeeId
-                      ? person(entry.employeeId).fullName
-                      : t("dashboard.anonymous")}{" "}
-                    · {t(entry.when)}
+                    {entry.employeeId ? person(entry.employeeId).fullName : t("dashboard.anonymous")} ·{" "}
+                    {t(entry.when)}
                   </p>
                 </div>
-                <StatusBadge
-                  kind="complaint"
-                  status={entry.status}
-                  className="h-5 px-2 text-[10px]"
-                />
+                <StatusBadge kind="complaint" status={entry.status} className="h-5 px-2 text-[10px]" />
               </div>
             ))}
           </div>

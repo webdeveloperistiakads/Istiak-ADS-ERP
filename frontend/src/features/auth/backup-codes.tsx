@@ -24,8 +24,7 @@ export function BackupCodes() {
     defaultValues: { saved: false },
   });
 
-  const asText = () =>
-    [t("auth.backup.fileTitle"), t("auth.backup.fileNote"), "", ...codes].join("\n");
+  const asText = () => [t("auth.backup.fileTitle"), t("auth.backup.fileNote"), "", ...codes].join("\n");
 
   async function copyAll() {
     try {

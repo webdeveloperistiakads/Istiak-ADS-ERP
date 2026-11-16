@@ -2,13 +2,7 @@ import { z } from "zod";
 import { isPasswordValid } from "@/lib/auth/password-rules";
 import { t } from "@/lib/i18n";
 
-export const complaintCategories = [
-  "Tools & access",
-  "Facilities",
-  "Workplace",
-  "Salary",
-  "Other",
-] as const;
+export const complaintCategories = ["Tools & access", "Facilities", "Workplace", "Salary", "Other"] as const;
 
 const required = z.string().trim().min(1, t("employeeForm.required"));
 
@@ -46,5 +40,3 @@ export const passwordChangeSchema = z
     message: t("me.profile.samePassword"),
   });
 export type PasswordChangeValues = z.infer<typeof passwordChangeSchema>;
-
-export const reportNoteSchema = z.string().trim().max(300);

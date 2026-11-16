@@ -18,7 +18,12 @@ const pointRows: [date: string, points: number, reason: string, source: PointSou
   ["2026-11-05", -1, "Late check-in 10:14 AM", rule("Late check-in")],
   ["2026-11-05", -1, "Daily report missing for 5 Nov", rule("Report missing")],
   ["2026-11-05", 2, "Task done early — Padma Travels audience research", rule("Task done early")],
-  ["2026-11-04", 3, "Client approved creative on first review — Meghna Textiles", rule("First-review approval")],
+  [
+    "2026-11-04",
+    3,
+    "Client approved creative on first review — Meghna Textiles",
+    rule("First-review approval"),
+  ],
   ["2026-11-03", -1, "Late check-in 10:18 AM", rule("Late check-in")],
   ["2026-11-02", 2, "Task done 1 day early — Shapla Foods ad set", rule("Task done early")],
 ];

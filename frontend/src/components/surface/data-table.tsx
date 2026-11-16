@@ -134,12 +134,19 @@ export function DataTable<Row>({
                 tabIndex={onRowSelect ? 0 : undefined}
                 aria-selected={onRowSelect ? rowKey(row) === selectedRowKey : undefined}
                 onClick={onRowSelect ? () => onRowSelect(row) : undefined}
-                onKeyDown={onRowSelect ? (event) => {
-                  if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) {
-                    event.preventDefault();
-                    onRowSelect(row);
-                  }
-                } : undefined}
+                onKeyDown={
+                  onRowSelect
+                    ? (event) => {
+                        if (
+                          event.target === event.currentTarget &&
+                          (event.key === "Enter" || event.key === " ")
+                        ) {
+                          event.preventDefault();
+                          onRowSelect(row);
+                        }
+                      }
+                    : undefined
+                }
                 className={cn(
                   "border-b border-line-soft transition-colors last:border-b-0 hover:bg-white/[0.03]",
                   onRowSelect && "cursor-pointer",
@@ -164,7 +171,8 @@ export function DataTable<Row>({
         </table>
       </div>
 
-      {sorted.length === 0 && (empty ?? <p className="type-label px-6 py-10 text-center">{t("table.empty")}</p>)}
+      {sorted.length === 0 &&
+        (empty ?? <p className="type-label px-6 py-10 text-center">{t("table.empty")}</p>)}
 
       {pageSize !== undefined && sorted.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft px-[22px] py-3.5">

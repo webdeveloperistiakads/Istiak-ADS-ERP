@@ -14,7 +14,8 @@
   --color-sky: #47ace4;
   --color-sky-soft: rgba(71, 172, 228, 0.18);
   --color-sky-text: #a9dbf6;
-  --color-muted: #9fb0cc;
+  /* Raised for >= 4.5:1 on the brightest layered glass surfaces. */
+  --color-muted: #becbde;
   --color-body: #c9d5e8;
 
   --color-success: #22c55e;
@@ -195,8 +196,9 @@
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
 
@@ -211,9 +213,39 @@
     opacity: 0;
   }
 }
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
 @utility animate-pop {
   animation: pop-in 160ms ease-out;
 }
 @utility animate-fade {
   animation: fade-in 160ms ease-out;
+}
+/* Modal: 160ms fade + scale in, reversed on close (Radix waits for the exit animation). */
+@utility animate-dialog {
+  animation: dialog-in 160ms ease-out;
+  &[data-state="closed"] {
+    animation: dialog-out 160ms ease-in forwards;
+  }
+}
+@utility animate-overlay {
+  animation: fade-in 160ms ease-out;
+  &[data-state="closed"] {
+    animation: fade-out 160ms ease-in forwards;
+  }
 }

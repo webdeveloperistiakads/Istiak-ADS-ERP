@@ -62,10 +62,13 @@ export function PageLoader() {
 
     // performance.now() measures from this document's navigation start, including
     // time the server-rendered overlay was visible before hydration.
-    const minimumTimer = window.setTimeout(() => {
-      minimumElapsed = true;
-      finishWhenReady();
-    }, reducedMotion ? 0 : Math.max(0, config.minimumTime - performance.now()));
+    const minimumTimer = window.setTimeout(
+      () => {
+        minimumElapsed = true;
+        finishWhenReady();
+      },
+      reducedMotion ? 0 : Math.max(0, config.minimumTime - performance.now()),
+    );
     const safetyTimer = window.setTimeout(fade, Math.max(0, safetyTimeout - performance.now()));
     window.addEventListener("load", onLoad, { once: true });
 
@@ -136,7 +139,9 @@ export function PageLoader() {
           </svg>
         </div>
         {config.wordmark && (
-          <p className="page-loader-wordmark">{t("loader.istiak")} <span>{t("loader.ads")}</span></p>
+          <p className="page-loader-wordmark">
+            {t("loader.istiak")} <span>{t("loader.ads")}</span>
+          </p>
         )}
       </div>
     </div>
