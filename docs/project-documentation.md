@@ -411,6 +411,8 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 
 ## Task log
 
+- 2026-11-16 - B2b 2FA/backup codes/recovery (`feature/backend-b2`, Claude Code): 12 endpoints, totp_credentials/backup_code_generations/backup_codes/two_factor_resets/password_reset_requests; admin targets use username until B3, regenerate/reset2fa return MyData/AdminData from B11; 94 pytest tests, ruff clean, SQLite.
+
 - 2026-11-16 - B2a login + access rules (`feature/backend-b2`, Claude Code; based on dev + origin/main because B1 PR #7 went to main): 4 auth endpoints, auth_challenges/login_attempts/auth_lockouts, tenant middleware, access permissions; 73 pytest tests, ruff clean, SQLite.
 
 - 2026-11-16 - B1 finish (`feature/backend-b1`, Claude Code): merged local Django plan docs (origin/dev lacked them), added company_settings/audit_events/outbox_events/jobs + migration; 37 pytest tests and ruff pass on SQLite (PostgreSQL istiak login still fails).

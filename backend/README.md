@@ -18,6 +18,15 @@ Copy-Item .env.example .env        # then set DJANGO_SECRET_KEY and DATABASE_URL
 .\.venv\Scripts\ruff check . ; .\.venv\Scripts\ruff format --check .
 ```
 
+## Sign in locally (demo users)
+
+`seed_demo` prints each demo user's password and, for Sadia and Rahim, a fixed authenticator key and
+`otpauth://` link. In Google Authenticator choose **Add a code -> Enter a setup key**, account
+`sadia.karim`, key `LAOQIEEV7CBLUYFANHGY3ZIM3UR6R63Y` (time-based). Then sign in with `Glass@Sky7` and the
+six-digit code. Rahim's key is `NV5FSWL4JH7PV5VFBJW3CSQFTRXXAYUT`. Ayesha is a first login: new password,
+then scan the setup QR (`/api/v1/auth/two-factor/qr`). These keys are public dev fixtures; rerunning
+`seed_demo` resets the three users.
+
 ## Switch to PostgreSQL
 
 1. In a PowerShell window (asks for the `postgres` superuser password):
