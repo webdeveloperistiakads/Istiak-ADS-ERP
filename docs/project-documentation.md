@@ -312,7 +312,7 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Purpose | Secure company-bound login, forced first-login onboarding, security-question password recovery, and cross-company denial from day one |
 | How it works | Same-origin Sanctum session cookies; admin-issued temporary password with `must_change_password`; onboarding middleware blocks business endpoints until password change and three hashed security answers; three-step recovery with decoy questions, lockout, and single-use 15-minute tokens; team-aware Spatie permissions, policies, fail-closed scopes; see [backend](backend.md#authentication-and-permissions) |
 | Key files | No implementation; contracts in [backend](backend.md#authentication-and-permissions), [frontend](frontend.md#authentication-and-authorization), [Database](Database.md#tenant-integrity), [Server](Server.md) |
-| API endpoints | Planned `GET /sanctum/csrf-cookie`; `/api/v1/auth/login`, `/auth/logout`, `/auth/me`, `/auth/password`, `/security-questions`, `/me/security-answers`, `/auth/recovery/start`, `/auth/recovery/verify`, `/auth/recovery/reset` |
+| API endpoints | Planned `GET /api/v1/auth/csrf`; `/api/v1/auth/login`, `/auth/logout`, `/auth/me`, `/auth/password`, `/security-questions`, `/me/security-answers`, `/auth/recovery/start`, `/auth/recovery/verify`, `/auth/recovery/reset` |
 | Database tables | Planned `companies`, `users` (onboarding flags), `security_questions`, `user_security_answers`, `password_recovery_tokens`, Spatie role/permission tables, framework sessions/cache |
 | Permissions | Company Admin / Employee role grants and policy checks; password and security answers are self-service; no Super Admin bypass |
 | How to test | Later Pest/browser tests for login/CSRF, onboarding enforcement on every business endpoint, answer hashing/normalization, recovery decoys, lockout, token expiry/single use, session revocation, two-company isolation |
@@ -412,6 +412,16 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 ## Task log
 
 - 2026-11-16 - B1 Django foundation (`feature/backend-b1`, Claude Code): project/settings/requirements, core + accounts apps, health/CSRF endpoints, contract errors, seed_demo, 21 pytest tests and ruff clean. **Local DB is SQLite for now** (PostgreSQL 16 is installed but the istiak role could not be created without the postgres password/admin rights); switch steps in `backend/README.md`.
+
+- 2026-11-16 - B0 follow-up (`docs/backend-python-plan`, Claude Code, docs only): CSRF path `/api/v1/auth/csrf`, approved libraries/system-table exception, Agents.md Django stack, superseded notes on backend/Database/Server.md.
+
+### 2026-11-16 - B0: backend plan for Python/Django (docs only)
+
+- Branch / PR: `docs/backend-python-plan` from updated `dev`; commit only, no push/merge/PR.
+- Agent: Claude Code. Rewrote `docs/backend-plan.md` from Laravel to Python 3.12+/Django 6.1 + DRF (session+CSRF, pyotp, cron + management commands, pytest + ruff, `.env`), keeping the 67 tables, access rules and business rules; phases B1-B13; deployment deferred.
+- Files changed: `docs/backend-plan.md`, `docs/api-contract.md` (framework wording only), `docs/rules.md` (Backend section), this log, CHANGELOG.md.
+- Validation: docs-only diff, internal anchors and phase table count (67) checked; no application code or tests run.
+- Follow-ups: `/sanctum/csrf-cookie` path name, dependency approval, host DB choice; AGENTS.md/backend.md/Database.md/Server.md still name Laravel and need an owner-approved update.
 
 ### 2026-11-16 - Final acceptance and sidebar evaluation
 

@@ -1,4 +1,4 @@
-> Superseded by docs/backend-plan.md and docs/api-contract.md (14 Nov 2026).
+> Superseded — see [backend-plan.md](backend-plan.md). Laravel content below is historical.
 
 # Database design and data lifecycle
 
