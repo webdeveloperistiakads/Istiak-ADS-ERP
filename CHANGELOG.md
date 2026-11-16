@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B3 people: admin departments/roles/employees API (list, detail, create with temporary password, edit, username availability) with contract JSON and IA-1024 IDs, schedule history and audit; admin 2FA reset/temporary password now take the employee ID; SessionUser gains employeeId and job subtitle; `POST /me/password`; seed_demo loads the mock roster; 155 tests on SQLite.
+
 - B2b auth: Google Authenticator setup/QR/confirm/verify (encrypted secret, replay guard), eight hashed one-use backup codes (shown once, reissue, regenerate with reauth), `POST /auth/reauthenticate` 5-minute grant, forgot-password requests, admin temporary password and 2FA reset with audit; seed_demo prints Sadia/Rahim authenticator keys; 94 tests on SQLite.
 
 - B2a auth: `POST /api/v1/auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/password` (session + CSRF, identical wrong/unknown errors, 5-failure 15-min lock, 10/min IP limit, temporary password forces new_password), tenant middleware and 401/403/404 access rules; 73 tests on SQLite. 2FA/backup codes/reset follow in B2b.
