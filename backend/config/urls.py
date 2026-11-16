@@ -3,6 +3,7 @@ from django.urls import path, re_path
 from accounts import views as account_views
 from accounts import views_2fa as v2fa
 from core import errors, views
+from people import views as people_views
 
 urlpatterns = [
     path("api/v1/health", views.HealthView.as_view(), name="health"),
@@ -22,13 +23,24 @@ urlpatterns = [
     path("api/v1/auth/password-reset-requests", v2fa.PasswordResetRequestView.as_view()),
     path("api/v1/me/security/backup-codes/regenerate", v2fa.RegenerateBackupCodesView.as_view()),
     path(
-        "api/v1/admin/employees/<str:user_ref>/temporary-password",
+        "api/v1/admin/employees/<str:employee_id>/temporary-password",
         v2fa.AdminTemporaryPasswordView.as_view(),
     ),
     path(
-        "api/v1/admin/employees/<str:user_ref>/two-factor/reset",
+        "api/v1/admin/employees/<str:employee_id>/two-factor/reset",
         v2fa.AdminResetTwoFactorView.as_view(),
     ),
+    path("api/v1/admin/departments", people_views.DepartmentListView.as_view()),
+    path("api/v1/admin/departments/<str:public_id>", people_views.DepartmentDetailView.as_view()),
+    path("api/v1/admin/roles", people_views.RoleListView.as_view()),
+    path("api/v1/admin/roles/<str:public_id>", people_views.RoleDetailView.as_view()),
+    path("api/v1/admin/employees", people_views.EmployeeListView.as_view()),
+    path(
+        "api/v1/admin/employees/username-available",
+        people_views.UsernameAvailableView.as_view(),
+    ),
+    path("api/v1/admin/employees/<str:employee_id>", people_views.EmployeeDetailView.as_view()),
+    path("api/v1/me/password", account_views.MyPasswordView.as_view()),
     # Unknown API paths return the contract's JSON 404, also when DEBUG is on.
     re_path(r"^api/", errors.api_not_found),
 ]
