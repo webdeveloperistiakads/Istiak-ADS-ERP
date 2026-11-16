@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- Final acceptance on 16 Nov 2026: Sadia, Rahim and Ayesha workflows pass at 1440px/390px with real demo login, PDFs, guards and zero user-workflow console errors; 319 tests pass. Custom 404 artifact verified, Apache error-document mapping remains a host check. Optional sidebar evaluated locally and excluded (formatting fails); see `docs/qa-checklist.md`.
+
 - Final acceptance fixes: add build-time RSC filename aliases for Windows static exports to prevent prefetch console 404s (three regression tests), and use visible shared checkboxes for weekly/monthly review acknowledgements.
 
 - Final acceptance preparation: confirmed unique task-log/changelog entries, complete phase ancestry and synchronized dev/main; production build, typecheck, lint, 316 tests and formatting passed.

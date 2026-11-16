@@ -1,5 +1,25 @@
 # Frontend QA checklist
 
+## Final acceptance — 16 Nov 2026
+
+Verified the production static export in system Microsoft Edge through `playwright-core`, installed only in `%TEMP%/istiak-final`. Served with Python on `127.0.0.1:4339`; isolated fresh browser contexts used 1440×1000 and 390×1000 viewports. Each document load waited for the page-loader overlay to detach before interaction. All data and credentials are mock/demo only.
+
+| User / check | 1440px | 390px | Verified behavior |
+| --- | --- | --- | --- |
+| Sadia | Pass | Pass | Real login/2FA; salary link to breakdown `?id=IA-1024`; daily report PDF; AI reports; complaint status saved through refresh; late policy save through refresh and reset to defaults; KPI approve and reject with written reason; leave approval; logout. |
+| Rahim | Pass | Pass | Real login/2FA/dashboard; Today and Upcoming tasks; October attendance calendar; points and salary; meeting saved; daily submit/PDF and locked state after refresh; weekly draft edited, reviewed, incomplete coverage acknowledged and submitted/PDF; complaint with @sadia.karim and Hide my name; break started, refreshed and stopped; profile, leaderboards, notifications; logout. |
+| Ayesha | Pass | Pass | Temporary login → welcome → new password → authenticator code → exactly eight backup codes → saved confirmation → dashboard. |
+| Role and signed-out guards | Pass | Pass | Rahim opening `/admin/dashboard/` returns to `/me/dashboard/`; signed-out `/me/dashboard/` returns to `/login/`. |
+| Demo login panel / wrong password | Pass | Pass | “Demo logins · under development” appears on `/login/`; incorrect password remains on login with a field error. |
+| Missing URL / 404 artifact | Host limit | Host limit | Unknown URL returns HTTP 404; `/404.html` displays “Page not found” and “Back to start”. Python does not apply the supplied Apache `ErrorDocument 404 /404.html`, so custom-page mapping for an arbitrary URL requires target-host verification. No Apache deployment was performed. |
+
+- Completed user workflows have **zero runtime exceptions and zero console errors** at both widths. The deliberate nonexistent-URL requests each produce the expected browser resource-404 console entry; no other console errors occurred in the final guard runs. Visited full-page routes had no document-level horizontal overflow.
+- Downloaded actual files were checked for a `%PDF-` signature: admin daily 269,460 bytes at each width; employee daily 270,818 / 270,815 bytes; weekly 273,192 bytes at each width. Files, browser scripts, result JSON and sidebar screenshots remain in system temp, outside Git.
+- Two small bugs fixed: Windows export nested RSC payloads now receive additive dotted aliases during postbuild (40 aliases, no dependency); weekly/monthly review acknowledgements now use visible shared checkboxes instead of collapsed text-input wrappers. Three filesystem regression tests cover RSC alias content, preservation and repeat runs; existing report logic tests remain green.
+- Final application validation: `npm.cmd run build` (42 pages plus aliases), `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd test` (**319 tests, 27 files**) and `npm.cmd run format:check` passed. No backend, live AI, real TOTP provisioning or deployment is claimed.
+
+Sidebar evaluation only: `origin/feature/sidebar-motion` was merged locally with the final frontend in a disposable worktree. Initial merge conflicted only in CHANGELOG.md; both entries were preserved. Build, typecheck, lint and **325 tests in 28 files** passed. `format:check` failed in 279 checked-out files (Windows CRLF contributes); an additional check ignoring line-ending differences still failed in `liquid-sidebar-indicator.tsx` and `sidebar-motion.ts`. At 1440px, normal motion animates and settles; reduced motion snaps with `data-moving=false` and no glow filter. Screenshots: `%TEMP%/istiak-final/sidebar-no-preference.png` and `sidebar-reduce.png`. Recommendation: **drop from this PR**, keeping optional animation parked for separate cleanup/review. No sidebar changes were pushed or integrated into the final branch.
+
 Branch: `feature/frontend-qa`. Tested against the production static export in local headless Chromium on 2026-11-14 (Asia/Dhaka). All data is synthetic demo data.
 
 ## Scope and method

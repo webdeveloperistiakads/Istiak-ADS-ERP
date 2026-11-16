@@ -90,6 +90,8 @@ No API, migration, live adapter, dependency or frontend behavior was added in th
 
 ### Browser QA - Phase 7B
 
+Final acceptance on 16 Nov 2026 repeats the requested Sadia, Rahim and Ayesha workflows at 1440px and 390px against the production export. All user workflows and guards passed; daily/weekly PDFs were downloaded and validated. Completed workflows have no runtime or console errors after the RSC filename correction. The custom 404 artifact is verified, while arbitrary-URL mapping remains an Apache host check because Python ignores `.htaccess`. See [Final acceptance](qa-checklist.md#final-acceptance--16-nov-2026) for exact coverage and the isolated sidebar evaluation. The final branch has 319 passing tests; the optional sidebar stays excluded.
+
 The production export was checked in local Chromium for 123 route/user cases, refreshes, metadata, guards, internal destinations and four widths. Detailed evidence and remaining follow-up are in [the QA checklist](qa-checklist.md). Individual pages now declare titles and descriptions. Both dashboards derive their greeting from the shared Dhaka clock; the admin subtitle uses its date. Shared dialogs restore focus after close, including autofocus forms. Password resets, roster login slips and preview-only controls clearly state their mock limitations; authentication behavior is unchanged.
 
 Stage 4 closed the remaining accessibility and responsive gaps: `--color-muted` is `#BECBDE`, neutral badges use white text and danger badges navy, the 390px design-system overflow is fixed, and reduced motion disables animation and transition instead of using near-zero durations. Stage 5 recorded loader timing without changing it (`minimumTime` 1200ms, 600ms fade): after `load` the overlay blocks clicks for 1,091ms on `/admin/dashboard/` and 1,136ms on `/login/`, then is removed 1,812–1,818ms after navigation start. A 320-check four-width sweep and a 6,879-node rendered-pixel contrast sweep found no failures.
@@ -408,6 +410,16 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+### 2026-11-16 - Final acceptance and sidebar evaluation
+
+- Branch / PR: `docs/backend-plan`; owner requested publication and a PR into `dev`, never merge. `main` untouched; origin/dev already equals origin/main.
+- Agent: Codex. Finished actual Edge workflow passes for Sadia, Rahim and Ayesha at 1440px and 390px; verified guards, demo panel, invalid credentials and real PDFs. All user workflows have zero console errors. Deliberate missing URLs yield expected resource 404s; Python cannot verify Apache's custom error-document mapping.
+- Files changed: `docs/qa-checklist.md`, this reference/task log and CHANGELOG.md. Previous fix commit `1dd43c9` contains the two small acceptance corrections.
+- Validation: build (42 pages/40 aliases), typecheck, lint, 319 tests in 27 files and formatting passed. Acceptance results, tooling, PDF sizes and host limitation are recorded in the checklist; artifacts remain in system temp.
+- Sidebar: local disposable merge needed an obvious changelog resolution; build/typecheck/lint and 325 tests passed, formatting failed (279 files, including CRLF effects; two animation files still fail with line endings ignored). Normal/reduced-motion screenshots and settled-state checks captured. Recommend drop from this PR; no sidebar push or integration.
+- Database / API / dependencies: no contract or database changes; no repository dependencies added. Mock API only; backend planned in `docs/backend-plan.md`.
+- Follow-ups: owner review of the unmerged PR and target-host custom 404 mapping. No deployment performed.
 
 ### 2026-11-16 - Final acceptance fixes: static payloads and period review
 
