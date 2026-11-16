@@ -39,9 +39,9 @@ contacted and no account/API details are assumed verified. Deployment/hosting is
 | Quality | **pytest** (+ pytest-django) and **ruff** (lint + format). |
 | Config | `.env` file read at startup; `.env.example` with placeholders only. |
 
-Planned runtime libraries, each justified in its B-phase PR per [rules](rules.md): Django, djangorestframework,
-psycopg 3 (mysqlclient only if the fallback is approved), pyotp, segno (SVG QR, no image stack), cryptography
-(Fernet field encryption), argon2-cffi (password hasher), django-environ (.env). django-cors-headers only if the
+Runtime libraries: Django and djangorestframework (the chosen stack), plus owner-approved on 16 Nov 2026: **pyotp**
+(TOTP), **segno** (SVG QR), **cryptography** (Fernet field encryption), **argon2-cffi** (password hasher),
+**django-environ** (.env) and **psycopg 3** (PostgreSQL). mysqlclient only if the MySQL fallback is approved. django-cors-headers only if the
 frontend and API end up on different hosts. Dev only: pytest, pytest-django, ruff. Nothing else without approval.
 
 ## Architecture
@@ -61,7 +61,7 @@ backend/
   .env.example                   placeholders only
   config/
     settings.py                  reads .env; no secrets in code
-    urls.py                      /api/v1/ routes + /sanctum/csrf-cookie (contract path kept)
+    urls.py                      /api/v1/ routes (incl. /api/v1/auth/csrf)
     exceptions.py                DRF exception handler -> contract error JSON
   core/                          companies, settings, policy versions, tenant context, base models (T/A/P),
                                  audit, outbox, idempotency, cache backend, locks, jobs, heartbeats
@@ -106,8 +106,8 @@ deleting a user's/company's session rows on security events. Credentials never e
 
 **CSRF.** Django's CSRF middleware plus DRF `SessionAuthentication` (which enforces CSRF on unsafe methods). To keep
 the contract unchanged, set `CSRF_COOKIE_NAME="XSRF-TOKEN"`, `CSRF_HEADER_NAME="HTTP_X_XSRF_TOKEN"`,
-`CSRF_COOKIE_HTTPONLY=False` (the SPA must read it) and exact `CSRF_TRUSTED_ORIGINS`. `GET /sanctum/csrf-cookie`
-is kept as the contract path: a Django view with `ensure_csrf_cookie` returning 204. Login rotates the token
+`CSRF_COOKIE_HTTPONLY=False` (the SPA must read it) and exact `CSRF_TRUSTED_ORIGINS`. `GET /api/v1/auth/csrf`
+is the CSRF bootstrap: a Django view with `ensure_csrf_cookie` returning 204. Login rotates the token
 (`rotate_token`). CSRF applies to login and every mutation. If the frontend and API are ever split across sibling
 hosts, add django-cors-headers with the exact HTTPS frontend origin, credentials allowed, never a wildcard.
 
@@ -715,7 +715,7 @@ implicit django.contrib.admin, permission-package, security-question, desktop-ag
 **Company-column exceptions.** `django_migrations` and the metadata tables that `django.contrib.auth` and
 `django.contrib.contenttypes` create (`django_content_type`, `auth_permission`, `auth_group`,
 `auth_group_permissions`) are global framework catalogs with no tenant data, and are the only tables without
-`company_id`. The custom user model extends `AbstractBaseUser` only (no `PermissionsMixin`), so no user-group link
+`company_id` (owner-approved exception, 16 Nov 2026). The custom user model extends `AbstractBaseUser` only (no `PermissionsMixin`), so no user-group link
 tables exist. These catalog tables are not counted in the 67 below and are never used for authorization.
 
 ### Table `overtime_entries`
@@ -1036,7 +1036,7 @@ No deployment is implied by any phase.
 - **Apps:** `accounts`.
 - **Tables (8):** sessions, auth_challenges, totp_credentials, backup_code_generations, backup_codes, login_attempts,
   auth_lockouts, password_reset_requests.
-- **Endpoints:** `GET /sanctum/csrf-cookie`; `GET /auth/me`; `POST /auth/login`, `/auth/logout`, `/auth/password`;
+- **Endpoints:** `GET /auth/csrf`; `GET /auth/me`; `POST /auth/login`, `/auth/logout`, `/auth/password`;
   `GET /auth/two-factor/setup`, `/auth/two-factor/qr`; `POST /auth/two-factor/confirm`; `GET /auth/backup-codes`;
   `POST /auth/backup-codes/reissue`, `/auth/onboarding/finish`, `/auth/verify`, `/auth/password-reset-requests`,
   `/auth/reauthenticate`; `POST /me/password`, `/me/security/authenticator/move`, `/me/security/backup-codes/regenerate`.
@@ -1210,22 +1210,19 @@ projections and real notification delivery replace static snippets. These are do
 
 Only decisions/capabilities that cannot be inferred from the finished frontend remain:
 
-1. Keep the contract path `GET /sanctum/csrf-cookie` (current plan, served by Django), or rename it to a neutral path
-   such as `/api/v1/auth/csrf` in a later contract change before B12?
-2. Database availability on the future host: PostgreSQL 16+ (preferred) or the MySQL 8.4 fallback, plus Python 3.12+
+1. Database availability on the future host: PostgreSQL 16+ (preferred) or the MySQL 8.4 fallback, plus Python 3.12+
    and cron access. Answered with the later deployment plan; a host without these blocks deployment.
-3. Approve the planned dependency list (see [Stack](#stack)) and the framework-catalog exception to `company_id`.
-4. Stellar documentation/sandbox/credentials and the sync questions above, especially timestamp/person-ID semantics,
+2. Stellar documentation/sandbox/credentials and the sync questions above, especially timestamp/person-ID semantics,
    stable event IDs and polling/rate limits. No invented five-minute vendor rule is approved by this plan.
-5. Keep the inherited 120-minute inactivity timeout? Should remember affect session persistence while still requiring
+3. Keep the inherited 120-minute inactivity timeout? Should remember affect session persistence while still requiring
    TOTP on every new login? Trust-device must never bypass the owner's every-login factor rule.
-6. Confirm the in-person identity check/temporary-password handoff and recovery process, including how a sole admin
+4. Confirm the in-person identity check/temporary-password handoff and recovery process, including how a sole admin
    recovers after losing both authenticator and backup codes. No insecure public recovery bypass is proposed.
-7. Business/auth/audit retention and privacy deletion policy. Preserve records until decided; do not automatically
+5. Business/auth/audit retention and privacy deletion policy. Preserve records until decided; do not automatically
    purge payroll/history.
-8. External AI provider/model/region/budget and data-processing/retention/training terms, with permitted de-identified
+6. External AI provider/model/region/budget and data-processing/retention/training terms, with permitted de-identified
    text fields. Deterministic fallback allows all other phases without this answer.
-9. Define verifiable source evidence for the existing on_time_days/perfect-week and first_review conditions. The mock
+7. Define verifiable source evidence for the existing on_time_days/perfect-week and first_review conditions. The mock
    only supplies fictional aggregate events; there is no first-review task workflow. These rules can remain disabled
    while the other automatic rules ship; adding a new review workflow would need explicit scope.
 

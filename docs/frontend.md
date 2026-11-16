@@ -116,7 +116,7 @@ Password fields show the policy as live checklist feedback (length, letter, numb
 
 ## Authentication and authorization
 
-Use Sanctum's stateful first-party session cookies through a single browser origin. Before login or other first authenticated mutation, request `/sanctum/csrf-cookie`, then send the decoded `XSRF-TOKEN` cookie as `X-XSRF-TOKEN`. A custom fetch wrapper must implement this header behavior; fetch does not add it automatically. Login is `POST /api/v1/auth/login`; resolve identity through `GET /api/v1/auth/me`.
+Use the Django backend's first-party session cookies through a single browser origin. Before login or other first authenticated mutation, request `/api/v1/auth/csrf`, then send the decoded `XSRF-TOKEN` cookie as `X-XSRF-TOKEN`. A custom fetch wrapper must implement this header behavior; fetch does not add it automatically. Login is `POST /api/v1/auth/login`; resolve identity through `GET /api/v1/auth/me`.
 
 Do not issue browser personal access tokens or store authentication tokens in localStorage/sessionStorage. The session cookie is HttpOnly and Secure in HTTPS environments; the XSRF cookie is intentionally readable for CSRF headers. Handle `401` by clearing cached private data and returning to login, `403` by showing access denied, and `419` by refreshing CSRF state with at most one safe retry. Do not blindly replay a business mutation whose completion is uncertain.
 

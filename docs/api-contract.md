@@ -18,8 +18,7 @@ The owner decisions in this task and the finished frontend code supersede older 
 
 ## Wire conventions
 
-- Prefix every application path below with `/api/v1`. `/sanctum/csrf-cookie` is outside that prefix
-  (historical path name kept for compatibility; the Django backend serves it).
+- Prefix every application path below with `/api/v1`. CSRF bootstrap is `/api/v1/auth/csrf`.
 - JSON uses the frontend's **camelCase** keys and string public IDs, not the Django models' snake_case fields or bigint IDs.
   Employee IDs retain the `IA-1024` form; other IDs are opaque strings. URL-encode IDs, including report IDs containing colons.
 - Successful bodies are the listed DTO directly, without any framework/DRF wrapper or pagination envelope.
@@ -345,7 +344,7 @@ They are counted separately from the 88 compatibility endpoints.
 
 | HTTP | Path | Access | Request JSON | Response JSON | Purpose |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/sanctum/csrf-cookie` | P | none | 204, cookies | First-party CSRF bootstrap. |
+| GET | `/api/v1/auth/csrf` | P | none | 204, cookies | First-party CSRF bootstrap. |
 | POST | `/api/v1/admin/employees/{id}/temporary-password` | A + recent reauth | `{"temporaryPassword":"Example@Pass8","reason":"In-person handoff"}` | 204 | Set hash/force change, revoke old sessions/challenges/TOTP setup as appropriate; never echo password. |
 | POST | `/api/v1/auth/reauthenticate` | S | `{"currentPassword":"Example@Pass8","code":"123456","purpose":"backup_codes"}` | 204 + short session grant | Verify password and TOTP/unused backup, grant purpose-bound step-up for 5 minutes. No bearer token. |
 | GET | `/api/v1/auth/two-factor/qr` | O:two_factor_setup | none | private `image/svg+xml` | Real scannable QR generated locally from the setup URI; no third-party QR service. |

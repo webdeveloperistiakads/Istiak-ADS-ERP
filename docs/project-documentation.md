@@ -312,7 +312,7 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Purpose | Secure company-bound login, forced first-login onboarding, security-question password recovery, and cross-company denial from day one |
 | How it works | Same-origin Sanctum session cookies; admin-issued temporary password with `must_change_password`; onboarding middleware blocks business endpoints until password change and three hashed security answers; three-step recovery with decoy questions, lockout, and single-use 15-minute tokens; team-aware Spatie permissions, policies, fail-closed scopes; see [backend](backend.md#authentication-and-permissions) |
 | Key files | No implementation; contracts in [backend](backend.md#authentication-and-permissions), [frontend](frontend.md#authentication-and-authorization), [Database](Database.md#tenant-integrity), [Server](Server.md) |
-| API endpoints | Planned `GET /sanctum/csrf-cookie`; `/api/v1/auth/login`, `/auth/logout`, `/auth/me`, `/auth/password`, `/security-questions`, `/me/security-answers`, `/auth/recovery/start`, `/auth/recovery/verify`, `/auth/recovery/reset` |
+| API endpoints | Planned `GET /api/v1/auth/csrf`; `/api/v1/auth/login`, `/auth/logout`, `/auth/me`, `/auth/password`, `/security-questions`, `/me/security-answers`, `/auth/recovery/start`, `/auth/recovery/verify`, `/auth/recovery/reset` |
 | Database tables | Planned `companies`, `users` (onboarding flags), `security_questions`, `user_security_answers`, `password_recovery_tokens`, Spatie role/permission tables, framework sessions/cache |
 | Permissions | Company Admin / Employee role grants and policy checks; password and security answers are self-service; no Super Admin bypass |
 | How to test | Later Pest/browser tests for login/CSRF, onboarding enforcement on every business endpoint, answer hashing/normalization, recovery decoys, lockout, token expiry/single use, session revocation, two-company isolation |
@@ -410,6 +410,8 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+- 2026-11-16 - B0 follow-up (`docs/backend-python-plan`, Claude Code, docs only): CSRF path `/api/v1/auth/csrf`, approved libraries/system-table exception, Agents.md Django stack, superseded notes on backend/Database/Server.md.
 
 ### 2026-11-16 - B0: backend plan for Python/Django (docs only)
 
