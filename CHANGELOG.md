@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B5 tasks: employee-owned Today/Upcoming tasks (create, edit, reschedule keeping the original due date, status with one stable first-completion event, soft delete); admins get a filtered read-only list and every admin write is 403; mock task board seeded; 267 tests on SQLite.
+
 - B4b leave + Stellar sync: paid leave apply (overlap 409, punched day 422) and admin approve/reject with notification records; approved PL shows on both calendars and never counts as late, rejected never shows; `manage.py sync_stellar` imports punches through a provider interface (fake client now, real RAMS client is a TODO) without duplicates; mock leave seeded; 225 tests on SQLite.
 
 - B4a attendance: own/admin month calendars and per-employee records (Dhaka times, no fabricated absences), real Employee.todayStatus, late rule (strictly after start + company grace; floor(lates / setting) day cut, remainder resets monthly), overtime request + all-or-nothing admin approve/reject that only proposes points for KPI review; mock attendance/overtime seed; 197 tests on SQLite.

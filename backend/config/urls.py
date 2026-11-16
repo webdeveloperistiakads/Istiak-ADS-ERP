@@ -5,6 +5,7 @@ from accounts import views_2fa as v2fa
 from attendance import views as attendance_views
 from core import errors, views
 from people import views as people_views
+from tasks import views as task_views
 
 urlpatterns = [
     path("api/v1/health", views.HealthView.as_view(), name="health"),
@@ -54,6 +55,12 @@ urlpatterns = [
         "api/v1/admin/leave/<str:leave_id>/decision",
         attendance_views.AdminLeaveDecisionView.as_view(),
     ),
+    path("api/v1/me/tasks", task_views.MyTasksView.as_view()),
+    path("api/v1/me/tasks/<str:task_id>", task_views.MyTaskView.as_view()),
+    path("api/v1/me/tasks/<str:task_id>/date", task_views.MyTaskDateView.as_view()),
+    path("api/v1/me/tasks/<str:task_id>/status", task_views.MyTaskStatusView.as_view()),
+    path("api/v1/admin/tasks", task_views.AdminTasksView.as_view()),
+    path("api/v1/admin/tasks/<str:task_id>", task_views.AdminTaskView.as_view()),
     path("api/v1/me/overtime", attendance_views.MyOvertimeView.as_view()),
     path("api/v1/admin/overtime", attendance_views.AdminOvertimeListView.as_view()),
     path("api/v1/admin/overtime/decision", attendance_views.AdminOvertimeDecisionView.as_view()),

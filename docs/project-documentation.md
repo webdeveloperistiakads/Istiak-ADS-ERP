@@ -411,6 +411,8 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 
 ## Task log
 
+- 2026-11-16 - B5 tasks (`feature/backend-b5` from dev after PRs #8/#9, Claude Code): tasks + task_events, 4 contract endpoints plus supplemental PATCH/DELETE /me/tasks/{id} and GET /admin/tasks[/{id}] (until WorkData in B11); 267 pytest tests, ruff clean, SQLite.
+
 - 2026-11-16 - B4b leave + Stellar sync (`feature/backend-b4b`, stacked on PR #8, Claude Code): leave_requests/leave_decisions, notifications/notification_receipts, attendance_sync_runs/attendance_punches; 4 leave endpoints; `sync_stellar` with fake client, STELLAR_* settings and documented TODO for the real client; 225 pytest tests, ruff clean, SQLite.
 
 - 2026-11-16 - B4a attendance/late/overtime (`feature/backend-b4` on top of local B3, Claude Code): attendance_records + overtime_entries, 3 contract endpoints + decision, supplemental POST/GET /me/overtime and GET /admin/overtime; decision returns OvertimeEntry[] until WorkData (B11), calendar leave[] empty until B4b; 197 pytest tests, ruff clean, SQLite.
