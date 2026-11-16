@@ -360,6 +360,10 @@ class AdminOvertimeDecisionView(APIView):
                     row.kpi_status = "pending"
                 row.status, row.decided_by, row.decided_at = status, request.user, now
                 row.save()
+                if status == "approved":
+                    from kpi.services import queue_overtime
+
+                    queue_overtime(row)  # KPI candidate only; points wait for approval
                 record_audit(
                     request,
                     action=f"overtime.{status}",

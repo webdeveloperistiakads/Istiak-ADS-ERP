@@ -285,6 +285,9 @@ class MyTaskStatusView(APIView):
                 first_key = f"{task.public_id}:first_completed"
                 if not TaskEvent.objects.filter(event_key=first_key).exists():
                     _event(request, task, "first_completed", before, _state(task), key=first_key)
+                    from kpi.services import queue_task_completion
+
+                    queue_task_completion(task)  # candidate only, never applied here
         return Response(task_dto(task))
 
 

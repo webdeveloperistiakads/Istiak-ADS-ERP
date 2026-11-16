@@ -4,6 +4,7 @@ from accounts import views as account_views
 from accounts import views_2fa as v2fa
 from attendance import views as attendance_views
 from core import errors, views
+from kpi import views as kpi_views
 from people import views as people_views
 from tasks import views as task_views
 
@@ -64,6 +65,18 @@ urlpatterns = [
     path("api/v1/me/overtime", attendance_views.MyOvertimeView.as_view()),
     path("api/v1/admin/overtime", attendance_views.AdminOvertimeListView.as_view()),
     path("api/v1/admin/overtime/decision", attendance_views.AdminOvertimeDecisionView.as_view()),
+    path("api/v1/admin/kpi/rules", kpi_views.AdminRulesView.as_view()),
+    path("api/v1/admin/kpi/rules/<str:rule_id>", kpi_views.AdminRuleView.as_view()),
+    path("api/v1/admin/kpi/candidates", kpi_views.AdminCandidatesView.as_view()),
+    path(
+        "api/v1/admin/kpi/candidates/<str:candidate_id>/decision",
+        kpi_views.CandidateDecisionView.as_view(),
+    ),
+    path("api/v1/me/kpi/candidates", kpi_views.MyCandidatesView.as_view()),
+    path("api/v1/admin/points/manual", kpi_views.ManualPointsView.as_view()),
+    path("api/v1/employees/<str:employee_id>/points", kpi_views.EmployeePointsView.as_view()),
+    path("api/v1/me/points", kpi_views.MyPointsView.as_view()),
+    path("api/v1/leaderboards/kpi", kpi_views.KpiLeaderboardView.as_view()),
     # Unknown API paths return the contract's JSON 404, also when DEBUG is on.
     re_path(r"^api/", errors.api_not_found),
 ]
