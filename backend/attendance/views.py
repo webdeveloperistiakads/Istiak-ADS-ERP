@@ -19,7 +19,9 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from attendance.models import AttendanceRecord, OvertimeEntry
+from attendance import leave
+from attendance.leave import approved_leave, leave_by_day, leave_dto
+from attendance.models import AttendanceRecord, LeaveRequest, OvertimeEntry
 from attendance.policy import (
     business_today,
     effective_status,
@@ -28,7 +30,13 @@ from attendance.policy import (
     overtime_points,
     policy_for,
 )
-from core.access import IsAdmin, IsEmployee, IsFullyAuthenticated, get_owned_or_404
+from core.access import (
+    IsAdmin,
+    IsEmployee,
+    IsFullyAuthenticated,
+    get_owned_or_404,
+    get_scoped_or_404,
+)
 from core.audit import record_audit
 from core.errors import ContractError
 from people.models import Employee
@@ -62,12 +70,15 @@ def approved_minutes_by_day(employee_ids, first, last) -> dict:
     return totals
 
 
-def record_dto(record, employee, policy, overtime_by_day) -> dict:
+def record_dto(record, employee, policy, overtime_by_day, on_leave=None) -> dict:
+    """Approved PL overlays the day as "leave"; raw check-in/out stay unchanged."""
     body = {
         "employeeId": employee.employee_code,
         "date": record.work_date.isoformat(),
-        "status": effective_status(record, employee, policy),
+        "status": "leave" if on_leave else effective_status(record, employee, policy),
     }
+    if on_leave:
+        body["leaveRequestId"] = on_leave
     check_in, check_out = local_time(record.check_in_at), local_time(record.check_out_at)
     if check_in:
         body["checkIn"] = hhmm(check_in)
@@ -86,10 +97,16 @@ def records_for(employees, first, last) -> list[dict]:
     by_pk = {e.pk: e for e in employees}
     policy = policy_for(employees[0].company_id)
     overtime = approved_minutes_by_day(by_pk, first, last)
+    covered = leave_by_day(approved_leave(by_pk, first, last))
     rows = AttendanceRecord.objects.filter(
         employee_id__in=list(by_pk), work_date__range=(first, last)
     ).order_by("work_date", "employee_id")
-    return [record_dto(r, by_pk[r.employee_id], policy, overtime) for r in rows]
+    return [
+        record_dto(
+            r, by_pk[r.employee_id], policy, overtime, covered.get((r.employee_id, r.work_date))
+        )
+        for r in rows
+    ]
 
 
 def today_statuses(employees) -> dict[int, str]:
@@ -99,11 +116,16 @@ def today_statuses(employees) -> dict[int, str]:
         return {}
     policy = policy_for(employees[0].company_id)
     by_pk = {e.pk: e for e in employees}
+    today = business_today()
     rows = AttendanceRecord.all_companies.filter(
-        company_id=employees[0].company_id, employee_id__in=list(by_pk), work_date=business_today()
+        company_id=employees[0].company_id, employee_id__in=list(by_pk), work_date=today
     )
     result = {}
+    for leave_row in approved_leave(by_pk, today, today):
+        result[leave_row.employee_id] = "leave"
     for row in rows:
+        if row.employee_id in result:
+            continue
         status = effective_status(row, by_pk[row.employee_id], policy)
         if status != "weekly_off":
             result[row.employee_id] = status
@@ -163,7 +185,7 @@ class MyAttendanceView(APIView):
             {
                 "month": month,
                 "records": records_for([employee], first, last),
-                "leave": [],  # approved paid leave arrives with B4b
+                "leave": [leave_dto(x) for x in approved_leave([employee.pk], first, last)],
                 "availableFrom": employee.joining_date.isoformat(),
             }
         )
@@ -196,7 +218,7 @@ class AdminAttendanceView(APIView):
         month_body = {
             "month": month,
             "records": records_for(employees, first, last),
-            "leave": [],
+            "leave": [leave_dto(x) for x in approved_leave([e.pk for e in employees], first, last)],
             "employees": [
                 {
                     "id": e.employee_code,
@@ -346,3 +368,64 @@ class AdminOvertimeDecisionView(APIView):
                     metadata={"proposedPoints": row.proposed_points},
                 )
         return Response(overtime_list(OvertimeEntry.objects.all()))
+
+
+# --- paid leave ---
+
+
+class MyLeaveView(APIView):
+    """leave.mine (newest first) and leave.apply (owner derived from the session)."""
+
+    permission_classes = [IsEmployee]
+
+    def get(self, request):
+        rows = (
+            LeaveRequest.objects.filter(employee__user=request.user)
+            .select_related("employee", "decided_by")
+            .order_by("-requested_at", "public_id")
+        )
+        return Response([leave_dto(r) for r in rows])
+
+    def post(self, request):
+        values = leave.validate_input(request.data)
+        employee = Employee.objects.filter(user=request.user).first()
+        if employee is None:
+            raise ContractError(404, "not_found")
+        created = leave.apply(request, employee, values)
+        return Response(leave_dto(created), status=201)
+
+
+class AdminLeaveView(APIView):
+    """leave.list: optional month (intersection), employeeId and status filters."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        params = request.query_params
+        rows = LeaveRequest.objects.select_related("employee", "decided_by")
+        if params.get("month"):
+            _, first, last = parse_month(params["month"])
+            rows = rows.filter(from_date__lte=last, to_date__gte=first)
+        if params.get("employeeId"):
+            rows = rows.filter(employee__employee_code=params["employeeId"])
+        if params.get("status"):
+            if params["status"] not in ("pending", "approved", "rejected"):
+                raise ValidationError({"status": ["Must be pending, approved or rejected."]})
+            rows = rows.filter(status=params["status"])
+        return Response([leave_dto(r) for r in rows.order_by("-requested_at", "public_id")])
+
+
+class AdminLeaveDecisionView(APIView):
+    permission_classes = [IsAdmin]
+
+    def post(self, request, leave_id):
+        target = get_scoped_or_404(
+            LeaveRequest.objects.select_related("employee"), public_id=leave_id
+        )
+        values = leave.validate_decision(request.data)
+        decided = leave.decide(request, target, values)
+        return Response(
+            leave_dto(
+                LeaveRequest.objects.select_related("employee", "decided_by").get(pk=decided.pk)
+            )
+        )

@@ -48,6 +48,12 @@ urlpatterns = [
     ),
     path("api/v1/me/attendance", attendance_views.MyAttendanceView.as_view()),
     path("api/v1/admin/attendance", attendance_views.AdminAttendanceView.as_view()),
+    path("api/v1/me/leave", attendance_views.MyLeaveView.as_view()),
+    path("api/v1/admin/leave", attendance_views.AdminLeaveView.as_view()),
+    path(
+        "api/v1/admin/leave/<str:leave_id>/decision",
+        attendance_views.AdminLeaveDecisionView.as_view(),
+    ),
     path("api/v1/me/overtime", attendance_views.MyOvertimeView.as_view()),
     path("api/v1/admin/overtime", attendance_views.AdminOvertimeListView.as_view()),
     path("api/v1/admin/overtime/decision", attendance_views.AdminOvertimeDecisionView.as_view()),
