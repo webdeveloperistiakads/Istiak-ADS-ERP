@@ -411,6 +411,8 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 
 ## Task log
 
+- 2026-11-16 - B2a login + access rules (`feature/backend-b2`, Claude Code; based on dev + origin/main because B1 PR #7 went to main): 4 auth endpoints, auth_challenges/login_attempts/auth_lockouts, tenant middleware, access permissions; 73 pytest tests, ruff clean, SQLite.
+
 - 2026-11-16 - B1 finish (`feature/backend-b1`, Claude Code): merged local Django plan docs (origin/dev lacked them), added company_settings/audit_events/outbox_events/jobs + migration; 37 pytest tests and ruff pass on SQLite (PostgreSQL istiak login still fails).
 
 - 2026-11-16 - B1 Django foundation (`feature/backend-b1`, Claude Code): project/settings/requirements, core + accounts apps, health/CSRF endpoints, contract errors, seed_demo, 21 pytest tests and ruff clean. **Local DB is SQLite for now** (PostgreSQL 16 is installed but the istiak role could not be created without the postgres password/admin rights); switch steps in `backend/README.md`.
