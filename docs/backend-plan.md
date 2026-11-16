@@ -1,115 +1,164 @@
 # Backend implementation plan
 
-Planned on 14 Nov 2026 from frontend commit `0cf79dc`. This is a design and delivery plan, not an installed backend.
-The [API contract](api-contract.md) is the live adapter's compatibility contract. Owner decisions in this task are final;
-where the Phase 8 prose and finished frontend differ, use the reconciliation register below. No external Stellar API
-was contacted and no account/API details are assumed verified.
+Re-planned on 16 Nov 2026 (B0) for **Python/Django**, replacing the 14 Nov Laravel plan. This is a design and delivery
+plan, not an installed backend. The [API contract](api-contract.md) is the live adapter's compatibility contract and is
+unchanged by the stack switch: same endpoints, JSON, codes and access rules. Owner decisions are final; where the
+Phase 8 prose and finished frontend differ, use the reconciliation register below. No external Stellar API was
+contacted and no account/API details are assumed verified. Deployment/hosting is out of scope and will be planned later.
 
 ## Contents
 
-- [Architecture/auth](#architecture)
+- [Stack](#stack)
+- [Architecture](#architecture)
+- [Sessions, CSRF and access rules](#sessions-csrf-and-access-rules)
+- [Authentication state machine](#authentication-state-machine)
 - [Schema: every table](#database-schema)
 - [MySQL fallback](#migration-ordering-integrity-and-mysql-fallback)
 - [Server-owned rules/formula](#server-owned-rules)
 - [Stellar adapter/sync](#stellar-rams-integration)
-- [cPanel jobs/storage/operations](#jobs-storage-and-operations-on-cpanel)
+- [Scheduled jobs with cron](#scheduled-jobs-with-cron-and-management-commands)
+- [Settings and .env](#settings-and-env)
 - [AI/privacy](#ai-analysis-and-privacy)
-- [Tests](#testing-and-contract-gates)
-- [Deployment runbook](#gotmyhost-cpanel-deployment-runbook)
+- [Tests and lint](#testing-lint-and-contract-gates)
 - [Live adapter](#switching-the-frontend-to-live)
-- [B1-B19](#build-phases)
+- [B1-B13](#build-phases)
 - [Code/spec differences](#frontendspec-reconciliation-register)
 - [Open questions](#open-questions-and-external-confirmations)
 
+## Stack
+
+| Concern | Decision |
+| --- | --- |
+| Language | Python **3.12+** (Django 6.x minimum). |
+| Framework | **Django 6.1** + **Django REST Framework**. Exact patch versions are resolved and locked in B1, not guessed here. |
+| Code location | `backend/` at the repository root, beside `frontend/`. |
+| Database | **PostgreSQL 16+**; MySQL 8.4 LTS only as the documented fallback. Never SQLite, not even as test evidence. |
+| Tenancy | `company_id` on every table (exceptions listed in the schema section). |
+| Auth | Django session cookie + CSRF, `pyotp` TOTP, exactly eight hashed one-use backup codes. No tokens/JWT. |
+| Jobs | Host **cron** calling Django **management commands**; a database `jobs` table. No Celery, Redis, RQ or daemon. |
+| Quality | **pytest** (+ pytest-django) and **ruff** (lint + format). |
+| Config | `.env` file read at startup; `.env.example` with placeholders only. |
+
+Planned runtime libraries, each justified in its B-phase PR per [rules](rules.md): Django, djangorestframework,
+psycopg 3 (mysqlclient only if the fallback is approved), pyotp, segno (SVG QR, no image stack), cryptography
+(Fernet field encryption), argon2-cffi (password hasher), django-environ (.env). django-cors-headers only if the
+frontend and API end up on different hosts. Dev only: pytest, pytest-django, ruff. Nothing else without approval.
+
 ## Architecture
 
-Use **Laravel 13.x**, Sanctum first-party cookie sessions and PostgreSQL 16+ on GotMyHost cPanel shared hosting.
-Target PHP 8.4 where the plan provides it; Laravel 13's minimum is PHP 8.3. Resolve supported patches and commit
-`composer.lock` in B1; do not pin a guessed patch in this planning task. Laravel 12 in the old docs is superseded.
-The release line and PHP floor were checked in the [official release notes](https://laravel.com/docs/13.x/releases).
-
-One PHP application, one PostgreSQL database, database-backed sessions/cache/queue, private storage and one minute
-cron. No production Node server, Docker, Redis, WebSockets, Octane, Horizon, Python service or persistent worker.
-Do not add permission-package complexity for two roles: `users.role` is admin/employee; job titles are `job_roles`.
-Policies combine role, authenticated company and ownership. Keep transactions/actions explicit rather than introducing
-a generic repository layer. Auth resolves a username before tenant context exists; that narrow lookup must not become
-a general unscoped business query. Every subsequent business query, job, lock, cache entry and audit carries company ID.
+One Django project, one database, database-backed sessions/cache/locks/job queue and minute cron. No Node server,
+Docker, Redis, WebSockets, Celery or persistent worker. No permission package for two roles: `users.role` is
+admin/employee; job titles are `job_roles`. Permission classes combine role, authenticated company and ownership. Keep
+business actions in explicit service functions with `transaction.atomic()`, not a generic repository layer or fat views.
+Auth resolves a username before tenant context exists; that narrow lookup must not become a general unscoped business
+query. Every subsequent business query, job, lock, cache entry and audit carries company ID.
 
 ```text
 backend/
-  app/Actions/{Auth,People,Attendance,Tasks,Leave,Meetings,Breaks,Kpi,Payroll,Complaints,Reports}/
-  app/Contracts/{AttendanceProvider,PeriodSummaryProvider,Clock}.php
-  app/Http/Controllers/Api/V1/       thin controllers, no payroll/formula logic
-  app/Http/Requests/                per-action validation + authorization
-  app/Http/Resources/               explicit camelCase/private/public projections
-  app/Http/Middleware/              tenant, auth-step, active account, recent reauth
-  app/Models/Concerns/              fail-closed tenant scope
-  app/Policies/                    role + tenant + ownership, before bindings
-  app/Services/{Time,Payroll,Productivity,Reports,Attendance}/
-  app/Integrations/Stellar/         provider adapter only, no UI coupling
-  app/Jobs/                        small resumable tenant-aware jobs
-  app/Console/Commands/             setup, diagnostics and scheduled orchestration
-  bootstrap/app.php                middleware, JSON exception normalization
-  routes/api.php                   /api/v1 resource/actions; no generic execute route
-  routes/console.php               bounded schedule definitions
-  config/{auth,sanctum,cors,session,queue,integrations,productivity}.php
-  database/{migrations,factories,seeders}/
-  tests/{Unit,Feature,Contract}/
-  storage/app/private/             outside every web document root
+  manage.py
+  pyproject.toml                 ruff + pytest config, project metadata
+  requirements/{base,dev}.lock   exact pinned versions (committed in B1)
+  .env.example                   placeholders only
+  config/
+    settings.py                  reads .env; no secrets in code
+    urls.py                      /api/v1/ routes + /sanctum/csrf-cookie (contract path kept)
+    exceptions.py                DRF exception handler -> contract error JSON
+  core/                          companies, settings, policy versions, tenant context, base models (T/A/P),
+                                 audit, outbox, idempotency, cache backend, locks, jobs, heartbeats
+  accounts/                      users, sessions, challenges, TOTP, backup codes, attempts/lockouts, resets
+  people/                        departments, job roles, employees, schedule versions, 2FA resets
+  attendance/                    integrations, devices, mappings, sync runs, punches, records, correction flags,
+                                 leave, meetings, breaks; integrations/stellar.py provider adapter only
+  tasks/                         owned tasks and task events
+  kpi/                           rules, versions, automatic events, candidates, decisions, point ledger, overtime
+  payroll/                       increments, payroll months, employee snapshots
+  reports/                       daily, period, productivity
+  complaints/                    complaints, messages, mentions, status events, drafts
+  notifications/                 notifications and per-user receipts
+  analysis/                      PeriodSummaryProvider + analysis runs
+  dashboards/                    read models: admin, work, me, dashboard, shell, company settings
+  <app>/{models,serializers,views,services,selectors,permissions,urls}.py
+  <app>/management/commands/     scheduled/ops commands owned by that app
+  <app>/tests/                   pytest unit, API and concurrency tests
 ```
 
-### Static frontend and Sanctum
+Layer rules:
 
-Preferred topology is one HTTPS origin, e.g. `https://ads.example.com`. Set its cPanel document root to a release's
-Laravel `public/`; copy the static `frontend/out/` files there, **excluding its standalone .htaccess**. A reviewed combined
-rewrite file reserves `/api/v1/*` and `/sanctum/*` for Laravel, serves existing exported files/directories directly,
-and serves `404.html` with actual status 404 for unknown UI paths. API misses must be JSON 404, not Next's HTML 404.
-Do not put the Laravel project, vendor, .env or storage beneath public/. No symlink access to private files is needed.
-If the primary domain must use public_html, put only the equivalent public payload/front controller there and point
-its bootstrap paths at the private release; prefer a configurable subdomain root to avoid that custom bootstrap.
+- **views.py** are thin DRF `APIView`s: authenticate, check permission, call a selector/service, return a serializer.
+  No payroll/formula logic in views or serializers.
+- **serializers.py** are explicit camelCase projections (`fieldName = serializers.X(source="field_name")`).
+  No `ModelSerializer` with `fields="__all__"`, no model dumping, separate public/private serializers.
+- **services.py** own mutations: validate, lock in the common lock order, write, audit, outbox, all in one transaction.
+- **selectors.py** own reads, always starting from the tenant-scoped manager.
+- **Tenant scope fails closed.** Tenant models use a manager whose default queryset raises unless a tenant context
+  (a `contextvars` value set by middleware from the authenticated user, or explicitly by a command) is active.
+  Commands and jobs set and clear that context in `try/finally`. No `.objects.all()` bypass outside the auth lookup.
+- No `django.contrib.admin`, no DRF browsable API, no DRF token/JWT auth. JSON renderer/parser only.
+- DRF default pagination is off; the contract's `{items,total,page,pageSize}` Page shape is a project helper.
 
-Enable Sanctum's stateful API middleware in bootstrap/app.php, use `auth:sanctum` on business routes, and keep auth-step
-middleware in addition to authentication. The browser first requests `/sanctum/csrf-cookie`, then sends decoded
-XSRF-TOKEN as `X-XSRF-TOKEN` with cookie credentials. Regenerate session on password login and completed verification;
-invalidate on logout/reset. Cookies are Secure, HttpOnly for the session, SameSite=Lax, limited path/domain.
-CSRF protection applies to login and every mutation; credentials never enter localStorage.
-See [Sanctum SPA documentation](https://laravel.com/docs/13.x/sanctum).
+## Sessions, CSRF and access rules
 
-For sibling hosts, e.g. `app.example.com` and `api.example.com`, use the same registrable domain, list the exact frontend
-host (and local port in development) in SANCTUM_STATEFUL_DOMAINS, set credentialed CORS to the exact HTTPS frontend
-origin and appropriate API/CSRF paths, and use `.example.com` cookie domain only when shared subdomain cookies are
-necessary. Host-only cookies are preferred for one origin. No wildcard CORS or unrelated-domain cookie auth.
-Treat all cookie-sharing subdomains as trusted. Static frontend environment values are public and fixed at build time.
+**Session.** `django.contrib.sessions` with a custom `AbstractBaseSession` model stored in the `sessions` table
+(adds company_id/user_id) and a matching `SessionStore`. Cookie: Secure, HttpOnly, SameSite=Lax, host-only by default,
+limited path. `SESSION_SAVE_EVERY_REQUEST=True` and a 7200-second age give the inherited 120-minute inactivity timeout.
+Call `cycle_key()` on password login and on each completed verification step; `flush()` on logout/reset; revoke by
+deleting a user's/company's session rows on security events. Credentials never enter browser storage.
 
-### Authentication state machine
+**CSRF.** Django's CSRF middleware plus DRF `SessionAuthentication` (which enforces CSRF on unsafe methods). To keep
+the contract unchanged, set `CSRF_COOKIE_NAME="XSRF-TOKEN"`, `CSRF_HEADER_NAME="HTTP_X_XSRF_TOKEN"`,
+`CSRF_COOKIE_HTTPONLY=False` (the SPA must read it) and exact `CSRF_TRUSTED_ORIGINS`. `GET /sanctum/csrf-cookie`
+is kept as the contract path: a Django view with `ensure_csrf_cookie` returning 204. Login rotates the token
+(`rotate_token`). CSRF applies to login and every mutation. If the frontend and API are ever split across sibling
+hosts, add django-cors-headers with the exact HTTPS frontend origin, credentials allowed, never a wildcard.
+
+**Access rules (unchanged from the contract).** Labels A/E/S/O/P as in [the contract](api-contract.md#access-and-errors).
+
+1. Authenticate before validation or lookup. Signed out, incomplete auth step or expired challenge -> **401**
+   `unauthenticated`. DRF returns 403 for `NotAuthenticated` by default; the exception handler maps it to 401.
+2. Wrong role, disabled account/company or missing recent reauth -> **403** `forbidden`, decided in
+   `has_permission()` **before** any object lookup.
+3. Unknown ID, foreign-company ID, or another owner's ID on own-or-admin routes -> **404** `not_found`, the same response
+   as a missing row. Lookups always filter by company (and owner for E callers); nested references too.
+4. Then validation: **422** `validation` (DRF's 400 is remapped) with camelCase field paths in `errors`.
+5. 409/423/419/429/500/503 exactly as listed in the contract. A CSRF failure (DRF `PermissionDenied` "CSRF Failed"
+   or Django's `CSRF_FAILURE_VIEW`) returns **419** `csrf_token_mismatch`. Unknown `/api/` paths return JSON 404.
+
+The exception handler always returns `{message, code, details, errors, requestId}` and an `X-Request-ID` header;
+it never leaks SQL, stack traces or model names. Unique-constraint races are caught and mapped to contract codes.
+
+## Authentication state machine
 
 Admin-created temporary credential -> password-verified restricted challenge -> new_password -> two_factor_setup ->
 backup_codes -> done. Later password login -> verify -> done using TOTP or an unused backup code. Welcome is a
 client page, not another authentication state. AuthStep and SessionUser stay exactly as typed. Partial sessions cannot
 read business data, skip setup or call another step. Password login is never sufficient for full access.
 
-Store Laravel password hashes, encrypted TOTP secrets, confirmed time step and hashed one-use backup codes; never
-store plaintext passwords/codes or log QR URIs. Exactly eight cryptographically random codes, generation invalidation
-and atomic consumption. TOTP setup must be confirmed using its new TOTP, never a backup code. A one-time display
-payload is held only encrypted in the short-lived server-side session and removed by the first authorized GET; its
-canonical code rows contain hashes only. Lost display/reload needs explicit TOTP-confirmed replacement, not replay.
-No raw codes in the database session payload: encrypt that temporary payload separately with APP_KEY and a short TTL.
+Store Django password hashes (Argon2 first, PBKDF2 kept as a fallback hasher), Fernet-encrypted TOTP secrets
+(`FIELD_ENCRYPTION_KEYS`, a key list so `MultiFernet` can rotate), the confirmed time step and hashed one-use backup
+codes; never store plaintext passwords/codes or log QR URIs. Exactly eight codes from `secrets`, hashed with Django's
+hasher; a new generation invalidates the old one; consumption is an atomic compare-and-consume under
+`select_for_update()`. TOTP uses `pyotp.TOTP` with a one-step window and rejects a step `<= last_used_step` (replay).
+Setup must be confirmed with its new TOTP, never a backup code. The one-time code display payload is held only
+Fernet-encrypted inside the short-lived server session and removed by the first authorized GET; canonical code rows
+contain hashes only. Lost display/reload needs explicit TOTP-confirmed replacement, not replay. The QR is an SVG made by
+segno from the otpauth URI, served privately to the setup step only.
 
 Every login requires a factor even if remember/trustDevice is true. Initially accept and ignore these flags with clear
 live UI copy; do not create a trusted-device bypass. Retain 120-minute inactivity timeout unless owner changes it.
 Use 10-minute auth challenges and purpose-bound 5-minute reauth grants for backup regeneration/authenticator move
 and credential administration. Password/OTP failures increment durable counters; fifth failure locks for 15 minutes.
-Unknown accounts receive indistinguishable errors/timing and a keyed identifier counter, with independent IP limits.
-TOTP and backup failures share one verify counter per account; switching input mode or starting another challenge must
-not reset or split that counter. Setup/reauth failures are throttled and locked too, rather than the mock's uncounted setup failures.
+Unknown accounts receive indistinguishable errors/timing (run a dummy hash) and a keyed HMAC identifier counter, with
+independent IP limits. TOTP and backup failures share one verify counter per account; switching input mode or starting
+another challenge must not reset or split that counter. Setup/reauth failures are throttled and locked too.
 Admin 2FA reset requires a reason, clears credentials/codes/challenges and revokes sessions; record before/after audit.
 Password-reset request is generic and privately notifies admins; credential handoff remains an in-person process.
 No security questions, public registration, emailed default passwords or reusable plaintext recovery token archive.
+Password rules match the frontend (8+ characters with uppercase, digit and symbol) through a custom Django validator.
 
 ## Database schema
 
 All tables, including infrastructure, explicitly include **company_id**. The root `companies` table uses `company_id`
-itself as its UUID primary key (configure that Eloquent primary key); it has no fictional parent tenant. Tenant-owned
+itself as its UUID primary key (a Django `UUIDField(primary_key=True)` named company_id); it has no fictional parent tenant. Tenant-owned
 rows have non-null company_id FK -> companies.company_id. Pre-auth sessions, unknown-account attempts/lockouts and
 global framework maintenance rows are the only nullable-company cases; they are not business-query bypasses.
 No cross-company sharing, billing or tenant switching is implemented now. Username is globally unique because current
@@ -133,7 +182,7 @@ Schema notation used in every table below:
   controls corrections. Small state rows explicitly called mutable (attempts, sessions, candidates) remain mutable.
 
 The inventory below is the migration specification. It includes audit/history and operational tables; there are no
-implicit Spatie, security-question, desktop-agent, WhatsApp, PDF-file or Sanctum personal-access-token tables in this scope.
+implicit django.contrib.admin, permission-package, security-question, desktop-agent, WhatsApp, PDF-file or API-token tables in this scope.
 
 ### Table `companies`
 
@@ -181,7 +230,7 @@ implicit Spatie, security-question, desktop-agent, WhatsApp, PDF-file or Sanctum
 | --- | --- |
 | Base | T |
 | Columns | user_id bigint FK users; secret_encrypted text; pending_secret_encrypted text?; pending_expires_at timestamptz?; confirmed_at timestamptz?; last_used_step bigint?; version integer |
-| Keys, indexes, constraints | UQ company_id/user_id. Confirmed secret replaced only after verifying pending secret. APP_KEY encryption, never serialized except restricted setupKey/otpauthUri. |
+| Keys, indexes, constraints | UQ company_id/user_id. Confirmed secret replaced only after verifying pending secret. Fernet (FIELD_ENCRYPTION_KEYS) encryption, never serialized except restricted setupKey/otpauthUri. |
 
 ### Table `backup_code_generations`
 
@@ -285,7 +334,7 @@ implicit Spatie, security-question, desktop-agent, WhatsApp, PDF-file or Sanctum
 | --- | --- |
 | Base | T P |
 | Columns | integration_id bigint FK attendance_integrations; provider_device_id varchar(150); name varchar(150); serial varchar(150); location varchar(200); enabled boolean; provider_seen_at timestamptz?; last_punch_at timestamptz? |
-| Keys, indexes, constraints | UQ company_id/integration_id/provider_device_id. IX company_id/integration_id/enabled. Imported identities, not direct WiFi machine connections from cPanel. |
+| Keys, indexes, constraints | UQ company_id/integration_id/provider_device_id. IX company_id/integration_id/enabled. Imported identities, not direct WiFi machine connections from the server. |
 
 ### Table `fingerprint_mappings`
 
@@ -301,7 +350,7 @@ implicit Spatie, security-question, desktop-agent, WhatsApp, PDF-file or Sanctum
 | --- | --- |
 | Base | T P |
 | Columns | integration_id bigint FK attendance_integrations; requested_by bigint? FK users; status varchar(16) queued/running/succeeded/failed; cursor_before/cursor_after encrypted text?; started_at/finished_at timestamptz?; inserted_count/duplicate_count/unmapped_count integer; attempt integer; safe_error_code varchar(80)? |
-| Keys, indexes, constraints | IX company_id/integration_id/status/created_at. One active run per integration via row lock/queue lock. Cursor committed only after persisted page; counters >=0. |
+| Keys, indexes, constraints | IX company_id/integration_id/status/created_at. One active run per integration via row lock/cache_locks lease. Cursor committed only after persisted page; counters >=0. |
 
 ### Table `attendance_punches`
 
@@ -581,7 +630,7 @@ implicit Spatie, security-question, desktop-agent, WhatsApp, PDF-file or Sanctum
 | --- | --- |
 | Base | T |
 | Columns | event_key varchar(300); type varchar(80); aggregate_type varchar(40); aggregate_id bigint?; payload jsonb allowlisted identifiers; available_at timestamptz; published_at timestamptz?; attempts integer; safe_error_code varchar(80)? |
-| Keys, indexes, constraints | UQ company_id/event_key/type. IX published_at/available_at and company_id/created_at. Written in business transaction; jobs after commit, consumer idempotent. |
+| Keys, indexes, constraints | UQ company_id/event_key/type. IX published_at/available_at and company_id/created_at. Written in business transaction; jobs rows inserted in the same transaction, consumer idempotent. |
 
 ### Table `idempotency_keys`
 
@@ -619,49 +668,55 @@ implicit Spatie, security-question, desktop-agent, WhatsApp, PDF-file or Sanctum
 
 | Part | Specification |
 | --- | --- |
-| Base | Framework, nullable company |
-| Columns | id varchar(255) PK; company_id uuid? FK; user_id bigint?; ip_address varchar(45)?; user_agent text?; payload text (framework session, encrypted one-time secret subpayload only); last_activity integer |
-| Keys, indexes, constraints | IX last_activity and company_id/user_id. Null company only before identity known; bind tenant when login challenge starts. Revoke by user/company/security event. |
+| Base | Framework (custom `AbstractBaseSession`), nullable company |
+| Columns | session_key varchar(40) PK; company_id uuid? FK; user_id bigint?; ip_address varchar(45)?; user_agent text?; session_data text (Django-signed session, Fernet-encrypted one-time secret subpayload only); expire_date timestamptz; last_activity timestamptz |
+| Keys, indexes, constraints | IX expire_date and company_id/user_id. Null company only before identity known; bind tenant when login challenge starts. Revoke by user/company/security event. `clear_expired` cleanup via cron. |
 
 ### Table `cache`
 
 | Part | Specification |
 | --- | --- |
-| Base | Framework, nullable company |
-| Columns | key varchar(255) PK; company_id uuid? FK; value text; expiration integer |
-| Keys, indexes, constraints | IX expiration. Tenant keys prefixed company UUID; custom database store fills company_id. Null only global auth/IP limiter/maintenance. Never cache unscoped employee DTOs. |
+| Base | Project-owned, nullable company |
+| Columns | key varchar(255) PK; company_id uuid? FK; value text; expiration timestamptz |
+| Keys, indexes, constraints | IX expiration. Backs a small custom Django cache backend (used by DRF throttles); Django's built-in DatabaseCache table is not used because it has no company column. Tenant keys prefixed company UUID. Null only global auth/IP limiter/maintenance. Never cache unscoped employee DTOs. |
 
 ### Table `cache_locks`
 
 | Part | Specification |
 | --- | --- |
-| Base | Framework, nullable company |
-| Columns | key varchar(255) PK; company_id uuid? FK; owner varchar(255); expiration integer |
-| Keys, indexes, constraints | IX expiration. Scoped locks for sync/outbox; global scheduler lock uses null. Database lock driver, no Redis dependency. |
+| Base | Project-owned, nullable company |
+| Columns | key varchar(255) PK; company_id uuid? FK; owner varchar(255); expiration timestamptz |
+| Keys, indexes, constraints | IX expiration. Lease locks for cron commands, sync and outbox (insert-or-take-expired, portable to MySQL). Global scheduler lock uses null. No Redis dependency. |
 
 ### Table `jobs`
 
 | Part | Specification |
 | --- | --- |
-| Base | Framework, nullable company |
-| Columns | id bigint PK; company_id uuid? FK; queue varchar(255); payload text; attempts smallint; reserved_at integer?; available_at integer; created_at integer |
-| Keys, indexes, constraints | IX queue/reserved_at/available_at. Custom database connector populates tenant column; tenant jobs also carry company ID in safe payload and must fail closed if absent. Null reserved for explicit global maintenance jobs. |
+| Base | Project-owned queue, nullable company |
+| Columns | id bigint PK; company_id uuid? FK; queue varchar(64); job_type varchar(80); payload jsonb allowlisted identifiers; attempts smallint; max_attempts smallint = 3; available_at timestamptz; reserved_at timestamptz?; reserved_by varchar(100)?; created_at timestamptz |
+| Keys, indexes, constraints | IX queue/reserved_at/available_at. Inserted inside the business transaction; claimed by `run_jobs` with `SELECT ... FOR UPDATE SKIP LOCKED`. Tenant jobs carry company_id and fail closed if absent. Null reserved for explicit global maintenance jobs. |
 
 ### Table `failed_jobs`
 
 | Part | Specification |
 | --- | --- |
-| Base | Framework, nullable company |
-| Columns | id bigint PK; company_id uuid? FK; uuid varchar(255); connection text; queue text; payload text; exception text; failed_at timestamptz |
-| Keys, indexes, constraints | Global UQ uuid; IX company_id/failed_at. Redacted diagnostics; no credentials/code bodies serialized in any job. |
+| Base | Project-owned, nullable company |
+| Columns | id bigint PK; company_id uuid? FK; job_uuid uuid; queue varchar(64); job_type varchar(80); payload jsonb; safe_error text; failed_at timestamptz |
+| Keys, indexes, constraints | Global UQ job_uuid; IX company_id/failed_at. Redacted diagnostics; no credentials/code bodies serialized in any job. |
 
-### Table `migrations`
+### Table `django_migrations`
 
 | Part | Specification |
 | --- | --- |
 | Base | Framework global |
-| Columns | id integer PK; company_id uuid? FK (always null for shared schema migrations); migration varchar(255); batch integer |
-| Keys, indexes, constraints | IX batch. Add nullable company column after root table creation. All tenants use one schema version; do not run schema migrations independently per company. |
+| Columns | id PK; app varchar(255); name varchar(255); applied timestamptz |
+| Keys, indexes, constraints | Created and owned by Django; no company column (one schema version for all tenants; never migrate per company). |
+
+**Company-column exceptions.** `django_migrations` and the metadata tables that `django.contrib.auth` and
+`django.contrib.contenttypes` create (`django_content_type`, `auth_permission`, `auth_group`,
+`auth_group_permissions`) are global framework catalogs with no tenant data, and are the only tables without
+`company_id`. The custom user model extends `AbstractBaseUser` only (no `PermissionsMixin`), so no user-group link
+tables exist. These catalog tables are not counted in the 67 below and are never used for authorization.
 
 ### Table `overtime_entries`
 
@@ -671,7 +726,7 @@ implicit Spatie, security-question, desktop-agent, WhatsApp, PDF-file or Sanctum
 | Columns | employee_id bigint FK employees; attendance_record_id bigint FK attendance_records; work_date date; office_end/check_out time; reason varchar(1000); status varchar(16) pending/approved/rejected; proposed_points integer?; awarded integer = 0; kpi_status varchar(16)?; decided_by bigint? FK users; decided_at timestamptz? |
 | Keys, indexes, constraints | UQ company_id/attendance_record_id/office_end/check_out; IX company_id/status/work_date/employee_id. CHECK check_out > office_end and awarded >=0. Keep time decision separate from candidate decisions; awarded is a projection of approved candidate ledger entries, never accepted from clients. |
 
-Schema inventory: **67 tables** including root, business, audit/history and framework tables.
+Schema inventory: **67 tables** including root, business, audit/history and framework tables (Django global catalog tables excluded, see above).
 
 `employees.base_salary` is the stored salary baseline; serialize Employee.baseSalary as baseline plus increments already
 effective at server today. To match a direct employee-form baseSalary edit, adjust the baseline so the current projection
@@ -693,8 +748,8 @@ Define a common lock order: company payroll-month rows (sorted), employee rows (
 then outbox. Attendance derivation, leave decisions, KPI approval and payroll finalization use that order so a concurrent
 finalize cannot race an insertion. Catch unique-constraint races and map them to the contract, never SQL messages.
 
-Use PostgreSQL unless GotMyHost confirms this account cannot run it. Then use MySQL 8.4 LTS if available (not silently
-MariaDB), and record the actual supported patch/backup tooling before B1. Required changes:
+Use PostgreSQL unless the later host plan confirms it is unavailable. Then use MySQL 8.4 LTS through Django's
+MySQL backend (not silently MariaDB), and record the actual version/backup tooling before switching. Required changes:
 
 | PostgreSQL | MySQL change |
 | --- | --- |
@@ -735,7 +790,7 @@ provider adapter; isolate unavoidable driver differences in migrations/infrastru
 | Safe exports | `logic/csv.ts`: browser CSV stays local; any future server export must quote cells and neutralize formula prefixes, including after whitespace/control characters. It must authorize/filter before exporting. |
 
 Paths in the table are under `frontend/src/` unless already prefixed. Port behavior, not imports from frontend features;
-PHP owns authoritative calculations. Golden fixtures compare the PHP result to the pure TS result, including missing
+Python services own authoritative calculations. Golden fixtures compare the Python result to the pure TS result, including missing
 evidence, half seconds, rounding, leap/year boundaries, duplicates, retries and finalized months.
 
 ### Productivity formula v1
@@ -779,7 +834,7 @@ productivity. Other employees see public score/rank/coverage only; own/admin det
 
 ## Stellar RAMS integration
 
-Stellar machines send over WiFi to the RAMS cloud account. cPanel calls the cloud through a provider adapter; it does
+Stellar machines send over WiFi to the RAMS cloud account. The backend calls the cloud through a provider adapter; it does
 not open inbound machine ports or require an office-PC sync agent. `rumytechnologies.com/rams` is an owner-provided
 product reference, **not a verified API base URL**. Older integration documents/history are not evidence of auth paths,
 request fields, response formats, a five-minute limit or endpoint availability. No provider HTTP call was made here.
@@ -787,12 +842,12 @@ request fields, response formats, a five-minute limit or endpoint availability. 
 Define AttendanceProvider operations for account validation, paged device discovery and paged punch fetch using an
 opaque cursor/window. Provider-neutral outputs contain source event/person/device IDs, raw timestamp with explicit
 offset, direction if known and a next cursor. `StellarRamsProvider` alone translates confirmed provider JSON/auth;
-`FixtureAttendanceProvider` supports tests. Enable real calls only after B6 has approved docs/fixtures and credentials.
+`FixtureAttendanceProvider` supports tests. Enable real calls only after B4 has approved docs/fixtures and credentials.
 Pin the confirmed HTTPS host, validate TLS, disallow arbitrary URLs/redirects/private-IP targets, redact responses.
 
 Sync per company/integration:
 
-1. Queue an intent with idempotency key; lock integration so cron/manual requests cannot run concurrently.
+1. Record a sync intent (jobs row) with idempotency key; lock integration so cron/manual requests cannot run concurrently.
 2. Fetch one bounded page (connect timeout 5s, total 15s initial budget). Retry transient timeouts/429/5xx with bounded
    exponential delay/jitter, honoring Retry-After. Auth/schema failures stop and alert; no infinite retry loop.
 3. Normalize to UTC; preserve source offset/time precision and a redacted source record. Reject/quarantine impossible
@@ -815,79 +870,77 @@ Questions for Stellar: official HTTPS base/auth scheme/credential rotation and e
 scope; machine models/serial identifiers; stable event IDs; person ID uniqueness across machines and reuse; fingerprint
 ID vs RAMS person ID; timezone/offset/precision; in/out direction and missing direction; pagination/cursor guarantees;
 date-window inclusivity; late uploads/deletions/corrections; retention/backfill limits; rate/concurrency limits and 429
-format; error/schema versions; polling minimum; uptime/status; WiFi/offline buffering; cPanel outbound allowlisting;
-whether webhook delivery exists and, if so, signature/replay verification. Webhooks are not assumed in B6.
+format; error/schema versions; polling minimum; uptime/status; WiFi/offline buffering; host outbound allowlisting;
+whether webhook delivery exists and, if so, signature/replay verification. Webhooks are not assumed in B4.
 
-## Jobs, storage and operations on cPanel
+## Scheduled jobs with cron and management commands
 
-Use one cPanel cron each minute invoking the installed CLI PHP binary and private release directory. Example only,
-with paths replaced after host verification:
+No Celery. The host's cron runs Django management commands (`python manage.py <command>`) inside the project's
+virtualenv. Business transactions insert `jobs` rows (and outbox rows) in the same transaction; `run_jobs` drains them
+in short bounded batches. Every command takes a `cache_locks` lease so overlapping cron runs exit immediately,
+records `scheduler_heartbeats`, sets/clears tenant context per company in `try/finally`, and is idempotent (safe to
+rerun after a crash). Cron uses UTC; commands compute Dhaka business dates themselves. Example entries only (paths
+and times confirmed with the later deployment plan):
 
 ```text
-* * * * * cd /home/CPUSER/apps/istiak-api/current && /opt/cpanel/ea-php84/root/usr/bin/php artisan schedule:run >> /home/CPUSER/logs/istiak-scheduler.log 2>&1
+* * * * *   manage.py run_minute                  # heartbeat, outbox dispatch, break reminders, enqueue due syncs
+* * * * *   manage.py run_jobs --max-seconds 40   # drain the jobs table, then exit
+20 18 * * * manage.py close_day                   # 00:20 Dhaka: missing reports, attendance closure
+40 18 * * * manage.py generate_period_drafts      # weekly (Mon) / monthly (1st) drafts
+0 20 * * *  manage.py reconcile                   # productivity caches, read models, increment projection
+30 20 * * * manage.py cleanup_ephemeral           # sessions, challenges, cache, expired idempotency keys
+0 21 * * 0  manage.py integrity_check             # weekly integrity, failed-job and leakage checks
 ```
 
-This is POSIX cron syntax on the host, not a PowerShell command to run locally. `schedule:run` is a minute runner;
-scheduled overlap locks prevent duplicate work. See [Laravel scheduling](https://laravel.com/docs/13.x/scheduling).
-
-| Cadence | Work and bounds |
+| Command | Work and bounds |
 | --- | --- |
-| Every minute | Scheduler heartbeat, outbox dispatch and break >=1h reminders. Unique event/recipient keys prevent repeat reminders. |
-| Every minute, one bounded worker | database queue `queue:work database --stop-when-empty --max-time=40 --timeout=20 --tries=3`; no background daemon. Separate small pages/jobs; priorities notifications, attendance, reports, analytics. |
-| Configured 1/5/10/15/30 min, vendor minimum wins | Enqueue one cloud sync per enabled integration; disabled/unconfigured never calls provider. Unknown vendor minimum blocks activation, not fake success. |
-| After Dhaka day closes, with confirmed ingestion grace | Missing-report evaluation and derived attendance closure; process only known coverage/scheduled dates, exclude PL/Off/pre-joining, skip unfinished today. Provider outage must not create a wave of false attendance/KPI deductions. |
-| Mon after prior week closes / month start | Generate missing employee period drafts from submitted dailies, notify once. Existing edited draft remains; late daily sources mark stale, never overwrite edits or submitted summary. No-source period gets no invented draft. |
-| On source change / nightly reconciliation | Recompute open productivity caches and read models by source hash; do not change frozen evidence. Increment-effective-date projection runs idempotently. |
-| Daily off-peak | Encrypted DB backup, off-account copy and manifest/checksum; session/challenge/expired ephemeral-key cleanup, log rotation; never purge business history by default. |
-| Weekly/monthly | Integrity checks, failed-job review, backup rotation and isolated restore rehearsal; tenant leakage and queue/cron age alarms. |
+| `run_minute` | Heartbeat, outbox -> notifications, break >=1h reminder (once; unique event/recipient key), enqueue one sync per enabled integration whose configured 1/5/10/15/30 min interval is due (vendor minimum wins; unknown minimum blocks activation, never fake success; disabled/unconfigured never calls the provider). |
+| `run_jobs` | Claim with `FOR UPDATE SKIP LOCKED`, run each job (target <=20 s, bounded HTTP/DB timeouts), stop after `--max-seconds`. Retry backoff 60/300/900 s, then move to `failed_jobs`. Priority: notifications, attendance, reports, analysis. |
+| `close_day` | After the Dhaka day closes plus confirmed ingestion grace: missing-report evaluation and derived attendance closure for known coverage/scheduled dates only; exclude PL/Off/pre-joining, skip unfinished today. A provider outage must not create a wave of false attendance/KPI deductions. |
+| `generate_period_drafts` | Mon after the prior week / month start: missing employee period drafts from submitted dailies, notify once. Existing edited drafts remain; late daily sources mark stale, never overwrite edits or a submitted summary. No-source period gets no invented draft. |
+| `reconcile` | Recompute open productivity caches and read models by source hash; never change frozen evidence. Increment-effective-date projection is idempotent. |
+| `cleanup_ephemeral` | `clearsessions`, expired challenges/cache/locks/idempotency keys and log rotation. Never purges business history by default. |
+| `integrity_check` | Constraint/ledger sums, failed-job review, tenant-leakage probes, cron/queue age report. |
+| `bootstrap_company` | One-off: creates one company + first admin; password via `getpass` prompt, refuses to overwrite an existing admin, never a fixture password. |
+| `check_readiness` | Private readiness: database, migrations applied, job queue age. Not exposed as a public endpoint. |
 
-Queue retry_after must exceed the longest execution/termination window (initial 120s); a 40s worker can overrun its
-max-time by one job, so reserve enough cron/host budget and keep jobs <=20s. Confirm pcntl/CLI timeouts or use an
-available OS timeout wrapper; if neither can terminate work reliably, deploy only jobs bounded by their own HTTP/DB
-timeouts and measure their worst case. Schedule overlap lease > worker worst case (initial 3 min). Configure backoff
-60/300/900s and a finite retry-until window. No `runInBackground` dependency, continuous schedule:work or unsupported
-long-running scheduler. [Laravel queue documentation](https://laravel.com/docs/13.x/queues) describes the worker options;
-these limits are this project's proposed cPanel budget, not a promise about GotMyHost quotas.
+Backup scheduling, restore drills, log retention and host-specific cron paths belong to the later deployment plan.
 
-All mutations write audit and outbox in their transaction; after-commit jobs use identifiers, load secrets at execution,
-and explicitly restore/clear tenant context in finally. In-app notifications are first release's delivery channel; no
+All mutations write audit and outbox in their transaction; jobs use identifiers, load secrets at execution, and
+explicitly restore/clear tenant context. In-app notifications are the first release's only delivery channel; no
 email/SMS/WhatsApp is assumed. Store per-user read receipts and sanitized audience-specific messages. Polling, not push
 sockets, updates break locks/notifications; an admin-ended break remains discoverable even with the browser closed.
 
 **Files/PDF decision:** keep canonical submitted report JSON, source versions, metadata and server SHA-256 integrity
-hashes in PostgreSQL; do **not** store browser-generated PDF binaries initially. Browser jsPDF interaction downloads
-from an authorized immutable DTO, with no PDF upload endpoint. FileName/contentHash/generatorVersion remain compatible;
-contentHash fingerprints content, not PDF bytes or a signature. Keep a distinct strong canonical hash server-side;
-preserve the existing display fingerprint if a consumer compares it. Generated-time footer can differ on later downloads.
-Latin text is selectable and Unicode uses the current canvas fallback. If legal byte-identical signed archives become
-required, approve a private archival/rendering feature separately. Logo/favicon are deployed static assets; replacement,
-ZIP and payslip downloads remain explicitly unsupported/mock until separate contracts exist.
+hashes in the database; do **not** store browser-generated PDF binaries initially. Browser jsPDF downloads from an
+authorized immutable DTO, with no PDF upload endpoint. FileName/contentHash/generatorVersion remain compatible;
+contentHash fingerprints content, not PDF bytes or a signature. Keep a distinct strong canonical hash server-side.
+Logo/favicon are static assets; replacement, ZIP and payslip downloads remain explicitly unsupported until separate
+contracts exist.
 
-**Backups:** initial proposal encrypted daily full database dump + private files/manifests, off-account copy, 7 daily,
-4 weekly and 6 monthly copies; RPO 24h/RTO 4h are targets pending owner/storage approval and measured restore. Back up
-APP_KEY separately in secure custody, since it decrypts TOTP/provider secrets. Avoid pg_dump inside a 20s queue job;
-use bounded/host-supported backup cron with a separate lock and quota budget, or a tested provider backup service.
-Do not log secrets or expose artifacts under public/. Take an extra verified backup before migrations; rollback favors
-previous compatible code/static assets or a forward fix, not automatic destructive migrate:rollback.
+## Settings and .env
 
-**Monitoring/security:** JSON request ID/company/actor/action/outcome logs, redacted auth bodies/cookies/provider keys
-and no complaint/note text; daily rotation and owner-approved retention. Alert on cron heartbeat age >3 min, sync
-staleness, growing queue/failed jobs, DB/storage quota, failed backup/restore and TLS expiry. Public health is liveness
-only; private readiness checks database/queue. Initial request caps: login/verify/setup/reauth 10/min/IP plus durable
-account lock; reset requests 3/hour/identifier and 10/hour/IP; ordinary reads 120/min/user, writes 30/min/user, sync
-1/min/admin and one active job/integration. Tune without weakening account lock or vendor limits.
+`config/settings.py` reads a private `.env` (django-environ) at startup; `.env` is git-ignored and `backend/.env.example`
+lists placeholders only. Missing required values fail startup. Proposed keys:
 
-Use HTTPS, no debug, nosniff, frame-ancestors none (and X-Frame-Options DENY), Referrer-Policy strict-origin-when-cross-origin,
-restricted Permissions-Policy and tested CSP compatible with Next's exported inline payloads/jsPDF blob downloads.
-Start CSP report-only, then hashes/nonces appropriate for the static build; never invent a server nonce for static HTML.
-Enable HSTS after all intended subdomains have working HTTPS. Same-origin CSRF/CORS, trusted proxies, output escaping,
-SQL parameters, bounded inputs and role/tenant binding are mandatory.
+| Key | Purpose |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | Signing (sessions, CSRF). Never reused as the field-encryption key. |
+| `DJANGO_DEBUG` | `false` outside local development. |
+| `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS` | Exact hostnames/origins; no wildcards. |
+| `DATABASE_URL` | PostgreSQL connection (MySQL URL only for the approved fallback). |
+| `FIELD_ENCRYPTION_KEYS` | Comma-separated Fernet keys (newest first) for TOTP and provider secrets. Must be backed up separately: losing it loses every TOTP enrolment. |
+| `IDENTIFIER_HMAC_KEY` | Keyed HMAC for unknown-username/IP counters. |
+| `SESSION_COOKIE_DOMAIN`, `CORS_ALLOWED_ORIGINS` | Only if frontend/API are split across sibling hosts. |
+| `BUSINESS_TIME_ZONE` | `Asia/Dhaka`. Django runs `USE_TZ=True`, `TIME_ZONE="UTC"`. |
+| `STELLAR_*`, `AI_*` | Placeholders; disabled until the provider is approved. |
+| `LOG_LEVEL` | JSON logs with request ID/company/actor/action/outcome; auth bodies, cookies, keys and complaint text redacted. |
 
-Secrets stay private in `.env`: APP_KEY, DB credentials, backup encryption/remote credentials, future AI key and the
-initial Stellar credential (then encrypted tenant config if rotated through the admin endpoint). Public `.env.example`
-contains placeholders only. APP_ENV=production, APP_DEBUG=false, APP_TIMEZONE=UTC, DB_CONNECTION=pgsql,
-SESSION_DRIVER=database, CACHE_STORE=database, QUEUE_CONNECTION=database, HTTPS cookie flags, exact frontend/stateful
-domains, redacted log settings. Company configuration never exposes secret values. No default production/demo password.
+Security headers from settings/middleware: `SECURE_SSL_REDIRECT`, `SECURE_CONTENT_TYPE_NOSNIFF`,
+`X_FRAME_OPTIONS="DENY"`, `SECURE_REFERRER_POLICY="strict-origin-when-cross-origin"`, secure cookies, HSTS once all
+intended subdomains have working HTTPS. Initial request caps (DRF throttles + durable account lock):
+login/verify/setup/reauth 10/min/IP; reset requests 3/hour/identifier and 10/hour/IP; reads 120/min/user, writes
+30/min/user, sync 1/min/admin and one active job per integration.
 
 ## AI analysis and privacy
 
@@ -904,12 +957,14 @@ vs employee-edited summaries distinctly, show provenance/fallback and require re
 never blocks submission indefinitely or changes KPI/salary/score. Data region, retention/training policy, redaction,
 per-company opt-in and budget are real owner/provider decisions before enabling that adapter.
 
-## Testing and contract gates
+## Testing, lint and contract gates
 
-Use PHPUnit/Pest feature/unit tests and Pint in the later backend; current docs task installs/runs neither. Test on real
-PostgreSQL and the chosen MySQL fallback if used. Contract tests instantiate every mapping in api-contract.md, validate
-camelCase JSON/optional/null shapes against the exported TS declarations, error/status/details, ordering, filters,
-calendar Page semantics and command dispatcher results. Auth.me/null and resource-null mappings are adapter tests.
+Use **pytest** with pytest-django and **ruff** in the later backend; this docs task installs/runs neither. Every phase
+runs, from `backend/`: `ruff check .`, `ruff format --check .` and `pytest`. Tests run on real PostgreSQL (and the
+MySQL fallback if it is approved), never SQLite. Contract tests exercise every mapping in api-contract.md: camelCase
+JSON/optional/null shapes against the exported TS declarations, error/status/details, ordering, filters, calendar Page
+semantics and command dispatcher results. Golden fixtures are JSON files generated from the frontend's pure TS logic and
+compared with the Python result. Auth.me/null and resource-null mappings are adapter tests.
 
 Required unit fixtures: salary 32000/+18/-5/3lates ->32233; 0/1/2/3/5/6 lates and monthly reset; grace equality;
 increment month and final rounding; interval union/overnight/missing checkout/net overtime; leave/Off/pre-joining;
@@ -919,60 +974,23 @@ history and snapshot locks; period aggregation/stale/review; productivity exampl
 Required API/security tests: signed-out 401, wrong-role 403 before lookup, own/cross-owner 404, two-company nested-ID
 denial, disabled account/company, expired/incomplete challenge, five-failure 15min lock surviving process/reload,
 real TOTP clock window/replay/setup-only verification, eight hashed one-use codes/concurrent consumption/replacement,
-password reset/temporary issuance session revocation, CSRF/CORS and step-up enforcement. Anonymous complaint identity,
+password reset/temporary issuance session revocation, CSRF (419) and step-up enforcement. Anonymous complaint identity,
 internal note/count/search and notification leaks need recursive JSON assertions, not just top-level snapshots.
 
-Concurrency tests use two DB connections/processes: simultaneous break starts; stop vs admin-end; leave apply/approve
-vs new punch/finalization; two candidate approvals; manual correction cap/retry; report submit vs meeting edit; period
-submit vs late source; duplicate RAMS pages/cursor crash; queue/outbox redelivery. Assert exact ledger/notification counts
-and rollback with injected failures. Do not claim transactions pass using a single in-memory mock.
+Concurrency tests use `@pytest.mark.django_db(transaction=True)` with two threads/connections: simultaneous break
+starts; stop vs admin-end; leave apply/approve vs new punch/finalization; two candidate approvals; manual correction
+cap/retry; report submit vs meeting edit; period submit vs late source; duplicate RAMS pages/cursor crash; job/outbox
+redelivery and two overlapping `run_jobs` processes. Assert exact ledger/notification counts and rollback with
+injected failures. Do not claim transactions pass using a single in-memory mock.
 
-Provider fixtures come from documented/sanitized samples and a local fake HTTP server, never live Stellar calls in CI.
-Deployment smoke tests repeat Sadia/Rahim/Ayesha workflows with synthetic **real-backend test accounts**, two tenants,
-server-clock boundaries, actual client PDFs/CSV, mobile refresh/deep links, loader and guards. Retain the frontend's
-316-test baseline; add transport/contract tests and run build/typecheck/lint/test/format checks during B18, not this docs edit.
-
-## GotMyHost cPanel deployment runbook
-
-These are future operational steps, not actions executed here. Confirm actual account capabilities first.
-
-1. Confirm PostgreSQL access/version/backup tools (or the approved MySQL fallback), PHP 8.3+ web **and CLI**, PDO driver,
-   Composer/SSH, cron minimum interval/CPU/process/time quotas, outbound TLS access and configurable subdomain root.
-   Extensions: PDO/pgsql (or mysql), OpenSSL, mbstring, tokenizer, XML/DOM, ctype, fileinfo, filter, session, hash,
-   curl, intl and bcmath; measure memory and process limits. pcntl affects reliable worker timeouts. No VPS assumption.
-2. Create production/staging subdomains, separate databases/users, storage and secrets. Least-privilege runtime DB role;
-   migration credentials controlled separately where hosting permits. Set PHP 8.4 if available, otherwise >=8.3.
-   Verify CLI binary with php -v and extension list, not just cPanel's web selector.
-3. Build a release outside the host or through Composer-capable SSH using the committed lock, production dependencies,
-   optimized autoload and composer platform checks. If no Composer on host, build against the exact target PHP/extensions
-   and upload vendor; host still needs a reliable CLI/cron/migration path. Lack of that capability blocks deployment.
-4. Upload to `/home/CPUSER/apps/istiak-api/releases/<release-id>` outside public_html. Share private .env/storage across
-   releases with controlled permissions; only storage/bootstrap cache writable. Set subdomain root to current/public.
-   Follow Laravel's [public-directory deployment requirements](https://laravel.com/docs/13.x/deployment).
-5. Configure production .env privately; generate APP_KEY once, preserve it on later releases, verify DB connectivity and
-   HTTPS settings without printing secrets. Debug false, database drivers, exact origins/stateful hosts and queue limits.
-6. Take/verify the pre-migration backup. Run reviewed `php artisan migrate --force`; no migrate:fresh/db:wipe/destructive
-   seeder. Run the idempotent company/admin bootstrap command with an interactive secret prompt or approved secret
-   input channel. It refuses overwriting an existing admin password. First admin also changes temporary password and
-   enrolls real TOTP/eight codes; no fixed demo OTP/account is seeded in production.
-7. Generate the live static frontend on the build machine with NEXT_PUBLIC_API_MODE=live and correct public base URL,
-   then upload out/ into the selected public root excluding its standalone .htaccess. Install the reviewed combined
-   Laravel/static rewrite rules described above. Deny dotfiles/private paths; preserve existing files, deep links,
-   trailing-slash directories and 404 status. Test API unknown paths return JSON, UI unknown paths HTML 404.
-8. Configure AutoSSL/HTTPS redirects, cookie flags, headers/CSP and secure writable permissions; ensure no .env/vendor/
-   logs/backup/private storage can be downloaded. Avoid broad public symlinks and recursive 777 permissions.
-9. Cache config/routes/events for the installed framework and run platform/readiness checks. Add the single scheduler
-   cron with the verified PHP path; drain a synthetic tenant job, check heartbeat/reminder/outbox and failed-job reporting.
-   Enable Stellar only after provider confirmation; initial deployment may run with integration disabled, visibly labeled.
-10. Run both-role/first-login/security smoke tests and a backup restore rehearsal; record release ID, schema version,
-    measured queue/runtime/backups and rollback route. Go live only after blockers in the open-question list are answered.
-    Roll back compatible code/assets on failure; keep new data and repair forward, with owner approval before any restore
-    that loses data. Monitor queue/cron, auth failures, errors, TLS and disk after the change.
+Provider fixtures come from documented/sanitized samples and a local fake HTTP server, never live Stellar calls in tests.
+Management commands are tested with `call_command` under a frozen clock. Retain the frontend's 319-test baseline;
+add transport/contract tests and run build/typecheck/lint/test/format checks during B12, not this docs edit.
 
 ## Switching the frontend to live
 
 `lib/api/client.ts` currently imports only mockAdapter and throws for any mode other than mock; no live adapter exists.
-B18 creates a typed live implementation and build-time selection, not a runtime toggle that ships both adapters.
+B12 creates a typed live implementation and build-time selection, not a runtime toggle that ships both adapters.
 Implement all 71 methods, dispatcher routing, error conversion, cookies/CSRF, UTC/Dhaka presentation boundaries,
 sync polling, identity-aware query invalidation and abort/timeouts. Clear caches on identity changes/logout and revoked
 sessions. No tokens or domain state in browser storage; a break duration can display locally but server timestamps win.
@@ -992,31 +1010,164 @@ role/tenant boundaries, one-use codes, all Phase 8 workflows, pending-only KPI, 
 
 ## Build phases
 
-One phase is one agent-sized implementation task, with its own branch/reviewable commit and actual checks. Schema
-tables are introduced with the owning phase, not a giant up-front migration. Every phase updates contract/docs and
-must pass tests for its actions, errors, tenant isolation and idempotency; no production deployment is implied.
+Each phase is one agent-sized task on its own `feature/backend-bN` branch (large phases may use
+`feature/backend-bN-<topic>` sub-branches), with a PR into `dev` and real checks (`ruff check`, `ruff format --check`,
+`pytest`). Tables arrive with the phase that owns them, not in one giant up-front migration. Every phase updates the
+contract/docs and passes tests for its actions, errors, 401/403/404 access, tenant isolation and idempotency.
+Endpoint paths are under `/api/v1` unless shown otherwise; method names refer to [the contract](api-contract.md).
+No deployment is implied by any phase.
 
-| Phase | Name and tasks | Dependencies | Done criteria |
-| --- | --- | --- | --- |
-| B1 | Laravel/tenant foundation: Laravel 13, PostgreSQL, company/settings/users skeleton, database drivers, tenant scope, JSON errors, audit/outbox/idempotency infrastructure and safe bootstrap. | Host capability confirmation | Disposable PG migrations/constraints, two-company scope tests, public health only, no secrets/default admin; Composer lock/Pint/tests. |
-| B2 | Password sessions: username/temp credentials, restricted challenge, CSRF/logout, password changes, reset requests, durable attempts/15min lock and revocation. | B1 | Wrong/unknown credentials indistinguishable; fifth attempt locks, business data unavailable to partial session; no fixed demos. |
-| B3 | TOTP and recovery codes: encrypted Google Authenticator provisioning/QR, confirm, eight hashes, once-only display/reissue/consumption, step-up, admin reset audit. | B2 | Real TOTP vectors/replay and concurrent code tests, no onboarding skip, full first/later login, reset/revoke/reauth. |
-| B4 | People/catalogs/settings: exact Employee/Department/JobRole DTOs, salary baseline/schedule history, username availability and credential-pending/atomic creation path. | B3 | All people/settings contract rows, validation/uniqueness races/cross-company references; secrets masked. |
-| B5 | Attendance core: devices/mappings/raw punches/derived records/version history, month calendar and own/admin reads using fixture provider. | B4 | Duplicate/missing/late/Off/history/UTC tests; no invented past checkout or cross-tenant mapping. |
-| B6 | RAMS adapter and resumable sync: approved provider mapping, queue pages/cursors/retries/status, secrets, observability and correction flags. | B5 + Stellar answers/fixtures | Fixture HTTP integration/replay/crash/429 tests; bounded cron sync, unmapped retained, disabled mode honest. Real connection only separately authorized. |
-| B7 | Owned tasks: create/date/status, original deadlines, immutable events and read-only admin view. | B4 | All task methods/access/tests; reopen toggles produce one source event, no admin writer. |
-| B8 | PL and effective calendars: requests/decision audit, overlap/punch/finalized guards, notifications outbox and Off/PL projection. | B5 | Concurrent requests/approval checks, both calendars, paid semantics, exact decision retries. |
-| B9 | Meetings and breaks: owner intervals/validation, active constraint, server stop/admin end, reminders, union/net-time service. | B5/B8 | Overnight/missing checkout/overlap/one-hour tests, restart-safe timer, multiple-worker one-active enforcement. |
-| B10 | Versioned rules and event evaluation: rule CRUD/archive, typed conditions/scopes, first-event evaluation/caps and read-only preview parity. | B5/B7 | Matching/cap/unmatched-event golden tests; no points applied by evaluator; rule edits never replay history. |
-| B11 | KPI candidates and immutable ledger: approvals/rejections, manual idempotency/corrections, overtime time decisions and approved-only ranks. | B9/B10 | Concurrent approve exactly once, corrections bounded, no pending money/rank, two-stage overtime and audit/outbox. |
-| B12 | Payroll and locks: increments, monthly preview, policy/source snapshots and atomic finalization guards across all writers. | B8/B11 | Formula fixture32233, rounding/reset/history tests, finalization race tests, locked-month corrections flagged. |
-| B13 | Complaints/mentions: shared public/private projections, draft/send/reply/status histories and sanitized notices. | B4 | All nine statuses, hidden author/internal-note recursive leak tests, tagged/admin dedupe, draft no send. |
-| B14 | Daily reports: autofill/drafts, immutable time/identity/count snapshots, submission events, own/admin history DTOs and PDF metadata. | B7/B9/B11/B12 | Report/meeting edit races, active-break gate, on-time KPI candidate once; authorized DTO generates current browser PDF. |
-| B15 | Period drafts: deterministic weekly/monthly generation, scheduled readiness, source links/coverage, editable seven sections/review/stale/lock. | B14 | Closed-period/no-source/review/incomplete/stale tests; never overwrite employee edits or grant duplicate daily credit. |
-| B16 | Productivity and analysis interface: numerical v1 scorer/cache, current/prior public ranks, own/admin details, deterministic summary provider. | B12/B14/B15 | Example87, zero/null/coverage/all-time/tie parity, private inputs protected; provider disabled/fallback tested. |
-| B17 | Read models/notifications: complete AdminData/WorkData/MyData/DashboardData, per-user receipts, outbox delivery and canonical dashboard/rank rollups. | B6/B13/B16 | Every aggregate field/access projection, full 71-method contract coverage, no fixture totals/secrets or silent pagination truncation. |
-| B18 | Live frontend adapter/cutover integration: dispatcher mappings, cookies/CSRF/errors, credential/reauth/clock/QR gaps and removal of production mock graph. | B3/B17 | All existing frontend tests + transport contracts + real-backend three-user/two-tenant browser pass at four widths; no demo bytes in export. |
-| B19 | cPanel rehearsal/release readiness: private public-root deployment, rewrite/HTTPS/cron/queue, backup/restore, metrics and rollback drill. | B18 + host/domain/backup decisions | Staging runbook proven, cron/queue/vendor limits measured, restore verified, production blockers explicit. Production release requires separate authorization. |
+### B1 - Foundation
+
+- **Apps:** `config`, `core`, `accounts` (user model only).
+- **Tables (13):** companies, company_settings, company_policy_versions, users (base columns; the custom user model
+  must exist before the first migrate), audit_events, outbox_events, idempotency_keys, scheduler_heartbeats, cache,
+  cache_locks, jobs, failed_jobs, django_migrations.
+- **Endpoints:** `GET /health`.
+- **Also:** project layout, `.env` loading + `.env.example`, fail-closed tenant manager/context, T/A/P base models,
+  contract error handler (401/403/404/422/419 mapping), request ID, Page helper, custom cache backend, lease locks,
+  `run_minute`/`run_jobs` skeletons, `bootstrap_company`, pinned lock files, ruff/pytest config.
+- **Done when:** migrations apply on a disposable PostgreSQL with all constraints; two-company scope tests prove a
+  missing tenant context raises; health returns only `{"status":"ok"}`; a job enqueued in a rolled-back transaction
+  never runs; no secrets or default admin; ruff and pytest pass.
+
+### B2 - Auth
+
+- **Apps:** `accounts`.
+- **Tables (8):** sessions, auth_challenges, totp_credentials, backup_code_generations, backup_codes, login_attempts,
+  auth_lockouts, password_reset_requests.
+- **Endpoints:** `GET /sanctum/csrf-cookie`; `GET /auth/me`; `POST /auth/login`, `/auth/logout`, `/auth/password`;
+  `GET /auth/two-factor/setup`, `/auth/two-factor/qr`; `POST /auth/two-factor/confirm`; `GET /auth/backup-codes`;
+  `POST /auth/backup-codes/reissue`, `/auth/onboarding/finish`, `/auth/verify`, `/auth/password-reset-requests`,
+  `/auth/reauthenticate`; `POST /me/password`, `/me/security/authenticator/move`, `/me/security/backup-codes/regenerate`.
+- **Done when:** full first login (new password -> TOTP -> eight codes -> done) and later login (TOTP or backup code)
+  work; partial sessions get 401 on business routes; wrong/unknown credentials are indistinguishable; fifth failure
+  locks 15 minutes across processes; real pyotp vectors, replay and concurrent backup-code consumption tests pass; codes
+  are shown once; CSRF failures return 419; no fixed demo accounts.
+
+### B3 - People
+
+- **Apps:** `people`.
+- **Tables (5):** departments, job_roles, employees, employee_schedule_versions, two_factor_resets.
+- **Endpoints:** `GET/POST /admin/departments`, `PATCH /admin/departments/{id}`; `GET/POST /admin/roles`,
+  `PATCH /admin/roles/{id}`; `GET/POST /admin/employees`, `GET/PATCH /admin/employees/{id}`,
+  `GET /admin/employees/username-available`; `POST /admin/employees/{id}/temporary-password`,
+  `POST /admin/employees/{employeeId}/two-factor/reset`.
+- **Done when:** exact Employee/Department/JobRole DTOs; case-insensitive uniqueness including races; cross-company
+  references rejected with 422 without disclosure; credential-pending atomic creation; schedule history versioned;
+  2FA reset clears credentials, revokes sessions and audits.
+
+### B4 - Attendance
+
+- **Apps:** `attendance`.
+- **Tables (13):** attendance_integrations, attendance_devices, fingerprint_mappings, attendance_sync_runs,
+  attendance_punches, attendance_records, attendance_record_versions, source_correction_flags (report/payroll FKs
+  added in B7/B8), leave_requests, leave_decisions, meetings, break_entries, break_events.
+- **Endpoints:** `GET /employees/{employeeId}/attendance`, `GET /me/attendance`, `GET /admin/attendance`;
+  `POST /admin/attendance/sync`, `GET /admin/attendance/sync-status`, `PUT /admin/integrations/stellar`;
+  `GET/POST /me/leave`, `GET /admin/leave`, `POST /admin/leave/{id}/decision`; `GET/POST /me/meetings`,
+  `PATCH /me/meetings/{id}`, `GET /admin/meetings`; `GET /me/breaks`, `GET /me/breaks/active`,
+  `POST /me/breaks/start`, `POST /me/breaks/{id}/stop`, `GET /admin/breaks/active`, `GET /admin/breaks`,
+  `POST /admin/breaks/{id}/end`.
+- **Done when:** fixture provider drives sync through `jobs` with cursor/crash/duplicate-page/429 tests; unmapped punches
+  retained; no invented past checkout; duplicate/late/Off/pre-joining/UTC tests; leave overlap and approval races; one
+  active break enforced under two connections; reminder sent once; disabled integration is honest. Real Stellar calls
+  only after separate authorization and vendor answers.
+
+### B5 - Tasks
+
+- **Apps:** `tasks`.
+- **Tables (2):** tasks, task_events.
+- **Endpoints:** `GET/POST /me/tasks`, `PATCH /me/tasks/{id}/date`, `PATCH /me/tasks/{id}/status`
+  (also used by `me.execute:taskStatus`).
+- **Done when:** employee owns create/date/status; original due immutable; reopen toggles give one first-completion
+  event; no admin write path; foreign task IDs 404.
+
+### B6 - KPI & Points
+
+- **Apps:** `kpi`.
+- **Tables (8):** kpi_rules, kpi_rule_versions, kpi_rule_departments, automatic_events, kpi_candidates, kpi_decisions,
+  point_entries, overtime_entries.
+- **Endpoints:** `POST /admin/kpi/rules`, `PUT/DELETE /admin/kpi/rules/{id}`; `GET /admin/kpi/candidates`,
+  `GET /me/kpi/candidates`, `POST /admin/kpi/candidates/{id}/decision`; `POST /admin/points/manual`;
+  `POST /admin/overtime/decision`; `GET /employees/{employeeId}/points`.
+- **Done when:** matching/cap/unmatched-event golden tests; evaluator applies no points; rule edits never replay
+  history; concurrent approvals produce exactly one ledger entry; manual entries idempotent with bounded corrections;
+  two-stage overtime; pending/rejected excluded from totals and ranks; audit/outbox written.
+
+### B7 - Salary
+
+- **Apps:** `payroll`.
+- **Tables (3):** salary_increments, payroll_months, payroll_employee_snapshots.
+- **Endpoints:** `POST /admin/employees/{employeeId}/increments`, `POST /admin/payroll/{month}/finalize`,
+  `GET /employees/{employeeId}/salary`.
+- **Done when:** formula fixture 32233 and rounding/reset/history tests pass with `Decimal`; finalization freezes rows,
+  policy, points and attendance atomically; finalize-vs-writer race tests pass; locked-month corrections are flagged,
+  never rewritten.
+
+### B8 - Reports
+
+- **Apps:** `reports`.
+- **Tables (6):** daily_reports, report_items, report_time_snapshots, period_reports, period_report_sources,
+  productivity_snapshots.
+- **Endpoints:** `GET /me/reports/daily/{date}/draft`, `PUT /me/reports/daily`, `POST /me/reports/daily/{id}/submit`,
+  `POST /me/reports/periods/generate`, `PUT /me/reports/periods/{id}`, `POST /me/reports/periods/{id}/submit`,
+  `GET /me/reports`, `GET /admin/reports`, `GET /reports/{id}`; `GET /me/productivity`,
+  `GET /admin/employees/{employeeId}/productivity`, `GET /leaderboards/productivity`.
+- **Done when:** report/meeting edit races and active-break gate; on-time KPI candidate created once; immutable
+  snapshots; stale/review/incomplete period tests; no duplicate daily credit; productivity example 87, zero evidence,
+  null, ties and all-time parity; private inputs hidden from colleagues; DTO renders the current browser PDF.
+
+### B9 - Complaints & Notifications
+
+- **Apps:** `complaints`, `notifications`.
+- **Tables (7):** complaints, complaint_messages, complaint_mentions, complaint_status_events, complaint_drafts,
+  notifications, notification_receipts.
+- **Endpoints:** `GET /complaints`, `GET /complaints/{id}`, `GET /accounts/mentions`, `PUT /me/complaint-draft`,
+  `POST /me/complaints`, `POST /admin/complaints/{id}/messages`, `PATCH /admin/complaints/{id}/status`;
+  `GET /notifications`, `POST /notifications/read-all`.
+- **Done when:** all nine status combinations; hidden author and internal-note recursive leak tests (including counts
+  and search); mention dedupe; drafts never notify; outbox delivers once with per-user receipts.
+
+### B10 - AI
+
+- **Apps:** `analysis`.
+- **Tables (1):** analysis_runs.
+- **Endpoints:** none new; `POST /me/reports/periods/generate` calls the `PeriodSummaryProvider`.
+- **Done when:** deterministic provider matches `summarySections`; an external provider stays disabled by default;
+  timeout/failure falls back to deterministic output; redaction tests prove no names, payroll, complaint or auth
+  data leave the server; productivity never uses an LLM.
+
+### B11 - Dashboards & Settings
+
+- **Apps:** `dashboards` (read models), `core` (settings writes).
+- **Tables:** none new (writes company_settings and company_policy_versions).
+- **Endpoints:** `GET /admin/settings/company`, `PUT /admin/settings`, `GET /admin/shell/status`,
+  `GET /admin/dashboard`, `GET /admin`, `GET /admin/work`, `GET /me`.
+- **Done when:** every AdminData/WorkData/MyData/DashboardData field comes from real sources (no fixture totals);
+  settings changes create policy versions and only affect open previews; secrets are never serialized; full contract
+  coverage of all 71 frontend methods.
+
+### B12 - Connect frontend
+
+- **Apps:** none new; changes `frontend/src/lib/api/` (live adapter) in this phase only.
+- **Tables / endpoints:** none new.
+- **Done when:** typed live adapter for all 71 methods with build-time mode selection; cookies/CSRF/419 retry, error
+  conversion, sync polling and identity-aware cache clearing; mock graph and demo credentials absent from the
+  production build; existing frontend tests plus transport contract tests pass; three-user, two-tenant browser pass at
+  four widths against a local Django server.
+
+### B13 - Security + QA
+
+- **Apps:** all.
+- **Tables (1):** backup_runs (manifest only; backup scheduling is planned with deployment).
+- **Endpoints:** none new.
+- **Done when:** full pytest suite (unit, API, concurrency, contract) and ruff pass on PostgreSQL (and MySQL if
+  approved); OWASP review of access control, CSRF, injection, XSS, secrets and logs; dependency audit; security
+  headers/throttles verified; recursive leak tests across every DTO; Sadia/Rahim/Ayesha end-to-end workflows pass on
+  synthetic accounts. Release readiness and deployment remain a separate, later plan.
+
+Table total: 13 + 8 + 5 + 13 + 2 + 8 + 3 + 6 + 7 + 1 + 1 = **67**.
 
 ## Frontend/spec reconciliation register
 
@@ -1046,7 +1197,7 @@ This records code reality at the baseline, including mock limitations, not an as
 | Schedule/settings immutability and fixed monetary policy | Current settings allow grace/late threshold/point value changes for open previews; divisor stays30, defaults3/100. Record policy versions; finalized snapshots win. |
 | All expected-report denominators identical | Daily history requires attendance evidence for missing dates; period coverage expects scheduled dates; productivity expects all eligible completed dates from available-history start. Preserve each defined denominator. |
 | Old backend has CRUD/deletion, office-PC integration, Spatie, WhatsApp/desktop agent | Not in current ApiClient/owner backend scope. Do not implement those old roadmap endpoints or packages now; RAMS cloud adapter replaces office-PC default. |
-| Dashboard fields are typed as MessageKey | Baseline titles/when/reasons include translation keys for fixtures. Live business task/reason text cannot be an arbitrary MessageKey union. B18 widens those content fields to strings and uses text-aware rendering; wire JSON remains strings. Do not cast real names/titles into invented translation keys. |
+| Dashboard fields are typed as MessageKey | Baseline titles/when/reasons include translation keys for fixtures. Live business task/reason text cannot be an arbitrary MessageKey union. B12 widens those content fields to strings and uses text-aware rendering; wire JSON remains strings. Do not cast real names/titles into invented translation keys. |
 | Every named KPI condition has a real event source | on_time_days and first_review currently receive synthetic fixture events; operationalEvents does not produce them. Keep evaluator/schema support, configure those production rules disabled until verified source definitions exist, and do not fabricate review/streak evidence. |
 | Report item references are validated against owned tasks | The mock schema accepts taskId strings without loading the task. Live must validate owned task references/tenant scope before saving; no private expansion from an untrusted reference. |
 
@@ -1059,23 +1210,24 @@ projections and real notification delivery replace static snippets. These are do
 
 Only decisions/capabilities that cannot be inferred from the finished frontend remain:
 
-1. Exact production/staging frontend and API hostnames, and whether to use the recommended single-origin subdomain root.
-2. GotMyHost account capabilities: PostgreSQL/version/extensions/CLI/Composer/cron quotas, backup tools/off-account
-   storage and outbound HTTPS. If PostgreSQL is unavailable, confirm the offered MySQL version so the authorized fallback
-   can be tested. A host that lacks required PHP/cron capability is a deployment blocker, not a reason to assume a VPS.
-3. Stellar documentation/sandbox/credentials and the sync questions above, especially timestamp/person-ID semantics,
+1. Keep the contract path `GET /sanctum/csrf-cookie` (current plan, served by Django), or rename it to a neutral path
+   such as `/api/v1/auth/csrf` in a later contract change before B12?
+2. Database availability on the future host: PostgreSQL 16+ (preferred) or the MySQL 8.4 fallback, plus Python 3.12+
+   and cron access. Answered with the later deployment plan; a host without these blocks deployment.
+3. Approve the planned dependency list (see [Stack](#stack)) and the framework-catalog exception to `company_id`.
+4. Stellar documentation/sandbox/credentials and the sync questions above, especially timestamp/person-ID semantics,
    stable event IDs and polling/rate limits. No invented five-minute vendor rule is approved by this plan.
-4. Keep the inherited 120-minute inactivity timeout? Should remember affect session persistence while still requiring
+5. Keep the inherited 120-minute inactivity timeout? Should remember affect session persistence while still requiring
    TOTP on every new login? Trust-device must never bypass the owner's every-login factor rule.
-5. Confirm the in-person identity check/temporary-password handoff and recovery process, including how a sole admin
+6. Confirm the in-person identity check/temporary-password handoff and recovery process, including how a sole admin
    recovers after losing both authenticator and backup codes. No insecure public recovery bypass is proposed.
-6. Approve backup destination/custodian/cost, retention and measured RPO/RTO, plus business/auth/audit retention and
-   privacy deletion policy. Preserve records until decided; do not automatically purge payroll/history.
-7. External AI provider/model/region/budget and data-processing/retention/training terms, with permitted de-identified
+7. Business/auth/audit retention and privacy deletion policy. Preserve records until decided; do not automatically
+   purge payroll/history.
+8. External AI provider/model/region/budget and data-processing/retention/training terms, with permitted de-identified
    text fields. Deterministic fallback allows all other phases without this answer.
-8. Define verifiable source evidence for the existing on_time_days/perfect-week and first_review conditions. The mock
+9. Define verifiable source evidence for the existing on_time_days/perfect-week and first_review conditions. The mock
    only supplies fictional aggregate events; there is no first-review task workflow. These rules can remain disabled
    while the other automatic rules ship; adding a new review workflow would need explicit scope.
 
-The chosen no-binary-PDF-storage policy, Laravel architecture, schema, formula and phase boundaries are concrete plan
+The no-binary-PDF-storage policy, Django architecture, schema, formula and phase boundaries are concrete plan
 decisions, not questions handed back to the owner. Future legal signed-PDF archival or extra modules require new scope.

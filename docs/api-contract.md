@@ -18,10 +18,11 @@ The owner decisions in this task and the finished frontend code supersede older 
 
 ## Wire conventions
 
-- Prefix every application path below with `/api/v1`. `/sanctum/csrf-cookie` is outside that prefix.
-- JSON uses the frontend's **camelCase** keys and string public IDs, not Eloquent's snake_case attributes or bigint IDs.
+- Prefix every application path below with `/api/v1`. `/sanctum/csrf-cookie` is outside that prefix
+  (historical path name kept for compatibility; the Django backend serves it).
+- JSON uses the frontend's **camelCase** keys and string public IDs, not the Django models' snake_case fields or bigint IDs.
   Employee IDs retain the `IA-1024` form; other IDs are opaque strings. URL-encode IDs, including report IDs containing colons.
-- Successful bodies are the listed DTO directly, without Laravel's automatic resource wrapper.
+- Successful bodies are the listed DTO directly, without any framework/DRF wrapper or pagination envelope.
   `MyCommandResult.data` is a domain field, not a global envelope. Creates return 201, reads/updates/actions 200,
   and void methods 204. Sync has the explicit asynchronous transport described below.
 - Omit absent optional fields; use `null` only where the TypeScript contract permits it. Monetary values and durations

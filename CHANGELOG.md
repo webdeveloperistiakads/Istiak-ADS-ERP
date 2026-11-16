@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B0 backend re-plan (docs only): `docs/backend-plan.md` now targets Python 3.12+/Django 6.1 + DRF in `backend/`, PostgreSQL (MySQL 8 fallback), session+CSRF login with pyotp TOTP and eight hashed backup codes, cron + management commands (no Celery), pytest + ruff and `.env` settings. Same 67 tables, access rules and business rules; phases are now B1-B13 and deployment is deferred. API contract wording made framework-neutral (endpoints/JSON unchanged); backend branch rules added to `docs/rules.md`.
+
 - Final acceptance on 16 Nov 2026: Sadia, Rahim and Ayesha workflows pass at 1440px/390px with real demo login, PDFs, guards and zero user-workflow console errors; 319 tests pass. Custom 404 artifact verified, Apache error-document mapping remains a host check. Optional sidebar evaluated locally and excluded (formatting fails); see `docs/qa-checklist.md`.
 
 - Final acceptance fixes: add build-time RSC filename aliases for Windows static exports to prevent prefetch console 404s (three regression tests), and use visible shared checkboxes for weekly/monthly review acknowledgements.

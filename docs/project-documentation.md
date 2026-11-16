@@ -411,6 +411,14 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 
 ## Task log
 
+### 2026-11-16 - B0: backend plan for Python/Django (docs only)
+
+- Branch / PR: `docs/backend-python-plan` from updated `dev`; commit only, no push/merge/PR.
+- Agent: Claude Code. Rewrote `docs/backend-plan.md` from Laravel to Python 3.12+/Django 6.1 + DRF (session+CSRF, pyotp, cron + management commands, pytest + ruff, `.env`), keeping the 67 tables, access rules and business rules; phases B1-B13; deployment deferred.
+- Files changed: `docs/backend-plan.md`, `docs/api-contract.md` (framework wording only), `docs/rules.md` (Backend section), this log, CHANGELOG.md.
+- Validation: docs-only diff, internal anchors and phase table count (67) checked; no application code or tests run.
+- Follow-ups: `/sanctum/csrf-cookie` path name, dependency approval, host DB choice; AGENTS.md/backend.md/Database.md/Server.md still name Laravel and need an owner-approved update.
+
 ### 2026-11-16 - Final acceptance and sidebar evaluation
 
 - Branch / PR: `docs/backend-plan`; owner requested publication and a PR into `dev`, never merge. `main` untouched; origin/dev already equals origin/main.
