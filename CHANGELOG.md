@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B1 backend foundation: Django 6.1 + DRF project in `backend/` (split settings, `.env`, pinned requirements), tenant-scoped base models, custom User with argon2, `GET /api/v1/health` and `GET /api/v1/auth/csrf` with the contract error format, `seed_demo` demo logins, 21 pytest tests and ruff. Local dev/tests currently run on SQLite until the PostgreSQL role exists (see `backend/README.md`).
+
 - Final acceptance on 16 Nov 2026: Sadia, Rahim and Ayesha workflows pass at 1440px/390px with real demo login, PDFs, guards and zero user-workflow console errors; 319 tests pass. Custom 404 artifact verified, Apache error-document mapping remains a host check. Optional sidebar evaluated locally and excluded (formatting fails); see `docs/qa-checklist.md`.
 
 - Final acceptance fixes: add build-time RSC filename aliases for Windows static exports to prevent prefetch console 404s (three regression tests), and use visible shared checkboxes for weekly/monthly review acknowledgements.

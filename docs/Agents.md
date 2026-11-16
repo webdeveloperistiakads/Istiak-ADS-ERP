@@ -15,7 +15,7 @@ Last updated: 2026-10-17
 
 ## Authority and current phase
 
-The owner defines product intent; `/docs` records agreed decisions. Root `AGENTS.md` and `CLAUDE.md` are entry pointers, not alternate specifications. Apply the same instructions in all supported agent tools. Current work: **frontend build**, phase by phase, as defined in [frontend-build-plan](frontend-build-plan.md) (frontend only, mock data). Backend, Docker and CI work each need their own authorized task.
+The owner defines product intent; `/docs` records agreed decisions. Root `AGENTS.md` and `CLAUDE.md` are entry pointers, not alternate specifications. Apply the same instructions in all supported agent tools. Current work: **backend build**, phase by phase (B1-B13), as defined in [backend-plan](backend-plan.md) (Python/Django in `backend/`; the finished frontend stays on mock data until B12). Backend, Docker and CI work each need their own authorized task.
 
 The stack in [Project](Project.md), [frontend](frontend.md), and [backend](backend.md) is fixed. Pending defaults describe a proposed baseline; they are not approved requirements. Ask before implementing behavior affected by a `Decision pending` callout. Do useful independent work while a clarification is pending when it does not depend on the answer.
 
