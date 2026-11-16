@@ -84,3 +84,113 @@ class User(AbstractBaseUser, TenantModel):
 
     def __str__(self) -> str:
         return self.username
+
+
+class AuthStep(models.TextChoices):
+    NEW_PASSWORD = "new_password"
+    TWO_FACTOR_SETUP = "two_factor_setup"
+    BACKUP_CODES = "backup_codes"
+    VERIFY = "verify"
+    DONE = "done"
+
+
+class AuthChallenge(TenantModel):
+    """Sign-in state for one browser session (table `auth_challenges`).
+
+    Password login creates a restricted challenge; business data needs step "done".
+    Unfinished steps expire after 10 minutes.
+    """
+
+    user = models.ForeignKey(User, on_delete=models.PROTECT, related_name="+")
+    session_key = models.CharField(max_length=255)
+    purpose = models.CharField(
+        max_length=32, choices=[("login", "login"), ("onboarding", "onboarding")]
+    )
+    step = models.CharField(max_length=32, choices=AuthStep.choices)
+    expires_at = models.DateTimeField()
+    completed_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "auth_challenges"
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(step__in=AuthStep.values), name="auth_challenges_step_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(purpose__in=["login", "onboarding"]),
+                name="auth_challenges_purpose_valid",
+            ),
+        ]
+        indexes = [models.Index(fields=["expires_at"]), models.Index(fields=["company", "user"])]
+
+    def __str__(self) -> str:
+        return f"{self.user_id}:{self.step}"
+
+
+class LoginAttempt(models.Model):
+    """Append-only attempt log (table `login_attempts`). No raw username, password or IP."""
+
+    company = models.ForeignKey(
+        "core.Company",
+        on_delete=models.PROTECT,
+        db_column="company_id",
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    user = models.ForeignKey(
+        User, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    identifier_hmac = models.CharField(max_length=64)
+    ip_hmac = models.CharField(max_length=64)
+    stage = models.CharField(max_length=16)
+    succeeded = models.BooleanField()
+    request_id = models.UUIDField(null=True, blank=True)
+    occurred_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "login_attempts"
+        indexes = [
+            models.Index(fields=["identifier_hmac", "occurred_at"]),
+            models.Index(fields=["ip_hmac", "occurred_at"]),
+            models.Index(fields=["company", "user", "occurred_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.stage}:{self.succeeded}"
+
+
+class AuthLockout(models.Model):
+    """Durable failure counter per identifier and stage (table `auth_lockouts`)."""
+
+    company = models.ForeignKey(
+        "core.Company",
+        on_delete=models.PROTECT,
+        db_column="company_id",
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    user = models.ForeignKey(
+        User, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
+    identifier_hmac = models.CharField(max_length=64)
+    stage = models.CharField(max_length=16)
+    failed_count = models.SmallIntegerField(default=0)
+    locked_until = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "auth_lockouts"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["identifier_hmac", "stage"], name="auth_lockouts_identifier_stage_uq"
+            ),
+            models.CheckConstraint(
+                condition=Q(failed_count__gte=0), name="auth_lockouts_failed_count"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.stage}:{self.failed_count}"

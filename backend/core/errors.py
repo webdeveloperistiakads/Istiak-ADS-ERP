@@ -23,7 +23,21 @@ MESSAGES = {
     "rate_limited": "Too many requests. Please wait and try again.",
     "method_not_allowed": "This action is not supported here.",
     "internal_error": "Something went wrong. Please try again.",
+    "invalid_credentials": "The username or password is incorrect.",
+    "locked": "Too many failed attempts. Try again later.",
 }
+
+
+class ContractError(exceptions.APIException):
+    """An error with an exact contract code, optional details and extra headers."""
+
+    def __init__(self, status: int, code: str, *, message=None, details=None, headers=None):
+        super().__init__(message or MESSAGES[code])
+        self.status_code = status
+        self.contract_code = code
+        self.contract_message = message
+        self.details = details or {}
+        self.extra_headers = headers or {}
 
 
 def _request_id(request) -> str:
@@ -76,7 +90,11 @@ def api_exception_handler(exc, context):
     request = context.get("request")
     headers = {}
 
-    if isinstance(exc, Http404 | exceptions.NotFound):
+    if isinstance(exc, ContractError):
+        status, code = exc.status_code, exc.contract_code
+        body = error_body(request, code, exc.contract_message, details=exc.details)
+        headers.update(exc.extra_headers)
+    elif isinstance(exc, Http404 | exceptions.NotFound):
         status, code = 404, "not_found"
         body = error_body(request, code)
     elif isinstance(exc, exceptions.NotAuthenticated | exceptions.AuthenticationFailed):

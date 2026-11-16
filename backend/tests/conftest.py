@@ -28,3 +28,47 @@ def make_user(company, username, role="employee"):
         full_name=username.title(),
         role=role,
     )
+
+
+def csrf_client():
+    """A browser-like client: real session cookie, CSRF enforced, token sent as X-XSRF-TOKEN."""
+    from django.test import Client
+
+    client = Client(enforce_csrf_checks=True)
+    client.get("/api/v1/auth/csrf")
+    return client
+
+
+def csrf_headers(client) -> dict:
+    return {"HTTP_X_XSRF_TOKEN": client.cookies["XSRF-TOKEN"].value}
+
+
+def post(client, url, data=None):
+    client.get("/api/v1/auth/csrf")  # login rotates the token; refresh it like the SPA would
+    return client.post(url, data or {}, content_type="application/json", **csrf_headers(client))
+
+
+def signed_in(user, step="done"):
+    """A client whose session finished sign-in up to `step` (2FA itself arrives in B2b)."""
+    import datetime
+
+    from django.utils import timezone
+
+    from accounts.authentication import CHALLENGE_KEY
+    from accounts.models import AuthChallenge
+
+    client = csrf_client()
+    client.force_login(user)
+    session = client.session
+    challenge = AuthChallenge.all_companies.create(
+        company_id=user.company_id,
+        user=user,
+        session_key=session.session_key,
+        purpose="login",
+        step=step,
+        expires_at=timezone.now() + datetime.timedelta(minutes=10),
+        completed_at=timezone.now() if step == "done" else None,
+    )
+    session[CHALLENGE_KEY] = challenge.pk
+    session.save()
+    return client
