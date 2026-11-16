@@ -10,6 +10,7 @@ Last updated: 2026-10-18
 - [Git workflow](#git-workflow)
 - [Commits and review](#commits-and-review)
 - [Security rules](#security-rules)
+- [Backend](#backend)
 - [UI rule: dropdowns](#ui-rule-dropdowns)
 - [Pull request checklist](#pull-request-checklist)
 - [Definition of done](#definition-of-done)
@@ -50,16 +51,23 @@ Review for correctness, tenant isolation, authorization, API compatibility, data
 
 ## Security rules
 
-- Validate inputs on the backend using Form Requests and whitelist writable fields. Frontend validation improves UX but is not trusted.
+- Validate inputs on the backend using DRF serializers and whitelist writable fields. Frontend validation improves UX but is not trusted.
 - Authenticate protected requests and authorize every endpoint using permissions and policies. Public login/CSRF routes are explicit exceptions, with relevant throttling and CSRF controls.
 - Scope every business query to the authenticated company. Validate related IDs and deny cross-tenant access without disclosing existence. Review raw queries, queues, cache keys, package behavior, and nested resources.
 - Use framework password hashing and secure initial credential handoff. Never log, email casually, or return plaintext passwords. Deactivated accounts cannot continue using sessions or tokens.
-- Use Sanctum session cookies, CSRF checks, HTTPS, secure cookie flags, strict allowed origins, and login/action rate limits. Never use wildcard credentialed CORS or browser localStorage tokens.
+- Use Django session cookies, CSRF checks, HTTPS, secure cookie flags, strict allowed origins, and login/action rate limits. Never use wildcard credentialed CORS or browser localStorage tokens.
 - Use parameterized database queries, safe sort/filter allowlists, output escaping, and safe URL redirects. Avoid raw HTML rendering of names, comments, or future report content.
 - Follow OWASP guidance for broken access control, injection, XSS, CSRF, sensitive data exposure, authentication, and dependency risks. Review any later file-upload feature for type/size validation, private storage, and download authorization.
 - Redact secrets and private employee information from logs. Do not commit production database exports, backups, screenshots containing real employee data, or real credentials in fixtures.
-- Keep PostgreSQL and internal services off the public Internet; on shared hosting expose only the static export and Laravel's `public/` directory. Use least-privilege service credentials and restrict administrative access.
+- Keep PostgreSQL and internal services off the public Internet; on shared hosting expose only the static export and the backend's public entry point. Use least-privilege service credentials and restrict administrative access.
 - Store secrets outside source control, rotate exposed credentials promptly, disable production debug output, and keep dependencies patched through reviewed changes.
+
+## Backend
+
+- Stack and phases are defined in [backend-plan](backend-plan.md): Python 3.12+, Django 6.1 + DRF, PostgreSQL, code in `backend/`. The wire contract is [api-contract](api-contract.md).
+- One branch per phase: `feature/backend-bN` (for example `feature/backend-b3`) from current `dev`; a large phase may use `feature/backend-bN-<topic>`. PRs target `dev`, never `main`.
+- Each PR passes `ruff check .`, `ruff format --check .` and `pytest` from `backend/` on real PostgreSQL, and covers 401/403/404 access and two-company isolation for its endpoints.
+- Validate input in DRF serializers with explicit writable fields; business logic lives in services, not views. Settings come from `.env`; never commit it.
 
 ## UI rule: dropdowns
 

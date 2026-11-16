@@ -4,6 +4,22 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B4a attendance: own/admin month calendars and per-employee records (Dhaka times, no fabricated absences), real Employee.todayStatus, late rule (strictly after start + company grace; floor(lates / setting) day cut, remainder resets monthly), overtime request + all-or-nothing admin approve/reject that only proposes points for KPI review; mock attendance/overtime seed; 197 tests on SQLite.
+
+- B3 people: admin departments/roles/employees API (list, detail, create with temporary password, edit, username availability) with contract JSON and IA-1024 IDs, schedule history and audit; admin 2FA reset/temporary password now take the employee ID; SessionUser gains employeeId and job subtitle; `POST /me/password`; seed_demo loads the mock roster; 155 tests on SQLite.
+
+- B2b auth: Google Authenticator setup/QR/confirm/verify (encrypted secret, replay guard), eight hashed one-use backup codes (shown once, reissue, regenerate with reauth), `POST /auth/reauthenticate` 5-minute grant, forgot-password requests, admin temporary password and 2FA reset with audit; seed_demo prints Sadia/Rahim authenticator keys; 94 tests on SQLite.
+
+- B2a auth: `POST /api/v1/auth/login`, `POST /auth/logout`, `GET /auth/me`, `POST /auth/password` (session + CSRF, identical wrong/unknown errors, 5-failure 15-min lock, 10/min IP limit, temporary password forces new_password), tenant middleware and 401/403/404 access rules; 73 tests on SQLite. 2FA/backup codes/reset follow in B2b.
+
+- B1 remaining tables: `company_settings` (plan defaults and CHECKs), append-only `audit_events`, `outbox_events` (unique key per company/type) and `jobs` queue, with migration and 16 tests (37 total, SQLite locally).
+
+- B1 backend foundation: Django 6.1 + DRF project in `backend/` (split settings, `.env`, pinned requirements), tenant-scoped base models, custom User with argon2, `GET /api/v1/health` and `GET /api/v1/auth/csrf` with the contract error format, `seed_demo` demo logins, 21 pytest tests and ruff. Local dev/tests currently run on SQLite until the PostgreSQL role exists (see `backend/README.md`).
+
+- B0 follow-up (docs only): CSRF bootstrap renamed to `/api/v1/auth/csrf`; owner-approved libraries and Django system-table exception recorded; Agents.md moved to the Django stack; backend.md/Database.md/Server.md marked superseded.
+
+- B0 backend re-plan (docs only): `docs/backend-plan.md` now targets Python 3.12+/Django 6.1 + DRF in `backend/`, PostgreSQL (MySQL 8 fallback), session+CSRF login with pyotp TOTP and eight hashed backup codes, cron + management commands (no Celery), pytest + ruff and `.env` settings. Same 67 tables, access rules and business rules; phases are now B1-B13 and deployment is deferred. API contract wording made framework-neutral (endpoints/JSON unchanged); backend branch rules added to `docs/rules.md`.
+
 - Final acceptance on 16 Nov 2026: Sadia, Rahim and Ayesha workflows pass at 1440px/390px with real demo login, PDFs, guards and zero user-workflow console errors; 319 tests pass. Custom 404 artifact verified, Apache error-document mapping remains a host check. Optional sidebar evaluated locally and excluded (formatting fails); see `docs/qa-checklist.md`.
 
 - Final acceptance fixes: add build-time RSC filename aliases for Windows static exports to prevent prefetch console 404s (three regression tests), and use visible shared checkboxes for weekly/monthly review acknowledgements.
