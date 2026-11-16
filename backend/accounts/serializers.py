@@ -5,17 +5,50 @@ from accounts.twofactor import is_code_shape, normalize_code
 
 
 def session_user(user, step: str) -> dict:
-    """SessionUser DTO (docs/api-contract.md). employeeId/job subtitle arrive with B3."""
+    """SessionUser DTO (docs/api-contract.md). Employees add employeeId and "Role · Department"."""
     body = {
         "username": user.username,
         "role": user.role,
         "fullName": user.full_name,
-        "subtitle": "Admin" if user.role == "admin" else "Employee",
+        "subtitle": "Admin",
         "avatarTone": user.avatar_tone,
         "firstLogin": user.must_change_password,
         "authStep": step,
     }
+    employee = _employee_of(user)
+    if employee is not None:
+        body["employeeId"] = employee.employee_code
+        body["subtitle"] = f"{employee.job_role.name} · {employee.department.name}"
     return body
+
+
+def _employee_of(user):
+    if user.role != "employee":
+        return None
+    from people.models import Employee
+
+    return (
+        Employee.all_companies.select_related("job_role", "department")
+        .filter(user_id=user.pk, company_id=user.company_id)
+        .first()
+    )
+
+
+class MyPasswordSerializer(serializers.Serializer):
+    """me.execute changePassword: {"current", "next"}."""
+
+    current = serializers.CharField(max_length=256, trim_whitespace=False)
+    next = serializers.CharField(max_length=256, trim_whitespace=False)
+
+    def validate(self, attrs):
+        problems = password_problems(attrs["next"])
+        if problems:
+            raise serializers.ValidationError({"next": problems})
+        if attrs["next"] == attrs["current"]:
+            raise serializers.ValidationError(
+                {"next": ["Choose a password different from the current one."]}
+            )
+        return attrs
 
 
 class LoginSerializer(serializers.Serializer):

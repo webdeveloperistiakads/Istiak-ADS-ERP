@@ -72,3 +72,35 @@ def signed_in(user, step="done"):
     session[CHALLENGE_KEY] = challenge.pk
     session.save()
     return client
+
+
+def make_employee(company, code, username, *, role="employee"):
+    """A department, job role, login and employee profile in `company`."""
+    import datetime
+
+    from people.models import Department, Employee, JobRole
+
+    department, _ = Department.all_companies.get_or_create(
+        company=company,
+        public_id="dept-x",
+        defaults={"name": "Dept X", "normalized_name": "dept x"},
+    )
+    job_role, _ = JobRole.all_companies.get_or_create(
+        company=company,
+        public_id="role-x",
+        defaults={"name": "Role X", "normalized_name": "role x", "department": department},
+    )
+    user = make_user(company, username, role=role)
+    return Employee.all_companies.create(
+        company=company,
+        employee_code=code,
+        user=user,
+        department=department,
+        job_role=job_role,
+        joining_date=datetime.date(2025, 1, 1),
+        base_salary=30000,
+        office_start=datetime.time(10),
+        office_end=datetime.time(19),
+        working_hours=8,
+        weekly_off=["fri"],
+    )

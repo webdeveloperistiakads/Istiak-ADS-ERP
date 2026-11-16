@@ -41,7 +41,7 @@ def test_admin_login_returns_session_user_at_verify_step():
         "role": "admin",
         "fullName": "Sadia Karim",
         "subtitle": "Admin",
-        "avatarTone": "lavender",
+        "avatarTone": "sky",
         "firstLogin": False,
         "authStep": "verify",
     }

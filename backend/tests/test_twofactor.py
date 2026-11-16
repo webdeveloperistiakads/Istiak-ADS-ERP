@@ -20,7 +20,7 @@ from accounts.models import (
     User,
 )
 from core.models import AuditEvent, Company
-from tests.conftest import csrf_client, make_user, post
+from tests.conftest import csrf_client, make_employee, post
 from tests.test_endpoints import assert_error
 
 pytestmark = pytest.mark.django_db
@@ -289,7 +289,7 @@ def test_admin_temporary_password_needs_reauth_and_forces_change():
     rahim = sign_in(*RAHIM)
     post(csrf_client(), "/api/v1/auth/password-reset-requests", {"username": "rahim.uddin"})
     sadia = sign_in(*SADIA)
-    url = "/api/v1/admin/employees/rahim.uddin/temporary-password"
+    url = "/api/v1/admin/employees/IA-1024/temporary-password"
     body = {"temporaryPassword": "Temp@Hand0ff", "reason": "In-person handoff"}
     assert_error(post(sadia, url, body), 403, "forbidden")
 
@@ -304,7 +304,7 @@ def test_admin_temporary_password_needs_reauth_and_forces_change():
     assert changed.json()["authStep"] == "verify"  # authenticator kept
 
     audit = AuditEvent.all_companies.get(action="credentials.temporary_password_set")
-    assert audit.actor_user.username == "sadia.karim" and audit.subject_public_id == "rahim.uddin"
+    assert audit.actor_user.username == "sadia.karim" and audit.subject_public_id == "IA-1024"
     assert "Temp@Hand0ff" not in str(audit.metadata)
     assert PasswordResetRequest.all_companies.get().status == "handled"
 
@@ -314,17 +314,17 @@ def test_admin_temporary_password_validation_and_scope():
     reauth(sadia, SADIA[1], totp(SADIA[2], 1), "credential_admin")
     weak = post(
         sadia,
-        "/api/v1/admin/employees/rahim.uddin/temporary-password",
+        "/api/v1/admin/employees/IA-1024/temporary-password",
         {"temporaryPassword": "weak", "reason": "x"},
     )
     assert "temporaryPassword" in assert_error(weak, 422, "validation")["errors"]
     # A rejected request does not use up the grant.
 
     other = Company.objects.create(name="Other", slug="other")
-    make_user(other, "outsider.one")
+    make_employee(other, "IA-5001", "outsider.one")
     foreign = post(
         sadia,
-        "/api/v1/admin/employees/outsider.one/temporary-password",
+        "/api/v1/admin/employees/IA-5001/temporary-password",
         {"temporaryPassword": "Temp@Hand0ff", "reason": "x"},
     )
     assert_error(foreign, 404, "not_found")
@@ -332,11 +332,11 @@ def test_admin_temporary_password_validation_and_scope():
 
 def test_employee_cannot_use_admin_credential_endpoints():
     rahim = sign_in(*RAHIM)
-    reset = post(rahim, "/api/v1/admin/employees/sadia.karim/two-factor/reset", {"reason": "x"})
+    reset = post(rahim, "/api/v1/admin/employees/IA-1028/two-factor/reset", {"reason": "x"})
     assert_error(reset, 403, "forbidden")
     temp = post(
         rahim,
-        "/api/v1/admin/employees/sadia.karim/temporary-password",
+        "/api/v1/admin/employees/IA-1028/temporary-password",
         {"temporaryPassword": "Temp@Hand0ff", "reason": "x"},
     )
     assert_error(temp, 403, "forbidden")
@@ -345,7 +345,7 @@ def test_employee_cannot_use_admin_credential_endpoints():
 def test_admin_two_factor_reset_removes_authenticator_and_signs_out():
     rahim = sign_in(*RAHIM)
     sadia = sign_in(*SADIA)
-    url = "/api/v1/admin/employees/rahim.uddin/two-factor/reset"
+    url = "/api/v1/admin/employees/IA-1024/two-factor/reset"
     assert "reason" in assert_error(post(sadia, url, {"reason": ""}), 422, "validation")["errors"]
     assert post(sadia, url, {"reason": "Phone replaced in person"}).status_code == 204
 
@@ -365,7 +365,7 @@ def test_admin_two_factor_reset_removes_authenticator_and_signs_out():
 
 def test_admin_two_factor_reset_foreign_user_is_404():
     other = Company.objects.create(name="Other", slug="other")
-    make_user(other, "outsider.one")
+    make_employee(other, "IA-5001", "outsider.one")
     sadia = sign_in(*SADIA)
-    response = post(sadia, "/api/v1/admin/employees/outsider.one/two-factor/reset", {"reason": "x"})
+    response = post(sadia, "/api/v1/admin/employees/IA-5001/two-factor/reset", {"reason": "x"})
     assert_error(response, 404, "not_found")

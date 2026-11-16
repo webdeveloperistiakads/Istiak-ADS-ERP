@@ -307,13 +307,12 @@ def _revoke_sign_ins(user) -> None:
     )
 
 
-def _target_user(user_ref: str) -> User:
-    """Admin target in the admin's own company, else 404.
+def _target_user(employee_id: str) -> User:
+    """The login behind an employee ID (IA-1024) in the admin's own company, else 404."""
+    from people.models import Employee
 
-    Until employees exist (B3) the path segment is the username; B3 switches it to the
-    employee code (IA-1024) without changing the path shape.
-    """
-    return get_scoped_or_404(User.scoped.all(), username=user_ref.strip().lower())
+    employee = get_scoped_or_404(Employee.objects.select_related("user"), employee_code=employee_id)
+    return employee.user
 
 
 class AdminTemporaryPasswordView(APIView):
@@ -321,9 +320,9 @@ class AdminTemporaryPasswordView(APIView):
 
     permission_classes = [IsAdmin]
 
-    def post(self, request, user_ref):
+    def post(self, request, employee_id):
         _require_reauth(request, "credential_admin")
-        target = _target_user(user_ref)
+        target = _target_user(employee_id)
         data = TemporaryPasswordSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         with transaction.atomic():
@@ -341,8 +340,8 @@ class AdminTemporaryPasswordView(APIView):
             record_audit(
                 request,
                 action="credentials.temporary_password_set",
-                subject_type="user",
-                subject_public_id=target.username,
+                subject_type="employee",
+                subject_public_id=employee_id,
                 metadata={"reason": data.validated_data["reason"]},
             )
             _use_reauth(request)
@@ -357,8 +356,8 @@ class AdminResetTwoFactorView(APIView):
 
     permission_classes = [IsAdmin]
 
-    def post(self, request, user_ref):
-        target = _target_user(user_ref)
+    def post(self, request, employee_id):
+        target = _target_user(employee_id)
         data = ReasonSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         reason = data.validated_data["reason"]
@@ -378,8 +377,8 @@ class AdminResetTwoFactorView(APIView):
             record_audit(
                 request,
                 action="credentials.two_factor_reset",
-                subject_type="user",
-                subject_public_id=target.username,
+                subject_type="employee",
+                subject_public_id=employee_id,
                 metadata={"reason": reason, "resetId": reset.public_id, "hadTotp": had_totp},
             )
         return Response(status=204)

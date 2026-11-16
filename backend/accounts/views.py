@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from accounts.authentication import advance_challenge, end_session, start_challenge
-from accounts.models import AuthStep, User
+from accounts.models import AuthChallenge, AuthStep, User
 from accounts.security import (
     IP_LIMIT_PER_MINUTE,
     burn_password_check,
@@ -19,9 +19,15 @@ from accounts.security import (
     keyed_hash,
     record_attempt,
 )
-from accounts.serializers import ChangePasswordSerializer, LoginSerializer, session_user
+from accounts.serializers import (
+    ChangePasswordSerializer,
+    LoginSerializer,
+    MyPasswordSerializer,
+    session_user,
+)
 from accounts.twofactor import step_after_password
-from core.access import IsSignedInAnyStep, in_auth_step
+from core.access import IsEmployee, IsSignedInAnyStep, in_auth_step
+from core.audit import record_audit
 from core.errors import ContractError
 
 
@@ -115,3 +121,50 @@ class ChangePasswordView(APIView):
             step = step_after_password(user)
             advance_challenge(request._request, request.auth, step)
         return Response(session_user(user, step))
+
+
+class MyPasswordView(APIView):
+    """me.execute changePassword: current password required; other sign-ins are revoked.
+
+    The contract returns MyCommandResult; its `data` (MyData) arrives with the read models in
+    B11, so the body is {} for now.
+    """
+
+    permission_classes = [IsEmployee]
+
+    def post(self, request):
+        data = MyPasswordSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        user = request.user
+        identifier_hmac = keyed_hash(f"current_password:{user.pk}")
+        state, ok_user = check_and_count(
+            identifier_hmac,
+            "reauth",
+            succeeded_fn=lambda: (user.check_password(data.validated_data["current"]), user),
+        )
+        if state.locked:
+            raise ContractError(
+                423,
+                "locked",
+                details={"lockedMinutes": state.locked_minutes},
+                headers={"Retry-After": str(state.locked_minutes * 60)},
+            )
+        if ok_user is None:
+            raise ContractError(
+                422, "invalid_credentials", details={"attemptsLeft": state.attempts_left}
+            )
+        with transaction.atomic():
+            user.set_password(data.validated_data["next"])
+            user.password_changed_at = timezone.now()
+            user.save(update_fields=["password", "password_changed_at", "updated_at"])
+            AuthChallenge.all_companies.filter(user=user, revoked_at__isnull=True).exclude(
+                pk=request.auth.pk
+            ).update(revoked_at=timezone.now())
+            update_session_auth_hash(request._request, user)
+            record_audit(
+                request,
+                action="credentials.password_changed",
+                subject_type="user",
+                subject_public_id=user.username,
+            )
+        return Response({})
