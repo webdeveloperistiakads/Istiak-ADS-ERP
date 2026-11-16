@@ -411,6 +411,8 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 
 ## Task log
 
+- 2026-11-16 - B4a attendance/late/overtime (`feature/backend-b4` on top of local B3, Claude Code): attendance_records + overtime_entries, 3 contract endpoints + decision, supplemental POST/GET /me/overtime and GET /admin/overtime; decision returns OvertimeEntry[] until WorkData (B11), calendar leave[] empty until B4b; 197 pytest tests, ruff clean, SQLite.
+
 - 2026-11-16 - B3 people (`feature/backend-b3` on top of local B2, Claude Code): 9 people endpoints + /me/password, departments/job_roles/employees/employee_schedule_versions; tempPassword accepted on create (contract extension), todayStatus is a placeholder until B4, /me/password returns {} until MyData (B11); 155 pytest tests, ruff clean, SQLite.
 
 - 2026-11-16 - B2b 2FA/backup codes/recovery (`feature/backend-b2`, Claude Code): 12 endpoints, totp_credentials/backup_code_generations/backup_codes/two_factor_resets/password_reset_requests; admin targets use username until B3, regenerate/reset2fa return MyData/AdminData from B11; 94 pytest tests, ruff clean, SQLite.
