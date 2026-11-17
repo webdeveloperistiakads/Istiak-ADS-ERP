@@ -15,6 +15,7 @@ from complaints.models import (
     RESOLUTIONS,
     VALIDITIES,
     Complaint,
+    ComplaintDraft,
     ComplaintMessage,
     ComplaintStatusEvent,
 )
@@ -30,6 +31,14 @@ class ComplaintInput(StrictSerializer):
     body = serializers.CharField(max_length=2000, trim_whitespace=True)
     taggedIds = serializers.ListField(child=serializers.CharField(max_length=200), max_length=50)
     hideName = serializers.BooleanField()
+
+
+class DraftInput(ComplaintInput):
+    """Same shape and maximums; subject, category and body may be empty."""
+
+    subject = serializers.CharField(max_length=120, allow_blank=True, trim_whitespace=True)
+    category = serializers.ChoiceField(choices=["", *CATEGORIES])
+    body = serializers.CharField(max_length=2000, allow_blank=True, trim_whitespace=True)
 
 
 class ReplyInput(StrictSerializer):
@@ -108,6 +117,7 @@ def send(request, values):
         body=values["body"],
         sent_at=now,
     )
+    ComplaintDraft.objects.filter(user=user).delete()
     tagged = [directory[key] for key in tags if directory[key].is_active]
     for audience in ("employee", "admin"):
         users = [u for u in tagged if u.role == audience]
@@ -298,3 +308,32 @@ def public_rows(viewer, values, directory):
             | Q(hide_name=False, author__full_name__icontains=text)
         )
     return rows.order_by("-raised_at", "-public_id")
+
+
+def draft_dto(draft):
+    if draft is None:
+        return None
+    return {
+        "subject": draft.subject,
+        "category": draft.category,
+        "body": draft.body,
+        "taggedIds": draft.tagged_ids,
+        "hideName": draft.hide_name,
+    }
+
+
+@transaction.atomic
+def save_draft(request, values):
+    user = request.user
+    draft, _ = ComplaintDraft.objects.select_for_update().get_or_create(
+        user=user, defaults={"company_id": user.company_id}
+    )
+    draft.subject, draft.category, draft.body = (
+        values["subject"],
+        values["category"],
+        values["body"],
+    )
+    draft.tagged_ids = list(dict.fromkeys(values["taggedIds"]))
+    draft.hide_name = values["hideName"]
+    draft.save()
+    return draft

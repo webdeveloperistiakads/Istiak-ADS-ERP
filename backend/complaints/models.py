@@ -91,3 +91,22 @@ class ComplaintStatusEvent(AppendOnlyTenantModel, PublicIdMixin):
 
     def delete(self, *args, **kwargs):
         raise AppendOnlyError("Complaint status events cannot be deleted.")
+
+
+class ComplaintDraft(TenantModel):
+    """One unsent complaint per employee; sending a complaint clears it."""
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    subject = models.CharField(max_length=120, blank=True)
+    category = models.CharField(max_length=40, blank=True)
+    body = models.CharField(max_length=2000, blank=True)
+    tagged_ids = models.JSONField(default=list)
+    hide_name = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "complaint_drafts"
+
+    def __str__(self):
+        return str(self.user_id)

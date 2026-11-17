@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B9b notifications + leftovers: own notifications newest first (role-matched audience, `?page=` in 50s), unread count, mark one/read-all (later arrivals stay unread); complaint draft PUT/GET (empty fields allowed, cleared on send); break start replays the same break for a repeated `Idempotency-Key`; cron-ready `remind_breaks` sends one "Still on break" notice per break after an hour, no auto-stop; 13 tests passed, ruff clean.
+
 - B9a complaints: employees send complaints with cleaned @tags (employee IDs/admin usernames) and optional hidden name; every employee reads every complaint sanitized (hidden author and admin-only internal notes absent, search/filter on public fields only); admins read the inbox, reply or add internal notes, and set independent resolution/validity with status events; tagged users and each status change get notification records; mock inbox seeded for dev; 19 tests passed, ruff clean.
 
 - B8b-2 Lunch Zone breaks: server-timed start/stop on `break_entries` (one active per employee, open check-in required, repeat stop returns the original end with `durationSeconds`), admin active/range lists and reasoned end; one shared `IsEmployee` gate returns 409 `conflict` for every other employee write while a break runs; break time flows into report `time.breakSeconds`; 48 tests passed, ruff clean.
