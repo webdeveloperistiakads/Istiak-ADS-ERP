@@ -73,6 +73,8 @@ def test_missing_or_foreign_complaint_is_404(people, company_b):
     path = f"/api/v1/admin/complaints/{public_id}/status"
     assert send(foreign_admin, "PATCH", path, {"resolution": "resolved"}).status_code == 404
     assert signed_in(author.user).get("/api/v1/complaints/missing").status_code == 404
+    mentions = signed_in(author.user).get("/api/v1/accounts/mentions").json()
+    assert "foreign.admin" not in {m["id"] for m in mentions}  # admins are company-scoped
 
 
 def test_every_employee_sees_all_but_hidden_name_only_for_admin(people):

@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B11a dashboards: `GET /admin/dashboard` returns contract DashboardData (30 chart dates, yesterday present/late trends, rolling 7-day overtime, open-task totals, month summaries, recent tasks/points/complaints) and `GET /me` returns the full MyData aggregate, both built from existing attendance, payroll, KPI, task, report and complaint services; productivity leaderboards stay empty until scoring exists; complaint mentions are now company-scoped for admins; 24 tests passed, ruff clean.
+
 - B9b notifications + leftovers: own notifications newest first (role-matched audience, `?page=` in 50s), unread count, mark one/read-all (later arrivals stay unread); complaint draft PUT/GET (empty fields allowed, cleared on send); break start replays the same break for a repeated `Idempotency-Key`; cron-ready `remind_breaks` sends one "Still on break" notice per break after an hour, no auto-stop; 13 tests passed, ruff clean.
 
 - B9a complaints: employees send complaints with cleaned @tags (employee IDs/admin usernames) and optional hidden name; every employee reads every complaint sanitized (hidden author and admin-only internal notes absent, search/filter on public fields only); admins read the inbox, reply or add internal notes, and set independent resolution/validity with status events; tagged users and each status change get notification records; mock inbox seeded for dev; 19 tests passed, ruff clean.

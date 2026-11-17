@@ -226,7 +226,7 @@ def rows():
 def seed_complaints(company):
     with tenant_context(company):
         employees = {e.employee_code: e.user for e in Employee.objects.select_related("user")}
-        by_name = {u.full_name: u for u in User.objects.all()}
+        by_name = {u.full_name: u for u in User.scoped.all()}
         for public_id, title, category, code, tags, raised, resolution, extra, messages in rows():
             author = employees.get(code) if code else None
             first = next((m for m in messages if m[1] == "author"), messages[0])

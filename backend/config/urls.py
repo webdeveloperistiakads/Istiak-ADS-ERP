@@ -6,6 +6,7 @@ from attendance import break_views, meeting_views
 from attendance import views as attendance_views
 from complaints import views as complaint_views
 from core import errors, views
+from dashboards import views as dashboard_views
 from kpi import views as kpi_views
 from notifications import views as notification_views
 from payroll import views as payroll_views
@@ -32,6 +33,8 @@ urlpatterns = [
     path("api/v1/accounts/mentions", complaint_views.MentionAccountsView.as_view()),
     path("api/v1/complaints", complaint_views.PublicComplaintsView.as_view()),
     path("api/v1/complaints/<str:complaint_id>", complaint_views.PublicComplaintView.as_view()),
+    path("api/v1/admin/dashboard", dashboard_views.AdminDashboardView.as_view()),
+    path("api/v1/me", dashboard_views.MeView.as_view()),
     path("api/v1/me/complaints", complaint_views.SendComplaintView.as_view()),
     path("api/v1/me/complaint-draft", complaint_views.ComplaintDraftView.as_view()),
     path("api/v1/notifications", notification_views.NotificationsView.as_view()),
