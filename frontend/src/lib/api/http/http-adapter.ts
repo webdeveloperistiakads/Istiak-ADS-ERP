@@ -6,6 +6,7 @@ import type { MyData } from "../me-types";
 import { ApiError, type ApiClient } from "../types";
 import type { WorkData } from "../work-types";
 import { API_PREFIX, http } from "./fetcher";
+import { attendance, kpi, leave, points, tasks, withQuery, workExecute } from "./work-adapter";
 
 /** Live auth (docs/api-contract.md, auth rows). Paths are under /api/v1. */
 const auth: ApiClient["auth"] = {
@@ -50,14 +51,6 @@ function pending(area: string, live: object = {}): Record<string, unknown> {
 
 const id = (value: string) => encodeURIComponent(value);
 
-/** GET inputs travel as query parameters; undefined values are left out. */
-function withQuery(path: string, params: Record<string, string | undefined>): string {
-  const query = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) if (value !== undefined) query.set(key, value);
-  const text = query.toString();
-  return text ? `${path}?${text}` : path;
-}
-
 /** Live reads: aggregates plus the People lists (docs/api-contract.md rows). */
 const dashboard: ApiClient["dashboard"] = { get: () => http.get<DashboardData>("/admin/dashboard") };
 const adminGet: Pick<ApiClient["admin"], "get"> = { get: () => http.get<AdminData>("/admin") };
@@ -100,19 +93,14 @@ const employees: ApiClient["employees"] = {
 };
 
 const areas = [
-  "tasks",
-  "leave",
   "calendar",
   "meetings",
   "breaks",
   "complaints",
   "reports",
   "productivity",
-  "kpi",
   "settings",
   "shell",
-  "points",
-  "attendance",
   "salary",
 ] as const;
 
@@ -124,6 +112,11 @@ export const httpAdapter = {
   roles,
   employees,
   admin: pending("admin", adminGet),
-  work: pending("work", workGet),
+  tasks,
+  leave,
+  kpi,
+  points,
+  attendance,
+  work: { ...workGet, ...workExecute },
   me: pending("me", meGet),
 } as unknown as ApiClient;

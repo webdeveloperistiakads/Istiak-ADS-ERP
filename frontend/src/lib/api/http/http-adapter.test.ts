@@ -109,7 +109,7 @@ describe("http auth adapter", () => {
       message: expect.stringContaining("admin.execute"),
     });
     await expect(httpAdapter.me.execute({} as never)).rejects.toMatchObject({ code: "not_connected" });
-    await expect(httpAdapter.tasks.mine()).rejects.toMatchObject({ code: "not_connected" });
+    await expect(httpAdapter.meetings.mine({} as never)).rejects.toMatchObject({ code: "not_connected" });
     await expect(httpAdapter.shell.notifications()).rejects.toMatchObject({ code: "not_connected" });
     expect(calls).toEqual([]);
   });
