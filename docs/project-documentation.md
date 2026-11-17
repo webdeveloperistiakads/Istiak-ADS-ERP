@@ -451,6 +451,8 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 
 ## Task log
 
+- 2026-11-17 - B8b-2 Lunch Zone break timer (`feature/backend-b8c`, Claude Code): seven break endpoints on the existing BreakEntry table, shared active-break write lock in `core.access.IsEmployee`, `durationSeconds` on break responses; tests/test_breaks.py + test_reports.py 48 passed on SQLite, ruff and migration drift clean; no merge.
+
 - 2026-11-17 - B8b-1 weekly/monthly reports (`feature/backend-b8b`, Claude Code): `period_reports` table, generate/save/submit endpoints, period rows in report lists and `/reports/{id}`, dev seed; tests/test_period_reports.py + test_reports.py + test_report_demo.py 43 passed on SQLite, ruff and migration drift clean; no merge.
 
 - 2026-11-17 - B8a daily reports + Meeting Zone (`feature/backend-b8`, Codex): own/admin report reads, date-unique immutable submission snapshots, attendance-bounded meeting logs, finalized/report locks and correction flags, R6/R7 candidate-only hooks and matching dev fixtures; contract DTOs preserved, PDF browser-only; 400 pytest tests passed on SQLite, eight PostgreSQL races skipped, ruff/Django/migration-drift checks clean; no deployment or merge.
