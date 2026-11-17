@@ -130,3 +130,59 @@ class ReportTimeSnapshot(AppendOnlyTenantModel):
 
     def delete(self, *args, **kwargs):
         raise AppendOnlyError("Report time snapshots cannot be deleted.")
+
+
+class PeriodReport(TenantModel, PublicIdMixin):
+    """Weekly/monthly summary built from submitted daily reports; frozen once submitted."""
+
+    employee = models.ForeignKey("people.Employee", on_delete=models.PROTECT, related_name="+")
+    kind = models.CharField(max_length=16)
+    period_from = models.DateField()
+    period_to = models.DateField()
+    name_snapshot = models.CharField(max_length=100)
+    username_snapshot = models.CharField(max_length=100)
+    role_snapshot = models.CharField(max_length=100)
+    source_report_ids = models.JSONField(default=list)
+    source_version = models.CharField(max_length=64)
+    generated_summary = models.JSONField(default=list)
+    edited_summary = models.JSONField(default=list)
+    coverage = models.JSONField(default=dict)
+    totals = models.JSONField(default=dict)
+    reviewed = models.BooleanField(default=False)
+    acknowledged_incomplete = models.BooleanField(default=False)
+    status = models.CharField(max_length=16, default="draft")
+    submitted_at = models.DateTimeField(null=True)
+    pdf_metadata = models.JSONField(null=True)
+
+    class Meta:
+        db_table = "period_reports"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "public_id"], name="period_report_public_uq"
+            ),
+            models.UniqueConstraint(
+                fields=["company", "employee", "kind", "period_from"], name="period_report_uq"
+            ),
+            models.CheckConstraint(
+                condition=Q(kind__in=["weekly", "monthly"]), name="period_report_kind"
+            ),
+            models.CheckConstraint(
+                condition=Q(status="draft", submitted_at__isnull=True)
+                | Q(status="submitted", submitted_at__isnull=False),
+                name="period_report_submission",
+            ),
+        ]
+        indexes = [models.Index(fields=["company", "status", "period_from"])]
+
+    def __str__(self):
+        return self.public_id
+
+    def save(self, *args, **kwargs):
+        if self.pk and PeriodReport.all_companies.filter(pk=self.pk, status="submitted").exists():
+            raise AppendOnlyError("Submitted period reports cannot be changed.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self.status == "submitted":
+            raise AppendOnlyError("Submitted period reports cannot be deleted.")
+        return super().delete(*args, **kwargs)

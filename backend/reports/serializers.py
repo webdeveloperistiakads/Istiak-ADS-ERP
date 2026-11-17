@@ -39,3 +39,34 @@ class ReportQuery(serializers.Serializer):
         if data.get("from_date") and data.get("to") and data["to"] < data["from_date"]:
             raise serializers.ValidationError({"to": ["End must be on or after start."]})
         return data
+
+
+class GeneratePeriodInput(StrictSerializer):
+    kind = serializers.ChoiceField(choices=["weekly", "monthly"])
+    # "from" is a keyword; the field is declared below under its wire name.
+    regenerate = serializers.BooleanField(required=False, default=False)
+
+
+GeneratePeriodInput._declared_fields["from"] = serializers.DateField(input_formats=["%Y-%m-%d"])
+
+
+class PeriodSectionInput(StrictSerializer):
+    id = serializers.ChoiceField(
+        choices=["totals", "done", "upcoming", "meetings", "time", "highlights", "risks"]
+    )
+    heading = serializers.CharField(max_length=100, trim_whitespace=True)
+    lines = serializers.ListField(
+        child=serializers.CharField(max_length=2000, allow_blank=True, trim_whitespace=False),
+        max_length=200,
+    )
+
+
+class PeriodDraftInput(StrictSerializer):
+    editedSummary = PeriodSectionInput(many=True, min_length=7, max_length=7)
+    reviewed = serializers.BooleanField()
+    acknowledgedIncomplete = serializers.BooleanField()
+
+    def validate_editedSummary(self, value):
+        if len({section["id"] for section in value}) != 7:
+            raise serializers.ValidationError("Send each of the seven sections once.")
+        return value

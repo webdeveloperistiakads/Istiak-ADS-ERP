@@ -8,7 +8,7 @@ from attendance.models import BreakEntry, Meeting
 from core.models import Company
 from core.tenancy import tenant_context
 from reports.dto import report_dto
-from reports.models import DailyReport, ReportTimeSnapshot
+from reports.models import DailyReport, PeriodReport, ReportTimeSnapshot
 from tests.conftest import signed_in
 
 pytestmark = pytest.mark.django_db
@@ -36,6 +36,15 @@ def test_demo_matches_frontend_daily_reports_and_meeting_zone(settings):
         october = report_dto(DailyReport.objects.get(public_id="2026-10-20-IA-1024"))
         assert october["submittedAt"].startswith("2026-10-21")
         assert october["time"]["meetings"][0]["id"] == "seed-meeting:2026-10-20"
+        periods = dict(PeriodReport.objects.values_list("public_id", "status"))
+        assert periods == {
+            "monthly:2026-10-01:IA-1024": "submitted",
+            "weekly:2026-10-26:IA-1024": "submitted",
+            "weekly:2026-11-02:IA-1024": "draft",
+        }
+        draft = PeriodReport.objects.get(public_id="weekly:2026-11-02:IA-1024")
+        assert draft.source_report_ids[0] == "2026-11-02-IA-1024"
+        assert draft.coverage["missingDates"] == ["2026-11-05"]  # 8 Nov is leave
     admin = signed_in(User.objects.get(username="sadia.karim"))
     page = admin.get("/api/v1/admin/reports?page=999&kind=daily").json()
     assert page["page"] == 2 and page["pageSize"] == 50 and page["total"] == 93

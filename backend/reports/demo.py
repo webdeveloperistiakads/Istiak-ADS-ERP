@@ -9,7 +9,8 @@ from attendance.models import BreakEntry, Meeting
 from core.tenancy import tenant_context
 from people import demo_data
 from people.models import Employee
-from reports.models import DailyReport, ReportItem, ReportTimeSnapshot
+from reports.models import DailyReport, PeriodReport, ReportItem, ReportTimeSnapshot
+from reports.periods import build, freeze
 from reports.services import capture, report_id
 from reports.time import instant, time_snapshot
 
@@ -94,7 +95,7 @@ def at(date, time):
 
 def clear_reports(company):
     # DEBUG-gated seed_demo has cleared correction flags before calling this reset.
-    for model in (ReportTimeSnapshot, ReportItem, DailyReport, Meeting, BreakEntry):
+    for model in (PeriodReport, ReportTimeSnapshot, ReportItem, DailyReport, Meeting, BreakEntry):
         model.all_companies.filter(company_id=company.pk).delete()
 
 
@@ -257,3 +258,25 @@ def seed_reports(company):
                 snapshot=october_time(employee, day),
             )
         return DailyReport.objects.count(), Meeting.objects.count()
+
+
+# Rahim's period reports: October and the week of 26 Oct submitted, 2-8 Nov a draft to review.
+PERIODS = [
+    ("monthly", "2026-10-01", "2026-10-31", ("2026-11-01", "10:05")),
+    ("weekly", "2026-10-26", "2026-11-01", ("2026-11-02", "09:40")),
+    ("weekly", "2026-11-02", "2026-11-08", None),
+]
+
+
+def seed_period_reports(company):
+    with tenant_context(company):
+        employee = Employee.objects.select_related("user", "job_role").get(employee_code="IA-1024")
+        for kind, first, last, submitted in PERIODS:
+            report = build(
+                employee, kind, dt.date.fromisoformat(first), dt.date.fromisoformat(last)
+            )
+            if submitted:
+                report.reviewed = report.acknowledged_incomplete = True
+                freeze(report, at(*submitted))
+            report.save()
+        return PeriodReport.objects.count()

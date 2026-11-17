@@ -20,7 +20,7 @@ from payroll.demo import clear_payroll, seed_salary
 from people import demo_data
 from people.models import Department, Employee, JobRole
 from people.validation import normalize_name
-from reports.demo import clear_reports, seed_reports
+from reports.demo import clear_reports, seed_period_reports, seed_reports
 from tasks.demo import seed_tasks
 
 DEFAULT_JOINING = "2024-01-01"  # the mock has no joining date for most of the roster
@@ -123,6 +123,7 @@ class Command(BaseCommand):
         self.stdout.write(f"  salary: {seed_salary(company)} increments and mock salary history")
         reports, meetings = seed_reports(company)
         self.stdout.write(f"  reports: {reports} daily reports, {meetings} meetings")
+        self.stdout.write(f"  period reports: {seed_period_reports(company)} weekly/monthly")
         self.stdout.write(f"  kpi: {rules} rules, {points} ledger points, {pending} pending")
         self.stdout.write(
             f"  attendance: {days} employee-days (1-10 Nov 2026), {overtime} overtime"
