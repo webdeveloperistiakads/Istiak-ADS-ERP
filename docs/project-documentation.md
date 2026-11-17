@@ -451,6 +451,8 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 
 ## Task log
 
+- 2026-11-17 - B11d writes return aggregates (`feature/backend-b11d`, Claude Code): response-only switch to `admin_data()`/`work_data()`/`my_data()` for 14 writes; tests updated for the new shapes; complaint status and KPI decision left as contract Complaint/KpiCandidate; affected test files 256 passed on SQLite, ruff clean; no merge.
+
 - 2026-11-17 - B11c AdminData + WorkData (`feature/backend-b11c`, Claude Code): `dashboards.services.admin_data`/`work_data` reuse settings, payroll `admin_slice`, complaint, KPI `work_slice`, task and attendance DTOs; no new tables or business rules; writes still return slices (listed in PR #20); tests/test_aggregates.py 7 passed on SQLite, ruff and migration drift clean; no merge.
 
 - 2026-11-17 - B11b settings (`feature/backend-b11b`, Claude Code): `core/settings_api.py` with `GET /admin/settings/company`, `GET`/`PUT /admin/settings` (PUT returns the AdminData settings slice until full AdminData), `PUT /admin/integrations/stellar` (credential_admin reauth); `company_settings` gains `stellar_account` and encrypted credential; tests/test_settings.py 22 passed on SQLite, ruff and migration drift clean; no merge.

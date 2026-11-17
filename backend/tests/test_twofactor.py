@@ -80,7 +80,10 @@ def test_rahim_full_sign_in_with_totp_and_later_with_backup_code():
     assert client.get("/api/v1/auth/me").json()["authStep"] == "done"
 
     assert reauth(client, RAHIM[1], totp(RAHIM[2], 1), "backup_codes").status_code == 204
-    codes = post(client, "/api/v1/me/security/backup-codes/regenerate").json()["backupCodes"]
+    result = post(client, "/api/v1/me/security/backup-codes/regenerate").json()
+    assert set(result) == {"data", "backupCodes"}  # MyCommandResult
+    assert result["data"]["security"]["backupCodesLeft"] == 8
+    codes = result["backupCodes"]
     post(client, "/api/v1/auth/logout")
 
     again = csrf_client()
@@ -347,7 +350,9 @@ def test_admin_two_factor_reset_removes_authenticator_and_signs_out():
     sadia = sign_in(*SADIA)
     url = "/api/v1/admin/employees/IA-1024/two-factor/reset"
     assert "reason" in assert_error(post(sadia, url, {"reason": ""}), 422, "validation")["errors"]
-    assert post(sadia, url, {"reason": "Phone replaced in person"}).status_code == 204
+    reset = post(sadia, url, {"reason": "Phone replaced in person"})
+    assert reset.status_code == 200
+    assert reset.json()["resets"][-1]["employeeId"] == "IA-1024"  # AdminData
 
     user = User.objects.get(username="rahim.uddin")
     assert not TotpCredential.all_companies.filter(user=user).exists()

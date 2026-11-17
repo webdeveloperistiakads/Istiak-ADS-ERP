@@ -52,7 +52,7 @@ class PublicComplaintView(APIView):
 
 
 class SendComplaintView(APIView):
-    """me.execute sendComplaint. MyCommandResult `data` (MyData) arrives with B11; {} for now."""
+    """me.execute sendComplaint: returns MyCommandResult ({"data": MyData})."""
 
     permission_classes = [IsEmployee]
 
@@ -60,11 +60,13 @@ class SendComplaintView(APIView):
         serializer = services.ComplaintInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         services.send(request, serializer.validated_data)
-        return Response({})
+        from dashboards.services import my_data
+
+        return Response({"data": my_data(request.user)})
 
 
 class ComplaintDraftView(APIView):
-    """me.execute saveComplaintDraft (PUT, MyCommandResult -> {} until B11) and its read."""
+    """me.execute saveComplaintDraft (PUT returns MyCommandResult) and its read."""
 
     permission_classes = [IsEmployee]
 
@@ -78,7 +80,9 @@ class ComplaintDraftView(APIView):
         serializer = services.DraftInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         services.save_draft(request, serializer.validated_data)
-        return Response({})
+        from dashboards.services import my_data
+
+        return Response({"data": my_data(request.user)})
 
 
 class AdminComplaintsView(APIView):
@@ -99,7 +103,7 @@ class AdminComplaintsView(APIView):
 
 
 class AdminReplyView(APIView):
-    """admin.execute reply. AdminData arrives with B11; returns the admin Complaint for now."""
+    """admin.execute reply: returns AdminData."""
 
     permission_classes = [IsAdmin]
 
@@ -108,7 +112,9 @@ class AdminReplyView(APIView):
         serializer = services.ReplyInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         services.reply(request, row, serializer.validated_data)
-        return Response(services.complaint_dto(row, services.accounts()))
+        from dashboards.services import admin_data
+
+        return Response(admin_data())
 
 
 class AdminStatusView(APIView):

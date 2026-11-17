@@ -126,8 +126,7 @@ class ChangePasswordView(APIView):
 class MyPasswordView(APIView):
     """me.execute changePassword: current password required; other sign-ins are revoked.
 
-    The contract returns MyCommandResult; its `data` (MyData) arrives with the read models in
-    B11, so the body is {} for now.
+    Returns MyCommandResult ({"data": MyData}).
     """
 
     permission_classes = [IsEmployee]
@@ -167,4 +166,6 @@ class MyPasswordView(APIView):
                 subject_type="user",
                 subject_public_id=user.username,
             )
-        return Response({})
+        from dashboards.services import my_data
+
+        return Response({"data": my_data(user)})

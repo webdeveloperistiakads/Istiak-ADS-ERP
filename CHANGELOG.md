@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B11d: aggregate write responses per the contract: settings, increment, finalize, complaint reply and 2FA reset return AdminData; KPI rule create/edit/archive, manual points and overtime decision return WorkData; complaint draft/send, password change and backup-code regeneration return MyCommandResult (`{data: MyData}`, plus `backupCodes` once); write logic unchanged; complaint status (Complaint) and KPI decision (KpiCandidate) keep their contract responses; 256 tests in the affected files passed, ruff clean.
+
 - B11c read models: `GET /admin` returns AdminData (masked settings, increments, pre-month points, admin complaints, 2FA resets, per-employee security, finalized payroll) and `GET /admin/work` returns WorkData (tasks, attendance, KPI work slice, last sync), both assembled from existing DTOs; legacy reports, AI reports, devices and productivity are empty until they have a backend source; write endpoints unchanged; 7 tests passed, ruff clean.
 
 - B11b settings: admin-only CompanySettings/AdminSettings read and validated replacement update (company name, office hours, grace, lates per deduction, point value, sync interval, notification toggles), old-to-new audit of every real change, linked late KPI rule follows grace/enabled; write-only Stellar credential (recent reauth, Fernet-encrypted, only `configured`/`not_set` returned, never logged); late-policy changes reach open months only, finalized payroll stays frozen; 22 tests passed, ruff clean.

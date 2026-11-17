@@ -322,7 +322,8 @@ def test_admin_approves_time_only(sadia):
     response = post(
         sadia, "/api/v1/admin/overtime/decision", {"ids": ["OT-1"], "status": "approved"}
     )
-    rows = {r["id"]: r for r in response.json()}
+    assert {"tasks", "overtime", "kpiCandidates"} <= set(response.json())  # WorkData
+    rows = {r["id"]: r for r in response.json()["overtime"]}
     assert rows["OT-1"]["status"] == "approved"
     assert rows["OT-1"]["proposedPoints"] == 1 and rows["OT-1"]["kpiStatus"] == "pending"
     assert rows["OT-1"]["awarded"] == 0  # no points applied until KPI review

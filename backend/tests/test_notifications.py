@@ -101,7 +101,8 @@ def test_complaint_draft_save_load_and_cleared_on_send(lunch):  # noqa: F811
     own = signed_in(employee.user)
     assert own.get("/api/v1/me/complaint-draft").json() is None
     empty = {"subject": "", "category": "", "body": "", "taggedIds": [], "hideName": False}
-    assert send(own, "PUT", "/api/v1/me/complaint-draft", empty).json() == {}
+    saved = send(own, "PUT", "/api/v1/me/complaint-draft", empty).json()
+    assert saved["data"]["complaintDraft"] == empty  # MyCommandResult
     draft = {**empty, "subject": "  AC  ", "category": "Facilities", "hideName": True}
     send(own, "PUT", "/api/v1/me/complaint-draft", draft)
     assert own.get("/api/v1/me/complaint-draft").json() == {**draft, "subject": "AC"}
