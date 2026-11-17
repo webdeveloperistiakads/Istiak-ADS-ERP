@@ -4,6 +4,7 @@ from accounts import views as account_views
 from accounts import views_2fa as v2fa
 from attendance import break_views, meeting_views
 from attendance import views as attendance_views
+from complaints import views as complaint_views
 from core import errors, views
 from kpi import views as kpi_views
 from payroll import views as payroll_views
@@ -27,6 +28,19 @@ urlpatterns = [
     path("api/v1/me/meetings", meeting_views.MyMeetingsView.as_view()),
     path("api/v1/me/meetings/<str:meeting_id>", meeting_views.MyMeetingView.as_view()),
     path("api/v1/admin/meetings", meeting_views.AdminMeetingsView.as_view()),
+    path("api/v1/accounts/mentions", complaint_views.MentionAccountsView.as_view()),
+    path("api/v1/complaints", complaint_views.PublicComplaintsView.as_view()),
+    path("api/v1/complaints/<str:complaint_id>", complaint_views.PublicComplaintView.as_view()),
+    path("api/v1/me/complaints", complaint_views.SendComplaintView.as_view()),
+    path("api/v1/admin/complaints", complaint_views.AdminComplaintsView.as_view()),
+    path(
+        "api/v1/admin/complaints/<str:complaint_id>/messages",
+        complaint_views.AdminReplyView.as_view(),
+    ),
+    path(
+        "api/v1/admin/complaints/<str:complaint_id>/status",
+        complaint_views.AdminStatusView.as_view(),
+    ),
     path("api/v1/me/breaks", break_views.MyBreaksView.as_view()),
     path("api/v1/me/breaks/active", break_views.MyActiveBreakView.as_view()),
     path("api/v1/me/breaks/start", break_views.StartBreakView.as_view()),

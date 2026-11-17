@@ -451,6 +451,8 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 
 ## Task log
 
+- 2026-11-17 - B9a complaints (`feature/backend-b9`, Claude Code): new `complaints` app (complaints, messages, status events), public/admin/mention endpoints, notify on tags and status changes, 25 mock complaints in seed_demo; `/me/complaints` returns `{}` and admin reply returns the admin Complaint until MyData/AdminData land in B11; draft endpoint not built; tests/test_complaints.py 19 passed on SQLite, ruff and migration drift clean; no merge.
+
 - 2026-11-17 - B8b-2 Lunch Zone break timer (`feature/backend-b8c`, Claude Code): seven break endpoints on the existing BreakEntry table, shared active-break write lock in `core.access.IsEmployee`, `durationSeconds` on break responses; tests/test_breaks.py + test_reports.py 48 passed on SQLite, ruff and migration drift clean; no merge.
 
 - 2026-11-17 - B8b-1 weekly/monthly reports (`feature/backend-b8b`, Claude Code): `period_reports` table, generate/save/submit endpoints, period rows in report lists and `/reports/{id}`, dev seed; tests/test_period_reports.py + test_reports.py + test_report_demo.py 43 passed on SQLite, ruff and migration drift clean; no merge.
