@@ -10,17 +10,9 @@ from attendance.models import AttendanceRecord
 from core.tenancy import tenant_context
 from payroll import services
 from payroll.models import SalaryIncrement
-from tests.conftest import make_employee, make_user, post, signed_in
+from tests.conftest import make_employee, post, signed_in
 
 pytestmark = pytest.mark.django_db
-
-
-@pytest.fixture
-def payroll(company_a, monkeypatch):
-    monkeypatch.setattr(services, "business_today", lambda: dt.date(2026, 11, 17))
-    admin = make_user(company_a, "payroll.admin", role="admin")
-    employee = make_employee(company_a, "IA-0001", "payroll.employee")
-    return company_a, admin, employee
 
 
 @pytest.mark.parametrize("lates,days", [(0, 0), (2, 0), (3, 1), (5, 1), (6, 2)])

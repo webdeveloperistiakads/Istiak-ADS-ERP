@@ -149,6 +149,8 @@ def _apply(employee: Employee, values: dict, refs: dict) -> None:
     from payroll.services import salary_at
 
     increments = salary_at(employee, business_today()) - employee.base_salary if employee.pk else 0
+    if values["baseSalary"] < increments:
+        raise ValidationError({"baseSalary": ["Salary cannot be below recorded increments."]})
     employee.department = refs["department"]
     employee.job_role = refs["role"]
     employee.reports_to = refs["manager"]
@@ -213,6 +215,10 @@ def update_employee(request, employee: Employee, values: dict) -> Employee:
     old_salary = employee.base_salary
     try:
         with transaction.atomic():
+            from core.models import Company
+
+            Company.objects.select_for_update().get(pk=request.user.company_id)
+            employee.refresh_from_db()
             user = employee.user
             user.username = values["username"]
             user.full_name = values["fullName"]

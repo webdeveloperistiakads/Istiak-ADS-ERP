@@ -121,6 +121,9 @@ def apply(request, employee: Employee, values: dict) -> LeaveRequest:
     if not any(scheduled(employee, day) for day in dates(first, last)):
         raise ValidationError({"from": ["The range has no scheduled work days."]})
     with transaction.atomic():
+        from payroll.services import lock_months
+
+        lock_months(first, last)
         Employee.objects.select_for_update().get(pk=employee.pk)  # serialize this employee
         overlap = LeaveRequest.objects.filter(
             employee=employee,
@@ -174,12 +177,17 @@ def decide(request, leave: LeaveRequest, values: dict) -> LeaveRequest:
     """Pending -> approved/rejected once. An identical retry returns the same result."""
     status, reason = values["status"], values["reason"]
     with transaction.atomic():
+        from payroll.services import lock_months
+
+        months = lock_months(leave.from_date, leave.to_date, allow_finalized=True)
         Employee.objects.select_for_update().get(pk=leave.employee_id)
         leave = LeaveRequest.objects.select_for_update().get(pk=leave.pk)
         if leave.status != "pending":
             if leave.status == status and leave.decision_reason == reason:
                 return leave
             raise ContractError(409, "conflict", message="This leave request was already decided.")
+        if any(month.status == "finalized" for month in months):
+            raise ContractError(409, "conflict", message="This payroll month is finalized.")
         if status == "approved" and _punched_scheduled_days(
             leave.employee, leave.from_date, leave.to_date
         ):

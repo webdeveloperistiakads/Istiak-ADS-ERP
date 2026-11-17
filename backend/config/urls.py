@@ -5,10 +5,17 @@ from accounts import views_2fa as v2fa
 from attendance import views as attendance_views
 from core import errors, views
 from kpi import views as kpi_views
+from payroll import views as payroll_views
 from people import views as people_views
 from tasks import views as task_views
 
 urlpatterns = [
+    path("api/v1/employees/<str:employee_id>/salary", payroll_views.EmployeeSalaryView.as_view()),
+    path("api/v1/me/salary", payroll_views.MySalaryView.as_view()),
+    path(
+        "api/v1/admin/employees/<str:employee_id>/increments", payroll_views.IncrementView.as_view()
+    ),
+    path("api/v1/admin/payroll/<str:month>/finalize", payroll_views.FinalizeView.as_view()),
     path("api/v1/health", views.HealthView.as_view(), name="health"),
     path("api/v1/auth/csrf", views.CsrfView.as_view(), name="csrf"),
     path("api/v1/auth/me", account_views.MeView.as_view(), name="auth-me"),

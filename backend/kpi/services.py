@@ -248,6 +248,7 @@ def rule_matches(rule: KpiRule, employee: Employee, event: str, condition: str, 
     return value >= rule.threshold
 
 
+@transaction.atomic
 def evaluate_event(
     *, employee, key, date, event, condition, value, reason=None
 ) -> list[KpiCandidate]:
@@ -256,6 +257,9 @@ def evaluate_event(
     A second call with the same key is a no-op, so rule edits never replay history.
     `maxPerDay` caps absolute proposed points per rule/employee/day, rejected included.
     """
+    from payroll.services import lock_months
+
+    lock_months(date, date)
     value = Decimal(str(value))
     if AutomaticEvent.objects.filter(public_id=key).exists():
         return []
@@ -336,6 +340,54 @@ def queue_task_completion(task) -> list[KpiCandidate]:
     )
 
 
+def queue_late_checkin(record):
+    """A real late check-in proposes a deduction; it never applies points."""
+    from attendance.leave import approved_leave, scheduled
+    from attendance.policy import effective_status, local_time, minutes_of, policy_for
+
+    employee, day = record.employee, record.work_date
+    if (
+        not scheduled(employee, day)
+        or approved_leave([employee.pk], day, day).exists()
+        or effective_status(record, employee, policy_for(employee.company_id)) != "late"
+    ):
+        return []
+    return evaluate_event(
+        employee=employee,
+        key=f"check-in:{employee.employee_code}:{day}",
+        date=day,
+        event="check_in",
+        condition="late_minutes",
+        value=minutes_of(local_time(record.check_in_at)) - minutes_of(employee.office_start),
+        reason="Late check-in",
+    )
+
+
+def queue_overdue_tasks(day=None):
+    """Daily cron source, using original deadlines. Stable task/date identities."""
+    from tasks.models import Task
+
+    day = day or business_today()
+    made = []
+    for task in (
+        Task.objects.filter(original_due__lt=day, deleted_at__isnull=True)
+        .exclude(status="done")
+        .select_related("employee")
+    ):
+        made.extend(
+            evaluate_event(
+                employee=task.employee,
+                key=f"task-overdue:{task.public_id}:{day}",
+                date=day,
+                event="task_overdue",
+                condition="overdue_days",
+                value=(day - task.original_due).days,
+                reason=f"Task overdue — {task.title}",
+            )
+        )
+    return made
+
+
 # --- decisions ---
 
 
@@ -366,11 +418,17 @@ def decide(request, public_id: str, data) -> KpiCandidate:
         raise ValidationError(errors)
 
     with transaction.atomic():
+        from payroll.services import lock_months
+
+        source = KpiCandidate.objects.get(public_id=public_id)
+        months = lock_months(source.event_date, source.event_date, allow_finalized=True)
         candidate = KpiCandidate.objects.select_for_update().get(public_id=public_id)
         if candidate.status != "pending":
             if candidate.status == status and candidate.decision_reason == reason:
                 return candidates_qs().get(pk=candidate.pk)  # exact retry
             raise ContractError(409, "conflict", message="This candidate was already decided.")
+        if status == "approved" and months[0].status == "finalized":
+            raise ContractError(409, "conflict", message="This payroll month is finalized.")
         now = timezone.now()
         candidate.status, candidate.decided_by, candidate.decided_at = status, request.user, now
         candidate.decision_reason = reason
@@ -459,9 +517,14 @@ def validate_manual(data) -> dict:
     return value
 
 
+@transaction.atomic
 def add_manual(request, value: dict, key: str) -> PointEntry:
     """Idempotent per (company, actor, key). Corrections are bounded linked entries."""
     actor = request.user
+    from core.models import Company
+    from payroll.services import lock_months
+
+    Company.objects.select_for_update().get(pk=actor.company_id)
     fingerprint = _fingerprint(actor, value)
     existing = PointEntry.objects.filter(created_by=actor, idempotency_key=key).first()
     if existing is not None:
@@ -474,6 +537,8 @@ def add_manual(request, value: dict, key: str) -> PointEntry:
     signed = value["points"] * (1 if value["direction"] == "reward" else -1)
     try:
         with transaction.atomic():
+            day = business_today()
+            lock_months(day, day)
             original = None
             if value.get("adjustsEntryId"):
                 original = (
@@ -497,7 +562,7 @@ def add_manual(request, value: dict, key: str) -> PointEntry:
             entry = PointEntry.objects.create(
                 public_id=f"pt-{uuid.uuid4().hex[:12]}",
                 employee=employee,
-                entry_date=business_today(),
+                entry_date=day,
                 points=signed,
                 reason=value["reason"],
                 source_kind="manual",
