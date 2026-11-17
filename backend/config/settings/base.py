@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     "notifications",
     "tasks",
     "kpi",
+    "payroll",
 ]
 
 MIDDLEWARE = [

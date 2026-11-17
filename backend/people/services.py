@@ -145,11 +145,15 @@ def _resolve_references(values: dict, employee: Employee | None) -> dict:
 
 
 def _apply(employee: Employee, values: dict, refs: dict) -> None:
+    from attendance.policy import business_today
+    from payroll.services import salary_at
+
+    increments = salary_at(employee, business_today()) - employee.base_salary if employee.pk else 0
     employee.department = refs["department"]
     employee.job_role = refs["role"]
     employee.reports_to = refs["manager"]
     employee.joining_date = values["joiningDate"]
-    employee.base_salary = values["baseSalary"]
+    employee.base_salary = values["baseSalary"] - increments
     employee.fingerprint_id = values["fingerprintId"]
     employee.working_hours = float(values["workingHours"])
     employee.office_start = values["officeStart"]
