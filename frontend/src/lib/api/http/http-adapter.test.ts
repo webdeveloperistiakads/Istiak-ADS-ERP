@@ -99,14 +99,6 @@ describe("http auth adapter", () => {
       details: { attemptsLeft: 2 },
     });
   });
-
-  it("rejects every unconnected method with a clear not-connected error and no request", async () => {
-    serve();
-    await expect(httpAdapter.me.execute({} as never)).rejects.toMatchObject({ code: "not_connected" });
-    await expect(httpAdapter.meetings.mine({} as never)).rejects.toMatchObject({ code: "not_connected" });
-    await expect(httpAdapter.shell.notifications()).rejects.toMatchObject({ code: "not_connected" });
-    expect(calls).toEqual([]);
-  });
 });
 
 describe("http read adapter", () => {

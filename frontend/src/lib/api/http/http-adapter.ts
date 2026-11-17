@@ -1,11 +1,10 @@
-import { t } from "@/lib/i18n";
 import type { Department, Employee, JobRole, SessionUser, TwoFactorSetup } from "@/types";
 import type { DashboardData } from "../admin-types";
-import type { MyData } from "../me-types";
 import { ApiError, type ApiClient } from "../types";
 import type { WorkData } from "../work-types";
 import { admin, calendar, salary, settings } from "./admin-adapter";
 import { API_PREFIX, http } from "./fetcher";
+import { breaks, complaints, me, meetings, productivity, reports, shell } from "./me-adapter";
 import { attendance, kpi, leave, points, tasks, withQuery, workExecute } from "./work-adapter";
 
 /** Live auth (docs/api-contract.md, auth rows). Paths are under /api/v1. */
@@ -34,27 +33,11 @@ const auth: ApiClient["auth"] = {
 /** The server-rendered QR for the setup step (private SVG, same-origin session cookie). */
 export const twoFactorQrUrl = `${API_PREFIX}/auth/two-factor/qr`;
 
-function notConnected(area: string): ApiError {
-  return new ApiError(`${t("api.notConnected")} (${area})`, 501, "not_connected");
-}
-
-/** Methods in `live` call the server; every other method rejects until its screen is wired. */
-function pending(area: string, live: object = {}): Record<string, unknown> {
-  return new Proxy(live as Record<string, unknown>, {
-    get: (target, method) => {
-      if (typeof method !== "string") return undefined;
-      if (method in target) return target[method];
-      return () => Promise.reject(notConnected(`${area}.${method}`));
-    },
-  });
-}
-
 const id = (value: string) => encodeURIComponent(value);
 
 /** Live reads: aggregates plus the People lists (docs/api-contract.md rows). */
 const dashboard: ApiClient["dashboard"] = { get: () => http.get<DashboardData>("/admin/dashboard") };
 const workGet: Pick<ApiClient["work"], "get"> = { get: () => http.get<WorkData>("/admin/work") };
-const meGet: Pick<ApiClient["me"], "get"> = { get: () => http.get<MyData>("/me") };
 
 const departments: ApiClient["departments"] = {
   list: () => http.get<Department[]>("/admin/departments"),
@@ -91,10 +74,7 @@ const employees: ApiClient["employees"] = {
     http.get<boolean>(withQuery("/admin/employees/username-available", { username, excludeId })),
 };
 
-const areas = ["meetings", "breaks", "complaints", "reports", "productivity", "shell"] as const;
-
-export const httpAdapter = {
-  ...Object.fromEntries(areas.map((area) => [area, pending(area)])),
+export const httpAdapter: ApiClient = {
   auth,
   dashboard,
   departments,
@@ -110,5 +90,11 @@ export const httpAdapter = {
   points,
   attendance,
   work: { ...workGet, ...workExecute },
-  me: pending("me", meGet),
-} as unknown as ApiClient;
+  me,
+  meetings,
+  breaks,
+  complaints,
+  reports,
+  productivity,
+  shell,
+};
