@@ -1,5 +1,6 @@
 """Lunch Zone: one server-timed break per employee; admins may end one with a reason."""
 
+import datetime as dt
 import uuid
 
 from django.db import IntegrityError, transaction
@@ -11,6 +12,7 @@ from attendance.models import AttendanceRecord, BreakEntry, Meeting
 from attendance.policy import business_today
 from core.audit import record_audit
 from core.errors import ContractError
+from notifications.services import notify
 from people.models import Employee
 from reports.serializers import StrictSerializer
 
@@ -27,7 +29,14 @@ def seconds(row, now=None):
 
 @transaction.atomic
 def start_break(request, employee):
+    key = request.headers.get("Idempotency-Key", "").strip()
+    if len(key) > 100:
+        raise serializers.ValidationError({"Idempotency-Key": ["Use at most 100 characters."]})
     Employee.objects.select_for_update().get(pk=employee.pk)
+    if key:
+        replay = BreakEntry.objects.filter(employee=employee, idempotency_key=key).first()
+        if replay:
+            return replay  # the same start, even after it stopped
     if BreakEntry.objects.filter(employee=employee, ended_at__isnull=True).exists():
         raise ContractError(409, "conflict", message="A break is already running.")
     now, today = timezone.now(), business_today()
@@ -48,6 +57,7 @@ def start_break(request, employee):
                 employee=employee,
                 public_id=f"break-{uuid.uuid4().hex[:12]}",
                 started_at=now,
+                idempotency_key=key,
             )
     except IntegrityError as exc:  # a competing start won the one-active constraint
         raise ContractError(409, "conflict", message="A break is already running.") from exc
@@ -72,3 +82,32 @@ def end_break(request, row, *, admin=None, reason=""):
         subject_public_id=row.public_id,
     )
     return row
+
+
+def remind_long_breaks(now=None):
+    """Once per break: a "still on break" notice after one hour. No auto-stop."""
+    now = now or timezone.now()
+    due = BreakEntry.objects.filter(
+        ended_at__isnull=True,
+        reminded_at__isnull=True,
+        started_at__lte=now - dt.timedelta(hours=1),
+    ).select_related("employee__user")
+    sent = 0
+    for row in due.order_by("started_at", "pk"):
+        with transaction.atomic():
+            claimed = BreakEntry.objects.filter(pk=row.pk, reminded_at__isnull=True).update(
+                reminded_at=now
+            )
+            if not claimed:
+                continue  # another run got it first
+            notify(
+                company_id=row.company_id,
+                event_key=f"break-reminder:{row.public_id}",
+                title="Still on break",
+                body="You have been on a break for over 1 hour. Stop it when you are back.",
+                audience="employee",
+                users=[row.employee.user],
+                related=("break", row.public_id),
+            )
+            sent += 1
+    return sent

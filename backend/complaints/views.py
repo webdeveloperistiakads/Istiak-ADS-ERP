@@ -1,8 +1,9 @@
+from django.http import JsonResponse
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from complaints import services
-from complaints.models import Complaint
+from complaints.models import Complaint, ComplaintDraft
 from core.access import IsAdmin, IsEmployee, IsFullyAuthenticated, get_scoped_or_404
 
 
@@ -59,6 +60,24 @@ class SendComplaintView(APIView):
         serializer = services.ComplaintInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         services.send(request, serializer.validated_data)
+        return Response({})
+
+
+class ComplaintDraftView(APIView):
+    """me.execute saveComplaintDraft (PUT, MyCommandResult -> {} until B11) and its read."""
+
+    permission_classes = [IsEmployee]
+
+    def get(self, request):
+        draft = ComplaintDraft.objects.filter(user=request.user).first()
+        if draft is None:  # contract ComplaintInput | null; DRF would send an empty body
+            return JsonResponse(None, safe=False)
+        return Response(services.draft_dto(draft))
+
+    def put(self, request):
+        serializer = services.DraftInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.save_draft(request, serializer.validated_data)
         return Response({})
 
 

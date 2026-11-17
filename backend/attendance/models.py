@@ -328,11 +328,17 @@ class BreakEntry(TenantModel, PublicIdMixin):
     end_reason = models.CharField(max_length=500, blank=True)
     reminded_at = models.DateTimeField(null=True)
     version = models.PositiveIntegerField(default=1)
+    idempotency_key = models.CharField(max_length=100, blank=True)
 
     class Meta:
         db_table = "break_entries"
         constraints = [
             models.UniqueConstraint(fields=["company", "public_id"], name="break_public_uq"),
+            models.UniqueConstraint(
+                fields=["company", "employee", "idempotency_key"],
+                condition=~Q(idempotency_key=""),
+                name="break_start_key_uq",
+            ),
             models.UniqueConstraint(
                 fields=["company", "employee"],
                 condition=Q(ended_at__isnull=True),
