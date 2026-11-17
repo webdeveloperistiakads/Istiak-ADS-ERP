@@ -8,6 +8,7 @@ from core.models import Company
 from core.tenancy import tenant_context
 from kpi.services import queue_late_checkin, queue_overdue_tasks
 from payroll.models import PayrollMonth
+from reports.services import queue_missing_reports
 
 
 class Command(BaseCommand):
@@ -35,4 +36,5 @@ class Command(BaseCommand):
                     if record.work_date.strftime("%Y-%m") not in closed:
                         count += len(queue_late_checkin(record))
                 count += len(queue_overdue_tasks(today))
+                count += len(queue_missing_reports(today))
                 self.stdout.write(f"{company.slug}: {count} pending KPI candidates queued")
