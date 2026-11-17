@@ -309,3 +309,87 @@ def my_data(user):
 
 def local_hhmm(value):
     return value.strftime("%H:%M")
+
+
+def admin_data():
+    """AdminData (admin.get). Legacy PDF `reports`, `aiReports` and scanner `devices` have no
+    backend source yet: they are empty lists, never invented rows."""
+    from accounts.models import TwoFactorReset
+    from complaints.services import complaint_dto
+    from core.settings_api import admin_dto
+    from core.settings_api import company as settings_company
+    from core.settings_api import current as current_settings
+    from payroll.services import admin_slice
+
+    first_of_month = business_today().replace(day=1)
+    staff, directory = employees(), complaints.accounts()
+    codes = {e.user_id: e.employee_code for e in staff}
+    payroll = admin_slice()
+    resets = []
+    for reset in TwoFactorReset.objects.select_related("reset_by").order_by("reset_at"):
+        if reset.user_id not in codes:
+            continue
+        renewed = TotpCredential.objects.filter(
+            user_id=reset.user_id, confirmed_at__gt=reset.reset_at
+        ).exists()
+        resets.append(
+            {
+                "employeeId": codes[reset.user_id],
+                "reason": reset.reason,
+                "by": reset.reset_by.username,
+                "pending": not renewed,
+            }
+        )
+    security_rows = []
+    for e in staff:
+        row = security(e.user)
+        item = {"employeeId": e.employee_code, "backupCodesLeft": row["backupCodesLeft"]}
+        if "lastLogin" in row:
+            item["lastLogin"] = row["lastLogin"]
+        security_rows.append(item)
+    return {
+        "settings": admin_dto(current_settings(), settings_company()),
+        "increments": payroll["increments"],
+        "historicalPoints": [
+            point_dto(p) for p in points_qs().filter(entry_date__lt=first_of_month)
+        ],
+        "reports": [],
+        "aiReports": [],
+        "complaints": [
+            complaint_dto(c, directory)
+            for c in Complaint.objects.select_related("author").order_by("-raised_at", "-public_id")
+        ],
+        "resets": resets,
+        "security": security_rows,
+        "devices": [],
+        "finalized": payroll["finalized"],
+    }
+
+
+def work_data():
+    """WorkData (work.get): the KPI work slice (rules, ledger, candidates, overtime, canonical
+    events) plus tasks, attendance and the last successful sync time."""
+    from attendance.models import SyncRun
+    from attendance.policy import local_time
+    from kpi.views import work_slice
+
+    today, staff = business_today(), employees()
+    first = min((e.joining_date for e in staff), default=today)
+    last_sync = (
+        SyncRun.objects.filter(status="succeeded", finished_at__isnull=False)
+        .order_by("-finished_at")
+        .first()
+    )
+    return {
+        "tasks": [
+            task_dto(t)
+            for t in Task.objects.filter(deleted_at__isnull=True)
+            .select_related("employee", "created_by")
+            .order_by("due_date", "public_id")
+        ],
+        "attendance": records_for(staff, first, today),
+        **work_slice(),
+        # Productivity scoring is not built yet.
+        "productivity": [],
+        "lastSync": local_time(last_sync.finished_at).strftime("%H:%M") if last_sync else "",
+    }

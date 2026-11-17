@@ -34,6 +34,8 @@ urlpatterns = [
     path("api/v1/complaints", complaint_views.PublicComplaintsView.as_view()),
     path("api/v1/complaints/<str:complaint_id>", complaint_views.PublicComplaintView.as_view()),
     path("api/v1/admin/dashboard", dashboard_views.AdminDashboardView.as_view()),
+    path("api/v1/admin", dashboard_views.AdminDataView.as_view()),
+    path("api/v1/admin/work", dashboard_views.WorkDataView.as_view()),
     path("api/v1/admin/settings/company", settings_api.CompanySettingsView.as_view()),
     path("api/v1/admin/settings", settings_api.AdminSettingsView.as_view()),
     path("api/v1/admin/integrations/stellar", settings_api.StellarIntegrationView.as_view()),
