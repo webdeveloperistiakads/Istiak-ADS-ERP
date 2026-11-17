@@ -15,6 +15,12 @@ urlpatterns = [
     path("api/v1/me/reports/daily/<str:date>/draft", report_views.DailyDraftView.as_view()),
     path("api/v1/me/reports/daily", report_views.SaveDailyView.as_view()),
     path("api/v1/me/reports/daily/<str:report_id>/submit", report_views.SubmitDailyView.as_view()),
+    path("api/v1/me/reports/periods/generate", report_views.GeneratePeriodView.as_view()),
+    path("api/v1/me/reports/periods/<str:report_id>", report_views.PeriodDraftView.as_view()),
+    path(
+        "api/v1/me/reports/periods/<str:report_id>/submit",
+        report_views.SubmitPeriodView.as_view(),
+    ),
     path("api/v1/me/reports", report_views.MyReportsView.as_view()),
     path("api/v1/admin/reports", report_views.AdminReportsView.as_view()),
     path("api/v1/reports/<str:report_id>", report_views.ReportView.as_view()),
