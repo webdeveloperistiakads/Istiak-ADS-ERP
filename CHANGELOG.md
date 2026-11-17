@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B9a complaints: employees send complaints with cleaned @tags (employee IDs/admin usernames) and optional hidden name; every employee reads every complaint sanitized (hidden author and admin-only internal notes absent, search/filter on public fields only); admins read the inbox, reply or add internal notes, and set independent resolution/validity with status events; tagged users and each status change get notification records; mock inbox seeded for dev; 19 tests passed, ruff clean.
+
 - B8b-2 Lunch Zone breaks: server-timed start/stop on `break_entries` (one active per employee, open check-in required, repeat stop returns the original end with `durationSeconds`), admin active/range lists and reasoned end; one shared `IsEmployee` gate returns 409 `conflict` for every other employee write while a break runs; break time flows into report `time.breakSeconds`; 48 tests passed, ruff clean.
 
 - B8b-1 weekly + monthly reports: closed-period drafts built from submitted daily reports and their meetings, employee edit/review then submit once (stale sources 409, missing days acknowledged), own-only for employees and submitted-only for admins in `/me/reports`, `/admin/reports`, `/reports/{id}`; PDF stays in the browser; three Rahim period reports seeded for dev; 43 report tests passed, ruff clean.

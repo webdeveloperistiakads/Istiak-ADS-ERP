@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     "kpi",
     "payroll",
     "reports",
+    "complaints",
 ]
 
 MIDDLEWARE = [

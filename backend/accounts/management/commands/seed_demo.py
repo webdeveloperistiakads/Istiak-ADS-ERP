@@ -14,6 +14,7 @@ from django.utils import timezone
 from accounts import twofactor
 from accounts.models import AuthChallenge, AuthLockout, User
 from attendance.demo import seed_attendance, seed_leave
+from complaints.demo import clear_complaints, seed_complaints
 from core.models import Company, CompanySettings
 from kpi.demo import clear_kpi, seed_kpi
 from payroll.demo import clear_payroll, seed_salary
@@ -112,6 +113,7 @@ class Command(BaseCommand):
         )
         clear_payroll(company)
         clear_reports(company)
+        clear_complaints(company)
         count = _seed_people(company)
         self.stdout.write(f"  roster: {count} employees, departments and roles from the mock")
         clear_kpi(company)  # KPI rows reference overtime, which attendance reseeds
@@ -124,6 +126,7 @@ class Command(BaseCommand):
         reports, meetings = seed_reports(company)
         self.stdout.write(f"  reports: {reports} daily reports, {meetings} meetings")
         self.stdout.write(f"  period reports: {seed_period_reports(company)} weekly/monthly")
+        self.stdout.write(f"  complaints: {seed_complaints(company)} from the mock inbox")
         self.stdout.write(f"  kpi: {rules} rules, {points} ledger points, {pending} pending")
         self.stdout.write(
             f"  attendance: {days} employee-days (1-10 Nov 2026), {overtime} overtime"
