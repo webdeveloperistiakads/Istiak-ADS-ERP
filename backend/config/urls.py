@@ -2,7 +2,7 @@ from django.urls import path, re_path
 
 from accounts import views as account_views
 from accounts import views_2fa as v2fa
-from attendance import meeting_views
+from attendance import break_views, meeting_views
 from attendance import views as attendance_views
 from core import errors, views
 from kpi import views as kpi_views
@@ -27,6 +27,13 @@ urlpatterns = [
     path("api/v1/me/meetings", meeting_views.MyMeetingsView.as_view()),
     path("api/v1/me/meetings/<str:meeting_id>", meeting_views.MyMeetingView.as_view()),
     path("api/v1/admin/meetings", meeting_views.AdminMeetingsView.as_view()),
+    path("api/v1/me/breaks", break_views.MyBreaksView.as_view()),
+    path("api/v1/me/breaks/active", break_views.MyActiveBreakView.as_view()),
+    path("api/v1/me/breaks/start", break_views.StartBreakView.as_view()),
+    path("api/v1/me/breaks/<str:break_id>/stop", break_views.StopBreakView.as_view()),
+    path("api/v1/admin/breaks/active", break_views.AdminActiveBreaksView.as_view()),
+    path("api/v1/admin/breaks", break_views.AdminBreaksView.as_view()),
+    path("api/v1/admin/breaks/<str:break_id>/end", break_views.AdminEndBreakView.as_view()),
     path("api/v1/employees/<str:employee_id>/salary", payroll_views.EmployeeSalaryView.as_view()),
     path("api/v1/me/salary", payroll_views.MySalaryView.as_view()),
     path(

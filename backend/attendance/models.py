@@ -317,7 +317,7 @@ class Meeting(TenantModel, PublicIdMixin):
 
 
 class BreakEntry(TenantModel, PublicIdMixin):
-    """Report time source and active-break gate; break action routes are outside B8a."""
+    """Lunch Zone break: report time source and the active-break write gate (core.access)."""
 
     employee = models.ForeignKey("people.Employee", on_delete=models.PROTECT, related_name="+")
     started_at = models.DateTimeField()

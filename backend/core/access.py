@@ -10,8 +10,9 @@
 
 from django.db import models
 from rest_framework.exceptions import NotAuthenticated, NotFound
-from rest_framework.permissions import BasePermission
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 
+from core.errors import ContractError
 from core.tenancy import require_company_id
 
 DONE = "done"
@@ -37,8 +38,19 @@ class IsAdmin(IsFullyAuthenticated):
 
 
 class IsEmployee(IsFullyAuthenticated):
+    """Employee only. While the caller's break runs, every write is 409 unless the view opts out."""
+
     def has_permission(self, request, view) -> bool:
-        return super().has_permission(request, view) and request.user.role == "employee"
+        if not (super().has_permission(request, view) and request.user.role == "employee"):
+            return False
+        if request.method not in SAFE_METHODS and not getattr(view, "allowed_on_break", False):
+            from attendance.models import BreakEntry
+
+            if BreakEntry.objects.filter(
+                employee__user=request.user, ended_at__isnull=True
+            ).exists():
+                raise ContractError(409, "conflict", message="Stop your break before saving.")
+        return True
 
 
 class IsSignedInAnyStep(BasePermission):
