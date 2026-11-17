@@ -5,7 +5,7 @@ from accounts import views_2fa as v2fa
 from attendance import break_views, meeting_views
 from attendance import views as attendance_views
 from complaints import views as complaint_views
-from core import errors, views
+from core import errors, settings_api, views
 from dashboards import views as dashboard_views
 from kpi import views as kpi_views
 from notifications import views as notification_views
@@ -34,6 +34,9 @@ urlpatterns = [
     path("api/v1/complaints", complaint_views.PublicComplaintsView.as_view()),
     path("api/v1/complaints/<str:complaint_id>", complaint_views.PublicComplaintView.as_view()),
     path("api/v1/admin/dashboard", dashboard_views.AdminDashboardView.as_view()),
+    path("api/v1/admin/settings/company", settings_api.CompanySettingsView.as_view()),
+    path("api/v1/admin/settings", settings_api.AdminSettingsView.as_view()),
+    path("api/v1/admin/integrations/stellar", settings_api.StellarIntegrationView.as_view()),
     path("api/v1/me", dashboard_views.MeView.as_view()),
     path("api/v1/me/complaints", complaint_views.SendComplaintView.as_view()),
     path("api/v1/me/complaint-draft", complaint_views.ComplaintDraftView.as_view()),
