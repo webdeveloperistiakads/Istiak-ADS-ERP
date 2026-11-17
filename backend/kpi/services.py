@@ -349,7 +349,8 @@ def queue_late_checkin(record):
     if (
         not scheduled(employee, day)
         or approved_leave([employee.pk], day, day).exists()
-        or effective_status(record, employee, policy_for(employee.company_id)) != "late"
+        or effective_status(record, employee, policy_for(employee.company_id))
+        not in ("on_time", "late")
     ):
         return []
     return evaluate_event(
@@ -364,7 +365,7 @@ def queue_late_checkin(record):
 
 
 def queue_overdue_tasks(day=None):
-    """Daily cron source, using original deadlines. Stable task/date identities."""
+    """Daily cron source, evaluated once for each task's immutable original deadline."""
     from tasks.models import Task
 
     day = day or business_today()
@@ -377,7 +378,7 @@ def queue_overdue_tasks(day=None):
         made.extend(
             evaluate_event(
                 employee=task.employee,
-                key=f"task-overdue:{task.public_id}:{day}",
+                key=f"task-overdue:{task.public_id}:{task.original_due}",
                 date=day,
                 event="task_overdue",
                 condition="overdue_days",
