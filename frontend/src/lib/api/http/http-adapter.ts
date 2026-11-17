@@ -1,10 +1,10 @@
 import { t } from "@/lib/i18n";
 import type { Department, Employee, JobRole, SessionUser, TwoFactorSetup } from "@/types";
-import type { AdminData } from "../admin-c-types";
 import type { DashboardData } from "../admin-types";
 import type { MyData } from "../me-types";
 import { ApiError, type ApiClient } from "../types";
 import type { WorkData } from "../work-types";
+import { admin, calendar, salary, settings } from "./admin-adapter";
 import { API_PREFIX, http } from "./fetcher";
 import { attendance, kpi, leave, points, tasks, withQuery, workExecute } from "./work-adapter";
 
@@ -53,7 +53,6 @@ const id = (value: string) => encodeURIComponent(value);
 
 /** Live reads: aggregates plus the People lists (docs/api-contract.md rows). */
 const dashboard: ApiClient["dashboard"] = { get: () => http.get<DashboardData>("/admin/dashboard") };
-const adminGet: Pick<ApiClient["admin"], "get"> = { get: () => http.get<AdminData>("/admin") };
 const workGet: Pick<ApiClient["work"], "get"> = { get: () => http.get<WorkData>("/admin/work") };
 const meGet: Pick<ApiClient["me"], "get"> = { get: () => http.get<MyData>("/me") };
 
@@ -92,17 +91,7 @@ const employees: ApiClient["employees"] = {
     http.get<boolean>(withQuery("/admin/employees/username-available", { username, excludeId })),
 };
 
-const areas = [
-  "calendar",
-  "meetings",
-  "breaks",
-  "complaints",
-  "reports",
-  "productivity",
-  "settings",
-  "shell",
-  "salary",
-] as const;
+const areas = ["meetings", "breaks", "complaints", "reports", "productivity", "shell"] as const;
 
 export const httpAdapter = {
   ...Object.fromEntries(areas.map((area) => [area, pending(area)])),
@@ -111,7 +100,10 @@ export const httpAdapter = {
   departments,
   roles,
   employees,
-  admin: pending("admin", adminGet),
+  admin,
+  calendar,
+  salary,
+  settings,
   tasks,
   leave,
   kpi,

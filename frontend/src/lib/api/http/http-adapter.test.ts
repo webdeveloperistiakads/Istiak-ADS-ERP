@@ -102,12 +102,6 @@ describe("http auth adapter", () => {
 
   it("rejects every unconnected method with a clear not-connected error and no request", async () => {
     serve();
-    await expect(
-      httpAdapter.admin.execute({ type: "finalize", month: "2026-10" } as never),
-    ).rejects.toMatchObject({
-      code: "not_connected",
-      message: expect.stringContaining("admin.execute"),
-    });
     await expect(httpAdapter.me.execute({} as never)).rejects.toMatchObject({ code: "not_connected" });
     await expect(httpAdapter.meetings.mine({} as never)).rejects.toMatchObject({ code: "not_connected" });
     await expect(httpAdapter.shell.notifications()).rejects.toMatchObject({ code: "not_connected" });
