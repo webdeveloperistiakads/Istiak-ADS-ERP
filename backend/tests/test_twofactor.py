@@ -390,4 +390,3 @@ def test_two_factor_attempts_share_the_10_per_minute_ip_cap():
     limited = reauth(second, SADIA[1], "000000", "backup_codes")
     assert_error(limited, 429, "rate_limited")
     assert limited["Retry-After"] == "60"
-
