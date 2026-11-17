@@ -23,6 +23,22 @@ def payroll(company_a, monkeypatch):
 
 
 @pytest.fixture
+def reporting(company_a, monkeypatch):
+    import datetime as dt
+
+    from django.utils import timezone
+
+    from reports import services
+
+    now = dt.datetime(2026, 11, 17, 15, tzinfo=dt.UTC)
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    monkeypatch.setattr(services, "business_today", lambda: now.date())
+    admin = make_user(company_a, "reports.admin", role="admin")
+    employee = make_employee(company_a, "IA-0001", "reports.employee")
+    return company_a, admin, employee
+
+
+@pytest.fixture
 def company_a(db):
     return Company.objects.create(name="Company A", slug="company-a")
 

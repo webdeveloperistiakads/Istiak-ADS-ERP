@@ -1,5 +1,7 @@
 """Attendance records and overtime entries (B4a). Provider sync/punch tables arrive with B4 RAMS."""
 
+import datetime as dt
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -245,7 +247,8 @@ class SourceCorrectionFlag(TenantModel):
 
     source_type = models.CharField(max_length=40, default="attendance")
     source_public_id = models.CharField(max_length=200)
-    payroll_month = models.ForeignKey("payroll.PayrollMonth", on_delete=models.PROTECT)
+    payroll_month = models.ForeignKey("payroll.PayrollMonth", on_delete=models.PROTECT, null=True)
+    report = models.ForeignKey("reports.DailyReport", on_delete=models.PROTECT, null=True)
     scope_key = models.CharField(max_length=64)
     old_hash = models.CharField(max_length=64)
     new_hash = models.CharField(max_length=64)
@@ -293,6 +296,17 @@ class Meeting(TenantModel, PublicIdMixin):
             ),
             models.CheckConstraint(
                 condition=Q(end_at__gt=models.F("start_at")), name="meeting_time_order"
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    work_date=models.functions.TruncDate(
+                        models.F("start_at") + dt.timedelta(hours=6)
+                    )
+                )
+                & Q(
+                    work_date=models.functions.TruncDate(models.F("end_at") + dt.timedelta(hours=6))
+                ),
+                name="meeting_dhaka_date",
             ),
             models.CheckConstraint(condition=Q(version__gte=1), name="meeting_version"),
         ]

@@ -77,7 +77,10 @@ def time_snapshot(employee, day, now=None):
     window = attendance_window(employee, day, now)
     if window is None:
         return body
-    window = clip([window], (start, end))[0]
+    windows = clip([window], (start, end))
+    if not windows:
+        return body
+    window = windows[0]
     break_parts = clip(
         [(b.started_at, b.ended_at or max(b.started_at, now)) for b in breaks], window
     )

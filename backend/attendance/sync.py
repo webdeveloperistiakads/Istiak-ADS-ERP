@@ -68,12 +68,19 @@ def _rederive(company: Company, days: set) -> None:
 
         with tenant_context(company):
             month = lock_months(day, day, allow_finalized=True)[0]
-            if month.status == "finalized":
+            from reports.models import DailyReport
+
+            report = DailyReport.objects.filter(
+                employee_id=employee_id, report_date=day, status="submitted"
+            ).first()
+            if month.status == "finalized" or report:
                 before = (record.check_in_at, record.check_out_at) if record else (None, None)
                 after = (check_in, check_out)
                 if before != after:
                     identity = f"{employee_id}:{day}"
-                    scope = hashlib.sha256(f"attendance:{identity}:{month.pk}".encode()).hexdigest()
+                    scope = hashlib.sha256(
+                        f"attendance:{identity}:{month.pk}:{report.pk if report else None}".encode()
+                    ).hexdigest()
                     SourceCorrectionFlag.objects.get_or_create(
                         scope_key=scope,
                         new_hash=hashlib.sha256(str(after).encode()).hexdigest(),
@@ -81,6 +88,7 @@ def _rederive(company: Company, days: set) -> None:
                             "company_id": company.pk,
                             "source_public_id": identity,
                             "payroll_month": month,
+                            "report": report,
                             "old_hash": hashlib.sha256(str(before).encode()).hexdigest(),
                         },
                     )

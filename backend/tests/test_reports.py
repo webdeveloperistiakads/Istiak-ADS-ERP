@@ -2,7 +2,6 @@ import datetime as dt
 import json
 
 import pytest
-from django.utils import timezone
 
 from attendance.models import AttendanceRecord, BreakEntry
 from core.tenancy import tenant_context
@@ -13,18 +12,6 @@ from tests.conftest import csrf_client, csrf_headers, make_employee, make_user, 
 
 pytestmark = pytest.mark.django_db
 DAY = "2026-11-16"
-
-
-@pytest.fixture
-def reporting(company_a, monkeypatch):
-    from reports import services
-
-    now = dt.datetime(2026, 11, 17, 15, tzinfo=dt.UTC)
-    monkeypatch.setattr(timezone, "now", lambda: now)
-    monkeypatch.setattr(services, "business_today", lambda: now.date())
-    admin = make_user(company_a, "reports.admin", role="admin")
-    employee = make_employee(company_a, "IA-0001", "reports.employee")
-    return company_a, admin, employee
 
 
 def send(client, method, path, data=None, **headers):

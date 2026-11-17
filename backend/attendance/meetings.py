@@ -62,7 +62,8 @@ def save_meeting(request, employee, values, meeting_id=None):
             return previous
     day = values["date"]
     old_day = existing.work_date if existing else day
-    lock_months(min(day, old_day), max(day, old_day))
+    for affected in sorted({day, old_day}):
+        lock_months(affected, affected)
     Employee.objects.select_for_update().get(pk=employee.pk)
     if DailyReport.objects.filter(
         employee=employee, report_date__in=[day, old_day], status="submitted"
