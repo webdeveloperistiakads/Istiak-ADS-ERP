@@ -4,6 +4,7 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B12b connect main reads: HTTP adapter now calls the server for dashboard.get, admin.get, work.get, me.get and employees/departments/roles (list, get with 404 -> null, create, update, username-available); their execute/other methods still reject with "not connected yet"; fixed the Windows `.\.venv\Scripts\python` path in backend/README.md; 13 adapter tests, typecheck and lint clean.
 - B12a frontend ↔ backend: `NEXT_PUBLIC_API_MODE=mock|http` (default mock); HTTP adapter with a shared fetch helper (cookies, CSRF bootstrap and one 419 retry, contract errors as the existing ApiError) wires login, 2FA verify/setup with the server QR, backup codes, first-login password, logout and session; every other method rejects with "not connected yet"; `next dev` proxies `/api` to Django; 9 adapter tests, typecheck and lint clean.
 
 - B11d: aggregate write responses per the contract: settings, increment, finalize, complaint reply and 2FA reset return AdminData; KPI rule create/edit/archive, manual points and overtime decision return WorkData; complaint draft/send, password change and backup-code regeneration return MyCommandResult (`{data: MyData}`, plus `backupCodes` once); write logic unchanged; complaint status (Complaint) and KPI decision (KpiCandidate) keep their contract responses; 256 tests in the affected files passed, ruff clean.

@@ -33,12 +33,13 @@ Two terminals. `next dev` proxies `/api` to Django, so session and XSRF cookies 
 
 ```powershell
 # terminal 1, from backend/
-..venvScriptspython manage.py runserver 127.0.0.1:8000
+.\.venv\Scripts\python manage.py runserver 127.0.0.1:8000
 # terminal 2, from frontend/
 $env:NEXT_PUBLIC_API_MODE="http"; npm run dev      # open http://localhost:3000/login/
 ```
 
-Only sign-in, 2FA, first-login setup and logout are connected (B12a); other screens show
+Connected so far: sign-in, 2FA, first-login setup and logout (B12a); dashboard, admin/work/me reads and
+employees, departments, roles (B12b); other screens show
 "This screen is not connected to the server yet." The static export (`npm run build`) has no proxy.
 
 ## Attendance sync (Stellar RAMS)

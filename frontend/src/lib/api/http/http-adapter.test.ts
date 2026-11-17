@@ -100,14 +100,105 @@ describe("http auth adapter", () => {
     });
   });
 
-  it("rejects every non-auth method with a clear not-connected error and no request", async () => {
+  it("rejects every unconnected method with a clear not-connected error and no request", async () => {
     serve();
-    await expect(httpAdapter.dashboard.get()).rejects.toMatchObject({
+    await expect(
+      httpAdapter.admin.execute({ type: "finalize", month: "2026-10" } as never),
+    ).rejects.toMatchObject({
       code: "not_connected",
-      message: expect.stringContaining("dashboard.get"),
+      message: expect.stringContaining("admin.execute"),
     });
+    await expect(httpAdapter.me.execute({} as never)).rejects.toMatchObject({ code: "not_connected" });
     await expect(httpAdapter.tasks.mine()).rejects.toMatchObject({ code: "not_connected" });
     await expect(httpAdapter.shell.notifications()).rejects.toMatchObject({ code: "not_connected" });
     expect(calls).toEqual([]);
+  });
+});
+
+describe("http read adapter", () => {
+  it("maps the aggregate reads to their contract routes", async () => {
+    serve(json(200, { kpis: [] }), json(200, { a: 1 }), json(200, { w: 1 }), json(200, { m: 1 }));
+    await expect(httpAdapter.dashboard.get()).resolves.toEqual({ kpis: [] });
+    await expect(httpAdapter.admin.get()).resolves.toEqual({ a: 1 });
+    await expect(httpAdapter.work.get()).resolves.toEqual({ w: 1 });
+    await expect(httpAdapter.me.get()).resolves.toEqual({ m: 1 });
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      "GET /api/v1/admin/dashboard",
+      "GET /api/v1/admin",
+      "GET /api/v1/admin/work",
+      "GET /api/v1/me",
+    ]);
+  });
+
+  it("lists, creates and updates departments and roles", async () => {
+    const studio = { id: "dept-1", name: "Studio" };
+    const designer = { id: "role-1", name: "Designer", departmentId: "dept-1" };
+    serve(
+      json(200, [studio]),
+      json(201, studio),
+      json(200, studio),
+      json(200, [designer]),
+      json(201, designer),
+      json(200, designer),
+    );
+    await expect(httpAdapter.departments.list()).resolves.toEqual([studio]);
+    await httpAdapter.departments.save({ name: "Studio" });
+    await httpAdapter.departments.save({ id: "dept-1", name: "Studio" });
+    await expect(httpAdapter.roles.list()).resolves.toEqual([designer]);
+    await httpAdapter.roles.save({ name: "Designer", departmentId: "dept-1" });
+    await httpAdapter.roles.save(designer);
+    expect(calls).toEqual([
+      { url: "/api/v1/admin/departments", method: "GET", body: undefined },
+      { url: "/api/v1/admin/departments", method: "POST", body: { name: "Studio" } },
+      { url: "/api/v1/admin/departments/dept-1", method: "PATCH", body: { name: "Studio" } },
+      { url: "/api/v1/admin/roles", method: "GET", body: undefined },
+      { url: "/api/v1/admin/roles", method: "POST", body: { name: "Designer", departmentId: "dept-1" } },
+      {
+        url: "/api/v1/admin/roles/role-1",
+        method: "PATCH",
+        body: { name: "Designer", departmentId: "dept-1" },
+      },
+    ]);
+  });
+
+  it("covers employees: list, get (404 -> null), create, update and username checks", async () => {
+    const rahim = { id: "IA-1024", username: "rahim.uddin" };
+    const input = { username: "rahim.uddin", fullName: "Rahim Uddin" };
+    serve(
+      json(200, [rahim]),
+      json(200, rahim),
+      json(404, { code: "not_found", message: "Not found." }),
+      json(201, rahim),
+      json(200, rahim),
+      json(200, true),
+      json(200, false),
+    );
+    const { employees } = httpAdapter;
+    await expect(employees.list()).resolves.toEqual([rahim]);
+    await expect(employees.get("IA-1024")).resolves.toEqual(rahim);
+    await expect(employees.get("IA-9999")).resolves.toBeNull();
+    await employees.save(input as never);
+    await employees.save({ ...input, id: "IA-1024" } as never, "IA-1024");
+    await expect(employees.usernameAvailable("new.person")).resolves.toBe(true);
+    await expect(employees.usernameAvailable("rahim uddin", "IA-1024")).resolves.toBe(false);
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      "GET /api/v1/admin/employees",
+      "GET /api/v1/admin/employees/IA-1024",
+      "GET /api/v1/admin/employees/IA-9999",
+      "POST /api/v1/admin/employees",
+      "PATCH /api/v1/admin/employees/IA-1024",
+      "GET /api/v1/admin/employees/username-available?username=new.person",
+      "GET /api/v1/admin/employees/username-available?username=rahim+uddin&excludeId=IA-1024",
+    ]);
+    expect(calls[3].body).toEqual(input);
+    expect(calls[4].body).toEqual({ ...input, id: "IA-1024" });
+  });
+
+  it("keeps other employee errors as errors", async () => {
+    serve(json(403, { code: "forbidden", message: "Admins only." }));
+    await expect(httpAdapter.employees.get("IA-1024")).rejects.toMatchObject({
+      status: 403,
+      code: "forbidden",
+    });
   });
 });
