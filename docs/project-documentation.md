@@ -451,6 +451,7 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 
 ## Task log
 
+- 2026-11-17 - B12b connect main data reads (`feature/backend-b12b`, Claude Code): `http-adapter.ts` wires the dashboard/admin/work/me aggregate reads and employees, departments, roles; `pending()` now falls back per method so `admin/work/me.execute` stay not-connected; README run path fixed; no backend or UI changes; vitest 13 passed, typecheck/lint clean; API check as Sadia (login + TOTP) returned 200 for all connected admin reads and 404 for a missing employee (browser not checked, extension offline; `/me` is employee-only, not exercised); no merge.
 - 2026-11-17 - B12a frontend HTTP adapter + login (`feature/backend-b12`, Claude Code): `frontend/src/lib/api/http/` (fetcher + auth-only adapter), mode switch in `client.ts`, dev-only `/api` rewrite in `next.config.ts` (static export unchanged), HTTP-mode QR from `/auth/two-factor/qr`; no backend code changed; vitest 9 passed, typecheck/lint clean; manual check through the dev proxy: Sadia login + TOTP reached `authStep: done` and `/admin/dashboard/` served 200 (browser render not checked); no merge.
 
 - 2026-11-17 - B11d writes return aggregates (`feature/backend-b11d`, Claude Code): response-only switch to `admin_data()`/`work_data()`/`my_data()` for 14 writes; tests updated for the new shapes; complaint status and KPI decision left as contract Complaint/KpiCandidate; affected test files 256 passed on SQLite, ruff clean; no merge.
