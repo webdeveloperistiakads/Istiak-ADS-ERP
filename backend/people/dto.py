@@ -35,6 +35,9 @@ def fallback_today_status(employee) -> str:
 
 
 def employee_dto(employee, *, two_factor_on: bool, today: str | None = None) -> dict:
+    from attendance.policy import business_today
+    from payroll.services import salary_at
+
     user = employee.user
     body = {
         "id": employee.employee_code,
@@ -43,7 +46,7 @@ def employee_dto(employee, *, two_factor_on: bool, today: str | None = None) -> 
         "departmentId": employee.department.public_id,
         "roleId": employee.job_role.public_id,
         "joiningDate": employee.joining_date.isoformat(),
-        "baseSalary": number(employee.base_salary),
+        "baseSalary": salary_at(employee, business_today()),
         "workingHours": number(employee.working_hours),
         "officeStart": hhmm(employee.office_start),
         "officeEnd": hhmm(employee.office_end),

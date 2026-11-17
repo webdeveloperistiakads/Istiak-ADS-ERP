@@ -280,6 +280,9 @@ class MyOvertimeView(APIView):
                 409, "conflict", message="Overtime for this day was already requested."
             )
         with transaction.atomic():
+            from payroll.services import lock_months
+
+            lock_months(work_date, work_date)
             entry = OvertimeEntry.objects.create(
                 public_id=f"ot-{uuid.uuid4().hex[:12]}",
                 employee=employee,
@@ -337,6 +340,17 @@ class AdminOvertimeDecisionView(APIView):
             raise ValidationError(errors)
 
         with transaction.atomic():
+            from core.models import Company
+            from payroll.services import lock_months
+
+            Company.objects.select_for_update().get(pk=request.user.company_id)
+            pending_dates = list(
+                OvertimeEntry.objects.filter(public_id__in=ids, status="pending").values_list(
+                    "work_date", flat=True
+                )
+            )
+            if pending_dates:
+                lock_months(min(pending_dates), max(pending_dates))
             rows = list(
                 OvertimeEntry.objects.select_for_update().filter(public_id__in=ids).order_by("pk")
             )

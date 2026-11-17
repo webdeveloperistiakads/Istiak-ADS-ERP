@@ -21,6 +21,7 @@ from attendance.models import AttendancePunch, AttendanceRecord, SyncRun
 from attendance.policy import business_tz
 from attendance.stellar import AttendanceProvider, Punch
 from core.models import Company
+from core.tenancy import tenant_context
 from people.models import Employee
 
 PAGE_SIZE = 500
@@ -60,10 +61,32 @@ def _rederive(company: Company, days: set) -> None:
         record = AttendanceRecord.all_companies.filter(
             company_id=company.company_id, employee_id=employee_id, work_date=day
         ).first()
-        if record is not None and record.status in ("leave", "weekly_off"):
-            continue
         check_in = punches[0]
         check_out = punches[-1] if len(punches) > 1 else None
+        from attendance.models import SourceCorrectionFlag
+        from payroll.services import lock_months
+
+        with tenant_context(company):
+            month = lock_months(day, day, allow_finalized=True)[0]
+            if month.status == "finalized":
+                before = (record.check_in_at, record.check_out_at) if record else (None, None)
+                after = (check_in, check_out)
+                if before != after:
+                    identity = f"{employee_id}:{day}"
+                    scope = hashlib.sha256(f"attendance:{identity}:{month.pk}".encode()).hexdigest()
+                    SourceCorrectionFlag.objects.get_or_create(
+                        scope_key=scope,
+                        new_hash=hashlib.sha256(str(after).encode()).hexdigest(),
+                        defaults={
+                            "company_id": company.pk,
+                            "source_public_id": identity,
+                            "payroll_month": month,
+                            "old_hash": hashlib.sha256(str(before).encode()).hexdigest(),
+                        },
+                    )
+                continue
+        if record is not None and record.status in ("leave", "weekly_off"):
+            continue
         if record is None:
             AttendanceRecord.all_companies.create(
                 company_id=company.company_id,
@@ -78,6 +101,10 @@ def _rederive(company: Company, days: set) -> None:
             record.status = "on_time"  # punched; on_time/late is derived on read
             record.check_in_at, record.check_out_at, record.source = check_in, check_out, "provider"
             record.save()
+        with tenant_context(company):
+            from kpi.services import queue_late_checkin
+
+            queue_late_checkin(AttendanceRecord.objects.get(employee_id=employee_id, work_date=day))
 
 
 def sync_company(company: Company, client: AttendanceProvider, *, account: str = "") -> SyncRun:
@@ -105,6 +132,7 @@ def sync_company(company: Company, client: AttendanceProvider, *, account: str =
             page = client.fetch_punches(account=account, cursor=cursor, limit=PAGE_SIZE)
             touched: set = set()
             with transaction.atomic():
+                Company.objects.select_for_update().get(pk=company.pk)
                 for punch in page.punches:
                     employee_id = by_fingerprint.get(punch.person_id)
                     try:

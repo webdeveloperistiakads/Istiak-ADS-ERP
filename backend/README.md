@@ -33,6 +33,32 @@ then scan the setup QR (`/api/v1/auth/two-factor/qr`). These keys are public dev
 `STELLAR_CLIENT=fake` reads `attendance/fixtures/stellar_fake.json`; the real RAMS client
 (`STELLAR_CLIENT=rams`) is not implemented until the vendor confirms its API (see `attendance/stellar.py`).
 
+## Salary and KPI follow-ups (B7)
+
+Salary reads: `GET /api/v1/employees/{employeeId}/salary?month=YYYY-MM` (admin or own employee)
+and `GET /api/v1/me/salary?month=YYYY-MM` (employee only; defaults to the current Dhaka month).
+Admins create increments at `POST /api/v1/admin/employees/{employeeId}/increments`, with an
+`Idempotency-Key` and `{amount,effectiveDate,reason}`. Increments apply to the whole effective month
+for payroll; the Employee projection adds only increments effective by today.
+`POST /api/v1/admin/payroll/{month}/finalize` freezes closed-month rows, policy, ledger and attendance.
+An original key replays success; a fresh finalization gives 422. Both mutations currently return
+`{increments,finalized}`, the payroll slice of AdminData, until its B11 aggregate exists.
+
+All salary calculations use Decimal; the day rate is base / 30, and only the total late deduction
+is rounded half-up to whole BDT (the displayed day rate is rounded separately). Paid leave has no cut.
+Finalized months reject new leave, KPI approvals and point writes with 409; KPI rejection remains allowed
+as required by the contract. Late provider corrections retain raw punches and create
+`source_correction_flags`, preserving finalized payroll and its source attendance.
+
+Run `.\.venv\Scripts\python manage.py queue_kpi` daily from cron (optional `--company SLUG`)
+to queue late-check-in and overdue-task candidates. Stellar sync also evaluates new check-ins.
+Neither path applies points. Overdue evaluation is once per original task deadline, including no-match
+evaluations; editing rules or rerunning cron cannot replay it. `seed_demo` resets only the demo company,
+including payroll, and loads ten increments plus Rahim's mock salary history; DEBUG is required.
+
+`.\.venv\Scripts\python -m pytest tests/test_payroll_races.py` checks finalization against leave,
+KPI and manual writers in both orderings on PostgreSQL. These six tests explicitly skip on SQLite.
+
 ## Switch to PostgreSQL
 
 1. In a PowerShell window (asks for the `postgres` superuser password):

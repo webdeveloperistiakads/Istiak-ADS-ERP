@@ -238,3 +238,34 @@ class AttendancePunch(AppendOnlyTenantModel):
 
     def __str__(self) -> str:
         return self.dedupe_key
+
+
+class SourceCorrectionFlag(TenantModel):
+    """Late provider evidence requires review; it never rewrites frozen payroll."""
+
+    source_type = models.CharField(max_length=40, default="attendance")
+    source_public_id = models.CharField(max_length=200)
+    payroll_month = models.ForeignKey("payroll.PayrollMonth", on_delete=models.PROTECT)
+    scope_key = models.CharField(max_length=64)
+    old_hash = models.CharField(max_length=64)
+    new_hash = models.CharField(max_length=64)
+    status = models.CharField(max_length=16, default="open")
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    reason = models.CharField(max_length=500, blank=True)
+
+    class Meta:
+        db_table = "source_correction_flags"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "scope_key", "new_hash"], name="source_correction_hash_uq"
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=["open", "reviewed"]), name="source_correction_status"
+            ),
+        ]
+        indexes = [models.Index(fields=["company", "status", "created_at"])]
+
+    def __str__(self):
+        return self.source_public_id

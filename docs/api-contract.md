@@ -339,6 +339,12 @@ boundaries in [the plan](backend-plan.md#server-owned-rules). Dashboard uses can
 
 ## Supplemental live endpoints and integration gaps
 
+B7 implementation: supplemental `GET /api/v1/me/salary?month=YYYY-MM` is employee-only and
+returns the same SalaryBreakdown as the own employee route; other owner filters cannot widen access.
+Both salary reads default an omitted month to the current Dhaka month. Increment and finalization
+mutations currently return only `{increments,finalized}`, the payroll slice of AdminData, until the
+B11 aggregate exists. The compatibility inventory below remains the original ApiClient surface.
+
 These are required backend/security/operations additions, **not claims that ApiClient already has these methods**.
 They are counted separately from the 88 compatibility endpoints.
 

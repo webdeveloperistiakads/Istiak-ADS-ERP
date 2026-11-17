@@ -276,6 +276,9 @@ class MyTaskStatusView(APIView):
         if status == task.status:
             return Response(task_dto(task))
         with transaction.atomic():
+            from core.models import Company
+
+            Company.objects.select_for_update().get(pk=request.user.company_id)
             before = _state(task)
             task.status = status
             task.completed_date = business_today() if status == "done" else None

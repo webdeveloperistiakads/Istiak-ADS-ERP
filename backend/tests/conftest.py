@@ -11,6 +11,18 @@ def api():
 
 
 @pytest.fixture
+def payroll(company_a, monkeypatch):
+    import datetime as dt
+
+    from payroll import services
+
+    monkeypatch.setattr(services, "business_today", lambda: dt.date(2026, 11, 17))
+    admin = make_user(company_a, "payroll.admin", role="admin")
+    employee = make_employee(company_a, "IA-0001", "payroll.employee")
+    return company_a, admin, employee
+
+
+@pytest.fixture
 def company_a(db):
     return Company.objects.create(name="Company A", slug="company-a")
 
