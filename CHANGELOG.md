@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B12a frontend ↔ backend: `NEXT_PUBLIC_API_MODE=mock|http` (default mock); HTTP adapter with a shared fetch helper (cookies, CSRF bootstrap and one 419 retry, contract errors as the existing ApiError) wires login, 2FA verify/setup with the server QR, backup codes, first-login password, logout and session; every other method rejects with "not connected yet"; `next dev` proxies `/api` to Django; 9 adapter tests, typecheck and lint clean.
+
 - B11d: aggregate write responses per the contract: settings, increment, finalize, complaint reply and 2FA reset return AdminData; KPI rule create/edit/archive, manual points and overtime decision return WorkData; complaint draft/send, password change and backup-code regeneration return MyCommandResult (`{data: MyData}`, plus `backupCodes` once); write logic unchanged; complaint status (Complaint) and KPI decision (KpiCandidate) keep their contract responses; 256 tests in the affected files passed, ruff clean.
 
 - B11c read models: `GET /admin` returns AdminData (masked settings, increments, pre-month points, admin complaints, 2FA resets, per-employee security, finalized payroll) and `GET /admin/work` returns WorkData (tasks, attendance, KPI work slice, last sync), both assembled from existing DTOs; legacy reports, AI reports, devices and productivity are empty until they have a backend source; write endpoints unchanged; 7 tests passed, ruff clean.

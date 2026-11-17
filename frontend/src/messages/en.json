@@ -1476,6 +1476,9 @@
     "passwordRules": "Password does not meet the rules.",
     "codeMismatch": "That code didn't match.",
     "usernameRequired": "Username is required.",
-    "notFound": "We couldn't find that."
+    "notFound": "We couldn't find that.",
+    "offline": "Can't reach the server. Check your connection and try again.",
+    "unexpected": "Something went wrong. Please try again.",
+    "notConnected": "This screen is not connected to the server yet."
   }
 }

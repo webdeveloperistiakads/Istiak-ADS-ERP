@@ -451,6 +451,8 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 
 ## Task log
 
+- 2026-11-17 - B12a frontend HTTP adapter + login (`feature/backend-b12`, Claude Code): `frontend/src/lib/api/http/` (fetcher + auth-only adapter), mode switch in `client.ts`, dev-only `/api` rewrite in `next.config.ts` (static export unchanged), HTTP-mode QR from `/auth/two-factor/qr`; no backend code changed; vitest 9 passed, typecheck/lint clean; manual check through the dev proxy: Sadia login + TOTP reached `authStep: done` and `/admin/dashboard/` served 200 (browser render not checked); no merge.
+
 - 2026-11-17 - B11d writes return aggregates (`feature/backend-b11d`, Claude Code): response-only switch to `admin_data()`/`work_data()`/`my_data()` for 14 writes; tests updated for the new shapes; complaint status and KPI decision left as contract Complaint/KpiCandidate; affected test files 256 passed on SQLite, ruff clean; no merge.
 
 - 2026-11-17 - B11c AdminData + WorkData (`feature/backend-b11c`, Claude Code): `dashboards.services.admin_data`/`work_data` reuse settings, payroll `admin_slice`, complaint, KPI `work_slice`, task and attendance DTOs; no new tables or business rules; writes still return slices (listed in PR #20); tests/test_aggregates.py 7 passed on SQLite, ruff and migration drift clean; no merge.

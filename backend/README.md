@@ -27,6 +27,20 @@ six-digit code. Rahim's key is `NV5FSWL4JH7PV5VFBJW3CSQFTRXXAYUT`. Ayesha is a f
 then scan the setup QR (`/api/v1/auth/two-factor/qr`). These keys are public dev fixtures; rerunning
 `seed_demo` resets the three users.
 
+## Run with the frontend (HTTP mode)
+
+Two terminals. `next dev` proxies `/api` to Django, so session and XSRF cookies stay same-origin:
+
+```powershell
+# terminal 1, from backend/
+..venvScriptspython manage.py runserver 127.0.0.1:8000
+# terminal 2, from frontend/
+$env:NEXT_PUBLIC_API_MODE="http"; npm run dev      # open http://localhost:3000/login/
+```
+
+Only sign-in, 2FA, first-login setup and logout are connected (B12a); other screens show
+"This screen is not connected to the server yet." The static export (`npm run build`) has no proxy.
+
 ## Attendance sync (Stellar RAMS)
 
 `.\.venv\Scripts\python manage.py sync_stellar` imports punches and is safe to rerun. In development
