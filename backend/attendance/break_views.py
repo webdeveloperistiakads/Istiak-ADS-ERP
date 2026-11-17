@@ -63,7 +63,7 @@ class StartBreakView(APIView):
     def post(self, request):
         employee = my_employee(request)
         empty_body(request)
-        return Response(timed(start_break(request, employee)))
+        return Response(timed(start_break(request, employee)), status=201)
 
 
 class StopBreakView(APIView):

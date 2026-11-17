@@ -86,7 +86,7 @@ def test_one_active_break_and_stop_returns_time_taken(lunch):
     own = signed_in(employee.user)
     assert own.get("/api/v1/me/breaks/active").json() is None
     started = start(own)
-    assert started.status_code == 200
+    assert started.status_code == 201
     body = started.json()
     assert body["employeeId"] == "IA-0001" and "endedAt" not in body
     assert start(own).status_code == 409
@@ -101,7 +101,7 @@ def test_one_active_break_and_stop_returns_time_taken(lunch):
     assert done["endedAt"] == "2026-11-17T07:35:20.000Z"
     clock[0] += dt.timedelta(minutes=5)
     assert stop(own, body["id"]).json() == done  # repeat returns the original end
-    assert start(own).status_code == 200  # a new break once the old one stopped
+    assert start(own).status_code == 201  # a new break once the old one stopped
 
 
 def test_start_needs_open_check_in(lunch):

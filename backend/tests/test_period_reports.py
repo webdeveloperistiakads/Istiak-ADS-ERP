@@ -83,12 +83,12 @@ def test_draft_built_from_submitted_dailies_and_meetings(periods):
     company, _, employee = periods
     own = signed_in(employee.user)
     attendance(employee, "2026-11-10")
-    assert meeting(own, date="2026-11-10", title="Shapla review").status_code == 200
+    assert meeting(own, date="2026-11-10", title="Shapla review").status_code == 201
     first = submit(own, draft(own, date="2026-11-10", dayNote="Pixel blocked").json()).json()
     daily(own, employee, "2026-11-11", done=[{"id": "d1", "text": "client  DELIVERY"}])
     draft(own, date="2026-11-12")  # unsubmitted drafts are not sources
     response = generate(own)
-    assert response.status_code == 200
+    assert response.status_code == 201
     body = response.json()
     assert body["id"] == WEEK and body["status"] == "draft"
     assert (body["from"], body["to"]) == ("2026-11-09", "2026-11-15")

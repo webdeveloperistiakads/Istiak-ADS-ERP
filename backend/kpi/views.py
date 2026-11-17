@@ -80,7 +80,7 @@ class AdminRulesView(APIView):
             services.save_rule(request, values, rule)
         from dashboards.services import work_data
 
-        return Response(work_data())
+        return Response(work_data(), status=201 if rule is None else 200)
 
 
 class AdminRuleView(APIView):
@@ -177,7 +177,7 @@ class ManualPointsView(APIView):
         services.add_manual(request, value, key)
         from dashboards.services import work_data
 
-        return Response(work_data())
+        return Response(work_data(), status=201)
 
 
 def _points_response(request, employee):

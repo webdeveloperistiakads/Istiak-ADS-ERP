@@ -33,8 +33,8 @@ def test_increment_validation_idempotency_and_projection(payroll):
     client = signed_in(admin)
     path = "/api/v1/admin/employees/IA-0001/increments"
     body = {"amount": 1000, "effectiveDate": "2026-11-15", "reason": "Annual review"}
-    assert send(client, path, body).status_code == 200
-    assert send(client, path, body).status_code == 200
+    assert send(client, path, body).status_code == 201
+    assert send(client, path, body).status_code == 201
     assert send(client, path, {**body, "amount": 2000}).status_code == 409
     with tenant_context(company):
         assert SalaryIncrement.objects.count() == 1
