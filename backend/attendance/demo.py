@@ -8,6 +8,8 @@ check-out of each overtime day is set to the overtime check-out so both agree.
 import datetime as dt
 import uuid
 
+from django.utils import timezone
+
 from attendance.models import AttendanceRecord, OvertimeEntry
 from attendance.policy import business_tz, minutes_of, overtime_minutes, overtime_points
 from people import demo_data
@@ -145,6 +147,31 @@ def seed_attendance(company) -> tuple[int, int]:
             kpi_status="pending" if status == "approved" else "",
         )
     return len(records), len(OVERTIME)
+
+
+def seed_today_checkins(company) -> int:
+    """Open today's demo attendance after historical reports and snapshots are seeded."""
+    now = timezone.now()
+    today = now.astimezone(business_tz()).date()
+    employees = Employee.all_companies.filter(
+        company_id=company.company_id, status="active", user__is_active=True
+    )
+    count = 0
+    for employee in employees:
+        office_start = dt.datetime.combine(today, employee.office_start, tzinfo=business_tz())
+        AttendanceRecord.all_companies.update_or_create(
+            company_id=company.company_id,
+            employee=employee,
+            work_date=today,
+            defaults={
+                "status": "on_time",
+                "check_in_at": min(office_start, now),
+                "check_out_at": None,
+                "source": "seed",
+            },
+        )
+        count += 1
+    return count
 
 
 # Leave requests from frontend/src/lib/api/mock/data/phase8.ts (decided by sadia.karim).

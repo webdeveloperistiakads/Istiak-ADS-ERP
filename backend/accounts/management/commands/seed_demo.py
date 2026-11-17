@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from accounts import twofactor
 from accounts.models import AuthChallenge, AuthLockout, User
-from attendance.demo import seed_attendance, seed_leave
+from attendance.demo import seed_attendance, seed_leave, seed_today_checkins
 from complaints.demo import clear_complaints, seed_complaints
 from core.models import Company, CompanySettings
 from kpi.demo import clear_kpi, seed_kpi
@@ -131,6 +131,7 @@ class Command(BaseCommand):
         self.stdout.write(
             f"  attendance: {days} employee-days (1-10 Nov 2026), {overtime} overtime"
         )
+        self.stdout.write(f"  today: {seed_today_checkins(company)} active employees checked in")
         self.stdout.write(self.style.SUCCESS(f"Demo company '{company.name}' is ready."))
 
 
