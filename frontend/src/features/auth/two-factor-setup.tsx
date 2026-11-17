@@ -6,6 +6,8 @@ import { Controller, useForm } from "react-hook-form";
 import { OtpInput } from "@/components/surface/otp-input";
 import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
+import { apiMode } from "@/lib/api/client";
+import { twoFactorQrUrl } from "@/lib/api/http/http-adapter";
 import { t } from "@/lib/i18n";
 import { AuthScreen, FormError } from "./auth-screen";
 import { authErrorMessage, useConfirmTwoFactor, useTwoFactorSetup } from "./hooks";
@@ -41,7 +43,16 @@ export function TwoFactorSetup() {
         className="flex flex-col gap-5"
       >
         <div className="flex flex-col items-center gap-5 min-[420px]:flex-row min-[420px]:items-start">
-          <MockQr value={setup?.otpauthUri ?? ""} className="size-40 shrink-0 rounded-xl" />
+          {apiMode === "http" ? (
+            // eslint-disable-next-line @next/next/no-img-element -- static export: server-rendered private SVG
+            <img
+              src={twoFactorQrUrl}
+              alt={t("auth.setup.qrAlt")}
+              className="size-40 shrink-0 rounded-xl bg-white"
+            />
+          ) : (
+            <MockQr value={setup?.otpauthUri ?? ""} className="size-40 shrink-0 rounded-xl" />
+          )}
           <ol className="flex flex-col gap-3.5 text-sm text-body">
             <li className="flex gap-3">
               <StepNumber>1</StepNumber>
