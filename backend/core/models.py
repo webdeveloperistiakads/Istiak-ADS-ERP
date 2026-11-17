@@ -102,6 +102,9 @@ class CompanySettings(TenantModel):
     notify_points = models.BooleanField(default=True)
     notify_complaints = models.BooleanField(default=True)
     notify_overtime = models.BooleanField(default=True)
+    # Stellar RAMS: account is not secret; the credential is Fernet-encrypted and never read back.
+    stellar_account = models.CharField(max_length=120, blank=True, default="")
+    stellar_credential_encrypted = models.TextField(blank=True, default="")
     version = models.IntegerField(default=1)
 
     class Meta:
