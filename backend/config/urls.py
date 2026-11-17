@@ -2,14 +2,25 @@ from django.urls import path, re_path
 
 from accounts import views as account_views
 from accounts import views_2fa as v2fa
+from attendance import meeting_views
 from attendance import views as attendance_views
 from core import errors, views
 from kpi import views as kpi_views
 from payroll import views as payroll_views
 from people import views as people_views
+from reports import views as report_views
 from tasks import views as task_views
 
 urlpatterns = [
+    path("api/v1/me/reports/daily/<str:date>/draft", report_views.DailyDraftView.as_view()),
+    path("api/v1/me/reports/daily", report_views.SaveDailyView.as_view()),
+    path("api/v1/me/reports/daily/<str:report_id>/submit", report_views.SubmitDailyView.as_view()),
+    path("api/v1/me/reports", report_views.MyReportsView.as_view()),
+    path("api/v1/admin/reports", report_views.AdminReportsView.as_view()),
+    path("api/v1/reports/<str:report_id>", report_views.ReportView.as_view()),
+    path("api/v1/me/meetings", meeting_views.MyMeetingsView.as_view()),
+    path("api/v1/me/meetings/<str:meeting_id>", meeting_views.MyMeetingView.as_view()),
+    path("api/v1/admin/meetings", meeting_views.AdminMeetingsView.as_view()),
     path("api/v1/employees/<str:employee_id>/salary", payroll_views.EmployeeSalaryView.as_view()),
     path("api/v1/me/salary", payroll_views.MySalaryView.as_view()),
     path(
