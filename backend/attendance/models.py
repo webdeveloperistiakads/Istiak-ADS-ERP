@@ -1,5 +1,7 @@
 """Attendance records and overtime entries (B4a). Provider sync/punch tables arrive with B4 RAMS."""
 
+import datetime as dt
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
@@ -245,7 +247,8 @@ class SourceCorrectionFlag(TenantModel):
 
     source_type = models.CharField(max_length=40, default="attendance")
     source_public_id = models.CharField(max_length=200)
-    payroll_month = models.ForeignKey("payroll.PayrollMonth", on_delete=models.PROTECT)
+    payroll_month = models.ForeignKey("payroll.PayrollMonth", on_delete=models.PROTECT, null=True)
+    report = models.ForeignKey("reports.DailyReport", on_delete=models.PROTECT, null=True)
     scope_key = models.CharField(max_length=64)
     old_hash = models.CharField(max_length=64)
     new_hash = models.CharField(max_length=64)
@@ -269,3 +272,82 @@ class SourceCorrectionFlag(TenantModel):
 
     def __str__(self):
         return self.source_public_id
+
+
+class Meeting(TenantModel, PublicIdMixin):
+    employee = models.ForeignKey("people.Employee", on_delete=models.PROTECT, related_name="+")
+    work_date = models.DateField()
+    title = models.CharField(max_length=200)
+    start_at = models.DateTimeField()
+    end_at = models.DateTimeField()
+    note = models.CharField(max_length=1000, blank=True)
+    version = models.PositiveIntegerField(default=1)
+    idempotency_key = models.CharField(max_length=100, blank=True)
+    request_fingerprint = models.CharField(max_length=64, blank=True)
+
+    class Meta:
+        db_table = "meetings"
+        constraints = [
+            models.UniqueConstraint(fields=["company", "public_id"], name="meeting_public_uq"),
+            models.UniqueConstraint(
+                fields=["company", "employee", "idempotency_key"],
+                condition=~Q(idempotency_key=""),
+                name="meeting_retry_uq",
+            ),
+            models.CheckConstraint(
+                condition=Q(end_at__gt=models.F("start_at")), name="meeting_time_order"
+            ),
+            models.CheckConstraint(
+                condition=Q(
+                    work_date=models.functions.TruncDate(
+                        models.F("start_at") + dt.timedelta(hours=6)
+                    )
+                )
+                & Q(
+                    work_date=models.functions.TruncDate(models.F("end_at") + dt.timedelta(hours=6))
+                ),
+                name="meeting_dhaka_date",
+            ),
+            models.CheckConstraint(condition=Q(version__gte=1), name="meeting_version"),
+        ]
+        indexes = [models.Index(fields=["company", "employee", "work_date", "start_at"])]
+
+    def __str__(self):
+        return self.public_id
+
+
+class BreakEntry(TenantModel, PublicIdMixin):
+    """Report time source and active-break gate; break action routes are outside B8a."""
+
+    employee = models.ForeignKey("people.Employee", on_delete=models.PROTECT, related_name="+")
+    started_at = models.DateTimeField()
+    ended_at = models.DateTimeField(null=True)
+    ended_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    end_reason = models.CharField(max_length=500, blank=True)
+    reminded_at = models.DateTimeField(null=True)
+    version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        db_table = "break_entries"
+        constraints = [
+            models.UniqueConstraint(fields=["company", "public_id"], name="break_public_uq"),
+            models.UniqueConstraint(
+                fields=["company", "employee"],
+                condition=Q(ended_at__isnull=True),
+                name="break_one_active_uq",
+            ),
+            models.CheckConstraint(
+                condition=Q(ended_at__isnull=True) | Q(ended_at__gte=models.F("started_at")),
+                name="break_time_order",
+            ),
+            models.CheckConstraint(condition=Q(version__gte=1), name="break_version"),
+            models.CheckConstraint(
+                condition=Q(ended_by__isnull=True) | ~Q(end_reason=""), name="break_admin_reason"
+            ),
+        ]
+        indexes = [models.Index(fields=["company", "employee", "started_at"])]
+
+    def __str__(self):
+        return self.public_id

@@ -59,6 +59,41 @@ including payroll, and loads ten increments plus Rahim's mock salary history; DE
 `.\.venv\Scripts\python -m pytest tests/test_payroll_races.py` checks finalization against leave,
 KPI and manual writers in both orderings on PostgreSQL. These six tests explicitly skip on SQLite.
 
+## Daily reports and Meeting Zone (B8a)
+
+Employee routes under `/api/v1`: `GET /me/reports/daily/{date}/draft` auto-fills from owned tasks
+and refreshes current meeting/time data; it does not persist a new draft. `PUT /me/reports/daily`
+replaces `{date,done,upcoming,dayNote}` (items have `id,text` and optional `taskId,dueDate`).
+`POST /me/reports/daily/{id}/submit` takes `{}` and freezes identity, role, time, schedule and
+deduplicated task counts exactly once. Name/role/timestamps and totals are server-owned.
+Empty reports need a note; any running break starting on/before the report date blocks submission.
+PDF metadata is returned with the report; PDF generation and download stay in the browser.
+
+`GET /me/reports` returns own drafts and submissions; `GET /admin/reports` returns company
+submissions only. Both return `{items,total,page,pageSize:50}`, with `kind`, `from`, `to`,
+`departmentId`, `employeeId` (admin only) and `page` filters; pages clamp to the last page.
+`GET /reports/{id}` is owner-only or admin for submitted reports. B8a implements daily reports;
+period report generation and productivity endpoints remain later B8 work.
+
+Employees use `GET/POST /me/meetings` and `PATCH /me/meetings/{id}`. Writes take
+`{date,title,startTime,endTime,note?}` with Dhaka `HH:mm` times; POST also accepts `id` for an edit.
+A create with an `Idempotency-Key` replays the same meeting and rejects different content with 409.
+Range reads require `from`/`to`; `GET /admin/meetings` also requires `employeeId` and is read-only.
+Meetings must be in recorded attendance, after joining, and end by server now. Overlaps are allowed
+and counted once. Both old and new dates must be free of submitted reports and finalized payroll.
+
+Report submission, meeting writes and finalization share company/month/employee locks. Source
+corrections referencing a submitted report are flagged instead of rewriting its attendance.
+The break source table supports report snapshots and the active-break gate; break action routes
+are outside B8a. `seed_demo` resets 93 submitted reports, 11 Meeting Zone entries and their mock
+break data. October's synthetic evidence stays embedded in report snapshots, as in the mock.
+
+Daily `manage.py queue_kpi` now also proposes R7 missing-report candidates for past scheduled
+dates with attendance evidence, excluding PL/Off/submitted/finalized dates. On-time submission
+proposes R6 once in the submission transaction. Neither hook applies points.
+`tests/test_report_races.py` verifies submission versus meeting edit in both orders on PostgreSQL;
+its two tests explicitly skip on SQLite.
+
 ## Switch to PostgreSQL
 
 1. In a PowerShell window (asks for the `postgres` superuser password):

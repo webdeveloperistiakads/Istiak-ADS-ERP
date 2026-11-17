@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B8a daily reports + Meeting Zone: employee-owned drafts/submissions/history, admin submitted-report reads, immutable identity/time/PDF metadata snapshots, attendance-bounded meetings, finalized-month and submitted-date locks, report source-correction flags, candidate-only R6/R7 hooks, and frontend-matching dev fixtures; PDF binaries stay in the browser; 400 tests passed on SQLite, eight PostgreSQL races skipped, ruff clean.
+
 - B7 salary: Decimal payroll and increments, own/admin breakdowns, immutable monthly finalization with leave/KPI/points write guards and provider correction flags, late/overdue KPI candidates, and frontend-matching demo salary history; payroll response slice and `/me/salary` extension documented; 346 tests passed on SQLite, six PostgreSQL race tests skipped, ruff clean.
 
 - B6 KPI & points: rule builder (create/edit = new version/archive), KPI approve list where every automatic +/- (approved overtime, first task completion) waits as a candidate and approve/reject (reason required) inserts at most one ledger entry, idempotent manual points with bounded linked corrections, audit on every action, KPI leaderboards (weekly/monthly/all) and `/me/points`; mock rules/ledger/pending candidates seeded; 312 tests on SQLite.

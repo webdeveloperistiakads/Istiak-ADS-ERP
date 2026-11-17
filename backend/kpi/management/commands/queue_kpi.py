@@ -1,4 +1,4 @@
-"""Daily cron: propose late check-ins and overdue tasks; never apply points."""
+"""Daily cron: propose late check-ins, overdue tasks and missing reports; never apply points."""
 
 from django.core.management.base import BaseCommand
 
@@ -8,10 +8,11 @@ from core.models import Company
 from core.tenancy import tenant_context
 from kpi.services import queue_late_checkin, queue_overdue_tasks
 from payroll.models import PayrollMonth
+from reports.services import queue_missing_reports
 
 
 class Command(BaseCommand):
-    help = "Queue pending KPI candidates for real late check-ins and overdue tasks."
+    help = "Queue pending KPI candidates for late check-ins, overdue tasks and missing reports."
 
     def add_arguments(self, parser):
         parser.add_argument("--company", help="Company slug; defaults to active companies.")
@@ -35,4 +36,5 @@ class Command(BaseCommand):
                     if record.work_date.strftime("%Y-%m") not in closed:
                         count += len(queue_late_checkin(record))
                 count += len(queue_overdue_tasks(today))
+                count += len(queue_missing_reports(today))
                 self.stdout.write(f"{company.slug}: {count} pending KPI candidates queued")

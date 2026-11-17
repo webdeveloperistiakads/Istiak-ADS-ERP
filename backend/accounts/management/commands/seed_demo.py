@@ -20,6 +20,7 @@ from payroll.demo import clear_payroll, seed_salary
 from people import demo_data
 from people.models import Department, Employee, JobRole
 from people.validation import normalize_name
+from reports.demo import clear_reports, seed_reports
 from tasks.demo import seed_tasks
 
 DEFAULT_JOINING = "2024-01-01"  # the mock has no joining date for most of the roster
@@ -110,6 +111,7 @@ class Command(BaseCommand):
             defaults={"office_start": dt.time(10), "office_end": dt.time(19)},
         )
         clear_payroll(company)
+        clear_reports(company)
         count = _seed_people(company)
         self.stdout.write(f"  roster: {count} employees, departments and roles from the mock")
         clear_kpi(company)  # KPI rows reference overtime, which attendance reseeds
@@ -119,6 +121,8 @@ class Command(BaseCommand):
         self.stdout.write(f"  tasks: {seed_tasks(company)} (board totals as in the mock)")
         rules, points, pending = seed_kpi(company)
         self.stdout.write(f"  salary: {seed_salary(company)} increments and mock salary history")
+        reports, meetings = seed_reports(company)
+        self.stdout.write(f"  reports: {reports} daily reports, {meetings} meetings")
         self.stdout.write(f"  kpi: {rules} rules, {points} ledger points, {pending} pending")
         self.stdout.write(
             f"  attendance: {days} employee-days (1-10 Nov 2026), {overtime} overtime"
