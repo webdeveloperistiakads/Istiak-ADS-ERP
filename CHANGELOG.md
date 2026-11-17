@@ -165,3 +165,5 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 - `docs/project-documentation.md` now describes only what exists in the repository.
 
 - 2026-11-17 B12d+e: connected all 35 remaining HTTP methods and supplemental temporary-password issuance; 103 HTTP tests pass; live checks pass except break start/stop blocked by missing current-day seeded check-in.
+
+- 2026-11-17: Dev-only seed_demo now opens today's attendance for active employees in Asia/Dhaka, enabling demo breaks and current-day screens on SQLite.

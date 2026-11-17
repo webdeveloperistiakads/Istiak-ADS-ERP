@@ -1,12 +1,19 @@
+import datetime as dt
+
 import pytest
 from django.core.management import CommandError, call_command
 from django.db import IntegrityError
+from django.utils import timezone
 
 from accounts.models import User
+from attendance.demo import seed_today_checkins
+from attendance.models import AttendanceRecord
+from attendance.policy import business_tz
 from core.access import get_scoped_or_404
 from core.models import Company
 from core.tenancy import TenantContextMissing, tenant_context
-from tests.conftest import make_user
+from people.models import Employee
+from tests.conftest import make_employee, make_user, post, signed_in
 
 pytestmark = pytest.mark.django_db
 
@@ -78,7 +85,13 @@ def test_passwords_are_argon2_hashed(company_a):
 # --- seed_demo --------------------------------------------------------------
 
 
-def test_seed_demo_creates_frontend_demo_logins(settings):
+def test_seed_demo_creates_frontend_demo_logins(settings, monkeypatch):
+    from attendance import breaks
+
+    now = dt.datetime(2026, 11, 17, 7, tzinfo=dt.UTC)
+    today = now.astimezone(business_tz()).date()
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    monkeypatch.setattr(breaks, "business_today", lambda: today)
     settings.DEBUG = True
     call_command("seed_demo")
     call_command("seed_demo")  # idempotent
@@ -96,6 +109,60 @@ def test_seed_demo_creates_frontend_demo_logins(settings):
     assert users["ayesha.siddika"].must_change_password
     assert users["ayesha.siddika"].onboarding_completed_at is None
     assert not users["rahim.uddin"].must_change_password
+
+    company = Company.objects.get(slug="istiak-ads-demo")
+    active = Employee.all_companies.filter(company=company, status="active", user__is_active=True)
+    checkins = AttendanceRecord.all_companies.filter(company=company, work_date=today)
+    assert set(checkins.values_list("employee_id", flat=True)) == set(
+        active.values_list("pk", flat=True)
+    )
+    assert checkins.count() == active.count()  # rerunning seed does not duplicate today
+    for record in checkins:
+        assert record.check_in_at <= now
+        assert record.check_in_at.astimezone(business_tz()).date() == today
+        assert record.check_out_at is None
+        assert record.status == "on_time" and record.source == "seed"
+
+    client = signed_in(users["rahim.uddin"])
+    started = post(client, "/api/v1/me/breaks/start")
+    assert started.status_code == 201
+    stopped = post(client, f"/api/v1/me/breaks/{started.json()['id']}/stop")
+    assert stopped.status_code == 200 and stopped.json()["endedAt"]
+
+
+@pytest.mark.parametrize("utc_hour", [19, 5])  # next Dhaka day, before/after office start
+def test_today_checkins_use_business_date_and_only_active_company_employees(
+    company_a, company_b, monkeypatch, utc_hour
+):
+    now = dt.datetime(2026, 11, 17, utc_hour, tzinfo=dt.UTC)
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    today = now.astimezone(business_tz()).date()
+    active = make_employee(company_a, "IA-0001", "seed.active")
+    on_leave = make_employee(company_a, "IA-0002", "seed.leave")
+    on_leave.status = "on_leave"
+    on_leave.save()
+    disabled = make_employee(company_a, "IA-0003", "seed.disabled")
+    disabled.user.is_active = False
+    disabled.user.save()
+    make_employee(company_b, "IA-0001", "seed.foreign")
+    history = AttendanceRecord.all_companies.create(
+        company=company_a,
+        employee=active,
+        work_date=today - dt.timedelta(days=1),
+        status="absent",
+        source="provider",
+    )
+    assert seed_today_checkins(company_a) == 1
+    assert seed_today_checkins(company_a) == 1
+    record = AttendanceRecord.all_companies.get(company=company_a, work_date=today)
+    assert record.employee_id == active.pk
+    assert record.check_out_at is None
+    assert record.check_in_at == min(
+        dt.datetime.combine(today, active.office_start, tzinfo=business_tz()), now
+    )
+    assert AttendanceRecord.all_companies.filter(work_date=today).count() == 1
+    history.refresh_from_db()
+    assert history.status == "absent" and history.check_in_at is None
 
 
 def test_seed_demo_refuses_without_debug(settings):

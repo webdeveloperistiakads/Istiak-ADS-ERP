@@ -5,12 +5,12 @@ import io
 
 import pytest
 from django.core.management import call_command
+from django.utils import timezone
 
 from accounts.models import User
 from attendance.models import AttendanceRecord, OvertimeEntry
 from attendance.policy import (
     LatePolicy,
-    business_today,
     business_tz,
     is_late,
     late_summary,
@@ -23,10 +23,12 @@ from tests.conftest import csrf_client, make_employee, make_user, post, signed_i
 from tests.test_endpoints import assert_error
 
 pytestmark = pytest.mark.django_db
+TODAY = dt.date(2026, 11, 17)
 
 
 @pytest.fixture(autouse=True)
-def demo(settings):
+def demo(settings, monkeypatch):
+    monkeypatch.setattr(timezone, "now", lambda: dt.datetime(2026, 11, 17, 7, tzinfo=dt.UTC))
     settings.DEBUG = True
     call_command("seed_demo", stdout=io.StringIO())
     settings.DEBUG = False
@@ -181,9 +183,9 @@ def test_wrong_role_403(sadia, rahim):
 
 
 def test_employee_attendance_is_own_or_admin(sadia, rahim, other_company):
-    assert len(rahim.get("/api/v1/employees/IA-1024/attendance?month=2026-11").json()) == 10
+    assert len(rahim.get("/api/v1/employees/IA-1024/attendance?month=2026-11").json()) == 11
     assert_error(rahim.get("/api/v1/employees/IA-1001/attendance?month=2026-11"), 404, "not_found")
-    assert len(sadia.get("/api/v1/employees/IA-1001/attendance?month=2026-11").json()) == 10
+    assert len(sadia.get("/api/v1/employees/IA-1001/attendance?month=2026-11").json()) == 11
     assert_error(sadia.get("/api/v1/employees/IA-5001/attendance?month=2026-11"), 404, "not_found")
     assert_error(sadia.get("/api/v1/employees/IA-1001/attendance?month=2026-13"), 422, "validation")
 
@@ -196,7 +198,13 @@ def test_my_calendar_matches_mock(rahim):
     assert body["month"] == "2026-11" and [x["id"] for x in body["leave"]] == ["L-0003"]
     assert body["availableFrom"] == "2025-01-12"
     days = {r["date"]: r for r in body["records"]}
-    assert len(days) == 10
+    assert len(days) == 11
+    assert days[TODAY.isoformat()] == {
+        "employeeId": "IA-1024",
+        "date": TODAY.isoformat(),
+        "status": "on_time",
+        "checkIn": "10:00",
+    }
     assert days["2026-11-09"] == {
         "employeeId": "IA-1024",
         "date": "2026-11-09",
@@ -246,7 +254,7 @@ def test_admin_calendar_pages_roster_by_name(sadia):
     }
     shown = {e["id"] for e in month["employees"]}
     assert {r["employeeId"] for r in month["records"]} <= shown
-    assert len(month["records"]) == 100
+    assert len(month["records"]) == 110  # ten historical days plus today's open check-ins
 
     last = sadia.get("/api/v1/admin/attendance?month=2026-11&page=99").json()
     assert last["page"] == 3 and len(last["items"][0]["employees"]) == 7
@@ -269,21 +277,21 @@ def test_admin_calendar_two_company_isolation(other_company):
     assert [r["employeeId"] for r in body["items"][0]["records"]] == ["IA-5001"]
 
 
-def test_today_status_comes_from_todays_record(sadia):
+def test_today_status_comes_from_todays_record(sadia, monkeypatch):
+    monkeypatch.setattr("attendance.views.business_today", lambda: TODAY)
     emp = employee("IA-1001")
-    today = business_today()
-    AttendanceRecord.all_companies.create(
+    today = TODAY
+    AttendanceRecord.all_companies.update_or_create(
         company_id=emp.company_id,
         employee=emp,
         work_date=today,
-        status="on_time",
-        check_in_at=at(today, "10:25"),
+        defaults={"status": "on_time", "check_in_at": at(today, "10:25")},
     )
     assert sadia.get("/api/v1/admin/employees/IA-1001").json()["todayStatus"] == "late"
     listed = {e["id"]: e for e in sadia.get("/api/v1/admin/employees").json()}
     assert listed["IA-1001"]["todayStatus"] == "late"
     assert listed["IA-1009"]["todayStatus"] == "leave"  # on leave, no record today
-    assert listed["IA-1002"]["todayStatus"] == "absent"  # no record today
+    assert listed["IA-1002"]["todayStatus"] == "on_time"  # active employees are checked in
 
 
 # --- overtime ---
