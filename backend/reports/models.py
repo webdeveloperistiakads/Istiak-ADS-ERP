@@ -16,7 +16,7 @@ class DailyReport(TenantModel, PublicIdMixin):
     status = models.CharField(max_length=16, default="draft")
     submitted_at = models.DateTimeField(null=True)
     source_version = models.CharField(max_length=100, default="auto")
-    scheduled_seconds = models.PositiveIntegerField(null=True)
+    scheduled_seconds = models.FloatField(null=True)
     done_count = models.PositiveSmallIntegerField(null=True)
     upcoming_count = models.PositiveSmallIntegerField(null=True)
     pdf_metadata = models.JSONField(null=True)

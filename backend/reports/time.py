@@ -6,7 +6,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from attendance.dto import break_dto, meeting_dto
-from attendance.leave import approved_leave
+from attendance.leave import approved_leave, scheduled
 from attendance.models import AttendanceRecord, BreakEntry, Meeting, OvertimeEntry
 from attendance.policy import business_tz
 
@@ -44,6 +44,7 @@ def attendance_window(employee, day, now):
     row = AttendanceRecord.objects.filter(employee=employee, work_date=day).first()
     if (
         not row
+        or not scheduled(employee, day)
         or row.status in ("leave", "weekly_off")
         or not row.check_in_at
         or approved_leave([employee.pk], day, day).exists()

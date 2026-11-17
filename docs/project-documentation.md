@@ -22,7 +22,7 @@ Task entries use the owner's `Asia/Dhaka` calendar date, newest first. Same-day 
 
 ## Current state of the project
 
-- **Django backend B1–B7 is implemented:** [backend-plan.md](backend-plan.md) and [api-contract.md](api-contract.md) define the current Django/DRF build. Salary and finalized-month write guards are implemented in B7; remaining modules and the live adapter are future work. Local verification uses SQLite per `backend/README.md`; PostgreSQL remains the target, with row-lock race verification pending there. Older Laravel planning sections below are historical.
+- **Django backend B1–B8a is implemented:** [backend-plan.md](backend-plan.md) and [api-contract.md](api-contract.md) define the current Django/DRF build. Salary, daily reports and Meeting Zone are implemented; period reports, productivity, remaining modules and the live adapter are future work. Local verification uses SQLite per `backend/README.md`; PostgreSQL remains the target, with row-lock race verification pending there. Older Laravel planning sections below are historical.
 
 
 - **Phase 8 is implemented:** all C-1 through C-14 mock frontend workflows are on `feature/frontend-phase-8`. See the feature sections below and [Phase 8 spec](phase-8-spec.md). Backend, real AI, TOTP provisioning and deployment remain separate work.
@@ -311,6 +311,27 @@ increments and salary history. Run `python -m pytest` and ruff from `backend/` u
 six PostgreSQL-only writer race tests skip on the configured SQLite database. See
 [backend run instructions](../backend/README.md#salary-and-kpi-follow-ups-b7) for payloads and limits.
 
+### Django daily reports and Meeting Zone — implemented (B8a)
+
+`backend/reports/{models,services,views,dto,demo,time}.py` and
+`backend/attendance/{meetings,meeting_views,dto}.py` implement daily draft replacement,
+date-unique immutable submissions, history and Meeting Zone. Tables: `daily_reports`,
+`report_items`, `report_time_snapshots`, `meetings`, and `break_entries` as report time sources;
+`source_correction_flags.report_id` links late provider evidence to frozen daily reports.
+Employee routes: `GET /me/reports/daily/{date}/draft`, `PUT /me/reports/daily`,
+`POST /me/reports/daily/{id}/submit`, `GET /me/reports`, `GET/POST /me/meetings`,
+`PATCH /me/meetings/{id}`. Admin reads: `GET /admin/reports`, `GET /admin/meetings`.
+`GET /reports/{id}` permits the owner or an admin viewing a submitted report. All paths use
+`/api/v1`; business queries are company-scoped. Reports freeze identity/role, meeting/break/time,
+schedule and deduplicated task counts; PDF files stay in the browser. Submitted old/new dates
+and finalized months block meeting/report writes; exact submission retries return the snapshot.
+Daily cron queues R7 missing-report candidates from eligible past attendance, and on-time
+submission queues R6 in the same transaction; neither applies points. `seed_demo` loads the
+frontend's 93 reports, 11 meetings and break time sources, including embedded October history.
+Access, tenant isolation, date uniqueness, time unions, snapshot locks and KPI rollback are tested;
+PostgreSQL-only submission/edit races skip on local SQLite. Period reports, productivity and
+break action APIs remain outside B8a. See [run instructions](../backend/README.md#daily-reports-and-meeting-zone-b8a).
+
 ### Documentation and collaboration system — available
 
 | Field | Current description |
@@ -429,6 +450,8 @@ six PostgreSQL-only writer race tests skip on the configured SQLite database. Se
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+- 2026-11-17 - B8a daily reports + Meeting Zone (`feature/backend-b8`, Codex): own/admin report reads, date-unique immutable submission snapshots, attendance-bounded meeting logs, finalized/report locks and correction flags, R6/R7 candidate-only hooks and matching dev fixtures; contract DTOs preserved, PDF browser-only; 400 pytest tests passed on SQLite, eight PostgreSQL races skipped, ruff/Django/migration-drift checks clean; no deployment or merge.
 
 - 2026-11-17 - B7 salary (`feature/backend-b7`, Codex): Decimal payroll, increments, frozen month snapshots and leave/KPI/point guards, correction flags, candidate-only late/overdue cron and dev salary fixtures; four routes with 401/403/404 and tenant tests; payroll AdminData slice and supplemental `/me/salary` documented; 346 pytest tests passed on SQLite, six PostgreSQL race tests skipped, ruff/check/migration drift clean; no deployment or merge.
 

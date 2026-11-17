@@ -188,7 +188,7 @@ def capture(report, now, *, snapshot=None):
         snapshot if snapshot is not None else time_snapshot(employee, report.report_date, now)
     )
     report.status, report.submitted_at, report.source_version = "submitted", now, now.isoformat()
-    report.scheduled_seconds = int(employee.working_hours * 3600)
+    report.scheduled_seconds = employee.working_hours * 3600
     report.done_count, report.upcoming_count = item_counts(report)
     ReportTimeSnapshot.objects.create(
         daily_report=report,

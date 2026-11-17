@@ -1,4 +1,4 @@
-"""Daily cron: propose late check-ins and overdue tasks; never apply points."""
+"""Daily cron: propose late check-ins, overdue tasks and missing reports; never apply points."""
 
 from django.core.management.base import BaseCommand
 
@@ -12,7 +12,7 @@ from reports.services import queue_missing_reports
 
 
 class Command(BaseCommand):
-    help = "Queue pending KPI candidates for real late check-ins and overdue tasks."
+    help = "Queue pending KPI candidates for late check-ins, overdue tasks and missing reports."
 
     def add_arguments(self, parser):
         parser.add_argument("--company", help="Company slug; defaults to active companies.")
