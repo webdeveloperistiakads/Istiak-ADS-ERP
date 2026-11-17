@@ -39,6 +39,9 @@ class SalaryIncrement(AppendOnlyTenantModel, PublicIdMixin):
             raise AppendOnlyError("Salary increments cannot be updated.")
         super().save(*args, **kwargs)
 
+    def delete(self, *args, **kwargs):
+        raise AppendOnlyError("Salary increments cannot be deleted.")
+
 
 class PayrollMonth(TenantModel):
     month = models.CharField(max_length=7)
@@ -75,6 +78,11 @@ class PayrollMonth(TenantModel):
             raise AppendOnlyError("Finalized payroll cannot be updated.")
         super().save(*args, **kwargs)
 
+    def delete(self, *args, **kwargs):
+        if self.status == "finalized":
+            raise AppendOnlyError("Finalized payroll cannot be deleted.")
+        return super().delete(*args, **kwargs)
+
 
 class PayrollEmployeeSnapshot(AppendOnlyTenantModel):
     payroll_month = models.ForeignKey(PayrollMonth, on_delete=models.PROTECT, related_name="rows")
@@ -107,3 +115,6 @@ class PayrollEmployeeSnapshot(AppendOnlyTenantModel):
         if not self._state.adding:
             raise AppendOnlyError("Payroll snapshots cannot be updated.")
         super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise AppendOnlyError("Payroll snapshots cannot be deleted.")

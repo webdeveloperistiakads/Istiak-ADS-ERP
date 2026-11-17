@@ -15,6 +15,57 @@ from tests.conftest import make_employee, post, signed_in
 pytestmark = pytest.mark.django_db
 
 
+@pytest.mark.parametrize(
+    "method,path",
+    [
+        ("get", "/api/v1/me/salary"),
+        ("get", "/api/v1/employees/missing/salary"),
+        ("post", "/api/v1/admin/employees/missing/increments"),
+        ("post", "/api/v1/admin/payroll/2026-10/finalize"),
+    ],
+)
+def test_all_payroll_endpoints_authenticate_first(method, path):
+    from tests.conftest import csrf_client
+
+    client = csrf_client()
+    response = client.get(path) if method == "get" else post(client, path)
+    assert response.status_code == 401
+
+
+def test_me_salary_ignores_foreign_owner_filter(payroll, company_b):
+    _, _, employee = payroll
+    foreign = make_employee(company_b, "IA-0002", "foreign.employee")
+    response = signed_in(employee.user).get(f"/api/v1/me/salary?employeeId={foreign.employee_code}")
+    assert response.status_code == 200 and response.json()["base"] == 30000
+
+
+def test_finalization_freezes_policy_and_snapshot_models_are_immutable(payroll):
+    from core.models import AppendOnlyError, CompanySettings
+    from payroll.models import PayrollEmployeeSnapshot
+
+    company, admin, employee = payroll
+    with tenant_context(company):
+        row = services.finalize(SimpleNamespace(user=admin), "2026-10", "immutable")
+        CompanySettings.objects.create(
+            office_start=dt.time(10), office_end=dt.time(19), point_value=200, lates_per_deduction=5
+        )
+        assert row.policy_snapshot["pointValue"] == 100
+        assert row.policy_snapshot["latesPerDeduction"] == 3
+        snapshot = PayrollEmployeeSnapshot.objects.get(payroll_month=row)
+        for frozen in (row, snapshot):
+            with pytest.raises(AppendOnlyError):
+                frozen.save()
+            with pytest.raises(AppendOnlyError):
+                frozen.delete()
+        assert services.breakdown(employee, "2026-10")["net"] == 30000
+
+
+def test_last_calendar_month_does_not_overflow(payroll):
+    company, _, employee = payroll
+    with tenant_context(company):
+        assert services.breakdown(employee, "9999-12")["base"] == 30000
+
+
 @pytest.mark.parametrize("lates,days", [(0, 0), (2, 0), (3, 1), (5, 1), (6, 2)])
 def test_decimal_formula_late_edges(lates, days):
     result = services.calculate_salary(

@@ -46,7 +46,7 @@ def employee_dto(employee, *, two_factor_on: bool, today: str | None = None) -> 
         "departmentId": employee.department.public_id,
         "roleId": employee.job_role.public_id,
         "joiningDate": employee.joining_date.isoformat(),
-        "baseSalary": number(salary_at(employee, business_today())),
+        "baseSalary": salary_at(employee, business_today()),
         "workingHours": number(employee.working_hours),
         "officeStart": hhmm(employee.office_start),
         "officeEnd": hhmm(employee.office_end),

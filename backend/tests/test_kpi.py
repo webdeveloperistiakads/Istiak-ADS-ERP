@@ -172,13 +172,14 @@ def test_seed_matches_mock(sadia, rahim):
     assert [r["id"] for r in rules] == [f"R{i}" for i in range(1, 10)]
     r8 = next(r for r in rules if r["id"] == "R8")
     assert r8["departmentIds"] == ["video-editing", "web-development"] and r8["maxPerDay"] == 3
-    assert total(rahim) == 13  # 18 earned, 5 deducted
+    assert total(rahim) == 53  # November net 13 + B7 approved salary-history net 40
+    assert total(rahim, "/api/v1/me/points?month=2026-11") == 13
     pending = sadia.get("/api/v1/admin/kpi/candidates?status=pending").json()
     assert {c["id"] for c in pending} == {"demo-kpi-positive", "demo-kpi-negative"}
     board = sadia.get("/api/v1/leaderboards/kpi?period=all").json()
     values = {r["employee"]["id"]: r["value"] for r in board}
     assert values["IA-1001"] == 24 and values["IA-1019"] == -2 and values["IA-1016"] == 7
-    assert board[0]["rank"] == 1 and board[0]["employee"]["id"] == "IA-1001"
+    assert board[0]["rank"] == 1 and board[0]["employee"]["id"] == "IA-1024"
     assert set(board[0]["employee"]) == {"id", "fullName", "departmentId", "avatarTone"}
 
 
@@ -191,12 +192,12 @@ def test_pending_and_rejected_candidates_never_count(sadia, rahim):
         r["employee"]["id"]: r["value"]
         for r in rahim.get("/api/v1/leaderboards/kpi?period=all").json()
     }
-    assert board["IA-1024"] == before == 13
+    assert board["IA-1024"] == before == 53
     url = "/api/v1/admin/kpi/candidates/demo-kpi-negative/decision"
     assert_error(send(sadia, "POST", url, {"status": "rejected"}), 422, "validation")
     rejected = send(sadia, "POST", url, {"status": "rejected", "reason": "Traffic jam"})
     assert rejected.status_code == 200 and rejected.json()["status"] == "rejected"
-    assert total(rahim) == 13
+    assert total(rahim) == 53
     mine = {
         c["id"]: c["status"] for c in rahim.get("/api/v1/me/kpi/candidates?month=2026-11").json()
     }
@@ -212,7 +213,7 @@ def test_approval_applies_once_and_retry_is_safe(sadia, rahim):
     assert_error(send(sadia, "POST", url, {"status": "rejected", "reason": "x"}), 409, "conflict")
     with tenant_context(demo_company()):
         assert PointEntry.objects.filter(candidate__public_id="demo-kpi-positive").count() == 1
-    assert total(rahim) == 15
+    assert total(rahim) == 55
     assert AuditEvent.all_companies.filter(action="kpi.candidate_approved").count() == 1
 
 
@@ -315,7 +316,7 @@ def test_manual_points_need_key_reason_and_are_idempotent(sadia, rahim):
     assert_error(manual(sadia, points=0), 422, "validation")
     assert manual(sadia).status_code == 200
     assert manual(sadia).status_code == 200  # exact retry
-    assert total(rahim) == 16
+    assert total(rahim) == 56
     assert_error(manual(sadia, points=4), 409, "conflict")
     assert AuditEvent.all_companies.filter(action="points.manual").count() == 1
 
@@ -331,7 +332,7 @@ def test_corrections_are_linked_and_bounded(sadia, rahim):
     other_emp = {**fix, "employeeId": "IA-1001"}
     assert_error(manual(sadia, key="c4", points=1, **other_emp), 422, "validation")
     assert manual(sadia, key="c5", points=1, **fix).status_code == 200
-    assert total(rahim) == 13  # +3 - 2 - 1
+    assert total(rahim) == 53  # +3 - 2 - 1; B7 includes approved history
     linked = [p for p in rahim.get("/api/v1/me/points").json() if p.get("adjustsEntryId")]
     assert sorted(p["points"] for p in linked) == [-2, -1]
     assert AuditEvent.all_companies.filter(action="points.correction").count() == 2

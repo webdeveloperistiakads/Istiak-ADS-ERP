@@ -6,6 +6,7 @@
 - Overtime points: accumulated full hours per employee/day, at most 3.
 """
 
+import calendar
 import datetime as dt
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
@@ -92,7 +93,7 @@ def monthly_late_summary(employee, month: str, policy: LatePolicy | None = None)
     from attendance.leave import approved_leave, leave_by_day
 
     first = dt.date(year, mon, 1)
-    last = dt.date(year + mon // 12, mon % 12 + 1, 1) - dt.timedelta(days=1)
+    last = dt.date(year, mon, calendar.monthrange(year, mon)[1])
     covered = leave_by_day(approved_leave([employee.pk], first, last))
     late_days = sum(
         1

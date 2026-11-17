@@ -22,7 +22,7 @@ Task entries use the owner's `Asia/Dhaka` calendar date, newest first. Same-day 
 
 ## Current state of the project
 
-- **Backend planning is documented, not implemented:** [backend-plan.md](backend-plan.md) and [api-contract.md](api-contract.md) define Laravel 13/Sanctum cookie sessions, PostgreSQL with host-only MySQL fallback, tenant keys, cPanel cron/database queue, 96 HTTP endpoints, 67 tables and phases B1-B19. The live adapter remains future work. These documents supersede the older planned backend/auth/schema/hosting sections below.
+- **Django backend B1–B7 is implemented:** [backend-plan.md](backend-plan.md) and [api-contract.md](api-contract.md) define the current Django/DRF build. Salary and finalized-month write guards are implemented in B7; remaining modules and the live adapter are future work. Local verification uses SQLite per `backend/README.md`; PostgreSQL remains the target, with row-lock race verification pending there. Older Laravel planning sections below are historical.
 
 
 - **Phase 8 is implemented:** all C-1 through C-14 mock frontend workflows are on `feature/frontend-phase-8`. See the feature sections below and [Phase 8 spec](phase-8-spec.md). Backend, real AI, TOTP provisioning and deployment remain separate work.
@@ -39,7 +39,7 @@ Checked against the repository on 2026-11-14.
 - **Frontend Phase 7B (QA pass) is complete:** every product route was checked at 1440/1024/768/390 with no page-level horizontal overflow, text meets 4.5:1 on glass (muted token raised to `#BECBDE`), Escape closes dialogs, menus and pickers while focus returns to the opener, reduced motion removes animation entirely, and the loader click-block time was measured without changing its configuration. Evidence is in [the QA checklist](qa-checklist.md).
 - **Document-load Edge Sweep is built:** the root layout initially paints the stationary logo overlay on all routes, including sign-in. Client navigation does not restart it.
 - The frontend runs on mock data only. Sign-in is a mock: there is no real authentication and no network calls. Note that `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the card, but the fake demo credentials stay in the mock bundle until the mock is removed.
-- **No backend exists in this repository.** `backend/` and `server/` contain only empty folders: no Laravel application, migrations, Docker files or CI workflow.
+- **Backend code is in `backend/`:** Django models, migrations, services and API tests cover authentication, people, attendance/leave/sync, tasks, KPI/points and salary. See [backend/README.md](../backend/README.md) for commands and verification limits.
 - Root files present: `.gitignore`, `CHANGELOG.md`. The repository has no `README.md`, `CLAUDE.md` or `.github/` templates, although older docs link to them.
 - Branches: `main`, `dev`, the phase branches through `feature/frontend-phase-6`, and `feature/frontend-phase-7`.
 - The design PDF is kept locally at `docs/design-reference/Istiak Ads Management.pdf` and is ignored by Git (25 MB).
@@ -292,6 +292,25 @@ The mock adapter accepts only these accounts; each has one fixed password. They 
 
 The fixed 2FA code for every account is `739184`; eight one-use backup codes are generated and shown once. Unknown usernames and wrong passwords return "Incorrect username or password. N attempts left." and the existing five-attempt / 15-minute lock applies. `/login` shows a glass-tint demo card (role, username, password, OTP) with a **Use** button per account that fills the form without signing in. It appears only in mock mode and is hidden when `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false`.
 
+### Django salary — implemented (B7)
+
+Salary uses Decimal, the configured point value (100 BDT by default), base / 30 and one day cut
+per three lates by default, rounding only the final late cut. Increments apply without proration;
+employee salary reads project increments effective today from the stored baseline. Key files:
+`backend/payroll/{models,services,views,dto,demo}.py`, `attendance/leave.py`, `attendance/sync.py`,
+and `kpi/services.py`. Tables: `salary_increments`, `payroll_months`,
+`payroll_employee_snapshots`, plus `source_correction_flags` for late provider evidence.
+Routes: own/admin `GET /employees/{employeeId}/salary`, employee-only `GET /me/salary`,
+admin `POST /admin/employees/{employeeId}/increments` and `POST /admin/payroll/{month}/finalize`.
+All paths use `/api/v1`, company isolation and completed authentication. Mutations return the
+payroll slice of AdminData until B11. Finalized snapshots include policy, applied points and
+attendance; leave/KPI approval/manual points serialize with finalization, with KPI rejection
+still permitted by contract. Daily `manage.py queue_kpi` and Stellar sync produce pending
+late/overdue candidates only. `seed_demo` resets the demo payroll and reproduces the frontend
+increments and salary history. Run `python -m pytest` and ruff from `backend/` using its venv;
+six PostgreSQL-only writer race tests skip on the configured SQLite database. See
+[backend run instructions](../backend/README.md#salary-and-kpi-follow-ups-b7) for payloads and limits.
+
 ### Documentation and collaboration system — available
 
 | Field | Current description |
@@ -410,6 +429,8 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
 ## Task log
+
+- 2026-11-17 - B7 salary (`feature/backend-b7`, Codex): Decimal payroll, increments, frozen month snapshots and leave/KPI/point guards, correction flags, candidate-only late/overdue cron and dev salary fixtures; four routes with 401/403/404 and tenant tests; payroll AdminData slice and supplemental `/me/salary` documented; 346 pytest tests passed on SQLite, six PostgreSQL race tests skipped, ruff/check/migration drift clean; no deployment or merge.
 
 - 2026-11-16 - B6 KPI & points (`feature/backend-b6` from dev, Claude Code): kpi_rules, kpi_rule_versions, kpi_rule_departments, automatic_events, kpi_candidates, kpi_decisions, point_entries; 7 contract endpoints plus supplemental GET /admin/kpi/rules, GET /me/points, GET /leaderboards/kpi; writes return the KPI slice of WorkData until B11; 312 pytest tests, ruff clean, SQLite.
 - 2026-11-16 - B5 tasks (`feature/backend-b5` from dev after PRs #8/#9, Claude Code): tasks + task_events, 4 contract endpoints plus supplemental PATCH/DELETE /me/tasks/{id} and GET /admin/tasks[/{id}] (until WorkData in B11); 267 pytest tests, ruff clean, SQLite.
