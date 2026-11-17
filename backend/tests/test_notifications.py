@@ -124,14 +124,14 @@ def test_break_start_replay_returns_same_break(lunch):  # noqa: F811
     first = send(own, "POST", "/api/v1/me/breaks/start", **key).json()
     clock[0] += dt.timedelta(minutes=1)
     again = send(own, "POST", "/api/v1/me/breaks/start", **key)
-    assert again.status_code == 200 and again.json()["id"] == first["id"]
+    assert again.status_code == 201 and again.json()["id"] == first["id"]
     assert send(own, "POST", "/api/v1/me/breaks/start").status_code == 409  # fresh competing start
     send(own, "POST", f"/api/v1/me/breaks/{first['id']}/stop")
     replay = send(own, "POST", "/api/v1/me/breaks/start", **key).json()
     assert replay["id"] == first["id"] and "endedAt" in replay
     with tenant_context(company):
         assert BreakEntry.objects.count() == 1
-    assert start(own).status_code == 200  # no key: a new break
+    assert start(own).status_code == 201  # no key: a new break
 
 
 def test_reminder_once_after_an_hour(lunch):  # noqa: F811

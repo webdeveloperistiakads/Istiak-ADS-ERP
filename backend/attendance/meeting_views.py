@@ -36,11 +36,15 @@ class MyMeetingsView(APIView):
 
     def post(self, request):
         employee = my_employee(request)
-        if isinstance(request.data, dict) and request.data.get("id"):
+        creating = not (isinstance(request.data, dict) and request.data.get("id"))
+        if not creating:
             get_scoped_or_404(Meeting, public_id=request.data["id"], employee=employee)
         serializer = MeetingInput(data=request.data)
         serializer.is_valid(raise_exception=True)
-        return Response(meeting_dto(save_meeting(request, employee, serializer.validated_data)))
+        return Response(
+            meeting_dto(save_meeting(request, employee, serializer.validated_data)),
+            status=201 if creating else 200,
+        )
 
 
 class MyMeetingView(APIView):

@@ -142,7 +142,7 @@ class GeneratePeriodView(APIView):
         serializer = GeneratePeriodInput(data=request.data)
         serializer.is_valid(raise_exception=True)
         report = periods.generate(request, my_employee(request), serializer.validated_data)
-        return Response(period_dto(report))
+        return Response(period_dto(report), status=201)
 
 
 class PeriodDraftView(APIView):

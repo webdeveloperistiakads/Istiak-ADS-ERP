@@ -66,7 +66,7 @@ class IncrementView(APIView):
         )
         from dashboards.services import admin_data
 
-        return Response(admin_data())
+        return Response(admin_data(), status=201)
 
 
 class FinalizeView(APIView):

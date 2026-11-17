@@ -245,7 +245,7 @@ def test_candidate_filters_validate(sadia):
 
 def test_rule_create_edit_archive_keeps_history(sadia):
     created = send(sadia, "POST", "/api/v1/admin/kpi/rules", RULE)
-    assert created.status_code == 200
+    assert created.status_code == 201
     rule = next(r for r in created.json()["rules"] if r["name"] == "Early delivery")
     assert rule["version"] == 1 and rule["id"].startswith("rule-")
     edited = send(
@@ -314,8 +314,8 @@ def test_manual_points_need_key_reason_and_are_idempotent(sadia, rahim):
     assert_error(no_key, 422, "validation")
     assert_error(manual(sadia, reason="  "), 422, "validation")
     assert_error(manual(sadia, points=0), 422, "validation")
-    assert manual(sadia).status_code == 200
-    assert manual(sadia).status_code == 200  # exact retry
+    assert manual(sadia).status_code == 201
+    assert manual(sadia).status_code == 201  # exact retry
     assert total(rahim) == 56
     assert_error(manual(sadia, points=4), 409, "conflict")
     assert AuditEvent.all_companies.filter(action="points.manual").count() == 1
@@ -325,13 +325,13 @@ def test_corrections_are_linked_and_bounded(sadia, rahim):
     data = manual(sadia, key="orig", points=3).json()
     original = next(p for p in data["points"] if p["reason"] == "Great client call")
     fix = {"direction": "deduct", "adjustsEntryId": original["id"]}
-    assert manual(sadia, key="c1", points=2, **fix).status_code == 200
+    assert manual(sadia, key="c1", points=2, **fix).status_code == 201
     assert_error(manual(sadia, key="c2", points=2, **fix), 422, "validation")  # 2 + 2 > 3
     same_sign = {"direction": "reward", "adjustsEntryId": original["id"]}
     assert_error(manual(sadia, key="c3", points=1, **same_sign), 422, "validation")
     other_emp = {**fix, "employeeId": "IA-1001"}
     assert_error(manual(sadia, key="c4", points=1, **other_emp), 422, "validation")
-    assert manual(sadia, key="c5", points=1, **fix).status_code == 200
+    assert manual(sadia, key="c5", points=1, **fix).status_code == 201
     assert total(rahim) == 53  # +3 - 2 - 1; B7 includes approved history
     linked = [p for p in rahim.get("/api/v1/me/points").json() if p.get("adjustsEntryId")]
     assert sorted(p["points"] for p in linked) == [-2, -1]

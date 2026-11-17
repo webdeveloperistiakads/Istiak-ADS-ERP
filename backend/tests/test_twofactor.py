@@ -374,3 +374,19 @@ def test_admin_two_factor_reset_foreign_user_is_404():
     sadia = sign_in(*SADIA)
     response = post(sadia, "/api/v1/admin/employees/IA-5001/two-factor/reset", {"reason": "x"})
     assert_error(response, 404, "not_found")
+
+
+def test_two_factor_attempts_share_the_10_per_minute_ip_cap():
+    """Even when each account stays below its own 5-failure lock, one IP cannot keep guessing."""
+    first = sign_in(*RAHIM)
+    second = sign_in(*SADIA)
+
+    for _ in range(4):
+        assert_error(reauth(first, RAHIM[1], "000000", "backup_codes"), 422, "invalid_code")
+    for _ in range(2):
+        assert_error(reauth(second, SADIA[1], "000000", "backup_codes"), 422, "invalid_code")
+
+    # 10 attempts are now recorded for this IP (four login/verify rows plus the six above).
+    limited = reauth(second, SADIA[1], "000000", "backup_codes")
+    assert_error(limited, 429, "rate_limited")
+    assert limited["Retry-After"] == "60"

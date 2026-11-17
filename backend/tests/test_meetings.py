@@ -41,7 +41,7 @@ def test_meeting_needs_real_attendance_and_missing_checkout_stays_unknown(report
     record.save()
     assert meeting(own).status_code == 422  # past day can't invent its checkout
     attendance(employee, "2026-11-17")
-    assert meeting(own, date="2026-11-17").status_code == 200
+    assert meeting(own, date="2026-11-17").status_code == 201
 
 
 def test_meeting_idempotency_and_owner_tenant_404(reporting, company_b):
@@ -53,7 +53,7 @@ def test_meeting_idempotency_and_owner_tenant_404(reporting, company_b):
     payload = {"date": DAY, "title": "Review", "startTime": "11:00", "endTime": "12:00"}
     path = "/api/v1/me/meetings"
     first = send(own, "POST", path, payload, HTTP_IDEMPOTENCY_KEY="intent")
-    assert first.status_code == 200
+    assert first.status_code == 201
     assert send(own, "POST", path, payload, HTTP_IDEMPOTENCY_KEY="intent").json() == first.json()
     assert (
         send(
@@ -103,8 +103,8 @@ def test_time_unions_overlapping_meetings_and_subtracts_breaks_once(reporting):
     company, _, employee = reporting
     own = signed_in(employee.user)
     attendance(employee)
-    assert meeting(own, startTime="11:00", endTime="12:00").status_code == 200
-    assert meeting(own, startTime="11:30", endTime="12:30").status_code == 200
+    assert meeting(own, startTime="11:00", endTime="12:00").status_code == 201
+    assert meeting(own, startTime="11:30", endTime="12:30").status_code == 201
     with tenant_context(company):
         BreakEntry.objects.create(
             public_id="break",
