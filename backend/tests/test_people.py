@@ -379,7 +379,7 @@ def test_admin_target_by_employee_id(sadia, other_company):
     response = post(
         sadia, "/api/v1/admin/employees/IA-1024/two-factor/reset", {"reason": "Phone lost"}
     )
-    assert response.status_code == 204
+    assert response.status_code == 200 and "resets" in response.json()  # AdminData
     by_username = post(
         sadia, "/api/v1/admin/employees/rahim.uddin/two-factor/reset", {"reason": "x"}
     )
@@ -402,7 +402,7 @@ def test_me_password_change(rahim):
     assert "next" in assert_error(weak, 422, "validation")["errors"]
 
     ok = post(rahim, "/api/v1/me/password", {"current": "Ember@Field9", "next": "Brand@New22"})
-    assert ok.status_code == 200
+    assert ok.status_code == 200 and ok.json()["data"]["employee"]["id"] == "IA-1024"
     assert rahim.get("/api/v1/auth/me").status_code == 200  # this session stays signed in
     assert_error(other.get("/api/v1/auth/me"), 401, "unauthenticated")  # others revoked
     assert User.objects.get(username="rahim.uddin").check_password("Brand@New22")

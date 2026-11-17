@@ -209,7 +209,7 @@ class CompanySettingsView(APIView):
 
 
 class AdminSettingsView(APIView):
-    """GET is a read of AdminData.settings; PUT returns the settings slice of AdminData."""
+    """GET is a read of AdminData.settings; PUT returns AdminData."""
 
     permission_classes = [IsAdmin]
 
@@ -219,8 +219,10 @@ class AdminSettingsView(APIView):
     def put(self, request):
         serializer = AdminSettingsInput(data=request.data)
         serializer.is_valid(raise_exception=True)
-        row, owner = save_settings(request, serializer.validated_data)
-        return Response({"settings": admin_dto(row, owner)})
+        save_settings(request, serializer.validated_data)
+        from dashboards.services import admin_data
+
+        return Response(admin_data())
 
 
 class StellarIntegrationView(APIView):

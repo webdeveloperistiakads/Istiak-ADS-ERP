@@ -5,8 +5,7 @@ GET /me/kpi/candidates, POST /admin/kpi/candidates/{id}/decision, POST /admin/po
 GET /employees/{employeeId}/points.
 Supplemental: GET /admin/kpi/rules, GET /me/points, GET /leaderboards/kpi.
 
-Rule and manual-point writes return the KPI slice of WorkData (rules, points, kpiCandidates,
-overtime, events) until the full WorkData read model lands (B11). Points are never edited or
+Rule and manual-point writes return WorkData after their transaction. Points are never edited or
 deleted: there is no write route on a ledger row.
 """
 
@@ -79,7 +78,9 @@ class AdminRulesView(APIView):
                     .first()
                 )
             services.save_rule(request, values, rule)
-        return Response(work_slice())
+        from dashboards.services import work_data
+
+        return Response(work_data())
 
 
 class AdminRuleView(APIView):
@@ -94,7 +95,9 @@ class AdminRuleView(APIView):
         with transaction.atomic():
             rule = KpiRule.objects.select_for_update().get(public_id=rule_id)
             services.save_rule(request, values, rule)
-        return Response(work_slice())
+        from dashboards.services import work_data
+
+        return Response(work_data())
 
     def delete(self, request, rule_id):
         """Archive: versions, candidates and ledger rows stay."""
@@ -106,7 +109,9 @@ class AdminRuleView(APIView):
             rule.archived_at, rule.enabled = timezone.now(), False
             rule.save(update_fields=["archived_at", "enabled", "updated_at"])
             services._audit(request, "kpi.rule_archived", "kpi_rule", rule.public_id, {})
-        return Response(work_slice())
+        from dashboards.services import work_data
+
+        return Response(work_data())
 
 
 # --- candidates ---
@@ -170,7 +175,9 @@ class ManualPointsView(APIView):
             )
         value = services.validate_manual(request.data)
         services.add_manual(request, value, key)
-        return Response(work_slice())
+        from dashboards.services import work_data
+
+        return Response(work_data())
 
 
 def _points_response(request, employee):

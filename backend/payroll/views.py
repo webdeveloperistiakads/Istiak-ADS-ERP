@@ -1,4 +1,4 @@
-"""Payroll routes; mutations return the payroll slice of AdminData until B11."""
+"""Payroll routes; mutations return AdminData after their transaction."""
 
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -64,7 +64,9 @@ class IncrementView(APIView):
         services.add_increment(
             request, employee, serializer.validated_data, _key(request, required=True)
         )
-        return Response(services.admin_slice())
+        from dashboards.services import admin_data
+
+        return Response(admin_data())
 
 
 class FinalizeView(APIView):
@@ -74,4 +76,6 @@ class FinalizeView(APIView):
         if request.data != {}:
             raise ValidationError({"body": ["Send an empty object."]})
         services.finalize(request, month, _key(request))
-        return Response(services.admin_slice())
+        from dashboards.services import admin_data
+
+        return Response(admin_data())

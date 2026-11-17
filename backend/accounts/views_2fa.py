@@ -242,8 +242,7 @@ class ReauthenticateView(APIView):
 class RegenerateBackupCodesView(APIView):
     """me.execute regenerateBackupCodes. Needs a "backup_codes" reauth grant.
 
-    The contract returns MyCommandResult; its `data` (MyData) is added with the read models
-    in B11. Until then the body is {"backupCodes": [...]}, shown exactly once.
+    Returns MyCommandResult: {"data": MyData, "backupCodes": [...]}, codes shown exactly once.
     """
 
     permission_classes = [IsEmployee]
@@ -253,7 +252,9 @@ class RegenerateBackupCodesView(APIView):
         with transaction.atomic():
             codes = twofactor.issue_backup_codes(request.user)
             _use_reauth(request)
-        return _no_store(Response({"backupCodes": codes}))
+        from dashboards.services import my_data
+
+        return _no_store(Response({"data": my_data(request.user), "backupCodes": codes}))
 
 
 # --- recovery ------------------------------------------------------------------------------
@@ -351,7 +352,7 @@ class AdminTemporaryPasswordView(APIView):
 class AdminResetTwoFactorView(APIView):
     """admin.execute reset2fa: remove TOTP and backup codes, sign the user out everywhere.
 
-    The contract returns AdminData; that read model arrives in B11, so this returns 204.
+    Returns AdminData after the transaction.
     """
 
     permission_classes = [IsAdmin]
@@ -381,4 +382,6 @@ class AdminResetTwoFactorView(APIView):
                 subject_public_id=employee_id,
                 metadata={"reason": reason, "resetId": reset.public_id, "hadTotp": had_totp},
             )
-        return Response(status=204)
+        from dashboards.services import admin_data
+
+        return Response(admin_data())

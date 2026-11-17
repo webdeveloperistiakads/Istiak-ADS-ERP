@@ -316,7 +316,7 @@ class AdminOvertimeDecisionView(APIView):
 
     Approval sets proposedPoints (full hours per employee/day, max 3) and kpiStatus "pending";
     no points are applied here. Rows already decided stay unchanged.
-    Returns OvertimeEntry[] until the WorkData read model exists (B11).
+    Returns WorkData after the transaction.
     """
 
     permission_classes = [IsAdmin]
@@ -385,7 +385,9 @@ class AdminOvertimeDecisionView(APIView):
                     subject_public_id=row.public_id,
                     metadata={"proposedPoints": row.proposed_points},
                 )
-        return Response(overtime_list(OvertimeEntry.objects.all()))
+        from dashboards.services import work_data
+
+        return Response(work_data())
 
 
 # --- paid leave ---

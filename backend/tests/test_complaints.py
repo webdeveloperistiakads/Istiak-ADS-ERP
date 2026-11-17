@@ -80,7 +80,8 @@ def test_missing_or_foreign_complaint_is_404(people, company_b):
 def test_every_employee_sees_all_but_hidden_name_only_for_admin(people):
     _, admin, author, peer = people
     own = signed_in(author.user)
-    assert complain(own, hideName=True, subject="Hidden one").json() == {}
+    sent = complain(own, hideName=True, subject="Hidden one").json()
+    assert set(sent) == {"data"} and sent["data"]["employee"]["id"] == "IA-0001"  # MyData
     complain(own, subject="Named one")
     other = signed_in(peer.user)
     page = other.get("/api/v1/complaints").json()
@@ -107,7 +108,9 @@ def test_admin_notes_never_reach_employees(people):
     boss = signed_in(admin)
     path = f"/api/v1/admin/complaints/{public_id}/messages"
     note = send(boss, "POST", path, {"body": "Technician at 6:30", "internal": True})
-    assert note.status_code == 200 and note.json()["messages"][-1]["internal"] is True
+    assert note.status_code == 200  # AdminData
+    admin_view = next(c for c in note.json()["complaints"] if c["id"] == public_id)
+    assert admin_view["messages"][-1]["internal"] is True
     send(boss, "POST", path, {"body": "Checking now", "internal": False})
     for user in (author.user, peer.user):
         body = signed_in(user).get(f"/api/v1/complaints/{public_id}").json()

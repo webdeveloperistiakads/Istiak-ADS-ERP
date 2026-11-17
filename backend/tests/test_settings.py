@@ -103,7 +103,7 @@ def test_read_update_and_audit_old_to_new(payroll):
     )
     response = put(boss, changed)
     assert response.status_code == 200
-    assert response.json() == {"settings": changed}
+    assert response.json()["settings"] == changed and "finalized" in response.json()  # AdminData
     assert boss.get("/api/v1/admin/settings").json() == changed
     assert put(boss, changed).status_code == 200  # no-op: no second audit row
     with tenant_context(company):
