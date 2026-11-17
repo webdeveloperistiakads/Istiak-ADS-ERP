@@ -176,7 +176,7 @@ def item_counts(report):
     return len(ids) + len(free), upcoming
 
 
-def capture(report, now):
+def capture(report, now, *, snapshot=None):
     """Capture server-owned identity, time, schedule, counts and PDF metadata once."""
     employee = report.employee
     report.name_snapshot, report.username_snapshot, report.role_snapshot = (
@@ -184,7 +184,9 @@ def capture(report, now):
         employee.user.username,
         employee.job_role.name,
     )
-    snapshot = time_snapshot(employee, report.report_date, now)
+    snapshot = (
+        snapshot if snapshot is not None else time_snapshot(employee, report.report_date, now)
+    )
     report.status, report.submitted_at, report.source_version = "submitted", now, now.isoformat()
     report.scheduled_seconds = int(employee.working_hours * 3600)
     report.done_count, report.upcoming_count = item_counts(report)
