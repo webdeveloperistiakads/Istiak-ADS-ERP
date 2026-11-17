@@ -451,6 +451,8 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 
 ## Task log
 
+- 2026-11-17 - B11a dashboards (`feature/backend-b11`, Claude Code): new read-only `dashboards` module with `/admin/dashboard` (DashboardData) and `/me` (MyData, owner chose the full aggregate); no new tables; headcount/on-leave/break time are not DashboardData fields (derivable from `attendance` records), 7/30-day toggle slices the 30 contract dates client-side; fixed unscoped admin lookup in the complaint mention directory; tests/test_dashboards.py + test_complaints.py 24 passed on SQLite, ruff and migration drift clean; no merge.
+
 - 2026-11-17 - B9b notifications + leftovers (`feature/backend-b9b`, Claude Code): `/notifications` list/unread-count/read-one/read-all, `complaint_drafts` table with `/me/complaint-draft`, `break_entries.idempotency_key` start replay, `manage.py remind_breaks`; GET `/notifications` stays a contract array (no Page wrapper); unread-count and read-one are additions; tests/test_notifications.py 13 passed on SQLite, ruff and migration drift clean; no merge.
 
 - 2026-11-17 - B9a complaints (`feature/backend-b9`, Claude Code): new `complaints` app (complaints, messages, status events), public/admin/mention endpoints, notify on tags and status changes, 25 mock complaints in seed_demo; `/me/complaints` returns `{}` and admin reply returns the admin Complaint until MyData/AdminData land in B11; draft endpoint not built; tests/test_complaints.py 19 passed on SQLite, ruff and migration drift clean; no merge.

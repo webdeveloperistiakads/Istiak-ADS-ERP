@@ -67,7 +67,7 @@ def accounts():
     found = {}
     for employee in Employee.objects.select_related("user").order_by("employee_code"):
         found[employee.employee_code] = employee.user
-    for admin in User.objects.filter(role="admin").order_by("username"):
+    for admin in User.scoped.filter(role="admin").order_by("username"):
         found[admin.username] = admin
     return found
 
