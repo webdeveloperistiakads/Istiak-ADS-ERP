@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B6 KPI & points: rule builder (create/edit = new version/archive), KPI approve list where every automatic +/- (approved overtime, first task completion) waits as a candidate and approve/reject (reason required) inserts at most one ledger entry, idempotent manual points with bounded linked corrections, audit on every action, KPI leaderboards (weekly/monthly/all) and `/me/points`; mock rules/ledger/pending candidates seeded; 312 tests on SQLite.
+
 - B5 tasks: employee-owned Today/Upcoming tasks (create, edit, reschedule keeping the original due date, status with one stable first-completion event, soft delete); admins get a filtered read-only list and every admin write is 403; mock task board seeded; 267 tests on SQLite.
 
 - B4b leave + Stellar sync: paid leave apply (overlap 409, punched day 422) and admin approve/reject with notification records; approved PL shows on both calendars and never counts as late, rejected never shows; `manage.py sync_stellar` imports punches through a provider interface (fake client now, real RAMS client is a TODO) without duplicates; mock leave seeded; 225 tests on SQLite.

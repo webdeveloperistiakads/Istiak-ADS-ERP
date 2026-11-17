@@ -411,6 +411,7 @@ The fixed 2FA code for every account is `739184`; eight one-use backup codes are
 
 ## Task log
 
+- 2026-11-16 - B6 KPI & points (`feature/backend-b6` from dev, Claude Code): kpi_rules, kpi_rule_versions, kpi_rule_departments, automatic_events, kpi_candidates, kpi_decisions, point_entries; 7 contract endpoints plus supplemental GET /admin/kpi/rules, GET /me/points, GET /leaderboards/kpi; writes return the KPI slice of WorkData until B11; 312 pytest tests, ruff clean, SQLite.
 - 2026-11-16 - B5 tasks (`feature/backend-b5` from dev after PRs #8/#9, Claude Code): tasks + task_events, 4 contract endpoints plus supplemental PATCH/DELETE /me/tasks/{id} and GET /admin/tasks[/{id}] (until WorkData in B11); 267 pytest tests, ruff clean, SQLite.
 
 - 2026-11-16 - B4b leave + Stellar sync (`feature/backend-b4b`, stacked on PR #8, Claude Code): leave_requests/leave_decisions, notifications/notification_receipts, attendance_sync_runs/attendance_punches; 4 leave endpoints; `sync_stellar` with fake client, STELLAR_* settings and documented TODO for the real client; 225 pytest tests, ruff clean, SQLite.
