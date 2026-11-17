@@ -1043,3 +1043,5 @@ Use this field set for every new entry; prepend entries rather than replacing hi
 - How to test: Original delivery verified required document sections, relative links/anchors, balanced fences, UTF-8 text, whitespace, and `.gitignore` behavior; no application tests were available.
 - Docs updated: All nine original architecture/product/contribution docs and three root Markdown entry points.
 - Follow-ups / open questions: Ten original pending decisions cover employee/onboarding fields, scoring model, review lifecycle, brand palette, typography, email identity, backups/recovery, retention/privacy, hosting/auth topology, and sessions/password policy. GitHub publishing was blocked in the original delivery.
+
+- 2026-11-17 — B12d+e: added admin/me HTTP adapters, exhaustive method connection guard and 103 passing HTTP tests; live settings/increment/reply/salary/report/meeting/complaint/notification checks pass; break start/stop blocked by seed_demo attendance ending Nov 10; backend/UI/DTOs unchanged.

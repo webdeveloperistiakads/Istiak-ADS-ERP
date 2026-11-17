@@ -163,3 +163,5 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 - Pages restored by the browser's Back/Forward cache re-check the session, so Back after logout cannot show a signed-in page.
 - Frontend direction: the dark glass design, Google Authenticator 2FA flow, `/login/*`, `/admin/*` and `/me/*` routes and the wider module scope replace the skeuomorphic design, security-question flow and earlier routes. Older docs carry a "superseded" note and corrected lines.
 - `docs/project-documentation.md` now describes only what exists in the repository.
+
+- 2026-11-17 B12d+e: connected all 35 remaining HTTP methods and supplemental temporary-password issuance; 103 HTTP tests pass; live checks pass except break start/stop blocked by missing current-day seeded check-in.
