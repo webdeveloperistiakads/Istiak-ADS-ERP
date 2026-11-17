@@ -143,7 +143,7 @@ def test_meetings_are_in_daily_snapshot_and_locked_after_submission(reporting):
     attendance(employee)
     own = signed_in(employee.user)
     saved = meeting(own)
-    assert saved.status_code == 200
+    assert saved.status_code == 201
     body = saved.json()
     assert body["startAt"].startswith(f"{DAY}T05:00")
     value = draft(own).json()

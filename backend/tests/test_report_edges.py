@@ -101,15 +101,20 @@ def test_submitted_snapshot_read_retries_after_finalization(reporting):
     assert own.get(f"/api/v1/me/reports/daily/{DAY}/draft").json() == frozen
 
 
-def test_future_break_does_not_block_past_report_and_note_only_can_submit(reporting):
+def test_future_break_lock_and_stopped_break_past_report_note_only_submit(reporting):
     company, _, employee = reporting
     with tenant_context(company):
-        BreakEntry.objects.create(
+        break_row = BreakEntry.objects.create(
             public_id="today",
             employee=employee,
             started_at=dt.datetime(2026, 11, 17, 7, tzinfo=dt.UTC),
         )
     own = signed_in(employee.user)
+    assert draft(own, done=[], upcoming=[], dayNote="Client follow-up.").status_code == 409
+    with tenant_context(company):
+        BreakEntry.objects.filter(pk=break_row.pk).update(
+            ended_at=dt.datetime(2026, 11, 17, 8, tzinfo=dt.UTC)
+        )
     response = submit(own, draft(own, done=[], upcoming=[], dayNote="Client follow-up.").json())
     assert response.status_code == 200
     assert response.json()["time"]["workingSeconds"] == 0  # no invented attendance
