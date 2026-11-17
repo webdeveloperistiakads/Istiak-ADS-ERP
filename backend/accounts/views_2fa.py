@@ -24,7 +24,14 @@ from accounts.models import (
     TwoFactorReset,
     User,
 )
-from accounts.security import check_and_count, client_ip, keyed_hash, record_attempt
+from accounts.security import (
+    IP_LIMIT_PER_MINUTE,
+    check_and_count,
+    client_ip,
+    ip_attempts_last_minute,
+    keyed_hash,
+    record_attempt,
+)
 from accounts.serializers import (
     CodeSerializer,
     ReasonSerializer,
@@ -50,7 +57,11 @@ def _no_store(response):
 def _guarded(
     request, user, stage: str, check, *, attempt_stage: str | None = None, error_code=None
 ) -> None:
-    """Run a code/password check under the durable 5-failure, 15-minute lock for (user, stage)."""
+    """Run a code/password check under the plan's 10/min/IP cap and the durable
+    5-failure, 15-minute lock for (user, stage)."""
+    ip_hmac = keyed_hash(f"ip:{client_ip(request)}")
+    if ip_attempts_last_minute(ip_hmac) >= IP_LIMIT_PER_MINUTE:
+        raise Throttled(wait=60)
     identifier_hmac = keyed_hash(f"{stage}:{user.pk}")
     state, ok_user = check_and_count(
         identifier_hmac, stage, succeeded_fn=lambda: (bool(check()), user)
@@ -59,7 +70,7 @@ def _guarded(
         request=request,
         user=user,
         identifier_hmac=identifier_hmac,
-        ip_hmac=keyed_hash(f"ip:{client_ip(request)}"),
+        ip_hmac=ip_hmac,
         stage=attempt_stage or stage,
         succeeded=ok_user is not None,
     )
