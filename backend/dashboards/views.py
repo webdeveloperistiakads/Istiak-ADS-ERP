@@ -2,7 +2,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.access import IsAdmin, IsEmployee
-from dashboards.services import admin_dashboard, my_data
+from dashboards.services import admin_dashboard, admin_data, my_data, work_data
 
 
 class AdminDashboardView(APIView):
@@ -21,3 +21,21 @@ class MeView(APIView):
 
     def get(self, request):
         return Response(my_data(request.user))
+
+
+class AdminDataView(APIView):
+    """admin.get: AdminData aggregate; the Stellar secret is masked."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        return Response(admin_data())
+
+
+class WorkDataView(APIView):
+    """work.get: WorkData aggregate."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        return Response(work_data())
