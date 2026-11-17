@@ -16,6 +16,7 @@ from accounts.models import AuthChallenge, AuthLockout, User
 from attendance.demo import seed_attendance, seed_leave
 from core.models import Company, CompanySettings
 from kpi.demo import clear_kpi, seed_kpi
+from payroll.demo import clear_payroll, seed_salary
 from people import demo_data
 from people.models import Department, Employee, JobRole
 from people.validation import normalize_name
@@ -108,6 +109,7 @@ class Command(BaseCommand):
             company=company,
             defaults={"office_start": dt.time(10), "office_end": dt.time(19)},
         )
+        clear_payroll(company)
         count = _seed_people(company)
         self.stdout.write(f"  roster: {count} employees, departments and roles from the mock")
         clear_kpi(company)  # KPI rows reference overtime, which attendance reseeds
@@ -116,6 +118,7 @@ class Command(BaseCommand):
         self.stdout.write(f"  leave: {leave_count} requests (approved, rejected and pending)")
         self.stdout.write(f"  tasks: {seed_tasks(company)} (board totals as in the mock)")
         rules, points, pending = seed_kpi(company)
+        self.stdout.write(f"  salary: {seed_salary(company)} increments and mock salary history")
         self.stdout.write(f"  kpi: {rules} rules, {points} ledger points, {pending} pending")
         self.stdout.write(
             f"  attendance: {days} employee-days (1-10 Nov 2026), {overtime} overtime"

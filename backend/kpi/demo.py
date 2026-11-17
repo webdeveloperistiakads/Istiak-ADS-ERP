@@ -245,6 +245,24 @@ def mock_ledger() -> list[dict]:
                 "rule": "Task done early",
             }
         )
+    # Payroll history in mock/data/admin-c.ts, kept in the same approved ledger.
+    for index, (month, earned, deducted) in enumerate(
+        [("08", 14, 2), ("09", 11, 4), ("10", 24, 3)]
+    ):
+        for suffix, points, reason in [
+            ("", earned, "Approved monthly KPI rewards"),
+            ("-D", -deducted, "Monthly KPI deductions"),
+        ]:
+            rows.append(
+                {
+                    "id": f"H-{index}{suffix}",
+                    "employee": "IA-1024",
+                    "date": f"2026-{month}-28",
+                    "points": points,
+                    "reason": reason,
+                    "rule": reason,
+                }
+            )
     return [r for r in rows if r["points"] != 0]
 
 

@@ -212,13 +212,16 @@ def update_employee(request, employee: Employee, values: dict) -> Employee:
         raise ValidationError({"id": ["The employee ID cannot change."]})
     refs = _resolve_references(values, employee)
     before = _schedule_snapshot(employee)
-    old_salary = employee.base_salary
     try:
         with transaction.atomic():
             from core.models import Company
 
             Company.objects.select_for_update().get(pk=request.user.company_id)
             employee.refresh_from_db()
+            from attendance.policy import business_today
+            from payroll.services import salary_at
+
+            old_salary = salary_at(employee, business_today())
             user = employee.user
             user.username = values["username"]
             user.full_name = values["fullName"]
@@ -234,8 +237,8 @@ def update_employee(request, employee: Employee, values: dict) -> Employee:
                     changed_by=request.user,
                 )
             metadata = {"scheduleChanged": after != before}
-            if old_salary != employee.base_salary:
-                metadata["baseSalary"] = {"old": str(old_salary), "new": str(employee.base_salary)}
+            if old_salary != values["baseSalary"]:
+                metadata["baseSalary"] = {"old": str(old_salary), "new": str(values["baseSalary"])}
             record_audit(
                 request,
                 action="employee.updated",
