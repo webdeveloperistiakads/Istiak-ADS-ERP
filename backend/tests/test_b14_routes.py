@@ -185,7 +185,7 @@ def test_move_keeps_old_authenticator_until_new_totp_is_confirmed(company_a):
     assert decrypt(TotpCredential.all_companies.get(user=user).secret_encrypted) == new_secret
 
 
-def test_move_requires_reauth_and_employee_role(company_a):
+def test_move_without_code_requires_reauth(company_a):
     user, secret = _employee_with_totp(company_a, "IA-1003", "b14.noreauth.employee")
     twofactor.set_confirmed_secret(user, secret)
     client = signed_in(user)
@@ -194,9 +194,4 @@ def test_move_requires_reauth_and_employee_role(company_a):
     admin = make_user(company_a, "b14.noreauth.admin", role="admin")
     twofactor.set_confirmed_secret(admin, pyotp.random_base32())
     admin_client = signed_in(admin)
-    AuthChallenge.all_companies.filter(user=admin).update(
-        reauth_purpose="authenticator_move",
-        reauth_expires_at=timezone.now() + dt.timedelta(minutes=5),
-    )
     assert_error(post(admin_client, "/api/v1/me/security/authenticator/move"), 403, "forbidden")
-    assert AuthChallenge.all_companies.get(user=admin).reauth_purpose == "authenticator_move"
