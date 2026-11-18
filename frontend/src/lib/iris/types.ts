@@ -1,0 +1,55 @@
+import type { UserRole } from "@/types";
+
+export type IrisRole = "user" | "assistant";
+
+export interface IrisMessage {
+  id: string;
+  role: IrisRole;
+  content: string;
+  createdAt?: string;
+  /** True while tokens are still arriving. */
+  streaming?: boolean;
+}
+
+export interface IrisConversationSummary {
+  id: string;
+  title: string;
+  createdAt: string;
+  updatedAt: string;
+  messageCount: number;
+  lastMessage: string;
+}
+
+export interface IrisConversation extends IrisConversationSummary {
+  messages: IrisMessage[];
+}
+
+export interface IrisStreamEvent {
+  delta?: string;
+  done?: boolean;
+  conversationId?: string;
+  messageId?: number;
+  text?: string;
+}
+
+export interface IrisSendInput {
+  role: UserRole;
+  message: string;
+  conversationId?: string;
+  onToken: (token: string) => void;
+}
+
+export interface IrisSendResult {
+  conversationId: string;
+  text: string;
+  messageId?: number;
+}
+
+export interface IrisClient {
+  listConversations(): Promise<IrisConversationSummary[]>;
+  getConversation(id: string): Promise<IrisConversation | null>;
+  deleteConversation(id: string): Promise<void>;
+  sendMessage(input: IrisSendInput): Promise<IrisSendResult>;
+  voiceEnabled(): Promise<boolean>;
+  transcribe(audio: Blob): Promise<string>;
+}

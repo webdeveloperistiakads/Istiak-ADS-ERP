@@ -1,9 +1,11 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import * as React from "react";
 import { useLogout, useSession } from "@/lib/auth/session";
 import { useMarkNotificationsRead, useNotifications, useShellStatus } from "@/lib/hooks/use-shell";
 import { t } from "@/lib/i18n";
+import { AskIris } from "@/components/iris/ask-iris";
 import { BreakLock } from "@/components/surface/break-lock";
 import type { UserRole } from "@/types";
 import { MobileBottomNav } from "./mobile-bottom-nav";
@@ -23,6 +25,8 @@ export function AppShell({ panel, children }: { panel: UserRole; children: React
   const markRead = useMarkNotificationsRead(panel);
   const logout = useLogout();
   const onLogout = () => logout.mutate();
+  const pathname = usePathname();
+  const onIrisPage = pathname.startsWith("/admin/iris/") || pathname.startsWith("/me/iris/");
   const Sidebar = panel === "admin" ? AdminSidebar : EmployeeSidebar;
 
   return (
@@ -51,6 +55,7 @@ export function AppShell({ panel, children }: { panel: UserRole; children: React
         </main>
       </div>
       <MobileBottomNav panel={panel} status={status} onLogout={onLogout} />
+      {!onIrisPage && <AskIris role={panel} />}
       {panel === "employee" && <BreakLock />}
     </>
   );
