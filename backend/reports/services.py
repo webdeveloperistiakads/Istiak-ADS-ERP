@@ -9,6 +9,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from accounts.models import User
+from ai.services import summarize_after_submit
 from attendance.leave import approved_leave, scheduled
 from attendance.models import AttendanceRecord, BreakEntry
 from attendance.policy import business_today, business_tz
@@ -265,6 +266,8 @@ def submit(request, employee, public_id):
         subject_type="daily_report",
         subject_public_id=report.public_id,
     )
+    # After commit: the report is saved first; a down or slow AI only leaves no summary.
+    transaction.on_commit(lambda: summarize_after_submit(report.pk))
     return report
 
 

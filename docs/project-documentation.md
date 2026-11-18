@@ -2,7 +2,7 @@
 
 This file records what Istiak Ads Management actually contains, how implemented features work, and what changed in each task. Update it at the end of **every task**, including documentation, maintenance, tests, and fixes: refresh the current state where necessary, update each affected feature subsection, and prepend a task-log entry. Architecture documents remain the design contracts; this file distinguishes implemented behavior from planned behavior.
 
-Last updated: 2026-11-16
+Last updated: 2026-11-18
 
 ## Table of contents
 
@@ -449,8 +449,28 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 | How to test | Later consent gating, tray visibility, no content capture, screenshot count limit, retention deletion, private storage access |
 | Known limitations | Not authorized; screenshot retention, agent technology, OS support, and hosting storage are pending |
 
+### Django AI daily summaries - implemented (B10a)
+
+Submitted daily reports generate a stored, hash-cached summary after commit. Only done items, upcoming items and the day note go to the OpenAI-compatible client; the local default is Ollama with `qwen2.5:7b`. Drafts are excluded. Slow or unavailable AI leaves the report saved and displays "summary not available"; `manage.py summarize_reports --report <id>` retries later.
+
+Key files: `backend/ai/` (client, services, ReportSummary model, backfill command and `0001_initial` migration), `backend/reports/services.py`, `backend/dashboards/services.py`. Table: `ai_report_summaries`. AdminData.reports lists tenant-scoped submitted reports and reads stored summaries without calling AI; PDFs stay in the browser. Tests use a fake client with live AI disabled. Local SQLite is retained per owner instruction.
+
+Verification: 48 tests passed across test_ai, test_aggregates and test_reports; Ruff check and format check passed; no migration drift.
+
 ## Task log
 
+### 2026-11-18 - Finish B10a with installed qwen2.5:7b
+
+- Branch / PR: `feature/backend-b10`, targeting `dev`; left unmerged. Agent: Codex.
+- Summary: Verified the existing B10a implementation and installed Ollama model; selected `qwen2.5:7b` in the ignored local environment file.
+- Files: `backend/ai/` including migration, AI settings/example, report submission hook, admin reports aggregate, AI/aggregate tests, changelog and this feature reference/task log.
+- Database / API: New `ai_report_summaries` table; AdminData.reports exposes stored daily summaries. Local database remains SQLite.
+- Validation: 48 requested tests passed; Ruff check and format check passed (184 files); migration drift check passed. Pytest reported a sandbox cache-write warning.
+- Live check: Generated and stored a summary for seeded report `2026-11-09-IA-1024` using local `qwen2.5:7b`; first attempt timed out during loading, retry passed with a process-only 180-second timeout. No server was started.
+- Follow-ups: Review PR; no merge or deployment. No new dependencies.
+
+
+- 2026-11-17 - B10a Ollama + AI client + daily report summary (`feature/backend-b10`, Claude Code): `ai` app (client, ReportSummary table, services, summarize_reports command, migration ai 0001), on_commit hook in reports submit, AdminData.reports filled per contract `DailyReport` (sizeMb 0, pages [] since PDFs stay in the browser), test settings force AI off; tests/test_ai.py + updated test_aggregates (19 passed), ruff clean; Ollama 0.40.16 already installed, pulled qwen2.5:7b; no merge.
 - 2026-11-17 - B13 backend security/QA (`feature/backend-b13`, Claude Code): no High findings; per-IP 10/min cap on 2FA verify/setup/reauth; exhaustive 93-route auth/403/foreign-404 sweep (`tests/test_access_sweep.py`); six create POSTs return 201 without JSON changes; `manage.py backup_db` writes dated SQLite/PostgreSQL dumps to `backups/` and keeps 14; full suite 662 passed/8 skipped on SQLite, ruff and migration drift clean; HSTS off, global throttles and admin-reset step-up remain Low; no merge.
 - 2026-11-17 - B12c connect work writes (`feature/backend-b12c`, Claude Code): new `frontend/src/lib/api/http/work-adapter.ts` (work.execute for all 5 commands, tasks/leave/kpi/points/attendance) wired into `http-adapter.ts`; rule saves PUT when the rule has id + version, else POST; no backend or UI changes; vitest 24 passed, typecheck/lint clean; API check as Sadia: rule PUT 200 (version 1->2), manual point 200, overtime decision 200 (approved), leave decision 200 (approved); still not connected: admin.execute, me.execute, calendar, meetings, breaks, complaints, reports, productivity, settings, shell, salary; no merge.
 - 2026-11-17 - B12b connect main data reads (`feature/backend-b12b`, Claude Code): `http-adapter.ts` wires the dashboard/admin/work/me aggregate reads and employees, departments, roles; `pending()` now falls back per method so `admin/work/me.execute` stay not-connected; README run path fixed; no backend or UI changes; vitest 13 passed, typecheck/lint clean; API check as Sadia (login + TOTP) returned 200 for all connected admin reads and 404 for a missing employee (browser not checked, extension offline; `/me` is employee-only, not exercised); no merge.
