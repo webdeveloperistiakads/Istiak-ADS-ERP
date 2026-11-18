@@ -4,8 +4,10 @@ from .base import REST_FRAMEWORK
 from .dev import *  # noqa: F403
 
 DEBUG = False
-# Tests never call a real model; AI tests install a fake client.
+# Tests never call a real model; AI/voice tests install fakes.
 AI_BASE_URL = ""
+WHISPER_ENABLED = False
+WHISPER_MODEL = "small"
 # A high ceiling keeps the exhaustive route sweeps deterministic. Individual tests
 # override one scope to prove the 429 contract.
 REST_FRAMEWORK = {
@@ -14,5 +16,6 @@ REST_FRAMEWORK = {
         "user_read": "100000/min",
         "user_write": "100000/min",
         "user_sync": "100000/min",
+        "assistant_chat": "100000/min",
     },
 }

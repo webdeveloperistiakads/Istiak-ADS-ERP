@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import {
+  IRIS_MAX_MESSAGE_CHARS,
+  applyIrisToken,
+  beginIrisReply,
+  failIrisReply,
+  finishIrisReply,
+  irisSummaries,
+  splitIrisWords,
+  upsertIrisSummary,
+  validateIrisMessage,
+} from "./chat-logic";
+import type { IrisConversationSummary } from "./types";
+
+const summary = (id: string, updatedAt: string): IrisConversationSummary => ({
+  id,
+  title: `Chat ${id}`,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt,
+  messageCount: 2,
+  lastMessage: "Old answer",
+});
+
+describe("Iris chat logic", () => {
+  it("validates the same limits as the backend", () => {
+    expect(validateIrisMessage("   ")).toBe("empty");
+    expect(validateIrisMessage("x".repeat(IRIS_MAX_MESSAGE_CHARS + 1))).toBe("tooLong");
+    expect(validateIrisMessage("  hello  ")).toBeNull();
+  });
+
+  it("splits answers into whole words with trailing spaces", () => {
+    expect(splitIrisWords("Iris helps you.")).toEqual(["Iris ", "helps ", "you."]);
+    expect(splitIrisWords("  ")).toEqual([]);
+  });
+
+  it("streams into the optimistic assistant bubble then finalizes it", () => {
+    let messages = beginIrisReply([], "What is open?", new Date("2026-01-01T00:00:00.000Z"));
+    expect(messages.map((row) => row.role)).toEqual(["user", "assistant"]);
+    expect(messages[1]).toMatchObject({ streaming: true, content: "" });
+
+    messages = applyIrisToken(messages, "Iris ");
+    messages = applyIrisToken(messages, "knows.");
+    expect(messages[1].content).toBe("Iris knows.");
+
+    messages = finishIrisReply(messages, { conversationId: "c1", text: "Iris knows.", messageId: 7 });
+    expect(messages[1]).toMatchObject({ id: "assistant-7", content: "Iris knows.", streaming: false });
+  });
+
+  it("turns a failed stream into an error bubble", () => {
+    const messages = failIrisReply(beginIrisReply([], "Hi"), "Iris is offline right now");
+    expect(messages[1]).toMatchObject({ content: "Iris is offline right now", streaming: false });
+  });
+
+  it("sorts past chats newest first without mutating the input", () => {
+    const rows = [summary("a", "2026-01-01T00:00:00.000Z"), summary("b", "2026-02-01T00:00:00.000Z")];
+    expect(irisSummaries(rows).map((row) => row.id)).toEqual(["b", "a"]);
+    expect(rows[0].id).toBe("a");
+  });
+
+  it("adds a new chat and updates an existing one", () => {
+    const rows = [summary("c1", "2026-01-01T00:00:00.000Z")];
+    const added = upsertIrisSummary(rows, { conversationId: "c2", text: "New answer" }, "Second question");
+    expect(added.map((row) => row.id)).toEqual(["c2", "c1"]);
+    expect(added[0]).toMatchObject({ title: "Second question", messageCount: 2, lastMessage: "New answer" });
+
+    const updated = upsertIrisSummary(added, { conversationId: "c2", text: "Later answer" }, "Second question");
+    expect(updated).toHaveLength(2);
+    expect(updated[0]).toMatchObject({ title: "Second question", messageCount: 4 });
+  });
+});

@@ -40,6 +40,7 @@ export interface NavGroup {
 // Route map: docs/frontend-build-plan.md, section C. Static export → trailing slashes.
 const admin = {
   dashboard: { href: "/admin/dashboard/", label: "nav.dashboard", icon: LayoutDashboard },
+  iris: { href: "/admin/iris/", label: "nav.iris", icon: Sparkles },
   employees: { href: "/admin/employees/", label: "nav.employees", icon: Users },
   tasks: { href: "/admin/tasks/", label: "nav.tasks", icon: SquareCheck },
   attendance: { href: "/admin/attendance/", label: "nav.attendance", icon: CalendarCheck },
@@ -47,6 +48,7 @@ const admin = {
 
 const me = {
   dashboard: { href: "/me/dashboard/", label: "nav.myDashboard", icon: LayoutDashboard },
+  iris: { href: "/me/iris/", label: "nav.iris", icon: Sparkles },
   tasks: { href: "/me/tasks/", label: "nav.myTasks", icon: SquareCheck },
   attendance: { href: "/me/attendance/", label: "nav.attendanceOvertime", icon: CalendarCheck },
   points: { href: "/me/points/", label: "nav.myPoints", icon: Star },
@@ -54,7 +56,7 @@ const me = {
 
 export const sidebarNav: Record<UserRole, NavGroup[]> = {
   admin: [
-    { label: "nav.overview", items: [admin.dashboard] },
+    { label: "nav.overview", items: [admin.dashboard, admin.iris] },
     {
       label: "nav.people",
       items: [
@@ -106,6 +108,7 @@ export const sidebarNav: Record<UserRole, NavGroup[]> = {
       label: "nav.me",
       items: [
         me.dashboard,
+        me.iris,
         me.tasks,
         me.attendance,
         { href: "/me/leave/", label: "nav.myLeave", icon: Palmtree },

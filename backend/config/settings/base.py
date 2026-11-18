@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "reports",
     "complaints",
     "ai",
+    "assistant",
 ]
 
 MIDDLEWARE = [
@@ -106,6 +107,10 @@ AI_API_KEY = env("AI_API_KEY", default="")
 AI_TIMEOUT = env.float("AI_TIMEOUT", default=120.0)
 AI_TEAM_TIMEOUT = env.float("AI_TEAM_TIMEOUT", default=600.0)
 
+# Iris voice: local faster-whisper only. No cloud speech service is used.
+WHISPER_ENABLED = env.bool("WHISPER_ENABLED", default=False)
+WHISPER_MODEL = env("WHISPER_MODEL", default="small")
+
 # Field encryption / HMAC keys are used from B2 on.
 FIELD_ENCRYPTION_KEYS = env.list("FIELD_ENCRYPTION_KEYS", default=[])
 IDENTIFIER_HMAC_KEY = env("IDENTIFIER_HMAC_KEY", default="")
@@ -119,11 +124,13 @@ REST_FRAMEWORK = {
         "core.throttles.UserReadThrottle",
         "core.throttles.UserWriteThrottle",
         "core.throttles.SyncUserThrottle",
+        "core.throttles.AssistantChatThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
         "user_read": "120/min",
         "user_write": "30/min",
         "user_sync": "1/min",
+        "assistant_chat": "20/min",
     },
     "DEFAULT_PAGINATION_CLASS": None,
     "EXCEPTION_HANDLER": "core.errors.api_exception_handler",
