@@ -190,13 +190,28 @@ class SyncRun(TenantModel, PublicIdMixin):
     duplicate_count = models.IntegerField(default=0)
     unmapped_count = models.IntegerField(default=0)
     safe_error_code = models.CharField(max_length=80, blank=True, default="")
+    # Queued sync provenance: who asked, and the client's Idempotency-Key (when supplied).
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+    )
+    request_key = models.CharField(max_length=100, blank=True, default="")
 
     class Meta:
         db_table = "attendance_sync_runs"
         constraints = [
             models.UniqueConstraint(fields=["company", "public_id"], name="sync_runs_public_id_uq"),
+            models.UniqueConstraint(
+                fields=["company", "request_key"],
+                condition=~Q(request_key=""),
+                name="sync_runs_request_key_uq",
+            ),
             models.CheckConstraint(
-                condition=Q(status__in=["running", "succeeded", "failed"]), name="sync_runs_status"
+                condition=Q(status__in=["queued", "running", "succeeded", "failed"]),
+                name="sync_runs_status",
             ),
             models.CheckConstraint(
                 condition=Q(inserted_count__gte=0, duplicate_count__gte=0, unmapped_count__gte=0),

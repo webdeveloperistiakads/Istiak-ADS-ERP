@@ -12,7 +12,7 @@ import pytest
 from django.utils import timezone
 
 from accounts.models import AuthChallenge
-from attendance.models import BreakEntry, LeaveRequest, Meeting
+from attendance.models import BreakEntry, LeaveRequest, Meeting, SyncRun
 from complaints.models import Complaint
 from config.urls import urlpatterns
 from kpi.models import AutomaticEvent, KpiCandidate, KpiRule
@@ -70,6 +70,7 @@ ROUTES: dict[str, RouteSpec] = {
     "api/v1/admin/dashboard": route("GET", "/api/v1/admin/dashboard"),
     "api/v1/admin": route("GET", "/api/v1/admin"),
     "api/v1/admin/work": route("GET", "/api/v1/admin/work"),
+    "api/v1/admin/shell/status": route("GET", "/api/v1/admin/shell/status"),
     "api/v1/admin/settings/company": route("GET", "/api/v1/admin/settings/company"),
     "api/v1/admin/settings": route("GET|PUT", "/api/v1/admin/settings"),
     "api/v1/admin/integrations/stellar": route("PUT", "/api/v1/admin/integrations/stellar"),
@@ -124,6 +125,9 @@ ROUTES: dict[str, RouteSpec] = {
     "api/v1/me/security/backup-codes/regenerate": route(
         "POST", "/api/v1/me/security/backup-codes/regenerate"
     ),
+    "api/v1/me/security/authenticator/move": route(
+        "POST", "/api/v1/me/security/authenticator/move"
+    ),
     "api/v1/admin/employees/<str:employee_id>/temporary-password": route(
         "POST", "/api/v1/admin/employees/IA-0000/temporary-password"
     ),
@@ -149,6 +153,10 @@ ROUTES: dict[str, RouteSpec] = {
     ),
     "api/v1/me/attendance": route("GET", "/api/v1/me/attendance"),
     "api/v1/admin/attendance": route("GET", "/api/v1/admin/attendance"),
+    "api/v1/admin/attendance/sync": route("POST", "/api/v1/admin/attendance/sync"),
+    "api/v1/admin/attendance/sync-status": route(
+        "GET", "/api/v1/admin/attendance/sync-status?id=sync-missing"
+    ),
     "api/v1/me/leave": route("GET|POST", "/api/v1/me/leave"),
     "api/v1/admin/leave": route("GET", "/api/v1/admin/leave"),
     "api/v1/admin/leave/<str:leave_id>/decision": route(
@@ -626,6 +634,12 @@ def foreign_sweep(company_a, company_b):
         proposed_points=1,
         reason="Foreign candidate",
     )
+    sync_run = SyncRun.all_companies.create(
+        company=company_b,
+        public_id="b-sync-1",
+        status="queued",
+        started_at=timezone.now(),
+    )
 
     return {
         "employee_client": signed_in(a_employee.user),
@@ -646,6 +660,7 @@ def foreign_sweep(company_a, company_b):
             "task": task.public_id,
             "rule": rule.public_id,
             "candidate": candidate.public_id,
+            "sync": sync_run.public_id,
         },
     }
 
@@ -655,4 +670,11 @@ def test_foreign_company_detail_is_404(foreign_sweep, foreign_route):
     _, actor, method, template, body = foreign_route
     path = template.format(**foreign_sweep["ids"])
     response = _call(foreign_sweep[f"{actor}_client"], method, path, body)
+    assert_error(response, 404, "not_found")
+
+
+def test_foreign_sync_status_is_404(foreign_sweep):
+    response = foreign_sweep["admin_client"].get(
+        f"/api/v1/admin/attendance/sync-status?id={foreign_sweep['ids']['sync']}"
+    )
     assert_error(response, 404, "not_found")

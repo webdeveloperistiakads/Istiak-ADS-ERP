@@ -109,6 +109,11 @@ class StellarRamsClient:
         raise NotImplementedError("Stellar RAMS API details are not confirmed yet (see TODO).")
 
 
+def get_fake_client() -> FakeStellarClient:
+    """The deterministic fake client used by queued syncs (never the unconfirmed RAMS API)."""
+    return FakeStellarClient.from_file(Path(settings.STELLAR_FAKE_FILE or DEFAULT_FAKE_FILE))
+
+
 def get_client() -> AttendanceProvider | None:
     """The configured provider, or None when sync is disabled."""
     kind = settings.STELLAR_CLIENT

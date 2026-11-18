@@ -268,6 +268,28 @@ class RegenerateBackupCodesView(APIView):
         return _no_store(Response({"data": my_data(request.user), "backupCodes": codes}))
 
 
+class AuthenticatorMoveView(APIView):
+    """me.execute moveAuthenticator. Needs an "authenticator_move" reauth grant.
+
+    Starts controlled re-provisioning with MyCommandResult. The current challenge enters the
+    two-factor setup step so the existing setup/QR/confirm/backup endpoints finish the move;
+    the old secret stays live until a new TOTP is proven. Cancelling or expiring changes nothing.
+    """
+
+    permission_classes = [IsEmployee]
+
+    def post(self, request):
+        _require_reauth(request, "authenticator_move")
+        with transaction.atomic():
+            if twofactor.begin_reprovisioning(request.user) is None:
+                raise ContractError(422, "validation", message="Authenticator is not enabled.")
+            advance_challenge(request._request, request.auth, AuthStep.TWO_FACTOR_SETUP)
+            _use_reauth(request)
+        from dashboards.services import my_data
+
+        return _no_store(Response({"data": my_data(request.user)}))
+
+
 # --- recovery ------------------------------------------------------------------------------
 
 

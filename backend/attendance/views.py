@@ -12,6 +12,7 @@ import re
 import uuid
 from collections import defaultdict
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
@@ -21,7 +22,7 @@ from rest_framework.views import APIView
 
 from attendance import leave
 from attendance.leave import approved_leave, leave_by_day, leave_dto
-from attendance.models import AttendanceRecord, LeaveRequest, OvertimeEntry
+from attendance.models import AttendanceRecord, LeaveRequest, OvertimeEntry, SyncRun
 from attendance.policy import (
     business_today,
     effective_status,
@@ -30,6 +31,7 @@ from attendance.policy import (
     overtime_points,
     policy_for,
 )
+from attendance.sync_queue import enqueue_sync
 from core.access import (
     IsAdmin,
     IsEmployee,
@@ -235,6 +237,53 @@ class AdminAttendanceView(APIView):
         return Response(
             {"items": [month_body], "total": total, "page": page, "pageSize": PAGE_SIZE}
         )
+
+
+# --- queued provider sync (supplemental contract routes) ---
+
+
+class SyncStartView(APIView):
+    """work.execute:sync: 202 receipt; the fake import runs in `run_jobs`."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        key = request.META.get("HTTP_IDEMPOTENCY_KEY", "").strip()[:100]
+        run = enqueue_sync(
+            request.user.company,
+            actor=request.user,
+            account=getattr(settings, "STELLAR_ACCOUNT", ""),
+            request_key=key,
+        )
+        return Response({"id": run.public_id, "status": run.status}, status=202)
+
+
+class SyncStatusView(APIView):
+    """Poll a queued sync. GET never triggers provider work."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        sync_id = (request.query_params.get("id") or "").strip()
+        if not sync_id:
+            raise ValidationError({"id": ["A sync id is required."]})
+        run = get_scoped_or_404(SyncRun, public_id=sync_id)
+        last = (
+            SyncRun.objects.filter(status="succeeded", finished_at__isnull=False)
+            .order_by("-finished_at")
+            .first()
+        )
+        body = {
+            "id": run.public_id,
+            "status": run.status,
+            "lastSyncAt": last.finished_at.isoformat() if last else None,
+            "inserted": run.inserted_count,
+            "duplicates": run.duplicate_count,
+            "unmapped": run.unmapped_count,
+        }
+        if run.status == "failed" and run.safe_error_code:
+            body["error"] = run.safe_error_code
+        return Response(body)
 
 
 # --- overtime ---

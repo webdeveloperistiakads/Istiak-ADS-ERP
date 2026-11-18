@@ -115,19 +115,39 @@ def _rederive(company: Company, days: set) -> None:
             queue_late_checkin(AttendanceRecord.objects.get(employee_id=employee_id, work_date=day))
 
 
-def sync_company(company: Company, client: AttendanceProvider, *, account: str = "") -> SyncRun:
+def sync_company(
+    company: Company,
+    client: AttendanceProvider,
+    *,
+    account: str = "",
+    run: SyncRun | None = None,
+) -> SyncRun:
+    """Import one page-at-a-time sync. `run` is supplied by the queued-job path; the
+    direct/command path still creates its own run exactly as before.
+    """
+
     with transaction.atomic():
         # One sync at a time per company: lock the company row.
         Company.objects.select_for_update().get(pk=company.pk)
         cursor = _last_cursor(company, client.name)
-        run = SyncRun.all_companies.create(
-            company_id=company.company_id,
-            public_id=f"sync-{uuid.uuid4().hex[:12]}",
-            provider=client.name,
-            cursor_before=cursor,
-            cursor_after=cursor,
-            started_at=timezone.now(),
-        )
+        if run is None:
+            run = SyncRun.all_companies.create(
+                company_id=company.company_id,
+                public_id=f"sync-{uuid.uuid4().hex[:12]}",
+                provider=client.name,
+                cursor_before=cursor,
+                cursor_after=cursor,
+                started_at=timezone.now(),
+            )
+        else:
+            run.provider = client.name
+            run.status = "running"
+            run.cursor_before, run.cursor_after = cursor, cursor
+            run.started_at = timezone.now()
+            run.finished_at = None
+            run.inserted_count = run.duplicate_count = run.unmapped_count = 0
+            run.safe_error_code = ""
+            run.save()
     by_fingerprint = {
         e.fingerprint_id: e.pk
         for e in Employee.all_companies.filter(company_id=company.company_id).exclude(

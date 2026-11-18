@@ -2,7 +2,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from core.access import IsAdmin, IsEmployee
-from dashboards.services import admin_dashboard, admin_data, my_data, work_data
+from dashboards.services import admin_dashboard, admin_data, my_data, shell_status, work_data
 
 
 class AdminDashboardView(APIView):
@@ -39,3 +39,12 @@ class WorkDataView(APIView):
 
     def get(self, request):
         return Response(work_data())
+
+
+class ShellStatusView(APIView):
+    """shell.status: admin shell health/pending counts (supplemental contract route)."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        return Response(shell_status())
