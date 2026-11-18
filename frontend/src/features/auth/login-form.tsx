@@ -19,7 +19,8 @@ import { loginSchema, type LoginValues } from "./schemas";
 
 const DemoLogins = dynamic(() => import("./demo-logins").then((m) => m.DemoLogins), { ssr: false });
 const showDemo = demoLoginsVisible(
-  process.env.NEXT_PUBLIC_API_MODE, process.env.NEXT_PUBLIC_SHOW_DEMO_LOGINS,
+  process.env.NEXT_PUBLIC_API_MODE,
+  process.env.NEXT_PUBLIC_SHOW_DEMO_LOGINS,
 );
 
 export function LoginForm() {
@@ -111,12 +112,14 @@ export function LoginForm() {
         </div>
       </form>
 
-      {showDemo && <DemoLogins
-        onUse={(username, password) => {
-          setValue("username", username, { shouldValidate: true });
-          setValue("password", password, { shouldValidate: true });
-        }}
-      />}
+      {showDemo && (
+        <DemoLogins
+          onUse={(username, password) => {
+            setValue("username", username, { shouldValidate: true });
+            setValue("password", password, { shouldValidate: true });
+          }}
+        />
+      )}
     </AuthScreen>
   );
 }

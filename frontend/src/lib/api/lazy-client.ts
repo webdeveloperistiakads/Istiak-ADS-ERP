@@ -4,12 +4,18 @@ import type { ApiClient } from "./types";
 export function lazyClient(load: () => Promise<ApiClient>): ApiClient {
   let client: Promise<ApiClient> | undefined;
   return new Proxy({} as ApiClient, {
-    get: (_, group: keyof ApiClient) => new Proxy({}, {
-      get: (_, method: string) => async (...args: unknown[]) => {
-        const adapter = await (client ??= load());
-        const methods = adapter[group] as unknown as Record<string, (...args: unknown[]) => unknown>;
-        return methods[method](...args);
-      },
-    }),
+    get: (_, group: keyof ApiClient) =>
+      new Proxy(
+        {},
+        {
+          get:
+            (_, method: string) =>
+            async (...args: unknown[]) => {
+              const adapter = await (client ??= load());
+              const methods = adapter[group] as unknown as Record<string, (...args: unknown[]) => unknown>;
+              return methods[method](...args);
+            },
+        },
+      ),
   });
 }
