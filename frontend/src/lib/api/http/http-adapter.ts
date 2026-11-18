@@ -28,6 +28,9 @@ const auth: ApiClient["auth"] = {
   finishOnboarding: () => http.post<SessionUser>("/auth/onboarding/finish"),
   verifyCode: (code, trustDevice = false) => http.post<SessionUser>("/auth/verify", { code, trustDevice }),
   requestPasswordReset: (username) => http.post<void>("/auth/password-reset-requests", { username }),
+  startAuthenticatorChange: async (code) => {
+    await http.post<unknown>("/me/security/authenticator/move", { code });
+  },
 };
 
 /** The server-rendered QR for the setup step (private SVG, same-origin session cookie). */

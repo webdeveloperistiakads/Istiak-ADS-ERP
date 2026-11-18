@@ -634,6 +634,26 @@
       "confirmRequired": "Tick the box once your codes are saved.",
       "submit": "Finish & go to dashboard"
     },
+    "change": {
+      "button": "Change authenticator",
+      "yours": "Your authenticator app",
+      "yoursHint": "Moving to a new phone? Use one of your backup codes to start.",
+      "title": "Change authenticator",
+      "codeBody": "Enter one unused backup code to start. That code will be used up.",
+      "codeLabel": "Backup code",
+      "codePlaceholder": "XXXX-XXXX",
+      "oldKeepsWorking": "Your old authenticator keeps working until you confirm the new one.",
+      "start": "Continue",
+      "codeShape": "Enter a backup code like 4K7Q-9MZ2.",
+      "wrongCode": "That backup code is wrong or already used.",
+      "wrongCodeLeft": "That backup code is wrong or already used. {count} attempts left.",
+      "setupBody": "Scan the QR code with your new phone, then enter the 6-digit code it shows.",
+      "confirm": "Confirm new authenticator",
+      "codesBody": "Your old backup codes no longer work. Save these 8 new codes.",
+      "finish": "Done",
+      "doneTitle": "Authenticator changed",
+      "doneBody": "Your new phone is now your authenticator. Other devices were signed out."
+    },
     "verify": {
       "title": "Enter verification code",
       "bodyA": "Open Google Authenticator and enter the 6-digit code for ",

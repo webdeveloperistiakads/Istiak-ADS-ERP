@@ -17,6 +17,7 @@ const probes: Probes = {
     finishOnboarding: () => api.auth.finishOnboarding(),
     verifyCode: () => api.auth.verifyCode("123456"),
     requestPasswordReset: () => api.auth.requestPasswordReset("test.user"),
+    startAuthenticatorChange: () => api.auth.startAuthenticatorChange("ABCD-EFGH"),
   },
   admin: {
     get: () => api.admin.get(),

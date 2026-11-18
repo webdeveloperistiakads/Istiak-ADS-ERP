@@ -64,6 +64,12 @@ export interface ApiClient {
     verifyCode(code: string, trustDevice?: boolean): Promise<SessionUser>;
     /** Asks the admin for a new temporary password. Never reveals whether the username exists. */
     requestPasswordReset(username: string): Promise<void>;
+    /**
+     * Signed-in admin or employee: spend one unused backup code to start changing the
+     * authenticator. The session then runs twoFactorSetup → confirmTwoFactor → backupCodes →
+     * finishOnboarding; the old authenticator keeps working until the new one is confirmed.
+     */
+    startAuthenticatorChange(backupCode: string): Promise<void>;
   };
   settings: { get(): Promise<CompanySettings> };
   shell: {
