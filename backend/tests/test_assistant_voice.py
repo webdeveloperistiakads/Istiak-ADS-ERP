@@ -44,7 +44,7 @@ class FakeModel:
         self.calls = []
 
     def transcribe(self, audio, **kwargs):
-        self.calls.append((audio.read(4), kwargs))
+        self.calls.append((audio.shape, kwargs))
         return [SimpleNamespace(text=self.text)], SimpleNamespace()
 
 
@@ -65,7 +65,7 @@ def test_transcribe_uses_local_model_with_in_memory_audio(company_a, monkeypatch
 
     assert response.status_code == 200
     assert response.json() == {"text": "hello there."}
-    assert fake.calls[0][0] == b"RIFF"  # BytesIO, never a stored path
+    assert 15000 < fake.calls[0][0][0] < 17000  # ~1 s at 16 kHz, decoded in memory
     assert fake.calls[0][1]["vad_filter"] is True
 
 

@@ -82,6 +82,42 @@ def audio_seconds(data: bytes) -> float:
     raise AudioInvalid("The recording has no readable duration.")
 
 
+def decode_audio(data: bytes):
+    """Decode browser audio (webm/opus/mp4/wav) to 16 kHz mono float32, in memory.
+
+    We decode here instead of letting faster-whisper do it: its bundled decoder calls a
+    PyAV argument that newer PyAV releases removed. Passing a numpy array to the model
+    skips that path and keeps every byte in memory.
+    """
+    import av
+    import numpy as np
+
+    resampler = av.audio.resampler.AudioResampler(format="s16", layout="mono", rate=16000)
+    raw = io.BytesIO()
+    dtype = None
+    with av.open(io.BytesIO(data)) as container:
+        frames = container.decode(audio=0)
+        while True:
+            try:
+                frame = next(frames)
+            except StopIteration:
+                break
+            except av.error.InvalidDataError:
+                continue
+            frame.pts = None
+            for resampled in resampler.resample(frame):
+                array = resampled.to_ndarray()
+                dtype = array.dtype
+                raw.write(array)
+        for resampled in resampler.resample(None):
+            array = resampled.to_ndarray()
+            dtype = array.dtype
+            raw.write(array)
+    if dtype is None:
+        raise AudioInvalid("The recording has no audio samples.")
+    return np.frombuffer(raw.getbuffer(), dtype=dtype).astype(np.float32) / 32768.0
+
+
 def transcribe_audio(data: bytes) -> str:
     """Transcribe up to 60 seconds of audio entirely on this machine."""
     if not settings.WHISPER_ENABLED:
@@ -93,5 +129,6 @@ def transcribe_audio(data: bytes) -> str:
     if audio_seconds(data) > MAX_AUDIO_SECONDS:
         raise AudioTooLong("Audio must be 60 seconds or shorter.")
 
-    segments, _info = get_model().transcribe(io.BytesIO(data), beam_size=5, vad_filter=True)
+    audio = decode_audio(data)
+    segments, _info = get_model().transcribe(audio, beam_size=5, vad_filter=True)
     return "".join(segment.text for segment in segments).strip()
