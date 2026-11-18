@@ -21,6 +21,41 @@ class ChatClient:
         self.api_key = api_key
         self.timeout = timeout
 
+    def stream(self, system: str, user: str):
+        """Yield answer text deltas from the same OpenAI-compatible API, streamed."""
+        if not self.base_url:
+            raise AIUnavailable("AI is not configured.")
+        body = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "temperature": 0.2,
+            "stream": True,
+        }
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        request = urllib.request.Request(
+            f"{self.base_url}/chat/completions",
+            data=json.dumps(body).encode(),
+            headers=headers,
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:  # noqa: S310
+                for raw in response:
+                    line = raw.decode("utf-8").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    chunk = json.loads(data)
+                    delta = chunk["choices"][0].get("delta", {}).get("content") or ""
+                    if delta:
+                        yield delta
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
+            raise AIUnavailable(type(e).__name__) from e
+
     def complete(self, system: str, user: str, *, json_output=False) -> str:
         if not self.base_url:
             raise AIUnavailable("AI is not configured.")

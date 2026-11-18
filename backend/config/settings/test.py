@@ -14,5 +14,6 @@ REST_FRAMEWORK = {
         "user_read": "100000/min",
         "user_write": "100000/min",
         "user_sync": "100000/min",
+        "assistant_chat": "100000/min",
     },
 }

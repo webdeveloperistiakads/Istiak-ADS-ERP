@@ -10,6 +10,7 @@ from rest_framework.settings import api_settings
 from rest_framework.throttling import SimpleRateThrottle
 
 SYNC_PATH = "/api/v1/admin/attendance/sync"
+CHAT_PATH = "/api/v1/assistant/chat"
 EXEMPT_PATHS = {"/api/v1/health", "/api/v1/auth/csrf", "/api/v1/complaints"}
 EXEMPT_PREFIXES = ("/api/v1/auth/",)
 
@@ -63,3 +64,12 @@ class SyncUserThrottle(_UserScopeThrottle):
 
     def _matches(self, request) -> bool:
         return _path(request) == SYNC_PATH and request.method == "POST"
+
+
+class AssistantChatThrottle(_UserScopeThrottle):
+    """Iris questions: 20 per minute per user, independent of other write calls."""
+
+    scope = "assistant_chat"
+
+    def _matches(self, request) -> bool:
+        return _path(request) == CHAT_PATH and request.method == "POST"

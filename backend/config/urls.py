@@ -3,6 +3,7 @@ from django.urls import path, re_path
 from accounts import views as account_views
 from accounts import views_2fa as v2fa
 from ai import views as ai_views
+from assistant import views as assistant_views
 from attendance import break_views, meeting_views
 from attendance import views as attendance_views
 from complaints import views as complaint_views
@@ -150,6 +151,13 @@ urlpatterns = [
     path("api/v1/employees/<str:employee_id>/points", kpi_views.EmployeePointsView.as_view()),
     path("api/v1/me/points", kpi_views.MyPointsView.as_view()),
     path("api/v1/leaderboards/kpi", kpi_views.KpiLeaderboardView.as_view()),
+    # Iris assistant (own chats only; streaming answers).
+    path("api/v1/assistant/chat", assistant_views.ChatView.as_view()),
+    path("api/v1/assistant/conversations", assistant_views.ConversationListView.as_view()),
+    path(
+        "api/v1/assistant/conversations/<str:conversation_id>",
+        assistant_views.ConversationDetailView.as_view(),
+    ),
     # Unknown API paths return the contract's JSON 404, also when DEBUG is on.
     re_path(r"^api/", errors.api_not_found),
 ]

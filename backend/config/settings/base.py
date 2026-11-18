@@ -29,6 +29,7 @@ INSTALLED_APPS = [
     "reports",
     "complaints",
     "ai",
+    "assistant",
 ]
 
 MIDDLEWARE = [
@@ -119,11 +120,13 @@ REST_FRAMEWORK = {
         "core.throttles.UserReadThrottle",
         "core.throttles.UserWriteThrottle",
         "core.throttles.SyncUserThrottle",
+        "core.throttles.AssistantChatThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
         "user_read": "120/min",
         "user_write": "30/min",
         "user_sync": "1/min",
+        "assistant_chat": "20/min",
     },
     "DEFAULT_PAGINATION_CLASS": None,
     "EXCEPTION_HANDLER": "core.errors.api_exception_handler",

@@ -12,6 +12,7 @@ import pytest
 from django.utils import timezone
 
 from accounts.models import AuthChallenge
+from assistant.models import Conversation
 from attendance.models import BreakEntry, LeaveRequest, Meeting, SyncRun
 from complaints.models import Complaint
 from config.urls import urlpatterns
@@ -184,6 +185,11 @@ ROUTES: dict[str, RouteSpec] = {
     "api/v1/employees/<str:employee_id>/points": route("GET", "/api/v1/employees/IA-0000/points"),
     "api/v1/me/points": route("GET", "/api/v1/me/points"),
     "api/v1/leaderboards/kpi": route("GET", "/api/v1/leaderboards/kpi"),
+    "api/v1/assistant/chat": route("POST", "/api/v1/assistant/chat"),
+    "api/v1/assistant/conversations": route("GET", "/api/v1/assistant/conversations"),
+    "api/v1/assistant/conversations/<str:conversation_id>": route(
+        "GET|DELETE", "/api/v1/assistant/conversations/missing"
+    ),
     "^api/": route("GET|POST|PUT|PATCH|DELETE", "/api/v1/definitely-not-a-route", 404),
 }
 
@@ -431,6 +437,13 @@ FOREIGN_ROUTES = (
         "/api/v1/employees/{employee}/points",
         None,
     ),
+    (
+        "api/v1/assistant/conversations/<str:conversation_id>",
+        "employee",
+        "GET",
+        "/api/v1/assistant/conversations/{conversation}",
+        None,
+    ),
 )
 
 
@@ -640,6 +653,9 @@ def foreign_sweep(company_a, company_b):
         status="queued",
         started_at=timezone.now(),
     )
+    conversation = Conversation.all_companies.create(
+        company=company_b, user=b_user, title="Foreign Iris chat"
+    )
 
     return {
         "employee_client": signed_in(a_employee.user),
@@ -661,6 +677,7 @@ def foreign_sweep(company_a, company_b):
             "rule": rule.public_id,
             "candidate": candidate.public_id,
             "sync": sync_run.public_id,
+            "conversation": str(conversation.public_id),
         },
     }
 
