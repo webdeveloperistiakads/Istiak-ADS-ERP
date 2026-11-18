@@ -186,3 +186,14 @@ def test_submitted_period_sources_only(demo, fake_team):  # noqa: F811
             status="submitted", period_from__gte="2026-10-01", period_to__lte="2026-10-31"
         ).count()
     assert len(fake_team.calls[0]["periodReports"]) == expected
+
+
+def test_missing_highlight_uses_factual_metrics_without_another_ai_call(demo, fake_team):  # noqa: F811
+    company, _, _ = demo
+    fake_team.answer = json.dumps({"summary": "Recorded work.", "highlights": []})
+    with tenant_context(company):
+        row = team.generate("weekly", dt.date(2026, 11, 9), dt.date(2026, 11, 15))
+        assert len(row.data["highlights"]) == 2
+        assert all("submitted daily reports" in r["body"] for r in row.data["highlights"])
+        assert team.generate("weekly", dt.date(2026, 11, 9), dt.date(2026, 11, 15)).data == row.data
+    assert len(fake_team.calls) == 1

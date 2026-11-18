@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B10b: cached weekly/monthly AI team reports, frontend-v1 deterministic productivity routes/aggregates, Monday/1st auto drafts, and a 120-second AI timeout; SQLite retained.
+
 - B10a AI daily summaries: new `backend/ai/` app with a stdlib client for any OpenAI-compatible API (AI_BASE_URL/AI_MODEL/AI_API_KEY/AI_TIMEOUT, defaults to local Ollama qwen2.5:7b); submitted daily reports get a one-or-two-sentence summary after commit from the report text only (items + day note), stored by text hash and never re-requested; AI down/slow leaves the report saved and shows "summary not available"; AdminData.reports now lists submitted reports with that summary; `manage.py summarize_reports` backfills; 48 AI/aggregate/report tests passed on SQLite, ruff and migration checks clean; live seeded-report summary verified with qwen2.5:7b.
 - B13 backend security/QA: capped 2FA verify/setup/reauth at 10 attempts/minute/IP; added a 93-pattern auth/role/tenant/404 URL sweep; create endpoints now return 201; added `manage.py backup_db` with 14-copy retention; 662 tests passed and 8 PostgreSQL races skipped on SQLite, ruff and migration drift clean.
 - B12c connect work writes: HTTP adapter now runs every work.execute command (overtime decision, KPI rule create/replace/archive, manual points with the command's Idempotency-Key, queued sync -> poll sync-status -> GET /admin/work) and tasks, leave, KPI candidates/decisions, points and attendance per contract; creates send a fresh Idempotency-Key; 24 adapter tests, typecheck and lint clean.

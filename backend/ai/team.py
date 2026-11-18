@@ -244,6 +244,29 @@ def model_payload(payload):
     }
 
 
+def complete_highlights(data, payload):
+    """Supply factual numerical highlights when the model omits the requested second one."""
+    if data["summary"] == UNAVAILABLE:
+        return
+    used = {r["employeeId"] for r in data["highlights"]}
+    candidates = sorted(payload["employees"], key=lambda e: -(e["score"] or 0))
+    for employee in candidates:
+        if len(data["highlights"]) >= 2:
+            break
+        code = employee["employeeId"]
+        if code in used or not employee["submittedDays"] or employee["score"] is None:
+            continue
+        data["highlights"].append(
+            {
+                "employeeId": code,
+                "title": "Recorded productivity",
+                "body": f"{employee['submittedDays']} submitted daily reports; "
+                f"productivity score {employee['score']}/100 from recorded work.",
+            }
+        )
+        used.add(code)
+
+
 @transaction.atomic
 def generate(period, first, last):
     # Serialize jobs for the same tenant before checking the unique period cache.
@@ -251,12 +274,17 @@ def generate(period, first, last):
     payload, data, digest = source_data(period, first, last)
     stored = TeamReport.objects.filter(period=period, period_from=first).first()
     if stored and stored.source_sha256 == digest:
+        before = len(stored.data["highlights"])
+        complete_highlights(stored.data, payload)
+        if len(stored.data["highlights"]) != before:
+            stored.save(update_fields=["data", "updated_at"])
         return stored
     try:
         answer = client.get_client().complete(
             SYSTEM, json.dumps(model_payload(payload), separators=(",", ":")), json_output=True
         )
         data.update(parse_answer(answer, {r["employeeId"] for r in payload["employees"]}))
+        complete_highlights(data, payload)
     except Exception as exc:
         log.warning("AI team summary unavailable: %s", type(exc).__name__)
     if stored:
