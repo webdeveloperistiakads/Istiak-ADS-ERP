@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B10c: separate AI_TEAM_TIMEOUT=600 (daily AI_TIMEOUT remains 120), retry failed team reports on the next cron run, and use employee names in report prose while preserving structured IDs.
+
 - B10b: cached weekly/monthly AI team reports, frontend-v1 deterministic productivity routes/aggregates, Monday/1st auto drafts, and a 120-second AI timeout; SQLite retained.
 
 - B10a AI daily summaries: new `backend/ai/` app with a stdlib client for any OpenAI-compatible API (AI_BASE_URL/AI_MODEL/AI_API_KEY/AI_TIMEOUT, defaults to local Ollama qwen2.5:7b); submitted daily reports get a one-or-two-sentence summary after commit from the report text only (items + day note), stored by text hash and never re-requested; AI down/slow leaves the report saved and shows "summary not available"; AdminData.reports now lists submitted reports with that summary; `manage.py summarize_reports` backfills; 48 AI/aggregate/report tests passed on SQLite, ruff and migration checks clean; live seeded-report summary verified with qwen2.5:7b.

@@ -54,8 +54,11 @@ class ChatClient:
         return text.strip()
 
 
-def get_client() -> ChatClient:
+def get_client(*, timeout=None) -> ChatClient:
     """The configured client. Tests replace this with a fake; they never call a real model."""
     return ChatClient(
-        settings.AI_BASE_URL, settings.AI_MODEL, settings.AI_API_KEY, settings.AI_TIMEOUT
+        settings.AI_BASE_URL,
+        settings.AI_MODEL,
+        settings.AI_API_KEY,
+        settings.AI_TIMEOUT if timeout is None else timeout,
     )
