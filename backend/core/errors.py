@@ -22,6 +22,7 @@ MESSAGES = {
     "csrf_token_mismatch": "Your session security token expired. Please try again.",
     "rate_limited": "Too many requests. Please wait and try again.",
     "method_not_allowed": "This action is not supported here.",
+    "not_acceptable": "This response format is not available here.",
     "internal_error": "Something went wrong. Please try again.",
     "invalid_credentials": "The username or password is incorrect.",
     "locked": "Too many failed attempts. Try again later.",
@@ -123,6 +124,10 @@ def api_exception_handler(exc, context):
             headers["Retry-After"] = str(int(exc.wait + 0.999))
     elif isinstance(exc, exceptions.MethodNotAllowed):
         status, code = 405, "method_not_allowed"
+        body = error_body(request, code)
+    elif isinstance(exc, exceptions.NotAcceptable):
+        # Unsupported Accept header: a clean 406, never a 500. DRF renders it as JSON.
+        status, code = 406, "not_acceptable"
         body = error_body(request, code)
     else:
         logger.exception("Unhandled API error", extra={"request_id": _request_id(request)})
