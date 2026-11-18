@@ -461,6 +461,7 @@ Verification: 48 tests passed across test_ai, test_aggregates and test_reports; 
 
 ## Task log
 
+- 2026-11-18 - Change authenticator with a backup code (`feature/change-authenticator`, Claude Code): move route accepts one unused backup code for admins and employees; confirm signs out other sessions and reissues 8 codes; affected tests (access sweep, b14, twofactor, new change-authenticator) and ruff clean; SQLite retained; PR into dev, never merged.
 - 2026-11-18 - B14 backend contract reconciliation (`feature/backend-b14`, OpenCode): added the four missing routes (queued attendance sync + status, admin shell status, guarded authenticator move), documented 27 already-built method/path combinations and per-user throttles, and extended the 401/403/404/tenant sweep; full suite 723 passed/9 SQLite skips, ruff/format and migration checks clean; frontend untouched and SQLite retained.
 - 2026-11-18 - B10c (`fix/ai-team-reports`, Codex): AI_TEAM_TIMEOUT=600 separate from daily AI_TIMEOUT=120, failed/legacy unavailable results retry without source changes, named team-report prose with contract IDs retained; 28 fake-client tests passed, ruff/format and migration checks clean; live qwen2.5:7b weekly report for Nov 9-15 passed with the default 600-second team timeout and named prose; SQLite retained; PR into dev, never merged.
 

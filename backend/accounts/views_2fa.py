@@ -40,7 +40,13 @@ from accounts.serializers import (
     TemporaryPasswordSerializer,
     session_user,
 )
-from core.access import IsAdmin, IsEmployee, get_scoped_or_404, in_auth_step
+from core.access import (
+    IsAdmin,
+    IsEmployee,
+    IsFullyAuthenticated,
+    get_scoped_or_404,
+    in_auth_step,
+)
 from core.audit import record_audit
 from core.errors import ContractError
 
@@ -140,7 +146,19 @@ class TwoFactorConfirmView(APIView):
         data.is_valid(raise_exception=True)
         code = data.validated_data["code"]
         user = request.user
+        moving = twofactor.has_confirmed_totp(user)  # authenticator move, not first setup
         _guarded(request, user, "setup", lambda: twofactor.confirm_setup(user, code))
+        if moving:
+            with transaction.atomic():
+                AuthChallenge.all_companies.filter(user=user, revoked_at__isnull=True).exclude(
+                    pk=request.auth.pk
+                ).update(revoked_at=timezone.now())
+                record_audit(
+                    request,
+                    action="credentials.authenticator_moved",
+                    subject_type="user",
+                    subject_public_id=user.username,
+                )
         codes = twofactor.issue_backup_codes(user)
         advance_challenge(request._request, request.auth, AuthStep.BACKUP_CODES)
         twofactor.stash_display(request._request.session, codes)
@@ -269,25 +287,58 @@ class RegenerateBackupCodesView(APIView):
 
 
 class AuthenticatorMoveView(APIView):
-    """me.execute moveAuthenticator. Needs an "authenticator_move" reauth grant.
+    """me.execute moveAuthenticator (admins and employees).
 
-    Starts controlled re-provisioning with MyCommandResult. The current challenge enters the
-    two-factor setup step so the existing setup/QR/confirm/backup endpoints finish the move;
-    the old secret stays live until a new TOTP is proven. Cancelling or expiring changes nothing.
+    Body `{"code": "XXXX-XXXX"}`: one unused backup code, consumed on success (no password).
+    Body `{}` still works with an "authenticator_move" reauth grant.
+
+    Starts controlled re-provisioning. The current challenge enters the two-factor setup step
+    so the existing setup/QR/confirm/backup endpoints finish the move; the old secret stays
+    live until a new TOTP is proven. Cancelling or expiring changes nothing.
     """
 
-    permission_classes = [IsEmployee]
+    permission_classes = [IsFullyAuthenticated]
 
     def post(self, request):
-        _require_reauth(request, "authenticator_move")
+        user = request.user
+        by_backup = "code" in request.data
+        if by_backup:
+            data = CodeSerializer(data=request.data, context={"allow_backup": True})
+            data.is_valid(raise_exception=True)
+            code = data.validated_data["code"]
+            if not twofactor.BACKUP_RE.match(code):
+                raise ContractError(422, "validation", message="Enter one of your backup codes.")
+            if not twofactor.has_confirmed_totp(user):
+                raise ContractError(422, "validation", message="Authenticator is not enabled.")
+            _guarded(
+                request,
+                user,
+                "verify",
+                lambda: twofactor.consume_backup_code(user, code),
+                attempt_stage="backup",
+            )
+        else:
+            _require_reauth(request, "authenticator_move")
         with transaction.atomic():
-            if twofactor.begin_reprovisioning(request.user) is None:
+            if twofactor.begin_reprovisioning(user) is None:
                 raise ContractError(422, "validation", message="Authenticator is not enabled.")
             advance_challenge(request._request, request.auth, AuthStep.TWO_FACTOR_SETUP)
-            _use_reauth(request)
+            if not by_backup:
+                _use_reauth(request)
+            record_audit(
+                request,
+                action="credentials.authenticator_move_started",
+                subject_type="user",
+                subject_public_id=user.username,
+                metadata={"method": "backup_code" if by_backup else "reauth"},
+            )
+        if user.role == "admin":
+            from dashboards.services import admin_data
+
+            return _no_store(Response({"data": admin_data()}))
         from dashboards.services import my_data
 
-        return _no_store(Response({"data": my_data(request.user)}))
+        return _no_store(Response({"data": my_data(user)}))
 
 
 # --- recovery ------------------------------------------------------------------------------
