@@ -8,10 +8,12 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound
 from rest_framework.exceptions import ValidationError as DRFValidationError
 from rest_framework.parsers import JSONParser, MultiPartParser
+from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from assistant.models import Conversation, Message
+from assistant.renderers import EventStreamRenderer
 from assistant.services import answer_words
 from assistant.voice import (
     AudioInvalid,
@@ -53,9 +55,21 @@ def conversation_dto(conversation: Conversation) -> dict:
 
 
 class ChatView(APIView):
-    """POST a question; receive an event stream of answer words and a final done event."""
+    """POST a question; receive an event stream of answer words and a final done event.
+
+    Accepts `text/event-stream` (the browser), `application/json` and `*/*`. Errors raised
+    before the stream starts (401/422/429...) are always the normal JSON error body.
+    """
 
     permission_classes = [IsFullyAuthenticated]
+    renderer_classes = [JSONRenderer, EventStreamRenderer]
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        if isinstance(response, Response):
+            # Negotiation may have chosen the event-stream renderer; error bodies stay JSON.
+            request.accepted_renderer = JSONRenderer()
+            request.accepted_media_type = JSONRenderer.media_type
+        return super().finalize_response(request, response, *args, **kwargs)
 
     def post(self, request):
         message = request.data.get("message")
