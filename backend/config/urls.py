@@ -2,6 +2,7 @@ from django.urls import path, re_path
 
 from accounts import views as account_views
 from accounts import views_2fa as v2fa
+from ai import views as ai_views
 from attendance import break_views, meeting_views
 from attendance import views as attendance_views
 from complaints import views as complaint_views
@@ -15,6 +16,12 @@ from reports import views as report_views
 from tasks import views as task_views
 
 urlpatterns = [
+    path("api/v1/me/productivity", ai_views.MyProductivityView.as_view()),
+    path(
+        "api/v1/admin/employees/<str:employee_id>/productivity",
+        ai_views.ProductivityDetailsView.as_view(),
+    ),
+    path("api/v1/leaderboards/productivity", ai_views.ProductivityLeaderboardView.as_view()),
     path("api/v1/me/reports/daily/<str:date>/draft", report_views.DailyDraftView.as_view()),
     path("api/v1/me/reports/daily", report_views.SaveDailyView.as_view()),
     path("api/v1/me/reports/daily/<str:report_id>/submit", report_views.SubmitDailyView.as_view()),

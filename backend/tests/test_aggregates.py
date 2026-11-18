@@ -77,6 +77,9 @@ def test_work_data_matches_the_seed(demo):  # noqa: F811
         assert len(body["kpiCandidates"]) == KpiCandidate.objects.count()
         recorded = AttendanceRecord.objects.filter(work_date__lte=TODAY).count()
     assert len(body["attendance"]) == recorded
-    assert body["productivity"] == []
+    assert body["productivity"]
+    assert all(
+        0 <= row["score"] <= 100 and row["date"] < TODAY.isoformat() for row in body["productivity"]
+    )
     pending = [c for c in body["kpiCandidates"] if c["status"] == "pending"]
     assert pending, "seed_demo leaves pending KPI candidates"

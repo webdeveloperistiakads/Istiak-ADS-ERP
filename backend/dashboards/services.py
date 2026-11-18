@@ -7,6 +7,7 @@ from django.conf import settings as django_settings
 from django.utils import timezone
 
 from accounts.models import BackupCode, TotpCredential
+from ai import productivity
 from ai.services import stored_summary
 from attendance.leave import iso_utc, scheduled
 from attendance.models import OvertimeEntry
@@ -298,8 +299,7 @@ def my_data(user):
         ],
         "leaderboard": {
             "kpi": {period: kpi_leaderboard(period, today) for period in PERIODS},
-            # Productivity scoring is not built yet; empty ranks rather than invented ones.
-            "productivity": {period: [] for period in PERIODS},
+            "productivity": {period: productivity.leaderboard(period, today) for period in PERIODS},
         },
         "earlyTaskRule": {"hours": number(early.threshold), "points": early.points}
         if early
@@ -410,7 +410,6 @@ def work_data():
         ],
         "attendance": records_for(staff, first, today),
         **work_slice(),
-        # Productivity scoring is not built yet.
-        "productivity": [],
+        "productivity": productivity.work_records(today),
         "lastSync": local_time(last_sync.finished_at).strftime("%H:%M") if last_sync else "",
     }
