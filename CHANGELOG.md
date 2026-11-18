@@ -4,6 +4,7 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- B14 backend contract reconciliation: added the four missing supplemental routes with queued fake-client sync, documented 27 already-built method/path combinations, and added per-user read/write/sync throttles; 723 tests passed with 9 SQLite skips, ruff/format/migration checks clean.
 - B10c: separate AI_TEAM_TIMEOUT=600 (daily AI_TIMEOUT remains 120), retry failed team reports on the next cron run, and use employee names in report prose while preserving structured IDs.
 
 - B10b: cached weekly/monthly AI team reports, frontend-v1 deterministic productivity routes/aggregates, Monday/1st auto drafts, and a 120-second AI timeout; SQLite retained.

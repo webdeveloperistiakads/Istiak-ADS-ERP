@@ -75,6 +75,26 @@ def pending_secret(user) -> str:
         return secret
 
 
+def begin_reprovisioning(user) -> str | None:
+    """Start a fresh pending TOTP secret for an authenticator move.
+
+    The confirmed secret is left untouched: `confirm_setup` replaces it only after the
+    user proves the new authenticator with a real TOTP code. Returns None if no confirmed
+    authenticator exists (an admin reset may have removed it between the check and here).
+    """
+
+    now = timezone.now()
+    with transaction.atomic():
+        cred = TotpCredential.all_companies.select_for_update().filter(user=user).first()
+        if cred is None or not cred.confirmed_at or not cred.secret_encrypted:
+            return None
+        secret = pyotp.random_base32(length=32)
+        cred.pending_secret_encrypted = encrypt(secret)
+        cred.pending_expires_at = now + timedelta(minutes=SETUP_MINUTES)
+        cred.save(update_fields=["pending_secret_encrypted", "pending_expires_at", "updated_at"])
+        return secret
+
+
 def _matching_step(secret: str, code: str) -> int | None:
     totp = pyotp.TOTP(secret)
     now_step = int(time.time()) // STEP_SECONDS

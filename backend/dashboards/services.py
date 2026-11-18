@@ -387,20 +387,36 @@ def admin_data():
     }
 
 
-def work_data():
-    """WorkData (work.get): the KPI work slice (rules, ledger, candidates, overtime, canonical
-    events) plus tasks, attendance and the last successful sync time."""
+def last_successful_sync():
+    """The latest succeeded run and its legacy Dhaka HH:mm display value."""
     from attendance.models import SyncRun
     from attendance.policy import local_time
-    from kpi.views import work_slice
 
-    today, staff = business_today(), employees()
-    first = min((e.joining_date for e in staff), default=today)
-    last_sync = (
+    run = (
         SyncRun.objects.filter(status="succeeded", finished_at__isnull=False)
         .order_by("-finished_at")
         .first()
     )
+    return run, local_time(run.finished_at).strftime("%H:%M") if run else ""
+
+
+def shell_status():
+    """ShellStatus: fake scanner availability, last successful sync and open complaints."""
+
+    return {
+        "scannerOnline": django_settings.STELLAR_CLIENT == "fake",
+        "lastSync": last_successful_sync()[1],
+        "openComplaints": Complaint.objects.filter(resolution__in=["review", "unsolved"]).count(),
+    }
+
+
+def work_data():
+    """WorkData (work.get): the KPI work slice (rules, ledger, candidates, overtime, canonical
+    events) plus tasks, attendance and the last successful sync time."""
+    from kpi.views import work_slice
+
+    today, staff = business_today(), employees()
+    first = min((e.joining_date for e in staff), default=today)
     return {
         "tasks": [
             task_dto(t)
@@ -411,5 +427,5 @@ def work_data():
         "attendance": records_for(staff, first, today),
         **work_slice(),
         "productivity": productivity.work_records(today),
-        "lastSync": local_time(last_sync.finished_at).strftime("%H:%M") if last_sync else "",
+        "lastSync": last_successful_sync()[1],
     }

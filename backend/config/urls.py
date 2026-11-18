@@ -43,6 +43,7 @@ urlpatterns = [
     path("api/v1/admin/dashboard", dashboard_views.AdminDashboardView.as_view()),
     path("api/v1/admin", dashboard_views.AdminDataView.as_view()),
     path("api/v1/admin/work", dashboard_views.WorkDataView.as_view()),
+    path("api/v1/admin/shell/status", dashboard_views.ShellStatusView.as_view()),
     path("api/v1/admin/settings/company", settings_api.CompanySettingsView.as_view()),
     path("api/v1/admin/settings", settings_api.AdminSettingsView.as_view()),
     path("api/v1/admin/integrations/stellar", settings_api.StellarIntegrationView.as_view()),
@@ -92,6 +93,10 @@ urlpatterns = [
     path("api/v1/auth/password-reset-requests", v2fa.PasswordResetRequestView.as_view()),
     path("api/v1/me/security/backup-codes/regenerate", v2fa.RegenerateBackupCodesView.as_view()),
     path(
+        "api/v1/me/security/authenticator/move",
+        v2fa.AuthenticatorMoveView.as_view(),
+    ),
+    path(
         "api/v1/admin/employees/<str:employee_id>/temporary-password",
         v2fa.AdminTemporaryPasswordView.as_view(),
     ),
@@ -116,6 +121,8 @@ urlpatterns = [
     ),
     path("api/v1/me/attendance", attendance_views.MyAttendanceView.as_view()),
     path("api/v1/admin/attendance", attendance_views.AdminAttendanceView.as_view()),
+    path("api/v1/admin/attendance/sync", attendance_views.SyncStartView.as_view()),
+    path("api/v1/admin/attendance/sync-status", attendance_views.SyncStatusView.as_view()),
     path("api/v1/me/leave", attendance_views.MyLeaveView.as_view()),
     path("api/v1/admin/leave", attendance_views.AdminLeaveView.as_view()),
     path(

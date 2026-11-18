@@ -178,7 +178,7 @@ parameters, not GET bodies. All protected rows share the access/error rules abov
 | `admin.execute:reply` | POST | `/admin/complaints/{id}/messages` | A | `{"body":"Investigating","internal":true}` | [AdminData](#json-admindata) | Complaints; internal notes never public |
 | `admin.execute:reset2fa` | POST | `/admin/employees/{employeeId}/two-factor/reset` | A | `{"reason":"Phone replaced in person"}` | [AdminData](#json-admindata) | Auth: revoke all sessions, codes and TOTP |
 | `work.get` | GET | `/admin/work` | A | `none` | [WorkData](#json-workdata) | Aggregate; approved ledger and canonical events |
-| `work.execute:sync` | POST | `/admin/attendance/sync` | A | `{}` | `SyncReceipt` | Sync: 202 -> poll status -> GET /admin/work |
+| `work.execute:sync` | POST | `/admin/attendance/sync` | A | `{}` | [SyncReceipt](#json-syncreceipt) | Sync: 202 -> poll status -> GET /admin/work |
 | `work.execute:overtime` | POST | `/admin/overtime/decision` | A | `{"ids":["ot-1"],"status":"approved"}` | [WorkData](#json-workdata) | Overtime; time approval never applies KPI directly |
 | `work.execute:rule` | POST | `/admin/kpi/rules` | A | [KpiRule](#json-kpirule) | [WorkData](#json-workdata) | Rules: empty/new id creates |
 | `work.execute:rule` | PUT | `/admin/kpi/rules/{id}` | A | [KpiRule](#json-kpirule) | [WorkData](#json-workdata) | Rules: existing id, new version |
@@ -356,10 +356,45 @@ They are counted separately from the 88 compatibility endpoints.
 | GET | `/api/v1/auth/two-factor/qr` | O:two_factor_setup | none | private `image/svg+xml` | Real scannable QR generated locally from the setup URI; no third-party QR service. |
 | POST | `/api/v1/auth/backup-codes/reissue` | O:backup_codes | `{"code":"123456"}` | 204 | Explicit confirmed replacement after lost one-time display; TOTP proof, invalidate all old codes. |
 | PUT | `/api/v1/admin/integrations/stellar` | A + recent reauth | `{"account":"provider-account","credential":"write-only-secret"}` | `{"configured":true}` | Unknown provider auth shape stays behind adapter; no secret reads. Validate confirmed provider schema before implementation. |
-| GET | `/api/v1/admin/attendance/sync-status` | A | `{"id":"sync-public-id"}` query | `SyncStatus` | Poll queued sync without making GET trigger a sync. |
+| GET | `/api/v1/admin/attendance/sync-status` | A | `{"id":"sync-public-id"}` query | [SyncStatus](#json-syncstatus) | Poll queued sync without making GET trigger a sync. |
 | GET | `/api/v1/health` | P, throttled | none | `{"status":"ok"}` | Liveness only; no database/server/version/tenant details. Readiness checks stay private. |
 
-Total planned HTTP surface: **96 distinct endpoints** (88 compatibility + 8 supplemental).
+B14 also records the method/path combinations that are already built but were absent from the
+original 96-row inventory. These are supplemental implementation facts, not new ApiClient methods:
+
+| HTTP | Path | Access | Request JSON | Response JSON | Purpose |
+| --- | --- | --- | --- | --- | --- |
+| GET | `/api/v1/me/salary` | E | `{"month":"2026-11"}` | [SalaryBreakdown](#json-salarybreakdown) | Own salary slice. |
+| GET | `/api/v1/me/points` | E | `{"month":"2026-11"}` | [PointEntry[]](#json-pointentry) | Own applied ledger. |
+| GET | `/api/v1/me/overtime` | E | none | [OvertimeEntry[]](#json-overtimeentry) | Own overtime rows. |
+| POST | `/api/v1/me/overtime` | E | `{"date":"2026-11-10"}` | `OvertimeEntry[]` | Request overtime for a recorded day. |
+| GET | `/api/v1/notifications/unread-count` | S | none | `{"unread":2}` | Shell badge count. |
+| POST | `/api/v1/notifications/{id}/read` | S | `{}` | [AppNotification[]](#json-appnotification) | Mark one received notice read. |
+| GET | `/api/v1/admin/complaints` | A | none | [AdminData](#json-admindata) | Admin complaints view. |
+| GET | `/api/v1/admin/overtime` | A | `{"month":"2026-11"}` | [WorkData](#json-workdata) | Overtime approval list. |
+| GET | `/api/v1/leaderboards/kpi` | S | none | `KpiLeaderboardEntry[]` | KPI leaderboard slice. |
+| GET | `/api/v1/admin/tasks` | A | none | [WorkTask[]](#json-worktask) | Admin task list. |
+| POST | `/api/v1/admin/tasks` | A | [TaskInput](#json-taskinput) | `WorkTask[]` | Create task. |
+| PUT | `/api/v1/admin/tasks` | A | [TaskInput](#json-taskinput) | `WorkTask[]` | Replace task. |
+| PATCH | `/api/v1/admin/tasks` | A | [TaskInput](#json-taskinput) | `WorkTask[]` | Edit task. |
+| DELETE | `/api/v1/admin/tasks` | A | none | `WorkTask[]` | Delete task. |
+| GET | `/api/v1/admin/tasks/{id}` | A | none | [WorkTask](#json-worktask) | Task detail. |
+| POST | `/api/v1/admin/tasks/{id}` | A | [TaskInput](#json-taskinput) | `WorkTask[]` | Create/replace by id. |
+| PUT | `/api/v1/admin/tasks/{id}` | A | [TaskInput](#json-taskinput) | `WorkTask[]` | Replace by id. |
+| PATCH | `/api/v1/admin/tasks/{id}` | A | [TaskInput](#json-taskinput) | `WorkTask[]` | Edit by id. |
+| DELETE | `/api/v1/admin/tasks/{id}` | A | none | `WorkTask[]` | Delete by id. |
+| DELETE | `/api/v1/me/tasks/{id}` | E | none | [MyCommandResult](#json-mycommandresult) | Own task deletion. |
+| POST | `/api/v1/admin/meetings` | A | `MeetingInput` | `WorkData` | Create meeting. |
+| PUT | `/api/v1/admin/meetings` | A | `MeetingInput` | `WorkData` | Replace meeting. |
+| PATCH | `/api/v1/admin/meetings` | A | `MeetingInput` | `WorkData` | Edit meeting. |
+| DELETE | `/api/v1/admin/meetings` | A | none | `WorkData` | Delete meeting. |
+| GET | `/api/v1/admin/kpi/rules` | A | none | [KpiRule[]](#json-kpirule) | Rule list. |
+| GET | `/api/v1/admin/settings` | A | none | [AdminSettings](#json-adminsettings) | Safe settings for the admin page. |
+| GET | `/api/v1/me/complaint-draft` | E | none | [MyCommandResult](#json-mycommandresult) | Reload the saved complaint draft. |
+
+Total planned HTTP surface: **96 distinct endpoints** (88 compatibility + 8 supplemental). B14
+adds 27 already-built method/path combinations, so the tables above now document 123 combinations;
+the 96-endpoint compatibility baseline is unchanged.
 
 Credential gap: current `employees.save(EmployeeInput)` drops the form's tempPassword before calling the API, and
 `setTemporaryPassword` is absent. For compatibility, POST employees creates a credential-pending disabled login
@@ -375,11 +410,23 @@ TOTP challenge before replacing the old secret; use the existing setup/confirm/b
 challenge, then refresh auth/me. The adapter navigates to that state; returning MyCommandResult alone cannot fake success.
 Back out/expiry leaves the old authenticator intact. Admin reset revokes it immediately and requires reprovisioning.
 
-Sync transport: POST sync returns 202 `{"id":"sync-public-id","status":"queued"}` (`SyncReceipt`). Poll the status
-endpoint returning `{"id":"sync-public-id","status":"succeeded","lastSyncAt":"2026-11-10T05:30:00.000Z","inserted":12,"duplicates":2,"unmapped":0}`
-(`SyncStatus`; status queued/running/succeeded/failed, optional safe error). On success fetch `/admin/work` to resolve
-`work.execute` as WorkData. Failed/expired requests reject with the normalized error; the UI must say queued/pending,
-not the mock's immediate “sync completed”. Store last successful sync, not the time a button was clicked.
+Sync transport: POST sync returns 202 `{"id":"sync-public-id","status":"queued"}` ([SyncReceipt](#json-syncreceipt));
+a new run is queued, while a replayed `Idempotency-Key` or an already active run returns the existing receipt at its
+current status. Poll the status endpoint returning
+`{"id":"sync-public-id","status":"succeeded","lastSyncAt":"2026-11-10T05:30:00.000Z","inserted":12,"duplicates":2,"unmapped":0}`
+([SyncStatus](#json-syncstatus); status queued/running/succeeded/failed, optional safe error). On success fetch
+`/admin/work` to resolve `work.execute` as WorkData. Failed/expired requests reject with the normalized error; the UI
+must say queued/pending, not the mock's immediate “sync completed”. Store last successful sync, not the time a button
+was clicked.
+
+### B14 request-rate limits
+
+Authenticated business traffic is limited per user in three independent scopes: safe reads 120/minute, writes
+30/minute, and `POST /api/v1/admin/attendance/sync` 1/minute (plus one active queued/running sync per company).
+The cache key includes company and user ID, so accounts do not share an allowance. The first excess request returns the
+existing `429 rate_limited` envelope with an integer `Retry-After`. Auth, CSRF, health and public
+`POST /api/v1/complaints` keep their own rules and are exempt from these business scopes; test settings raise the limits
+so route sweeps stay deterministic.
 
 ## DTO schemas and JSON examples
 
@@ -543,6 +590,37 @@ for every action while specifying both its request JSON and response JSON.
   "openComplaints": 1
 }
 ```
+
+### JSON SyncReceipt
+
+These two supplemental transport DTOs are backend-owned; they are not part of the copied frontend
+declaration snapshot. `status` is `queued` for a fresh POST; an idempotent replay or an already active
+run returns that run's current status.
+
+```json
+{
+  "id": "sync-public-id",
+  "status": "queued"
+}
+```
+
+### JSON SyncStatus
+
+```json
+{
+  "id": "sync-public-id",
+  "status": "succeeded",
+  "lastSyncAt": "2026-11-10T05:30:00.000Z",
+  "inserted": 12,
+  "duplicates": 2,
+  "unmapped": 0
+}
+```
+
+`status` is one of `queued`, `running`, `succeeded`, `failed`. `lastSyncAt` is the newest succeeded
+sync in the caller's company (or `null` when none exists), not the polled run's timestamp; the legacy
+`ShellStatus.lastSync` shows its Dhaka `HH:mm` form. Counts describe the polled run. `error` appears only
+on a failed run and carries a safe code.
 
 ### JSON AppNotification
 
