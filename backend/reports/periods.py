@@ -169,10 +169,10 @@ def period_dto(report):
     return body
 
 
-def build(employee, kind, first, last, at=None):
+def build(employee, kind, first, last, at=None, *, allow_empty=False):
     """Fill an unsaved or draft PeriodReport from the current daily sources."""
     rows = sources(employee, first, last)
-    if not rows:
+    if not rows and not allow_empty:
         raise ValidationError({"from": ["No submitted daily reports exist in this period."]})
     cover, time = coverage(employee, first, last, rows), totals(rows)
     generated = summary(rows, cover, time)
@@ -193,6 +193,26 @@ def build(employee, kind, first, last, at=None):
     report.generated_summary, report.edited_summary = generated, json.loads(json.dumps(generated))
     report.reviewed = report.acknowledged_incomplete = False
     return report
+
+
+@transaction.atomic
+def auto_draft(employee, kind, first, last):
+    """Create only; cron must never replace an employee's edited or submitted report."""
+    Employee.objects.select_for_update().get(pk=employee.pk)
+    if PeriodReport.objects.filter(employee=employee, kind=kind, period_from=first).exists():
+        return False
+    report = build(employee, kind, first, last, allow_empty=True)
+    report.save()
+    notify(
+        company_id=employee.company_id,
+        event_key=f"period-ready:{report.public_id}:{report.source_version}",
+        title="Your report draft is ready",
+        body=f"Review your summary for {first} to {last} in Daily Report.",
+        audience="employee",
+        users=User.objects.filter(pk=employee.user_id),
+        related=("period_report", report.public_id),
+    )
+    return True
 
 
 @transaction.atomic
