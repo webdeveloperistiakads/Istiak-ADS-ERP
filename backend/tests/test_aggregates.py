@@ -6,6 +6,7 @@ from core.tenancy import tenant_context
 from kpi.models import AutomaticEvent, KpiCandidate, KpiRule, PointEntry
 from payroll.models import SalaryIncrement
 from people.models import Employee
+from reports.models import DailyReport
 from tasks.models import Task
 from tests.conftest import csrf_client, make_employee, make_user, signed_in
 from tests.test_dashboards import TODAY, demo  # noqa: F401 (demo is a fixture)
@@ -56,7 +57,10 @@ def test_admin_data_matches_the_seed(demo):  # noqa: F811
     hidden = next(c for c in body["complaints"] if c["id"] == "C-0139")
     assert hidden["hideName"] and hidden["employeeId"] == "IA-1024"  # admin still sees the author
     assert any(m["internal"] for c in body["complaints"] for m in c["messages"])
-    assert body["reports"] == body["aiReports"] == body["devices"] == []
+    assert body["aiReports"] == body["devices"] == []
+    with tenant_context(company):
+        assert len(body["reports"]) == DailyReport.objects.filter(status="submitted").count()
+    assert {r["summary"] for r in body["reports"]} == {"summary not available"}  # no AI in tests
     assert {"employeeId", "backupCodesLeft"} <= set(body["security"][0])
 
 

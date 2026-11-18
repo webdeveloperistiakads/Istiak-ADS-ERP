@@ -28,6 +28,7 @@ INSTALLED_APPS = [
     "payroll",
     "reports",
     "complaints",
+    "ai",
 ]
 
 MIDDLEWARE = [
@@ -94,6 +95,12 @@ STELLAR_BASE_URL = env("STELLAR_BASE_URL", default="")
 STELLAR_ACCOUNT = env("STELLAR_ACCOUNT", default="")
 STELLAR_API_KEY = env("STELLAR_API_KEY", default="")
 STELLAR_TIMEOUT_SECONDS = env.float("STELLAR_TIMEOUT_SECONDS", default=15.0)
+
+# AI (ai/client.py): any OpenAI-compatible API; defaults to a local Ollama. Empty base URL = off.
+AI_BASE_URL = env("AI_BASE_URL", default="http://localhost:11434/v1")
+AI_MODEL = env("AI_MODEL", default="qwen2.5:7b")
+AI_API_KEY = env("AI_API_KEY", default="")
+AI_TIMEOUT = env.float("AI_TIMEOUT", default=30.0)
 
 # Field encryption / HMAC keys are used from B2 on.
 FIELD_ENCRYPTION_KEYS = env.list("FIELD_ENCRYPTION_KEYS", default=[])

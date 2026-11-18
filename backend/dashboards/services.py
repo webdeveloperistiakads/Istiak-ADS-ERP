@@ -7,6 +7,7 @@ from django.conf import settings as django_settings
 from django.utils import timezone
 
 from accounts.models import BackupCode, TotpCredential
+from ai.services import stored_summary
 from attendance.leave import iso_utc, scheduled
 from attendance.models import OvertimeEntry
 from attendance.policy import business_today, business_tz, overtime_minutes
@@ -311,9 +312,24 @@ def local_hhmm(value):
     return value.strftime("%H:%M")
 
 
+def legacy_report_dto(report):
+    """AdminData.reports row (contract `DailyReport`): submitted report plus its stored AI
+    summary. PDFs stay in the browser, so there are no server pages or file size."""
+    return {
+        "id": report.public_id,
+        "employeeId": report.employee.employee_code,
+        "date": report.report_date.isoformat(),
+        "submittedAt": iso_utc(report.submitted_at),
+        "sizeMb": 0,
+        "pages": [],
+        "summary": stored_summary(report),
+    }
+
+
 def admin_data():
-    """AdminData (admin.get). Legacy PDF `reports`, `aiReports` and scanner `devices` have no
-    backend source yet: they are empty lists, never invented rows."""
+    """AdminData (admin.get). `reports` are submitted daily reports with their AI summary.
+    `aiReports` and scanner `devices` have no backend source yet: empty lists, never
+    invented rows."""
     from accounts.models import TwoFactorReset
     from complaints.services import complaint_dto
     from core.settings_api import admin_dto
@@ -353,7 +369,12 @@ def admin_data():
         "historicalPoints": [
             point_dto(p) for p in points_qs().filter(entry_date__lt=first_of_month)
         ],
-        "reports": [],
+        "reports": [
+            legacy_report_dto(r)
+            for r in DailyReport.objects.filter(status="submitted")
+            .select_related("employee", "ai_summary")
+            .order_by("-report_date", "public_id")
+        ],
         "aiReports": [],
         "complaints": [
             complaint_dto(c, directory)
