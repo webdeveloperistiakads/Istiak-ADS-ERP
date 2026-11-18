@@ -1,5 +1,25 @@
 import uuid
 
+from django.contrib.sessions.exceptions import SessionInterrupted
+from django.contrib.sessions.middleware import SessionMiddleware
+from django.http import JsonResponse
+
+from core.errors import error_body
+
+
+class ApiSessionMiddleware(SessionMiddleware):
+    """A concurrent logout is signed-out state, not Django's generic HTTP 400."""
+
+    def process_response(self, request, response):
+        try:
+            return super().process_response(request, response)
+        except SessionInterrupted:
+            if not request.path.startswith("/api/"):
+                raise
+            response = JsonResponse(error_body(request, "unauthenticated"), status=401)
+            response["Cache-Control"] = "no-store"
+            return response
+
 
 class RequestIdMiddleware:
     """Gives every request an ID; it is echoed as X-Request-ID and in error bodies."""

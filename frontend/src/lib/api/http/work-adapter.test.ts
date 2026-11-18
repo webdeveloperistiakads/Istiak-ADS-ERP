@@ -179,8 +179,9 @@ describe("tasks, leave, KPI, points and attendance", () => {
     serve(json(200, [candidate]), json(200, []), json(200, candidate));
     await httpAdapter.kpi.candidates({ employeeId: "IA-1024", month: "2026-11" });
     await httpAdapter.kpi.mine({ month: "2026-11" });
+    const decision = { id: "kc-1", status: "rejected" as const, reason: "Duplicate" };
     await expect(
-      httpAdapter.kpi.decide("kc-1", { status: "rejected", reason: "Duplicate" }),
+      httpAdapter.kpi.decide("kc-1", decision),
     ).resolves.toEqual(candidate);
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
       "GET /api/v1/admin/kpi/candidates?employeeId=IA-1024&month=2026-11",

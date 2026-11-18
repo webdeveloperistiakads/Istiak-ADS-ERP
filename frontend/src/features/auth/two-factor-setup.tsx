@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Copy } from "lucide-react";
+import dynamic from "next/dynamic";
 import { Controller, useForm } from "react-hook-form";
 import { OtpInput } from "@/components/surface/otp-input";
 import { useToast } from "@/components/surface/toast";
@@ -12,9 +13,10 @@ import { t } from "@/lib/i18n";
 import type { TwoFactorSetup as SetupData } from "@/types";
 import { AuthScreen, FormError } from "./auth-screen";
 import { authErrorMessage, useConfirmTwoFactor, useTwoFactorSetup } from "./hooks";
-import { MockQr } from "./mock-qr";
 import { otpSchema, type OtpValues } from "./schemas";
 import { StepNumber } from "./welcome-notice";
+
+const MockQr = dynamic(() => import("./mock-qr").then((m) => m.MockQr), { ssr: false });
 
 export function TwoFactorSetup() {
   const { data: setup } = useTwoFactorSetup();
@@ -64,13 +66,21 @@ export function TwoFactorSetupPanel({
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit((values) => onSubmit(values.code))} className="flex flex-col gap-5">
+    <form
+      noValidate
+      onSubmit={handleSubmit((values) => onSubmit(values.code))}
+      className="flex flex-col gap-5"
+    >
       <div className="flex flex-col items-center gap-5 min-[420px]:flex-row min-[420px]:items-start">
         {/* Both endpoints can create the setup secret; finish setup before loading the QR. */}
         {apiMode === "http" ? (
           setup ? (
             // eslint-disable-next-line @next/next/no-img-element -- static export: server-rendered private SVG
-            <img src={twoFactorQrUrl} alt={t("auth.setup.qrAlt")} className="size-40 shrink-0 rounded-xl bg-white" />
+            <img
+              src={twoFactorQrUrl}
+              alt={t("auth.setup.qrAlt")}
+              className="size-40 shrink-0 rounded-xl bg-white"
+            />
           ) : (
             <div className="size-40 shrink-0 rounded-xl bg-white" aria-busy="true" />
           )

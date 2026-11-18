@@ -21,6 +21,7 @@ export function formatBdt(value: number, signed = false): string {
 
 /** "10:00" → "10:00 AM", "19:00" → "7:00 PM". */
 export function formatTime(time: TimeString): string {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return "\u2014";
   const [hours, minutes] = time.split(":").map(Number);
   const period = hours >= 12 ? "PM" : "AM";
   return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${period}`;

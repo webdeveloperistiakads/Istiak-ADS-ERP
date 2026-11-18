@@ -22,6 +22,8 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import type { DailyReportV2 } from "@/lib/api/phase8-types";
+import type { DailyReport } from "@/lib/api/admin-c-types";
+import { useAdmin } from "./hooks";
 import { todayDate } from "@/lib/clock";
 import { addDays, formatDate } from "@/lib/format";
 import { useAllReports } from "@/lib/hooks/use-reports";
@@ -61,6 +63,7 @@ export function ReportsScreen() {
 }
 
 function DailyReports({ view }: { view: WorkView }) {
+  const summaries = useAdmin();
   const today = todayDate();
   const [date, setDate] = useState(() => addDays(today, -1));
   const [department, setDepartment] = useState("all");
@@ -209,6 +212,7 @@ function DailyReports({ view }: { view: WorkView }) {
             title={t("phase8.reports.viewTitle", { date: formatDate(viewing.date) })}
           >
             <DailyReportView report={viewing} />
+            <StoredDailySummary reportId={viewing.id} reports={summaries.data?.reports ?? []} />
             <div className="mt-5 flex justify-end">
               <DailyPdfButton report={viewing} />
             </div>
@@ -216,5 +220,15 @@ function DailyReports({ view }: { view: WorkView }) {
         )}
       </Dialog>
     </>
+  );
+}
+
+export function StoredDailySummary({ reportId, reports }: { reportId: string; reports: DailyReport[] }) {
+  const summary = reports.find((report) => report.id === reportId)?.summary ?? "summary not available";
+  return (
+    <section className="mt-5">
+      <h3 className="font-semibold text-white">{t("adminC.aiSummary")}</h3>
+      <p className="type-body mt-2 whitespace-pre-wrap">{summary}</p>
+    </section>
   );
 }

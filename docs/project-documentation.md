@@ -461,6 +461,8 @@ Verification: 48 tests passed across test_ai, test_aggregates and test_reports; 
 
 ## Task log
 
+- 2026-11-18: Final check completed on isolated SQLite: 117 desktop/phone checks, 446 frontend and 189 backend tests passed; demo/logout/integration fixes committed; temporary servers/data removed; original database size matched but timestamp/hash changed (source unconfirmed); see docs/final-check.md.
+
 - 2026-11-18 - Clean start + real admin (`feature/create-admin`, Claude Code): added `create_admin` (password from ADMIN_PASSWORD/prompt only) with 4 tests, ruff clean; local SQLite backed up to `backend/backups/before-clean-2026-11-18.sqlite3`, all seed_demo data flushed, admin `istiakads_admin` created (username rule is lowercase-only, owner approved the lowercase name); sign-in reaches authenticator setup; PR into dev, never merged.
 - 2026-11-18 - Change authenticator UI (`feature/change-authenticator-ui`, Claude Code): button on employee My profile and admin Settings > Two-factor; modal reuses the setup and backup-code panels; new `auth.startAuthenticatorChange` in HTTP and mock adapters; 109 targeted tests, typecheck and lint clean; not browser-verified; PR into dev, never merged.
 - 2026-11-18 - Change authenticator with a backup code (`feature/change-authenticator`, Claude Code): move route accepts one unused backup code for admins and employees; confirm signs out other sessions and reissues 8 codes; affected tests (access sweep, b14, twofactor, new change-authenticator) and ruff clean; SQLite retained; PR into dev, never merged.

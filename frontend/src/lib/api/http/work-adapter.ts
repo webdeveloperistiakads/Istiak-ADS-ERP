@@ -95,8 +95,8 @@ export const leave: ApiClient["leave"] = {
 export const kpi: ApiClient["kpi"] = {
   candidates: (query) => http.get<KpiCandidate[]>(withQuery("/admin/kpi/candidates", query)),
   mine: (query) => http.get<KpiCandidate[]>(withQuery("/me/kpi/candidates", query)),
-  decide: (candidateId, input) =>
-    http.post<KpiCandidate>(`/admin/kpi/candidates/${id(candidateId)}/decision`, input),
+  decide: (candidateId, { status, reason }) =>
+    http.post<KpiCandidate>(`/admin/kpi/candidates/${id(candidateId)}/decision`, { status, reason }),
 };
 
 export const points: ApiClient["points"] = {
