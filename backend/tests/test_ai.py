@@ -158,3 +158,13 @@ def test_team_json_mode_has_bounded_generation(monkeypatch):
     )
     assert seen["response_format"] == {"type": "json_object"}
     assert seen["max_tokens"] == 600
+
+
+def test_daily_and_team_timeouts_are_separate(settings):
+    assert settings.AI_TEAM_TIMEOUT == 600
+    settings.AI_TIMEOUT = 120
+    assert ai_client.get_client().timeout == 120
+    assert ai_client.get_client(timeout=settings.AI_TEAM_TIMEOUT).timeout == 600
+    settings.AI_TEAM_TIMEOUT = 900
+    assert ai_client.get_client(timeout=settings.AI_TEAM_TIMEOUT).timeout == 900
+    assert ai_client.get_client().timeout == 120

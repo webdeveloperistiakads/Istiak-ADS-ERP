@@ -37,7 +37,7 @@ KEYS = {
 
 
 @pytest.fixture
-def fake_team(monkeypatch):
+def fake_team(monkeypatch, settings):
     class Fake:
         def __init__(self):
             self.calls = []
@@ -71,7 +71,12 @@ def fake_team(monkeypatch):
             )
 
     fake = Fake()
-    monkeypatch.setattr(client, "get_client", lambda: fake)
+
+    def get_fake(**kwargs):
+        assert kwargs == {"timeout": settings.AI_TEAM_TIMEOUT}
+        return fake
+
+    monkeypatch.setattr(client, "get_client", get_fake)
     return fake
 
 
@@ -92,10 +97,10 @@ def test_cache_contract_privacy_and_aggregate(demo, fake_team):  # noqa: F811
             "password",
             "totp",
             "complaints",
-            "rahim uddin",
             "sadia karim",
         ):
             assert forbidden not in sent
+        assert "rahim uddin" in sent
         assert (
             DailyReport.objects.filter(status="submitted", report_date__range=(FIRST, LAST)).count()
             == row.data["submittedReports"]
@@ -107,18 +112,19 @@ def test_cache_contract_privacy_and_aggregate(demo, fake_team):  # noqa: F811
 
 
 @pytest.mark.parametrize("failure", [AIUnavailable("down"), TimeoutError(), RuntimeError("bad")])
-def test_failure_stored_and_unchanged_period_never_reasked(company_a, fake_team, failure):
+def test_failure_retried_without_changing_sources(company_a, fake_team, failure):
     make_employee(company_a, "IA-0001", "team.employee")
     fake_team.error = failure
     with tenant_context(company_a):
         row = team.generate("weekly", FIRST, LAST)
         assert row.data["summary"] == UNAVAILABLE
+        assert row.source_sha256 == ""
         fake_team.error = None
-        assert team.generate("weekly", FIRST, LAST).data["summary"] == UNAVAILABLE
-        assert len(fake_team.calls) == 1
-        make_employee(company_a, "IA-0002", "team.new.evidence")
         recovered = team.generate("weekly", FIRST, LAST)
         assert recovered.pk == row.pk and recovered.data["summary"] != UNAVAILABLE
+        assert len(fake_team.calls) == 2
+        assert team.generate("weekly", FIRST, LAST).data == recovered.data
+        assert len(fake_team.calls) == 2
         assert TeamReport.objects.count() == 1
 
 
@@ -136,6 +142,62 @@ def test_invalid_response_falls_back(company_a, fake_team, answer):
     fake_team.answer = answer
     with tenant_context(company_a):
         assert team.generate("weekly", FIRST, LAST).data["summary"] == UNAVAILABLE
+        fake_team.answer = None
+        assert team.generate("weekly", FIRST, LAST).data["summary"] != UNAVAILABLE
+        assert len(fake_team.calls) == 2
+
+
+def test_names_in_prose_preserve_contract_ids(company_a, fake_team):
+    employee = make_employee(company_a, "IA-1024", "rahim.uddin")
+    employee.user.full_name = "Rahim Uddin"
+    employee.user.save()
+    fake_team.answer = json.dumps(
+        {
+            "summary": "IA-1024 completed the report.",
+            "suggestions": ["Follow up with IA-1024."],
+            "highlights": [
+                {
+                    "employeeId": "IA-1024",
+                    "title": "IA-1024 delivered",
+                    "body": "IA-1024 completed work.",
+                }
+            ],
+            "attention": [
+                {
+                    "employeeId": "IA-1024",
+                    "title": "IA-1024 follow-up",
+                    "body": "IA-1024 has upcoming tasks.",
+                }
+            ],
+        }
+    )
+    with tenant_context(company_a):
+        report = team.generate("weekly", FIRST, LAST)
+    assert report.data["summary"] == "Rahim Uddin completed the report."
+    assert "Rahim Uddin" in fake_team.calls[0]["employees"][0]
+    assert report.data["suggestions"] == ["Follow up with Rahim Uddin."]
+    for key in ("highlights", "attention"):
+        row = report.data[key][0]
+        assert row["employeeId"] == "IA-1024"
+        assert "Rahim Uddin" in row["title"] and "Rahim Uddin" in row["body"]
+        assert "IA-1024" not in row["title"] + row["body"]
+
+
+def test_legacy_failed_cache_is_retried(company_a, fake_team):
+    make_employee(company_a, "IA-0001", "legacy.employee")
+    with tenant_context(company_a):
+        _, data, digest = team.source_data("weekly", FIRST, LAST)
+        legacy = TeamReport.objects.create(
+            period="weekly",
+            period_from=FIRST,
+            period_to=LAST,
+            source_sha256=digest,
+            data=data,
+            model="qwen2.5:7b",
+        )
+        report = team.generate("weekly", FIRST, LAST)
+        assert report.pk == legacy.pk and report.data["summary"] != UNAVAILABLE
+    assert len(fake_team.calls) == 1
 
 
 def test_company_isolation_monthly_and_changed_sources(company_a, company_b, fake_team):
