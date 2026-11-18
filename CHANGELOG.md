@@ -4,6 +4,7 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- `manage.py create_admin --username <name>`: creates the "Istiak Ads" company (if missing) and one admin; password only from ADMIN_PASSWORD or a prompt, never printed; no forced password change and no authenticator, so first sign-in goes to authenticator setup.
 - Change authenticator UI: "Change authenticator" button on the employee profile and admin Settings → Two-factor opens a modal (backup code → new QR/key → new phone code → 8 new backup codes with "I saved them" → toast), in HTTP and mock mode.
 - Change authenticator with one backup code: admins and employees POST `{"code"}` to /me/security/authenticator/move (code consumed, rate-limited, audited); the old authenticator works until the new one is confirmed, then 8 new backup codes are issued and other sessions are signed out.
 - B14 backend contract reconciliation: added the four missing supplemental routes with queued fake-client sync, documented 27 already-built method/path combinations, and added per-user read/write/sync throttles; 723 tests passed with 9 SQLite skips, ruff/format/migration checks clean.
