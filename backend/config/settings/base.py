@@ -112,6 +112,16 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.StepSessionAuthentication"],
     "DEFAULT_PERMISSION_CLASSES": ["core.access.IsFullyAuthenticated"],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "core.throttles.UserReadThrottle",
+        "core.throttles.UserWriteThrottle",
+        "core.throttles.SyncUserThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "user_read": "120/min",
+        "user_write": "30/min",
+        "user_sync": "1/min",
+    },
     "DEFAULT_PAGINATION_CLASS": None,
     "EXCEPTION_HANDLER": "core.errors.api_exception_handler",
     "UNAUTHENTICATED_USER": None,
