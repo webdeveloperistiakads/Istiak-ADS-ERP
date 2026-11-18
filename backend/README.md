@@ -44,9 +44,32 @@ employees, departments, roles (B12b); other screens show
 
 ## Attendance sync (Stellar RAMS)
 
-`.\.venv\Scripts\python manage.py sync_stellar` imports punches and is safe to rerun. In development
-`STELLAR_CLIENT=fake` reads `attendance/fixtures/stellar_fake.json`; the real RAMS client
-(`STELLAR_CLIENT=rams`) is not implemented until the vendor confirms its API (see `attendance/stellar.py`).
+`.\.venv\Scripts\python manage.py sync_stellar` still runs an immediate import and is safe to rerun.
+The API route `POST /api/v1/admin/attendance/sync` instead records a `SyncRun` and database `Job`,
+returns 202 with a `SyncReceipt`, and lets `run_jobs` do the import. Poll
+`GET /api/v1/admin/attendance/sync-status?id=<sync-public-id>`; GET never triggers a sync. At most one
+queued/running run exists per company, a queued run older than 10 minutes expires, and an
+`Idempotency-Key` replays the same run. `lastSyncAt` reports the newest succeeded run.
+
+Drain the queue every minute from cron/cPanel (`--limit` defaults to 10):
+
+```cron
+* * * * * cd /path/to/Istiak-ADS-ERP/backend && ./.venv/bin/python manage.py run_jobs --queue=integrations
+```
+
+On Windows, run the same drain manually with
+`.\.venv\Scripts\python manage.py run_jobs --queue=integrations`. Development uses
+`STELLAR_CLIENT=fake` and `attendance/fixtures/stellar_fake.json`; the queued runner always uses that
+deterministic fake client. The real RAMS client (`STELLAR_CLIENT=rams`) is not implemented until the
+vendor confirms its API (see `attendance/stellar.py`), so no queue path can reach it yet.
+
+## API speed limits
+
+B14 adds company-scoped, per-user limits: 120/minute for safe reads, 30/minute for writes and
+1/minute for attendance-sync POSTs. The first excess request returns `429 rate_limited` with an
+integer `Retry-After`. Auth, CSRF, health and public `POST /api/v1/complaints` stay exempt from these
+business scopes; the existing per-IP auth caps still apply. Test settings raise the limits, and
+specific tests override one scope to prove the 429 contract.
 
 ## Salary and KPI follow-ups (B7)
 
