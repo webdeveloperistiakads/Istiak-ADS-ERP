@@ -1,4 +1,5 @@
 import { parseDate } from "@/lib/format";
+import { apiMode } from "@/lib/api/mode";
 
 /**
  * "Today" for the UI. In mock mode the whole dataset is frozen at the design's
@@ -15,7 +16,7 @@ export const MOCK_SYNC_TIME = "11:20";
 /** Default fallback date for employee password change history in mock mode. */
 export const MOCK_PASSWORD_CHANGED_FALLBACK = "2026-08-10";
 
-const isMockMode = (process.env.NEXT_PUBLIC_API_MODE ?? "mock") === "mock";
+const isMockMode = apiMode === "mock";
 
 /**
  * Mock time of day for the employee screens. The design's employee pages were

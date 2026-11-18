@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Copy } from "lucide-react";
+import dynamic from "next/dynamic";
 import { Controller, useForm } from "react-hook-form";
 import { OtpInput } from "@/components/surface/otp-input";
 import { useToast } from "@/components/surface/toast";
@@ -12,9 +13,10 @@ import { t } from "@/lib/i18n";
 import type { TwoFactorSetup as SetupData } from "@/types";
 import { AuthScreen, FormError } from "./auth-screen";
 import { authErrorMessage, useConfirmTwoFactor, useTwoFactorSetup } from "./hooks";
-import { MockQr } from "./mock-qr";
 import { otpSchema, type OtpValues } from "./schemas";
 import { StepNumber } from "./welcome-notice";
+
+const MockQr = dynamic(() => import("./mock-qr").then((m) => m.MockQr), { ssr: false });
 
 export function TwoFactorSetup() {
   const { data: setup } = useTwoFactorSetup();
