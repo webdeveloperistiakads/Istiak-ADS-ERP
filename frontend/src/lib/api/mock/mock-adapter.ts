@@ -15,7 +15,7 @@ import { MOCK_MONTH, todayDate } from "@/lib/clock";
 import type { AppNotification, AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
 import { backupCodes, twoFactorSetup } from "./data/auth";
-import { issueSetupCodes, spendBackupCode } from "./backup-code-store";
+import { issueSetupCodes, regenerateCodes, spendBackupCode } from "./backup-code-store";
 import { demoOtp, findDemoAccount, type DemoAccount } from "./data/demo-accounts";
 import { notifications, shellStatus } from "./data/shell";
 import { readPeople, writePeople } from "./store";
@@ -80,6 +80,8 @@ interface MockSession {
   step: AuthStep;
   /** Wrong 2FA codes for this sign-in. */
   lock: LockState;
+  /** Set while "Change authenticator" runs: the new codes shown once at the end. */
+  changeCodes?: string[];
 }
 
 // Wrong passwords are counted before a session exists, so they live in memory.
@@ -493,16 +495,51 @@ export const mockAdapter: ApiClient = {
       const session = readSession();
       const account = session ? findDemoAccount(session.username) : undefined;
       if (session?.step !== "two_factor_setup" || !account) return fail(unauthenticated());
+      if (session.changeCodes) {
+        // Change authenticator: eight new random codes; the old set stops working now.
+        const codes = regenerateCodes(accountKey(account));
+        writeSession({ ...session, step: "backup_codes", lock: initialLockState, changeCodes: codes });
+        return delay(toUser(account, "backup_codes"));
+      }
       if (account.employeeId) finishTwoFactorReset(account.employeeId);
       // A fresh set of eight codes replaces whatever the account had before.
       issueSetupCodes(accountKey(account));
       return advance("two_factor_setup", "backup_codes");
     },
 
-    backupCodes: () =>
-      readSession()?.step === "backup_codes" ? delay(backupCodes) : fail(unauthenticated()),
+    backupCodes: () => {
+      const session = readSession();
+      if (session?.step !== "backup_codes") return fail(unauthenticated());
+      return delay(session.changeCodes?.length ? [...session.changeCodes] : backupCodes);
+    },
 
-    finishOnboarding: () => advance("backup_codes", "done"),
+    finishOnboarding: () => {
+      const session = readSession();
+      if (session?.step === "backup_codes" && session.changeCodes) {
+        writeSession({ ...session, changeCodes: undefined });
+      }
+      return advance("backup_codes", "done");
+    },
+
+    startAuthenticatorChange: (rawCode) => {
+      const session = readSession();
+      const account = session ? findDemoAccount(session.username) : undefined;
+      if (session?.step !== "done" || !account) return fail(unauthenticated());
+      const code = rawCode.trim().toUpperCase();
+      if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
+        return fail(new ApiError(t("auth.change.codeShape"), 422, "validation"));
+      }
+      const lock = currentLockState(session.lock, Date.now());
+      if (isLocked(lock, Date.now())) return fail(lockedError(lock));
+      // Same as the server: the backup code is spent; the old authenticator stays live.
+      if (!spendBackupCode(accountKey(account), code)) {
+        const { next, error } = wrongAttempt(lock, "invalid_code");
+        writeSession({ ...session, lock: next });
+        return fail(error);
+      }
+      writeSession({ ...session, step: "two_factor_setup", lock: initialLockState, changeCodes: [] });
+      return delay(undefined);
+    },
 
     verifyCode: (code) => {
       const session = readSession();

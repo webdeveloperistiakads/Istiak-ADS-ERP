@@ -18,6 +18,7 @@ import { Input, Textarea } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Person } from "@/components/surface/person";
+import { ChangeAuthenticatorButton } from "@/features/auth/change-authenticator";
 import { DEFAULT_SALARY_POLICY, toMinutes } from "@/lib/payroll";
 import { formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -451,6 +452,13 @@ function TwoFactorSettings({ view }: { view: AdminView }) {
           </span>
         }
       />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-line-soft pb-4">
+        <div>
+          <p className="text-sm font-semibold text-white">{t("auth.change.yours")}</p>
+          <p className="type-label text-xs">{t("auth.change.yoursHint")}</p>
+        </div>
+        <ChangeAuthenticatorButton />
+      </div>
       <Input
         icon={<Search />}
         className="mb-4"

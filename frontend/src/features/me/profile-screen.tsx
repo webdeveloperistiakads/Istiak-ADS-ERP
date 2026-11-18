@@ -20,6 +20,7 @@ import { formatDayMonth, formatTime, parseDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { DateString } from "@/types";
+import { ChangeAuthenticatorButton } from "@/features/auth/change-authenticator";
 import { useMyCommand } from "./hooks";
 import { daysBetween } from "./logic";
 import { passwordChangeSchema, type PasswordChangeValues } from "./schemas";
@@ -250,11 +251,10 @@ function PasswordCard({ data }: { data: MyData }) {
   );
 }
 
-type Confirm = "move" | "regenerate" | null;
+type Confirm = "regenerate" | null;
 
 function TwoFactorCard({ data }: { data: MyData }) {
   const now = currentMoment();
-  const toast = useToast();
   const command = useMyCommand();
   const [confirm, setConfirm] = React.useState<Confirm>(null);
   const [newCodes, setNewCodes] = React.useState<string[] | null>(null);
@@ -276,17 +276,6 @@ function TwoFactorCard({ data }: { data: MyData }) {
   }
 
   function run() {
-    if (confirm === "move") {
-      command.mutate(
-        { kind: "moveAuthenticator" },
-        {
-          onSuccess: () => {
-            close();
-            toast({ title: t("me.profile.moveDone"), description: t("adminC.mockOnly") });
-          },
-        },
-      );
-    }
     if (confirm === "regenerate") {
       command.mutate(
         { kind: "regenerateBackupCodes" },
@@ -321,9 +310,7 @@ function TwoFactorCard({ data }: { data: MyData }) {
             {security.authenticatorDevice} · {lastUsed}
           </p>
         </div>
-        <Button variant="secondary" size="sm" disabled={!isOn} onClick={() => setConfirm("move")}>
-          {t("me.profile.moveToNewPhone")}
-        </Button>
+        <ChangeAuthenticatorButton disabled={!isOn} />
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -350,12 +337,8 @@ function TwoFactorCard({ data }: { data: MyData }) {
         {confirm && (
           <DialogContent
             eyebrow={t("me.profile.twoStep")}
-            title={t(confirm === "move" ? "me.profile.moveTitle" : "me.profile.regenerateTitle")}
-            description={
-              newCodes
-                ? t("me.profile.newCodesBody")
-                : t(confirm === "move" ? "me.profile.moveBody" : "me.profile.regenerateBody")
-            }
+            title={t("me.profile.regenerateTitle")}
+            description={newCodes ? t("me.profile.newCodesBody") : t("me.profile.regenerateBody")}
           >
             {newCodes && (
               <ul className="well tabular grid grid-cols-2 gap-x-6 gap-y-2 p-4 font-mono text-sm text-white">
@@ -378,7 +361,7 @@ function TwoFactorCard({ data }: { data: MyData }) {
                     {t("common.cancel")}
                   </Button>
                   <Button disabled={command.isPending} onClick={run}>
-                    {t(confirm === "move" ? "me.profile.moveConfirm" : "me.profile.regenerateConfirm")}
+                    {t("me.profile.regenerateConfirm")}
                   </Button>
                 </>
               )}
