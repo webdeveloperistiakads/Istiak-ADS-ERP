@@ -41,6 +41,11 @@ def route(methods: str, example: str, public_status: int | None = None) -> Route
 
 # Every str(p.pattern) from config.urls.urlpatterns, in declaration order.
 ROUTES: dict[str, RouteSpec] = {
+    "api/v1/me/productivity": route("GET", "/api/v1/me/productivity"),
+    "api/v1/admin/employees/<str:employee_id>/productivity": route(
+        "GET", "/api/v1/admin/employees/IA-0000/productivity"
+    ),
+    "api/v1/leaderboards/productivity": route("GET", "/api/v1/leaderboards/productivity"),
     "api/v1/me/reports/daily/<str:date>/draft": route(
         "GET", "/api/v1/me/reports/daily/2026-11-16/draft"
     ),
@@ -240,6 +245,13 @@ NON_RESOURCE_PARAMS = {
 
 # pattern, actor, method, path template, body
 FOREIGN_ROUTES = (
+    (
+        "api/v1/admin/employees/<str:employee_id>/productivity",
+        "admin",
+        "GET",
+        "/api/v1/admin/employees/{employee}/productivity",
+        None,
+    ),
     (
         "api/v1/me/reports/daily/<str:report_id>/submit",
         "employee",

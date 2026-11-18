@@ -44,11 +44,12 @@ def fake_team(monkeypatch):
             self.error = None
             self.answer = None
 
-        def complete(self, system, text):
+        def complete(self, system, text, **options):
+            assert options == {"json_output": True}
             self.calls.append(json.loads(text))
             if self.error:
                 raise self.error
-            ids = [e["employeeId"] for e in self.calls[-1]["employees"]]
+            ids = [e[0] for e in self.calls[-1]["employees"]]
             return (
                 self.answer
                 if self.answer is not None
@@ -106,13 +107,16 @@ def test_cache_contract_privacy_and_aggregate(demo, fake_team):  # noqa: F811
 
 
 @pytest.mark.parametrize("failure", [AIUnavailable("down"), TimeoutError(), RuntimeError("bad")])
-def test_failure_stored_fallback_and_retry(company_a, fake_team, failure):
+def test_failure_stored_and_unchanged_period_never_reasked(company_a, fake_team, failure):
     make_employee(company_a, "IA-0001", "team.employee")
     fake_team.error = failure
     with tenant_context(company_a):
         row = team.generate("weekly", FIRST, LAST)
         assert row.data["summary"] == UNAVAILABLE
         fake_team.error = None
+        assert team.generate("weekly", FIRST, LAST).data["summary"] == UNAVAILABLE
+        assert len(fake_team.calls) == 1
+        make_employee(company_a, "IA-0002", "team.new.evidence")
         recovered = team.generate("weekly", FIRST, LAST)
         assert recovered.pk == row.pk and recovered.data["summary"] != UNAVAILABLE
         assert TeamReport.objects.count() == 1
@@ -145,7 +149,7 @@ def test_company_isolation_monthly_and_changed_sources(company_a, company_b, fak
     with tenant_context(company_b):
         row = team.generate("weekly", FIRST, LAST)
         assert row.pk != weekly.pk
-        assert [r["employeeId"] for r in fake_team.calls[-1]["employees"]] == ["IA-9999"]
+        assert [r[0] for r in fake_team.calls[-1]["employees"]] == ["IA-9999"]
     admin = signed_in(make_user(company_a, "team.admin", role="admin"))
     assert {r["id"] for r in admin.get("/api/v1/admin").json()["aiReports"]} == {
         weekly.data["id"],

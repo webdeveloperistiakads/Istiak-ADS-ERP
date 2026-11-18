@@ -195,7 +195,13 @@ def test_employee_list_is_the_mock_roster(sadia):
     assert all("password" not in json.dumps(r).lower() for r in rows)
 
 
-def test_employee_detail_exact_json(sadia):
+def test_employee_detail_exact_json(sadia, monkeypatch):
+    import datetime as dt
+
+    import attendance.views
+
+    # Stable historical date with no punches; seed_demo also checks people in today.
+    monkeypatch.setattr(attendance.views, "business_today", lambda: dt.date(2026, 11, 11))
     assert sadia.get("/api/v1/admin/employees/IA-1024").json() == {
         "id": "IA-1024",
         "fullName": "Rahim Uddin",

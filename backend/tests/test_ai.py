@@ -142,3 +142,19 @@ def test_client_failures_become_ai_unavailable(monkeypatch, failure):
 def test_empty_base_url_means_ai_off():
     with pytest.raises(AIUnavailable):
         ChatClient("", "m").complete("s", "u")
+
+
+def test_team_json_mode_has_bounded_generation(monkeypatch):
+    seen = {}
+
+    def fake_urlopen(request, timeout):
+        seen.update(json.loads(request.data))
+        return io.BytesIO(b'{"choices":[{"message":{"content":"{}"}}]}')
+
+    monkeypatch.setattr(ai_client.urllib.request, "urlopen", fake_urlopen)
+    assert (
+        ChatClient("http://ai.test/v1", "qwen2.5:7b").complete("system", "facts", json_output=True)
+        == "{}"
+    )
+    assert seen["response_format"] == {"type": "json_object"}
+    assert seen["max_tokens"] == 600

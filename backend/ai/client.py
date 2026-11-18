@@ -21,7 +21,7 @@ class ChatClient:
         self.api_key = api_key
         self.timeout = timeout
 
-    def complete(self, system: str, user: str) -> str:
+    def complete(self, system: str, user: str, *, json_output=False) -> str:
         if not self.base_url:
             raise AIUnavailable("AI is not configured.")
         body = {
@@ -30,6 +30,9 @@ class ChatClient:
             "temperature": 0.2,
             "stream": False,
         }
+        if json_output:
+            body["response_format"] = {"type": "json_object"}
+            body["max_tokens"] = 600
         headers = {"Content-Type": "application/json"}
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"

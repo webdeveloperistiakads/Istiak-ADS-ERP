@@ -164,7 +164,9 @@ def source_data(period, first, last):
         "attention": [],
     }
     # The fingerprint includes DTO metrics too, so previous-period corrections refresh comparisons.
-    digest = hashlib.sha256(json.dumps([payload, data], sort_keys=True).encode()).hexdigest()
+    digest = hashlib.sha256(
+        json.dumps(["team-v1-json", payload, data], sort_keys=True).encode()
+    ).hexdigest()
     return payload, data, digest
 
 
@@ -199,16 +201,61 @@ def parse_answer(answer, allowed):
     return result
 
 
+def model_payload(payload):
+    """Compact repeated evidence to fit local context; retain the full source fingerprint."""
+    reports = {}
+    for row in payload["dailyReports"]:
+        reports.setdefault(row["text"], []).append([row["employeeId"], row["date"]])
+    attendance = {}
+    for row in payload["attendance"]:
+        counts = attendance.setdefault(row["employeeId"], {})
+        counts[row["status"]] = counts.get(row["status"], 0) + 1
+    return {
+        "from": payload["from"],
+        "to": payload["to"],
+        "employeeColumns": [
+            "employeeId",
+            "score",
+            "submittedDays",
+            "eligibleDays",
+            "workingSeconds",
+            "breakSeconds",
+            "meetingSeconds",
+            "approvedOvertimeSeconds",
+            "doneCount",
+            "upcomingCount",
+        ],
+        "employees": [
+            [
+                e["employeeId"],
+                e["score"],
+                e["submittedDays"],
+                e["eligibleDays"],
+                *e["totals"].values(),
+            ]
+            for e in payload["employees"]
+        ],
+        "dailyReports": [
+            {"text": text, "employeeDatePairs": pairs} for text, pairs in reports.items()
+        ],
+        "periodReports": payload["periodReports"],
+        "attendanceStatusCounts": attendance,
+        "tasks": payload["tasks"],
+    }
+
+
 @transaction.atomic
 def generate(period, first, last):
     # Serialize jobs for the same tenant before checking the unique period cache.
     Company.objects.select_for_update().get(pk=require_company_id())
     payload, data, digest = source_data(period, first, last)
     stored = TeamReport.objects.filter(period=period, period_from=first).first()
-    if stored and stored.source_sha256 == digest and stored.data.get("summary") != UNAVAILABLE:
+    if stored and stored.source_sha256 == digest:
         return stored
     try:
-        answer = client.get_client().complete(SYSTEM, json.dumps(payload, sort_keys=True))
+        answer = client.get_client().complete(
+            SYSTEM, json.dumps(model_payload(payload), separators=(",", ":")), json_output=True
+        )
         data.update(parse_answer(answer, {r["employeeId"] for r in payload["employees"]}))
     except Exception as exc:
         log.warning("AI team summary unavailable: %s", type(exc).__name__)
