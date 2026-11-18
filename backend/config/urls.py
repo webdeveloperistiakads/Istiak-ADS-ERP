@@ -151,8 +151,10 @@ urlpatterns = [
     path("api/v1/employees/<str:employee_id>/points", kpi_views.EmployeePointsView.as_view()),
     path("api/v1/me/points", kpi_views.MyPointsView.as_view()),
     path("api/v1/leaderboards/kpi", kpi_views.KpiLeaderboardView.as_view()),
-    # Iris assistant (own chats only; streaming answers).
+    # Iris assistant (own chats only; streaming answers, local voice).
     path("api/v1/assistant/chat", assistant_views.ChatView.as_view()),
+    path("api/v1/assistant/voice", assistant_views.VoiceView.as_view()),
+    path("api/v1/assistant/transcribe", assistant_views.TranscribeView.as_view()),
     path("api/v1/assistant/conversations", assistant_views.ConversationListView.as_view()),
     path(
         "api/v1/assistant/conversations/<str:conversation_id>",

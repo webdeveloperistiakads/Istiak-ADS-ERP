@@ -107,6 +107,10 @@ AI_API_KEY = env("AI_API_KEY", default="")
 AI_TIMEOUT = env.float("AI_TIMEOUT", default=120.0)
 AI_TEAM_TIMEOUT = env.float("AI_TEAM_TIMEOUT", default=600.0)
 
+# Iris voice: local faster-whisper only. No cloud speech service is used.
+WHISPER_ENABLED = env.bool("WHISPER_ENABLED", default=False)
+WHISPER_MODEL = env("WHISPER_MODEL", default="small")
+
 # Field encryption / HMAC keys are used from B2 on.
 FIELD_ENCRYPTION_KEYS = env.list("FIELD_ENCRYPTION_KEYS", default=[])
 IDENTIFIER_HMAC_KEY = env("IDENTIFIER_HMAC_KEY", default="")

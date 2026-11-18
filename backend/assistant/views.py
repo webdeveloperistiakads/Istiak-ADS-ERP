@@ -7,13 +7,21 @@ from django.http import StreamingHttpResponse
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from assistant.models import Conversation, Message
 from assistant.services import answer_words
+from assistant.voice import (
+    AudioInvalid,
+    VoiceDisabled,
+    transcribe_audio,
+    voice_status,
+)
 from attendance.leave import iso_utc
 from core.access import IsFullyAuthenticated
+from core.errors import ContractError
 from core.tenancy import tenant_context
 
 MAX_MESSAGE_CHARS = 2000
@@ -127,3 +135,37 @@ class ConversationDetailView(APIView):
         conversation = own_conversation(request, conversation_id)
         conversation.delete()
         return Response(status=204)
+
+
+class VoiceView(APIView):
+    """Tells the UI whether local speech-to-text is enabled."""
+
+    permission_classes = [IsFullyAuthenticated]
+
+    def get(self, request):
+        return Response(voice_status())
+
+
+class TranscribeView(APIView):
+    """Transcribes one short recording in memory with faster-whisper on CPU."""
+
+    permission_classes = [IsFullyAuthenticated]
+    # JSON is accepted so signed-out callers reach the auth check (401) before parsing.
+    parser_classes = [MultiPartParser, JSONParser]
+
+    def post(self, request):
+        upload = request.FILES.get("audio")
+        if upload is None:
+            raise DRFValidationError({"audio": ["Choose an audio recording first."]})
+        try:
+            text = transcribe_audio(upload.read())
+        except VoiceDisabled as exc:
+            raise ContractError(503, "voice_disabled", message=str(exc)) from exc
+        except AudioInvalid as exc:
+            raise DRFValidationError({"audio": [str(exc)]}) from exc
+        except Exception as exc:
+            # Model load/decode failures stay generic: no paths, model names or stack traces.
+            raise ContractError(
+                503, "voice_unavailable", message="Iris voice is unavailable right now."
+            ) from exc
+        return Response({"text": text})

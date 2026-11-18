@@ -392,12 +392,14 @@ original 96-row inventory. These are supplemental implementation facts, not new 
 | GET | `/api/v1/admin/settings` | A | none | [AdminSettings](#json-adminsettings) | Safe settings for the admin page. |
 | GET | `/api/v1/me/complaint-draft` | E | none | [MyCommandResult](#json-mycommandresult) | Reload the saved complaint draft. |
 | POST | `/api/v1/assistant/chat` | A, E | `{"conversationId":"<uuid>","message":"text"}` | `text/event-stream` | Iris answer streamed word by word; both messages stored. |
+| GET | `/api/v1/assistant/voice` | A, E | none | `{"enabled":bool,"model":string}` | Local voice capability for the UI. |
+| POST | `/api/v1/assistant/transcribe` | A, E | multipart `audio` file | `{"text":string}` | Local faster-whisper transcription; in-memory only. |
 | GET | `/api/v1/assistant/conversations` | A, E | none | `IrisConversation[]` | Own chats only, newest first (max 50). |
 | GET | `/api/v1/assistant/conversations/{id}` | A, E | none | `IrisConversation` with `messages` | Own chat detail; 404 for anyone else's. |
 | DELETE | `/api/v1/assistant/conversations/{id}` | A, E | none | `void` (204) | Delete an own chat. |
 
 Total planned HTTP surface: **96 distinct endpoints** (88 compatibility + 8 supplemental). B14
-adds 27 already-built method/path combinations, so the tables above now document 123 combinations;
+adds 27 already-built method/path combinations, so the tables above now document 125 combinations;
 the 96-endpoint compatibility baseline is unchanged.
 
 Credential gap: current `employees.save(EmployeeInput)` drops the form's tempPassword before calling the API, and
@@ -456,7 +458,15 @@ data: {"done":true,"conversationId":"<uuid>","messageId":42,"text":"Iris helps y
 
 `IrisConversation`: `{"id":"<uuid>","title":"New chat","createdAt":"...Z","updatedAt":"...Z",
 "messageCount":2,"lastMessage":"…"}`; detail adds `messages: [{id,role,content,createdAt}]` where `role` is
-`user` or `assistant`. All three routes are private to the signed-in user, regardless of role.
+`user` or `assistant`. All chat routes are private to the signed-in user, regardless of role.
+
+Voice uses local `faster-whisper` only: `WHISPER_ENABLED=false` (default) hides the mic and makes
+`GET /api/v1/assistant/voice` report `enabled: false`; `WHISPER_ENABLED=true` loads `WHISPER_MODEL`
+(latest verified: `small`) on CPU on the first request. `POST /api/v1/assistant/transcribe` accepts one
+multipart `audio` file up to 10 MB and 60 seconds, keeps the bytes in memory, writes no audio to disk,
+and returns `{"text":"..."}`. Empty/missing/oversized/too-long audio returns `422 validation`;
+disabled voice returns `503 voice_disabled` and model failures return `503 voice_unavailable` with a
+generic message. Browser text-to-speech is local speech synthesis; no cloud speech API is called.
 
 ## DTO schemas and JSON examples
 
