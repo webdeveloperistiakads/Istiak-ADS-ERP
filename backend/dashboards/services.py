@@ -7,7 +7,9 @@ from django.conf import settings as django_settings
 from django.utils import timezone
 
 from accounts.models import BackupCode, TotpCredential
+from ai import productivity
 from ai.services import stored_summary
+from ai.team import stored_reports
 from attendance.leave import iso_utc, scheduled
 from attendance.models import OvertimeEntry
 from attendance.policy import business_today, business_tz, overtime_minutes
@@ -298,8 +300,7 @@ def my_data(user):
         ],
         "leaderboard": {
             "kpi": {period: kpi_leaderboard(period, today) for period in PERIODS},
-            # Productivity scoring is not built yet; empty ranks rather than invented ones.
-            "productivity": {period: [] for period in PERIODS},
+            "productivity": {period: productivity.leaderboard(period, today) for period in PERIODS},
         },
         "earlyTaskRule": {"hours": number(early.threshold), "points": early.points}
         if early
@@ -328,8 +329,7 @@ def legacy_report_dto(report):
 
 def admin_data():
     """AdminData (admin.get). `reports` are submitted daily reports with their AI summary.
-    `aiReports` and scanner `devices` have no backend source yet: empty lists, never
-    invented rows."""
+    `aiReports` reads stored team reports; scanner `devices` has no backend source yet."""
     from accounts.models import TwoFactorReset
     from complaints.services import complaint_dto
     from core.settings_api import admin_dto
@@ -375,7 +375,7 @@ def admin_data():
             .select_related("employee", "ai_summary")
             .order_by("-report_date", "public_id")
         ],
-        "aiReports": [],
+        "aiReports": stored_reports(),
         "complaints": [
             complaint_dto(c, directory)
             for c in Complaint.objects.select_related("author").order_by("-raised_at", "-public_id")
@@ -410,7 +410,6 @@ def work_data():
         ],
         "attendance": records_for(staff, first, today),
         **work_slice(),
-        # Productivity scoring is not built yet.
-        "productivity": [],
+        "productivity": productivity.work_records(today),
         "lastSync": local_time(last_sync.finished_at).strftime("%H:%M") if last_sync else "",
     }

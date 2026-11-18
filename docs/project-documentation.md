@@ -451,6 +451,8 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 
 ### Django AI daily summaries - implemented (B10a)
 
+B10b adds persisted team reports in AdminData.aiReports. Run `ai_team_reports --period weekly` or `--period monthly` daily from cron; the default is the last closed period, with optional company/date overrides. Exact same-source periods (including unavailable results) are cached; changed evidence refreshes the existing row. JSON-mode generation is bounded, and repeated evidence is compacted before sending to local Ollama. Missing model highlights are supplemented with recorded report counts and numerical productivity, without another AI request. Productivity uses frontend v1 and frozen submitted snapshots; complete scheduled days through yesterday include missing evidence as zero, exclude leave/off days, and never use a model. Routes: GET `/me/productivity`, `/admin/employees/{employeeId}/productivity`, `/leaderboards/productivity`, all accepting weekly/monthly/all. Public ranks contain identities/totals only; admin details and own details contain numeric inputs. WorkData.productivity exposes daily scores; MyData exposes public productivity leaderboards. Run `auto_report_drafts` daily in Asia/Dhaka: it creates previous-week drafts on Mondays and previous-month drafts on the 1st, including incomplete periods, and never overwrites existing drafts/submissions. Local SQLite retained.
+
 Submitted daily reports generate a stored, hash-cached summary after commit. Only done items, upcoming items and the day note go to the OpenAI-compatible client; the local default is Ollama with `qwen2.5:7b`. Drafts are excluded. Slow or unavailable AI leaves the report saved and displays "summary not available"; `manage.py summarize_reports --report <id>` retries later.
 
 Key files: `backend/ai/` (client, services, ReportSummary model, backfill command and `0001_initial` migration), `backend/reports/services.py`, `backend/dashboards/services.py`. Table: `ai_report_summaries`. AdminData.reports lists tenant-scoped submitted reports and reads stored summaries without calling AI; PDFs stay in the browser. Tests use a fake client with live AI disabled. Local SQLite is retained per owner instruction.
@@ -458,6 +460,8 @@ Key files: `backend/ai/` (client, services, ReportSummary model, backfill comman
 Verification: 48 tests passed across test_ai, test_aggregates and test_reports; Ruff check and format check passed; no migration drift.
 
 ## Task log
+
+- 2026-11-18 - B10b (`feature/backend-b10b`, Codex): added `ai_team_reports --period weekly|monthly [--company slug] [--date YYYY-MM-DD]`, `auto_report_drafts [--company slug] [--date YYYY-MM-DD]`, stored `ai_team_reports` migration, frontend-v1 productivity routes and aggregates, and AI_TIMEOUT=120; frontend formula parity verified on seed_demo; full suite 696 passed/8 SQLite skips with 2 failures corrected, then 225 access/people tests and 12 team tests passed; ruff and migration checks clean; live qwen2.5:7b weekly report Nov 2-8 passed using process-only 360s timeout after 120s attempts timed out, with one AI highlight plus one numerical highlight; Rahim monthly score 38/100 for Nov 1-17; SQLite retained; PR into dev, never merged.
 
 ### 2026-11-18 - Finish B10a with installed qwen2.5:7b
 

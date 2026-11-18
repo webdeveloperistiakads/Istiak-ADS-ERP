@@ -100,7 +100,7 @@ STELLAR_TIMEOUT_SECONDS = env.float("STELLAR_TIMEOUT_SECONDS", default=15.0)
 AI_BASE_URL = env("AI_BASE_URL", default="http://localhost:11434/v1")
 AI_MODEL = env("AI_MODEL", default="qwen2.5:7b")
 AI_API_KEY = env("AI_API_KEY", default="")
-AI_TIMEOUT = env.float("AI_TIMEOUT", default=30.0)
+AI_TIMEOUT = env.float("AI_TIMEOUT", default=120.0)
 
 # Field encryption / HMAC keys are used from B2 on.
 FIELD_ENCRYPTION_KEYS = env.list("FIELD_ENCRYPTION_KEYS", default=[])

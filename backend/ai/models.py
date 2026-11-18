@@ -21,3 +21,26 @@ class ReportSummary(TenantModel):
 
     def __str__(self):
         return str(self.daily_report_id)
+
+
+class TeamReport(TenantModel):
+    period = models.CharField(max_length=8)
+    period_from = models.DateField()
+    period_to = models.DateField()
+    source_sha256 = models.CharField(max_length=64)
+    model = models.CharField(max_length=100, blank=True)
+    data = models.JSONField(default=dict)
+
+    class Meta:
+        db_table = "ai_team_reports"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "period", "period_from"], name="ai_team_period_uq"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(period__in=["weekly", "monthly"]), name="ai_team_period_valid"
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.period}:{self.period_from}"
