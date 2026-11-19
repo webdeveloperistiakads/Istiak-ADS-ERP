@@ -40,7 +40,11 @@ export function AppShell({ panel, children }: { panel: UserRole; children: React
         {t("shell.skipToContent")}
       </a>
       <Sidebar status={status} onLogout={onLogout} />
-      <div className="flex min-h-dvh flex-col lg:pl-64">
+      <div
+        className={
+          onIrisPage ? "flex h-dvh flex-col overflow-hidden lg:pl-64" : "flex min-h-dvh flex-col lg:pl-64"
+        }
+      >
         <Topbar
           panel={panel}
           user={user}
@@ -51,7 +55,11 @@ export function AppShell({ panel, children }: { panel: UserRole; children: React
         <main
           id="content"
           tabIndex={-1}
-          className="flex flex-1 flex-col gap-6 px-4 pb-28 pt-5 outline-none sm:px-6 lg:px-8 lg:pb-10 lg:pt-7"
+          className={
+            onIrisPage
+              ? "flex min-h-0 flex-1 flex-col p-3 pb-[84px] outline-none sm:p-4 sm:pb-[88px] lg:p-5"
+              : "flex flex-1 flex-col gap-6 px-4 pb-28 pt-5 outline-none sm:px-6 lg:px-8 lg:pb-10 lg:pt-7"
+          }
         >
           {children}
         </main>

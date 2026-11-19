@@ -49,6 +49,27 @@ export class HttpIrisClient implements IrisClient {
     return (await response.json()) as IrisConversation;
   }
 
+  async updateConversation(
+    id: string,
+    patch: { title?: string; pinned?: boolean },
+  ): Promise<IrisConversationSummary> {
+    if (!csrfToken()) await bootstrapCsrf();
+    const send = () =>
+      fetch(`${API_PREFIX}/assistant/conversations/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", [CSRF_HEADER]: csrfToken() ?? "" },
+        credentials: "include",
+        body: JSON.stringify(patch),
+      });
+    let response = await send();
+    if (response.status === 419) {
+      await bootstrapCsrf();
+      response = await send();
+    }
+    if (!response.ok) throw await toApiError(response);
+    return (await response.json()) as IrisConversationSummary;
+  }
+
   async deleteConversation(id: string): Promise<void> {
     if (!csrfToken()) await bootstrapCsrf();
     const send = () =>
@@ -80,6 +101,7 @@ export class HttpIrisClient implements IrisClient {
         headers: chatHeaders(),
         credentials: "include",
         body: JSON.stringify(payload),
+        signal: input.signal,
       });
     let response = await send();
     if (response.status === 419) {
@@ -87,6 +109,8 @@ export class HttpIrisClient implements IrisClient {
       response = await send();
     }
     if (!response.ok) throw await toApiError(response);
+    const conversationId = response.headers.get("X-Conversation-ID");
+    if (conversationId) input.onConversation?.(conversationId);
     if (!response.body) throw new ApiError("No answer stream from Iris.", response.status, "stream");
 
     const reader = response.body.getReader();
@@ -109,12 +133,16 @@ export class HttpIrisClient implements IrisClient {
       }
     };
 
-    for (;;) {
-      const { done: closed, value } = await reader.read();
-      if (closed) break;
-      const parsed = parseIrisSseChunk(decoder.decode(value, { stream: true }), rest);
-      rest = parsed.rest;
-      parsed.events.forEach(handle);
+    try {
+      for (;;) {
+        const { done: closed, value } = await reader.read();
+        if (closed) break;
+        const parsed = parseIrisSseChunk(decoder.decode(value, { stream: true }), rest);
+        rest = parsed.rest;
+        parsed.events.forEach(handle);
+      }
+    } finally {
+      reader.releaseLock();
     }
     flushIrisSse(rest).forEach(handle);
     if (done) return done;

@@ -63,8 +63,24 @@ describe("Iris chat logic", () => {
     expect(added.map((row) => row.id)).toEqual(["c2", "c1"]);
     expect(added[0]).toMatchObject({ title: "Second question", messageCount: 2, lastMessage: "New answer" });
 
-    const updated = upsertIrisSummary(added, { conversationId: "c2", text: "Later answer" }, "Second question");
+    const updated = upsertIrisSummary(
+      added,
+      { conversationId: "c2", text: "Later answer" },
+      "Second question",
+    );
     expect(updated).toHaveLength(2);
     expect(updated[0]).toMatchObject({ title: "Second question", messageCount: 4 });
   });
+});
+
+it("keeps a failed answer unchanged when the next answer completes", () => {
+  const failed = failIrisReply(beginIrisReply([], "First"), "Failed answer");
+  const next = finishIrisReply(beginIrisReply(failed, "Second"), {
+    conversationId: "c",
+    messageId: 8,
+    text: "New answer",
+  });
+  expect(next[1].content).toBe("Failed answer");
+  expect(next[3].content).toBe("New answer");
+  expect(new Set(next.map((row) => row.id)).size).toBe(next.length);
 });

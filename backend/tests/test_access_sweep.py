@@ -193,7 +193,7 @@ ROUTES: dict[str, RouteSpec] = {
     "api/v1/assistant/transcribe": route("POST", "/api/v1/assistant/transcribe"),
     "api/v1/assistant/conversations": route("GET", "/api/v1/assistant/conversations"),
     "api/v1/assistant/conversations/<str:conversation_id>": route(
-        "GET|DELETE", "/api/v1/assistant/conversations/missing"
+        "GET|PATCH|DELETE", "/api/v1/assistant/conversations/missing"
     ),
     "^api/": route("GET|POST|PUT|PATCH|DELETE", "/api/v1/definitely-not-a-route", 404),
 }

@@ -1,6 +1,7 @@
 """Iris answer pipeline: build a small private prompt, stream words, never write data."""
 
 import re
+from contextlib import closing
 
 from ai.client import get_client
 from assistant.context import context_json
@@ -25,8 +26,6 @@ Rules:
 CONTEXT (JSON):
 """
 
-_WHITESPACE = re.compile(r"\s+")
-
 
 def system_prompt(user, conversation, message: str) -> str:
     parts = [SYSTEM_PROMPT, context_json(user)]
@@ -48,12 +47,12 @@ def as_words(deltas):
         if not delta:
             continue
         pending += delta
-        pieces = _WHITESPACE.split(pending)
-        if len(pieces) > 1:
-            for word in pieces[:-1]:
-                if word:
-                    yield word + " "
-            pending = pieces[-1]
+        # Preserve newlines/indentation: Markdown tables, lists and code need them.
+        boundary = 0
+        for match in re.finditer(r"\S+\s+", pending):
+            yield pending[boundary : match.end()]
+            boundary = match.end()
+        pending = pending[boundary:]
     if pending:
         yield pending
 
@@ -63,10 +62,10 @@ def answer_words(user, conversation, message: str):
     emitted = False
     try:
         client = get_client()
-        deltas = client.stream(system_prompt(user, conversation, message), message)
-        for word in as_words(deltas):
-            emitted = True
-            yield word
+        with closing(client.stream(system_prompt(user, conversation, message), message)) as deltas:
+            for word in as_words(deltas):
+                emitted = True
+                yield word
     except Exception:
         pass  # offline, slow client, malformed stream: degrade below
     if not emitted:

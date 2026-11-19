@@ -398,8 +398,9 @@ original 96-row inventory. These are supplemental implementation facts, not new 
 | POST | `/api/v1/assistant/chat` | A, E | `{"conversationId":"<uuid>","message":"text"}` | `text/event-stream` | Iris answer streamed word by word; both messages stored. |
 | GET | `/api/v1/assistant/voice` | A, E | none | `{"enabled":bool,"model":string}` | Local voice capability for the UI. |
 | POST | `/api/v1/assistant/transcribe` | A, E | multipart `audio` file | `{"text":string}` | Local faster-whisper transcription; in-memory only. |
-| GET | `/api/v1/assistant/conversations` | A, E | none | `IrisConversation[]` | Own chats only, newest first (max 50). |
+| GET | `/api/v1/assistant/conversations` | A, E | none | `IrisConversation[]` | Own chats only; pinned first (newest pin), then updatedAt descending (max 50). |
 | GET | `/api/v1/assistant/conversations/{id}` | A, E | none | `IrisConversation` with `messages` | Own chat detail; 404 for anyone else's. |
+| PATCH | `/api/v1/assistant/conversations/{id}` | A, E | `{"title"?:string,"pinned"?:bool}` | `IrisConversation` | Own chats only (others return 404); trimmed title 1-80 chars, invalid returns 422; normal write throttle. |
 | DELETE | `/api/v1/assistant/conversations/{id}` | A, E | none | `void` (204) | Delete an own chat. |
 
 Total planned HTTP surface: **96 distinct endpoints** (88 compatibility + 8 supplemental). B14
@@ -467,7 +468,7 @@ data: {"done":true,"conversationId":"<uuid>","messageId":42,"text":"Iris helps y
 ```
 
 `IrisConversation`: `{"id":"<uuid>","title":"New chat","createdAt":"...Z","updatedAt":"...Z",
-"messageCount":2,"lastMessage":"…"}`; detail adds `messages: [{id,role,content,createdAt}]` where `role` is
+"pinned":false,"pinnedAt":null,"preview":"short preview","messageCount":2,"lastMessage":"…"}`; detail adds `messages: [{id,role,content,createdAt}]` where `role` is
 `user` or `assistant`. All chat routes are private to the signed-in user, regardless of role.
 
 Voice uses local `faster-whisper` only: `WHISPER_ENABLED=false` (default) hides the mic and makes
@@ -2797,3 +2798,12 @@ See the full reconciliation register in [backend-plan.md](backend-plan.md#fronte
 - Mixed local timestamps, translation-key business content and mocked unsupported actions require the documented live-adapter/display integration changes.
 - Synthetic on_time_days/first_review evidence must not become fabricated production awards; await verified source definitions.
 - Browser PDF generation stays in the browser; server snapshots/authorization/integrity replace mock stores without creating an unrequested binary archive.
+
+Iris history includes `id`, `title` (auto-generated from the first question, about 40 characters),
+`pinned`, `pinnedAt`, `updatedAt`, and `preview` (up to 160 characters). `lastMessage` is kept
+for compatibility. Every new message bumps `updatedAt`; renaming and pinning preserve it.
+Unpinning clears `pinnedAt`. Raw HTML in Iris answers is never rendered.
+
+The chat response includes `X-Conversation-ID` before the first word, allowing Stop to
+retain a newly created conversation. Disconnecting closes the model stream and stores
+any partial answer already delivered. SSE deltas preserve Markdown whitespace.
