@@ -239,3 +239,125 @@ def test_conversation_list_and_delete_work_for_owner(company_a, fake_ai):
 
     assert call(client, "DELETE", f"{CONVERSATIONS}/{other.public_id}").status_code == 204
     assert not Conversation.objects.filter(pk=other.pk).exists()
+
+
+@pytest.mark.parametrize("role", ["admin", "employee"])
+def test_patch_is_private_even_for_admins(company_a, role):
+    owner = make_user(company_a, "patch.owner")
+    other = make_user(company_a, "patch.other", role=role)
+    chat = Conversation.objects.create(user=owner, title="Private")
+    assert_error(
+        call(signed_in(other), "PATCH", f"{CONVERSATIONS}/{chat.public_id}", {"title": "Stolen"}),
+        404,
+        "not_found",
+    )
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"title": ""},
+        {"title": "   "},
+        {"title": "x" * 81},
+        {"title": None},
+        {"pinned": "true"},
+        {},
+        {"unexpected": True},
+    ],
+)
+def test_patch_validation(company_a, payload):
+    owner = make_user(company_a, "patch.validation")
+    chat = Conversation.objects.create(user=owner)
+    assert_error(
+        call(signed_in(owner), "PATCH", f"{CONVERSATIONS}/{chat.public_id}", payload),
+        422,
+        "validation",
+    )
+
+
+def test_rename_pin_unpin_and_ordering(company_a):
+    owner = make_user(company_a, "patch.order")
+    client = signed_in(owner)
+    chats = [Conversation.objects.create(user=owner, title=str(i)) for i in range(3)]
+
+    def patch(chat, payload):
+        response = call(client, "PATCH", f"{CONVERSATIONS}/{chat.public_id}", payload)
+        assert response.status_code == 200
+        return response.json()
+
+    original_date = chats[0].updated_at
+    assert patch(chats[0], {"title": "  Renamed  "})["title"] == "Renamed"
+    assert patch(chats[0], {"pinned": True})["pinned"] is True
+    assert patch(chats[1], {"pinned": True})["pinned"] is True
+    assert [r["id"] for r in client.get(CONVERSATIONS).json()] == [
+        str(chats[i].public_id) for i in [1, 0, 2]
+    ]
+    patch(chats[1], {"pinned": False})
+    chats[1].refresh_from_db()
+    assert chats[1].pinned_at is None
+    assert [r["id"] for r in client.get(CONVERSATIONS).json()] == [
+        str(chats[i].public_id) for i in [0, 2, 1]
+    ]
+    chats[0].refresh_from_db()
+    assert chats[0].updated_at == original_date
+
+
+def test_message_bumps_date_and_auto_title_is_clean(company_a, fake_ai):
+    owner = make_user(company_a, "patch.message")
+    response = post(
+        signed_in(owner),
+        CHAT,
+        {
+            "message": "  A question with   whitespace and a long trailing sentence to shorten cleanly  "
+        },
+    )
+    stream_events(response)
+    chat = Conversation.objects.get(user=owner)
+    assert len(chat.title) <= 40
+    assert "  " not in chat.title
+    before = chat.updated_at
+    Message.objects.create(conversation=chat, role="user", content="new")
+    chat.refresh_from_db()
+    assert chat.updated_at > before
+
+
+def test_patch_uses_write_throttle(company_a):
+    cache.clear()
+    owner = make_user(company_a, "patch.throttle")
+    chat = Conversation.objects.create(user=owner)
+    rates = {**settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"], "user_write": "1/min"}
+    client = signed_in(owner)
+    with override_settings(
+        REST_FRAMEWORK={**settings.REST_FRAMEWORK, "DEFAULT_THROTTLE_RATES": rates}
+    ):
+        assert (
+            call(client, "PATCH", f"{CONVERSATIONS}/{chat.public_id}", {"pinned": True}).status_code
+            == 200
+        )
+        assert_error(
+            call(client, "PATCH", f"{CONVERSATIONS}/{chat.public_id}", {"pinned": False}),
+            429,
+            "rate_limited",
+        )
+    cache.clear()
+
+
+def test_disconnect_closes_model_and_preserves_partial_answer(company_a, monkeypatch):
+    closed = []
+
+    class SlowClient:
+        def stream(self, system, user):
+            try:
+                yield "First "
+                yield "second "
+            finally:
+                closed.append(True)
+
+    monkeypatch.setattr(services, "get_client", lambda: SlowClient())
+    owner = make_user(company_a, "iris.cancel")
+    response = post(signed_in(owner), CHAT, {"message": "Hello"})
+    iterator = iter(response.streaming_content)
+    assert b"First " in next(iterator)
+    response.close()
+    assert closed == [True]
+    assert Message.objects.filter(role="assistant").get().content == "First"

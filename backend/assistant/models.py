@@ -4,6 +4,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 from core.models import TenantModel
 
@@ -13,11 +14,14 @@ class Conversation(TenantModel):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="iris_conversations"
     )
-    title = models.CharField(max_length=200, default="New chat")
+    title = models.CharField(max_length=80, default="New chat")
+
+    pinned = models.BooleanField(default=False)
+    pinned_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "assistant_conversations"
-        ordering = ["-updated_at"]
+        ordering = ["-pinned", "-pinned_at", "-updated_at", "-id"]
 
     def __str__(self) -> str:
         return self.title
@@ -37,3 +41,9 @@ class Message(TenantModel):
     class Meta:
         db_table = "assistant_messages"
         ordering = ["created_at"]
+
+    def save(self, *args, **kwargs):
+        adding = self._state.adding
+        super().save(*args, **kwargs)
+        if adding:
+            Conversation.objects.filter(pk=self.conversation_id).update(updated_at=timezone.now())

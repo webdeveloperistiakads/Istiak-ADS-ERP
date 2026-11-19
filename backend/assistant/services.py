@@ -1,6 +1,7 @@
 """Iris answer pipeline: build a small private prompt, stream words, never write data."""
 
 import re
+from contextlib import closing
 
 from ai.client import get_client
 from assistant.context import context_json
@@ -63,10 +64,10 @@ def answer_words(user, conversation, message: str):
     emitted = False
     try:
         client = get_client()
-        deltas = client.stream(system_prompt(user, conversation, message), message)
-        for word in as_words(deltas):
-            emitted = True
-            yield word
+        with closing(client.stream(system_prompt(user, conversation, message), message)) as deltas:
+            for word in as_words(deltas):
+                emitted = True
+                yield word
     except Exception:
         pass  # offline, slow client, malformed stream: degrade below
     if not emitted:

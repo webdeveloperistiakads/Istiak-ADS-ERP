@@ -1,6 +1,8 @@
 """Iris API: own conversations only, SSE answers, no data changes beyond chat history."""
 
 import json
+import textwrap
+from contextlib import closing
 
 from django.core.exceptions import ValidationError
 from django.http import StreamingHttpResponse
@@ -47,6 +49,9 @@ def conversation_dto(conversation: Conversation) -> dict:
     return {
         "id": str(conversation.public_id),
         "title": conversation.title,
+        "pinned": conversation.pinned,
+        "pinnedAt": iso_utc(conversation.pinned_at) if conversation.pinned_at else None,
+        "preview": last.content[:160] if last else "",
         "createdAt": iso_utc(conversation.created_at),
         "updatedAt": iso_utc(conversation.updated_at),
         "messageCount": conversation.messages.count(),
@@ -81,7 +86,10 @@ class ChatView(APIView):
 
         conversation_id = request.data.get("conversationId")
         if conversation_id in (None, ""):
-            conversation = Conversation.objects.create(user=request.user, title=message[:60])
+            conversation = Conversation.objects.create(
+                user=request.user,
+                title=textwrap.shorten(" ".join(message.split()), width=40, placeholder="..."),
+            )
         else:
             conversation = own_conversation(request, conversation_id)
         Message.objects.create(conversation=conversation, role=Message.Role.USER, content=message)
@@ -92,24 +100,31 @@ class ChatView(APIView):
             # Streaming content is consumed after middleware closes the tenant context.
             with tenant_context(company_id):
                 chunks: list[str] = []
-                for word in answer_words(user, conversation, message):
-                    chunks.append(word)
-                    yield _event({"delta": word})
-                answer = "".join(chunks).strip()
-                assistant_message = Message.objects.create(
-                    conversation=conversation, role=Message.Role.ASSISTANT, content=answer
-                )
-                Conversation.objects.filter(pk=conversation.pk).update(updated_at=timezone.now())
+                try:
+                    with closing(answer_words(user, conversation, message)) as words:
+                        for word in words:
+                            chunks.append(word)
+                            yield _event({"delta": word})
+                finally:
+                    # GeneratorExit on a disconnected client closes the upstream HTTP
+                    # response and persists only the answer already delivered.
+                    answer = "".join(chunks).strip()
+                    assistant_message = None
+                    if answer:
+                        assistant_message = Message.objects.create(
+                            conversation=conversation, role=Message.Role.ASSISTANT, content=answer
+                        )
                 yield _event(
                     {
                         "done": True,
                         "conversationId": str(conversation.public_id),
-                        "messageId": assistant_message.pk,
+                        "messageId": assistant_message.pk if assistant_message else None,
                         "text": answer,
                     }
                 )
 
         response = StreamingHttpResponse(events(), content_type="text/event-stream")
+        response["X-Conversation-ID"] = str(conversation.public_id)
         response["Cache-Control"] = "no-cache"
         response["X-Accel-Buffering"] = "no"
         return response
@@ -119,7 +134,9 @@ class ConversationListView(APIView):
     permission_classes = [IsFullyAuthenticated]
 
     def get(self, request):
-        rows = Conversation.objects.filter(user=request.user).order_by("-updated_at")[:LIST_LIMIT]
+        rows = Conversation.objects.filter(user=request.user).order_by(
+            "-pinned", "-pinned_at", "-updated_at", "-id"
+        )[:LIST_LIMIT]
         return Response([conversation_dto(row) for row in rows])
 
 
@@ -144,6 +161,30 @@ class ConversationDetailView(APIView):
                 ],
             }
         )
+
+    def patch(self, request, conversation_id):
+        conversation = own_conversation(request, conversation_id)
+        if (
+            not isinstance(request.data, dict)
+            or not request.data
+            or set(request.data) - {"title", "pinned"}
+        ):
+            raise DRFValidationError({"conversation": ["Use title and/or pinned."]})
+        if "title" in request.data:
+            title = request.data["title"]
+            if not isinstance(title, str) or not 1 <= len(title.strip()) <= 80:
+                raise DRFValidationError({"title": ["Use 1-80 characters."]})
+            conversation.title = title.strip()
+        if "pinned" in request.data:
+            pinned = request.data["pinned"]
+            if not isinstance(pinned, bool):
+                raise DRFValidationError({"pinned": ["Use true or false."]})
+            if pinned != conversation.pinned:
+                conversation.pinned_at = timezone.now() if pinned else None
+            conversation.pinned = pinned
+        # Renaming/pinning must not change the last-message date group.
+        conversation.save(update_fields=["title", "pinned", "pinned_at"])
+        return Response(conversation_dto(conversation))
 
     def delete(self, request, conversation_id):
         conversation = own_conversation(request, conversation_id)
