@@ -1,10 +1,12 @@
 """B3: departments, roles, employees, username availability, session user, /me/password."""
 
+import datetime as dt
 import io
 import json
 
 import pytest
 from django.core.management import call_command
+from django.utils import timezone
 
 from accounts.models import AuthChallenge, User
 from core.models import AuditEvent, Company
@@ -381,11 +383,20 @@ def test_session_user_has_employee_id_and_job_subtitle(rahim, sadia):
     assert "employeeId" not in admin and admin["subtitle"] == "Admin"
 
 
+def _grant_credential_admin(username="sadia.karim"):
+    AuthChallenge.all_companies.filter(user__username=username).update(
+        reauth_purpose="credential_admin",
+        reauth_expires_at=timezone.now() + dt.timedelta(minutes=5),
+    )
+
+
 def test_admin_target_by_employee_id(sadia, other_company):
+    _grant_credential_admin()
     response = post(
         sadia, "/api/v1/admin/employees/IA-1024/two-factor/reset", {"reason": "Phone lost"}
     )
     assert response.status_code == 200 and "resets" in response.json()  # AdminData
+    _grant_credential_admin()
     by_username = post(
         sadia, "/api/v1/admin/employees/rahim.uddin/two-factor/reset", {"reason": "x"}
     )

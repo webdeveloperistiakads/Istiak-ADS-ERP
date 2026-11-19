@@ -65,7 +65,7 @@ export function nextEmployeeId(employees: Employee[]) {
   return `IA-${Math.max(1000, ...employees.map((e) => Number(e.id.slice(3)) || 0)) + 1}`;
 }
 
-/** Temporary credentials use browser crypto and are never saved with employee records. */
+/** Temporary passwords use browser crypto; the server keeps only the hash and forces a change. */
 export function generateTempPassword() {
   const alphabet = "abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   const bytes = crypto.getRandomValues(new Uint32Array(9));

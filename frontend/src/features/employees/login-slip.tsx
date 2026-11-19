@@ -4,6 +4,7 @@ import { Copy, Printer } from "lucide-react";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
+import { apiMode } from "@/lib/api/mode";
 import { t } from "@/lib/i18n";
 
 export function LoginSlip({ username, password }: { username: string; password: string }) {
@@ -54,7 +55,7 @@ export function LoginSlip({ username, password }: { username: string; password: 
         </Button>
       </div>
       <p className="type-label mt-3 text-xs">{t("employeeForm.slipNote")}</p>
-      <p className="type-label mt-2 text-xs">{t("employeeForm.mockNote")}</p>
+      {apiMode === "mock" && <p className="type-label mt-2 text-xs">{t("employeeForm.mockNote")}</p>}
     </GlassCard>
   );
 }

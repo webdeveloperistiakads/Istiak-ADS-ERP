@@ -349,9 +349,17 @@ def test_admin_two_factor_reset_removes_authenticator_and_signs_out():
     rahim = sign_in(*RAHIM)
     sadia = sign_in(*SADIA)
     url = "/api/v1/admin/employees/IA-1024/two-factor/reset"
+    assert_error(post(sadia, url, {"reason": "Phone replaced in person"}), 403, "forbidden")
+    AuthChallenge.all_companies.filter(user__username="sadia.karim").update(
+        reauth_purpose="backup_codes", reauth_expires_at=timezone.now() + dt.timedelta(minutes=5)
+    )
+    assert_error(post(sadia, url, {"reason": "x"}), 403, "forbidden")  # wrong purpose
+
+    assert reauth(sadia, SADIA[1], totp(SADIA[2], 1), "credential_admin").status_code == 204
     assert "reason" in assert_error(post(sadia, url, {"reason": ""}), 422, "validation")["errors"]
     reset = post(sadia, url, {"reason": "Phone replaced in person"})
     assert reset.status_code == 200
+    assert_error(post(sadia, url, {"reason": "Again"}), 403, "forbidden")  # grant is one-use
     assert reset.json()["resets"][-1]["employeeId"] == "IA-1024"  # AdminData
 
     user = User.objects.get(username="rahim.uddin")
@@ -372,8 +380,57 @@ def test_admin_two_factor_reset_foreign_user_is_404():
     other = Company.objects.create(name="Other", slug="other")
     make_employee(other, "IA-5001", "outsider.one")
     sadia = sign_in(*SADIA)
+    reauth(sadia, SADIA[1], totp(SADIA[2], 1), "credential_admin")
     response = post(sadia, "/api/v1/admin/employees/IA-5001/two-factor/reset", {"reason": "x"})
     assert_error(response, 404, "not_found")
+
+
+def test_admin_created_employee_signs_in_with_slip_password_and_onboards():
+    """Add Employee with a temporary password: the slip password works exactly once, then the
+    employee must choose their own password and set up the authenticator."""
+    sadia = sign_in(*SADIA)
+    body = {
+        "id": "IA-2101",
+        "fullName": "Slip Tester",
+        "username": "slip.tester",
+        "departmentId": "graphic-design",
+        "roleId": "graphic-designer",
+        "joiningDate": "2026-01-05",
+        "baseSalary": 30000,
+        "fingerprintId": "",
+        "reportsTo": "",
+        "officeStart": "10:00",
+        "officeEnd": "19:00",
+        "workingHours": 8,
+        "graceMinutes": 10,
+        "weeklyOff": ["fri"],
+        "status": "active",
+        "tempPassword": "Slip@Hand0ff",
+    }
+    created = post(sadia, "/api/v1/admin/employees", body)
+    assert created.status_code == 201, created.content
+    assert "Slip@Hand0ff" not in created.content.decode()
+    user = User.objects.get(username="slip.tester")
+    assert user.credential_ready and user.must_change_password
+    assert user.password.startswith("argon2") and "Slip@Hand0ff" not in user.password
+    audit = AuditEvent.all_companies.get(action="employee.created", subject_public_id="IA-2101")
+    assert "Slip@Hand0ff" not in str(audit.metadata)
+
+    client = csrf_client()
+    assert login(client, "slip.tester", "Slip@Hand0ff").json()["authStep"] == "new_password"
+    assert client.get("/api/v1/me").status_code == 401  # no business access yet
+    changed = post(client, "/api/v1/auth/password", {"newPassword": "Own@Choice42"})
+    assert changed.json()["authStep"] == "two_factor_setup"
+    secret = client.get("/api/v1/auth/two-factor/setup").json()["setupKey"].replace(" ", "")
+    confirmed = post(client, "/api/v1/auth/two-factor/confirm", {"code": totp(secret)})
+    assert confirmed.json()["authStep"] == "backup_codes"
+    assert len(client.get("/api/v1/auth/backup-codes").json()) == 8
+    assert post(client, "/api/v1/auth/onboarding/finish").json()["authStep"] == "done"
+    assert client.get("/api/v1/me").status_code == 200
+
+    # The slip password is gone; the employee's own password now leads to the code step.
+    assert_error(login(csrf_client(), "slip.tester", "Slip@Hand0ff"), 422, "invalid_credentials")
+    assert login(csrf_client(), "slip.tester", "Own@Choice42").json()["authStep"] == "verify"
 
 
 def test_two_factor_attempts_share_the_10_per_minute_ip_cap():

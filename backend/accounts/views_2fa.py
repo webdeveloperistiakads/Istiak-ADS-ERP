@@ -436,12 +436,13 @@ class AdminTemporaryPasswordView(APIView):
 class AdminResetTwoFactorView(APIView):
     """admin.execute reset2fa: remove TOTP and backup codes, sign the user out everywhere.
 
-    Returns AdminData after the transaction.
+    Needs a "credential_admin" reauth grant. Returns AdminData after the transaction.
     """
 
     permission_classes = [IsAdmin]
 
     def post(self, request, employee_id):
+        _require_reauth(request, "credential_admin")
         target = _target_user(employee_id)
         data = ReasonSerializer(data=request.data)
         data.is_valid(raise_exception=True)
@@ -466,6 +467,7 @@ class AdminResetTwoFactorView(APIView):
                 subject_public_id=employee_id,
                 metadata={"reason": reason, "resetId": reset.public_id, "hadTotp": had_totp},
             )
+            _use_reauth(request)
         from dashboards.services import admin_data
 
         return Response(admin_data())

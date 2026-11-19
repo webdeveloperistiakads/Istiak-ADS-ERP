@@ -560,6 +560,23 @@ export const mockAdapter: ApiClient = {
       username.trim()
         ? delay(undefined, 400)
         : fail(new ApiError(t("api.usernameRequired"), 422, "validation")),
+
+    reauthenticate: ({ currentPassword, code }) => {
+      // Same checks as the server: the signed-in password, then the demo OTP or a backup code.
+      const session = readSession();
+      const account = session ? findDemoAccount(session.username) : undefined;
+      if (session?.step !== "done" || !account) return fail(unauthenticated());
+      const lock = currentLockState(session.lock, Date.now());
+      if (isLocked(lock, Date.now())) return fail(lockedError(lock));
+      const passwordOk = account.password === currentPassword;
+      if (!passwordOk || !isValidSecondFactor(account, code.trim().toUpperCase())) {
+        const { next, error } = wrongAttempt(lock, passwordOk ? "invalid_code" : "invalid_credentials");
+        writeSession({ ...session, lock: next });
+        return fail(error);
+      }
+      writeSession({ ...session, lock: initialLockState });
+      return delay(undefined);
+    },
   },
   settings: {
     get: () =>
@@ -730,6 +747,17 @@ export const mockAdapter: ApiClient = {
           : [...store.employees, saved];
         writePeople(store);
         return delay(saved);
+      }),
+    // Mock roster only: demo logins are fixed, so the new password is validated, never stored.
+    setTemporaryPassword: (employeeId, { temporaryPassword, reason }) =>
+      adminData(async () => {
+        if (!readPeople().employees.some((e) => e.id === employeeId)) {
+          throw new ApiError(t("people.missing"), 404, "not_found");
+        }
+        if (!isPasswordValid(temporaryPassword) || !reason.trim()) {
+          throw new ApiError(t("api.passwordRules"), 422, "validation");
+        }
+        return delay(undefined);
       }),
   },
   points: {

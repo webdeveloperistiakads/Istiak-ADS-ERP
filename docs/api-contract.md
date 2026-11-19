@@ -165,7 +165,7 @@ parameters, not GET bodies. All protected rows share the access/error rules abov
 | `dashboard.get` | GET | `/admin/dashboard` | A | `none` | [DashboardData](#json-dashboarddata) | Dashboard |
 | `employees.list` | GET | `/admin/employees` | A | `none` | [Employee[]](#json-employee) | People: no credentials |
 | `employees.get` | GET | `/admin/employees/{id}` | A | `none` | [Employee](#json-employee) | 404 -> null after authorization |
-| `employees.save` | POST | `/admin/employees` | A | [EmployeeInput](#json-employeeinput) | [Employee](#json-employee) | People: provision profile; see credential gap |
+| `employees.save` | POST | `/admin/employees` | A | [EmployeeInput](#json-employeeinput) + optional `tempPassword` | [Employee](#json-employee) | People: provision profile + login; see credential handoff |
 | `employees.save` | PATCH | `/admin/employees/{id}` | A | [EmployeeInput](#json-employeeinput) | [Employee](#json-employee) | People: editingId and body id must agree |
 | `employees.usernameAvailable` | GET | `/admin/employees/username-available` | A | `{"username":"example.user","excludeId":"IA-1024"}` | `boolean` | People: validate excludeId within tenant |
 | `points.listForEmployee` | GET | `/employees/{employeeId}/points` | A/own E | `{"month":"2026-11"}` | [PointEntry[]](#json-pointentry) | Applied ledger only; foreign own ID -> 404 |
@@ -176,7 +176,7 @@ parameters, not GET bodies. All protected rows share the access/error rules abov
 | `admin.execute:increment` | POST | `/admin/employees/{employeeId}/increments` | A | `{"amount":1000,"effectiveDate":"2026-11-15","reason":"Annual review"}` | [AdminData](#json-admindata) | Payroll increment |
 | `admin.execute:finalize` | POST | `/admin/payroll/{month}/finalize` | A | `{}` | [AdminData](#json-admindata) | Closed month only; snapshot once |
 | `admin.execute:reply` | POST | `/admin/complaints/{id}/messages` | A | `{"body":"Investigating","internal":true}` | [AdminData](#json-admindata) | Complaints; internal notes never public |
-| `admin.execute:reset2fa` | POST | `/admin/employees/{employeeId}/two-factor/reset` | A | `{"reason":"Phone replaced in person"}` | [AdminData](#json-admindata) | Auth: revoke all sessions, codes and TOTP |
+| `admin.execute:reset2fa` | POST | `/admin/employees/{employeeId}/two-factor/reset` | A + recent reauth | `{"reason":"Phone replaced in person"}` | [AdminData](#json-admindata) | Auth: revoke all sessions, codes and TOTP |
 | `work.get` | GET | `/admin/work` | A | `none` | [WorkData](#json-workdata) | Aggregate; approved ledger and canonical events |
 | `work.execute:sync` | POST | `/admin/attendance/sync` | A | `{}` | [SyncReceipt](#json-syncreceipt) | Sync: 202 -> poll status -> GET /admin/work |
 | `work.execute:overtime` | POST | `/admin/overtime/decision` | A | `{"ids":["ot-1"],"status":"approved"}` | [WorkData](#json-workdata) | Overtime; time approval never applies KPI directly |
@@ -402,19 +402,19 @@ Total planned HTTP surface: **96 distinct endpoints** (88 compatibility + 8 supp
 adds 27 already-built method/path combinations, so the tables above now document 125 combinations;
 the 96-endpoint compatibility baseline is unchanged.
 
-Credential gap: current `employees.save(EmployeeInput)` drops the form's tempPassword before calling the API, and
-`setTemporaryPassword` is absent. For compatibility, POST employees creates a credential-pending disabled login
-with an unusable random password hash and returns Employee; it must never silently create an accessible passwordless user.
-Before live cutover, wire the existing temporary-password form into the supplemental issuance endpoint, or add the
-temporaryPassword field to the create contract and make user/profile/credential creation atomic. Preferred cutover is
-the latter: coordinated typed create input extension in B18, not an invented password in the adapter. This docs-only task
-does not make that app change. Employee job status `active` is independent of login credential readiness.
+Credential handoff (B17-1, resolved): POST employees accepts an optional `tempPassword` beside
+[EmployeeInput](#json-employeeinput) (create only; PATCH rejects it with 422). With it, user/profile/credential creation is
+atomic, only the Argon2 hash is stored, and the first sign-in enters `new_password` then `two_factor_setup`; without it
+the login stays credential-pending with an unusable hash. The Add Employee form sends the login-slip password. Admins
+re-issue one through the supplemental `temporary-password` endpoint ("Reset password" on the employee edit screen).
 
-Security gap: bare regenerate/move commands have no password/OTP inputs. Keep their compatibility body `{}` but
-require the server-issued recent reauth grant; B18 adds the reauth form/call. Move-authenticator must complete a new
-TOTP challenge before replacing the old secret; use the existing setup/confirm/backup endpoints with a purpose-bound
-challenge, then refresh auth/me. The adapter navigates to that state; returning MyCommandResult alone cannot fake success.
-Back out/expiry leaves the old authenticator intact. Admin reset revokes it immediately and requires reprovisioning.
+Recent re-check (B17-1, resolved): the frontend's single "Confirm it's you" dialog posts `/auth/reauthenticate`
+(password + TOTP or one unused backup code) before every grant-gated action: `regenerateBackupCodes` (`backup_codes`),
+admin `temporary-password` and admin `two-factor/reset` (`credential_admin`). Grants are one-use and last 5 minutes;
+gated endpoints return 403 `forbidden` without one. Move-authenticator keeps the backup-code body in the UI (the `{}` +
+`authenticator_move` grant form remains server-side only); it completes a new TOTP challenge before replacing the old
+secret, and back out/expiry leaves the old authenticator intact. Admin reset revokes it immediately and requires
+reprovisioning. `PUT /admin/integrations/stellar` also needs `credential_admin` but has no screen yet.
 
 Sync transport: POST sync returns 202 `{"id":"sync-public-id","status":"queued"}` ([SyncReceipt](#json-syncreceipt));
 a new run is queued, while a replayed `Idempotency-Key` or an already active run returns the existing receipt at its
