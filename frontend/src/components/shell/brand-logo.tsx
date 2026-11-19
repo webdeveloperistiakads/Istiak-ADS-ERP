@@ -1,13 +1,18 @@
+"use client";
+
 import Image from "next/image";
+import { useBranding } from "@/lib/hooks/use-branding";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
 /**
- * The uploaded logo, never recolored, redrawn or cropped. The UI loads the
- * resized copies (logo-256 / logo-512, made by scripts/resize-logo.mjs);
- * public/logo.png stays the original. Only the navy tile around it is ours.
+ * The company logo, never recolored, redrawn or cropped. Signed in, it is the logo uploaded in
+ * Settings (versioned URL, so a new upload shows at once); otherwise the built-in resized copies
+ * (logo-256 / logo-512, made by scripts/resize-logo.mjs). Only the navy tile around it is ours.
  */
 export function BrandLogo({ size = 40, className }: { size?: number; className?: string }) {
+  const { data } = useBranding();
+  const inner = Math.round(size * 0.68);
   return (
     <span
       className={cn(
@@ -16,13 +21,24 @@ export function BrandLogo({ size = 40, className }: { size?: number; className?:
       )}
       style={{ width: size, height: size }}
     >
-      <Image
-        src={size > 128 ? "/logo-512.png" : "/logo-256.png"}
-        alt={t("app.logoAlt")}
-        width={Math.round(size * 0.68)}
-        height={Math.round(size * 0.68)}
-        priority
-      />
+      {data?.logoUrl ? (
+        // eslint-disable-next-line @next/next/no-img-element -- static export: private, versioned API image
+        <img
+          src={data.logoUrl}
+          alt={t("app.logoAlt")}
+          width={inner}
+          height={inner}
+          className="object-contain"
+        />
+      ) : (
+        <Image
+          src={size > 128 ? "/logo-512.png" : "/logo-256.png"}
+          alt={t("app.logoAlt")}
+          width={inner}
+          height={inner}
+          priority
+        />
+      )}
     </span>
   );
 }

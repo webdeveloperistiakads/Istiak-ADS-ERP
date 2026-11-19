@@ -14,6 +14,8 @@ import { sumPoints } from "@/lib/payroll";
 import { MOCK_MONTH, todayDate } from "@/lib/clock";
 import type { AppNotification, AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
+import type { Branding } from "../admin-c-types";
+import { logoFileProblem } from "@/lib/branding/logo-rules";
 import { backupCodes, twoFactorSetup } from "./data/auth";
 import { issueSetupCodes, regenerateCodes, spendBackupCode } from "./backup-code-store";
 import { demoOtp, findDemoAccount, type DemoAccount } from "./data/demo-accounts";
@@ -27,6 +29,7 @@ import { readWork, executeWork, writeWork } from "./work-store";
 import { operationalEvents, queueAutomaticEvent } from "@/lib/logic/kpi";
 import {
   readAdmin,
+  writeAdmin,
   executeAdmin,
   workWithHistory,
   withBackupCounts,
@@ -272,6 +275,38 @@ function accountKey(account: DemoAccount): string {
 /** Every-login verify: the demo OTP, or an unused backup code, which is then spent. */
 function isValidSecondFactor(account: DemoAccount, code: string): boolean {
   return mockCheckOtp(code, demoOtp) || spendBackupCode(accountKey(account), code);
+}
+
+const LOGO_KEY = "istiak-mock-logo";
+
+/** Mock branding: the logo lives in this tab's sessionStorage, like the rest of the mock data. */
+function readMockBranding(): Branding {
+  let logoUrl: string | null = null;
+  try {
+    logoUrl = typeof window === "undefined" ? null : window.sessionStorage.getItem(LOGO_KEY);
+  } catch {
+    logoUrl = null;
+  }
+  return { companyName: readAdmin().settings.name, logoUrl };
+}
+
+function writeMockLogo(dataUrl: string | null): Branding {
+  try {
+    if (dataUrl) window.sessionStorage.setItem(LOGO_KEY, dataUrl);
+    else window.sessionStorage.removeItem(LOGO_KEY);
+  } catch {
+    throw new ApiError(t("people.storageError"), 422, "storage");
+  }
+  return readMockBranding();
+}
+
+function fileDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
 }
 
 export const mockAdapter: ApiClient = {
@@ -604,6 +639,26 @@ export const mockAdapter: ApiClient = {
           graceMinutes,
         });
       }),
+    saveStellar: ({ account, credential }) =>
+      adminData(async () => {
+        if (!account.trim() || !credential) {
+          throw new ApiError(t("adminC.stellarRequired"), 422, "validation");
+        }
+        const data = readAdmin();
+        data.stellar = { ...data.stellar, account: account.trim(), credentialSet: true };
+        writeAdmin(data); // the credential itself is never stored, as on the server
+        return delay(undefined);
+      }),
+  },
+  branding: {
+    get: () => delay(readMockBranding()),
+    uploadLogo: (file) =>
+      adminData(async () => {
+        const problem = await logoFileProblem(file);
+        if (problem) throw new ApiError(problem, 422, "validation");
+        return delay(writeMockLogo(await fileDataUrl(file)));
+      }),
+    removeLogo: () => adminData(async () => delay(writeMockLogo(null))),
   },
   shell: {
     status: () =>

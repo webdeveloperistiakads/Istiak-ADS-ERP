@@ -37,6 +37,39 @@ export interface AdminSettings extends CompanySettings {
   };
 }
 
+/**
+ * disabled: the server has scanner import turned off (STELLAR_CLIENT=disabled);
+ * test_data: the server imports its built-in test punches (development only);
+ * rams: the live Stellar RAMS client is selected.
+ */
+export type StellarProvider = "disabled" | "test_data" | "rams";
+
+export interface StellarStatus {
+  provider: StellarProvider;
+  account: string;
+  credentialSet: boolean;
+  /** Set on the server (STELLAR_BASE_URL); "" when not configured. */
+  baseUrl: string;
+  lastSync: {
+    status: "queued" | "running" | "succeeded" | "failed";
+    at: string;
+    inserted: number;
+    error?: string;
+  } | null;
+}
+
+export interface StellarInput {
+  account: string;
+  credential: string;
+}
+
+/** Company name + logo for the sidebar, reports and browser tab. */
+export interface Branding {
+  companyName: string;
+  /** null = the built-in Istiak Ads logo. */
+  logoUrl: string | null;
+}
+
 export interface SalaryIncrement {
   id: string;
   employeeId: string;
@@ -142,13 +175,15 @@ export interface AdminData {
     backupCodesLeft: number;
     lastLogin?: string;
   }[];
+  /** Scanner devices seen in imported punches (none until the first import). */
   devices: {
     id: string;
-    name: string;
-    serial: string;
-    location: string;
+    punches: number;
+    /** UTC ISO instant of the latest imported punch. */
     lastPunch: string;
   }[];
+  /** What the server can truthfully say about the Stellar import. Never carries a secret. */
+  stellar: StellarStatus;
   finalized: {
     month: string;
     rows: PayrollRow[];

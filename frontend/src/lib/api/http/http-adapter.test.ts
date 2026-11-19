@@ -237,3 +237,54 @@ describe("http credential handoff and re-check", () => {
     ]);
   });
 });
+
+describe("http branding and Stellar settings", () => {
+  it("reads branding, uploads the logo as multipart and builds a versioned logo URL", async () => {
+    const sent: { url: string; method: string; body: unknown; headers: Record<string, string> }[] = [];
+    vi.stubGlobal("document", { cookie: "XSRF-TOKEN=t" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        sent.push({
+          url,
+          method: init.method ?? "GET",
+          body: init.body,
+          headers: init.headers as Record<string, string>,
+        });
+        const version = sent.length === 3 ? null : "abc123";
+        return json(200, { companyName: "Istiak Ads", logoVersion: version });
+      }),
+    );
+    const { branding } = httpAdapter;
+    await expect(branding.get()).resolves.toEqual({
+      companyName: "Istiak Ads",
+      logoUrl: "/api/v1/company/logo?v=abc123",
+    });
+    const file = new File(["png"], "logo.png", { type: "image/png" });
+    await branding.uploadLogo(file);
+    await expect(branding.removeLogo()).resolves.toEqual({ companyName: "Istiak Ads", logoUrl: null });
+    expect(sent.map((c) => `${c.method} ${c.url}`)).toEqual([
+      "GET /api/v1/company/branding",
+      "POST /api/v1/admin/settings/logo",
+      "DELETE /api/v1/admin/settings/logo",
+    ]);
+    expect(sent[1].body).toBeInstanceOf(FormData);
+    expect((sent[1].body as FormData).get("file")).toBeInstanceOf(File);
+    expect(sent[1].headers["Content-Type"]).toBeUndefined(); // the browser sets the boundary
+    expect(sent[1].headers["X-XSRF-TOKEN"]).toBe("t");
+  });
+
+  it("saves the Stellar account and credential write-only", async () => {
+    serve(json(200, { configured: true }));
+    await expect(
+      httpAdapter.settings.saveStellar({ account: "rams-01", credential: "secret" }),
+    ).resolves.toBeUndefined();
+    expect(calls).toEqual([
+      {
+        url: "/api/v1/admin/integrations/stellar",
+        method: "PUT",
+        body: { account: "rams-01", credential: "secret" },
+      },
+    ]);
+  });
+});

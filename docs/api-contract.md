@@ -355,7 +355,11 @@ They are counted separately from the 88 compatibility endpoints.
 | POST | `/api/v1/auth/reauthenticate` | S | `{"currentPassword":"Example@Pass8","code":"123456","purpose":"backup_codes"}` | 204 + short session grant | Verify password and TOTP/unused backup, grant purpose-bound step-up for 5 minutes. No bearer token. |
 | GET | `/api/v1/auth/two-factor/qr` | O:two_factor_setup | none | private `image/svg+xml` | Real scannable QR generated locally from the setup URI; no third-party QR service. |
 | POST | `/api/v1/auth/backup-codes/reissue` | O:backup_codes | `{"code":"123456"}` | 204 | Explicit confirmed replacement after lost one-time display; TOTP proof, invalidate all old codes. |
-| PUT | `/api/v1/admin/integrations/stellar` | A + recent reauth | `{"account":"provider-account","credential":"write-only-secret"}` | `{"configured":true}` | Unknown provider auth shape stays behind adapter; no secret reads. Validate confirmed provider schema before implementation. |
+| PUT | `/api/v1/admin/integrations/stellar` | A + recent reauth | `{"account":"provider-account","credential":"write-only-secret"}` | `{"configured":true}` | Settings → Stellar API "Save credential" (after "Confirm it's you"). Fernet-encrypted, never read back; `sync_stellar` and queued syncs prefer the saved account/credential over `.env`. The RAMS client itself is still unimplemented (vendor API unconfirmed). |
+| POST | `/api/v1/admin/settings/logo` | A | multipart `file` | `{"companyName":"Istiak Ads","logoVersion":"3f9c0e1a2b4d5c6e"}` | B17-2. PNG/JPEG/WEBP judged by file bytes (SVG refused), ≤ 1 MB, square, 256-4096 px; else 422 naming the rule. Company-scoped, audited `settings.logo_replaced`. |
+| DELETE | `/api/v1/admin/settings/logo` | A | none | `{"companyName":"Istiak Ads","logoVersion":null}` | Back to the built-in logo; audited `settings.logo_removed`. |
+| GET | `/api/v1/company/branding` | S | none | `{"companyName":"Istiak Ads","logoVersion":null}` | Sidebar/top bar/tab icon/PDF branding for any signed-in user. |
+| GET | `/api/v1/company/logo?v={logoVersion}` | S | none | the image bytes | Own company only; `nosniff`, `default-src 'none'`, private 1-year cache (the version changes on every upload); 404 when none. |
 | GET | `/api/v1/admin/attendance/sync-status` | A | `{"id":"sync-public-id"}` query | [SyncStatus](#json-syncstatus) | Poll queued sync without making GET trigger a sync. |
 | GET | `/api/v1/health` | P, throttled | none | `{"status":"ok"}` | Liveness only; no database/server/version/tenant details. Readiness checks stay private. |
 
@@ -414,7 +418,13 @@ admin `temporary-password` and admin `two-factor/reset` (`credential_admin`). Gr
 gated endpoints return 403 `forbidden` without one. Move-authenticator keeps the backup-code body in the UI (the `{}` +
 `authenticator_move` grant form remains server-side only); it completes a new TOTP challenge before replacing the old
 secret, and back out/expiry leaves the old authenticator intact. Admin reset revokes it immediately and requires
-reprovisioning. `PUT /admin/integrations/stellar` also needs `credential_admin` but has no screen yet.
+reprovisioning. `PUT /admin/integrations/stellar` also needs `credential_admin`; since B17-2 Settings → Stellar API
+uses the same dialog.
+
+Settings page (B17-2): each card saves only its own fields (PUT `/admin/settings` with the server's values for every
+other field). `syncInterval` is still accepted and stored but nothing schedules syncs from it, so the page no longer
+shows it. Notification toggles are enforced server-side: `points` gates the manual-points notification, `complaints`
+gates complaint tags and status updates, `overtime` gates the new overtime-decision notification.
 
 Sync transport: POST sync returns 202 `{"id":"sync-public-id","status":"queued"}` ([SyncReceipt](#json-syncreceipt));
 a new run is queued, while a replayed `Idempotency-Key` or an already active run returns the existing receipt at its
@@ -1629,7 +1639,8 @@ on a failed run and carries a safe code.
   "complaints": [],
   "resets": [],
   "security": [],
-  "devices": [],
+  "devices": [{"id":"GATE-1","punches":412,"lastPunch":"2026-11-10T11:18:00.000Z"}],
+  "stellar": {"provider":"disabled","account":"","credentialSet":false,"baseUrl":"","lastSync":null},
   "finalized": []
 }
 ```
@@ -2313,13 +2324,20 @@ export interface AdminData {
     backupCodesLeft: number;
     lastLogin?: string;
   }[];
+  /** B17-2: scanner devices seen in imported punches (provider device ID, count, latest UTC). */
   devices: {
     id: string;
-    name: string;
-    serial: string;
-    location: string;
+    punches: number;
     lastPunch: string;
   }[];
+  /** B17-2: STELLAR_CLIENT disabled|fake|rams → disabled|test_data|rams; never a secret. */
+  stellar: {
+    provider: "disabled" | "test_data" | "rams";
+    account: string;
+    credentialSet: boolean;
+    baseUrl: string;
+    lastSync: { status: "queued" | "running" | "succeeded" | "failed"; at: string; inserted: number; error?: string } | null;
+  };
   finalized: {
     month: string;
     rows: PayrollRow[];

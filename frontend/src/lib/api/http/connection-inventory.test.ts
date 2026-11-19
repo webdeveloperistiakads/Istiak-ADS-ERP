@@ -27,7 +27,15 @@ const probes: Probes = {
   },
   work: { get: () => api.work.get(), execute: () => api.work.execute({ kind: "sync" }) },
   me: { get: () => api.me.get(), execute: () => api.me.execute({ kind: "regenerateBackupCodes" }) },
-  settings: { get: () => api.settings.get() },
+  settings: {
+    get: () => api.settings.get(),
+    saveStellar: () => api.settings.saveStellar({ account: "rams-01", credential: "secret" }),
+  },
+  branding: {
+    get: () => api.branding.get(),
+    uploadLogo: () => api.branding.uploadLogo(new File(["x"], "logo.png", { type: "image/png" })),
+    removeLogo: () => api.branding.removeLogo(),
+  },
   shell: {
     status: () => api.shell.status(),
     notifications: () => api.shell.notifications(),

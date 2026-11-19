@@ -2,7 +2,7 @@ import type { Department, Employee, JobRole, SessionUser, TwoFactorSetup } from 
 import type { DashboardData } from "../admin-types";
 import { ApiError, type ApiClient } from "../types";
 import type { WorkData } from "../work-types";
-import { admin, calendar, salary, settings, setTemporaryPassword } from "./admin-adapter";
+import { admin, branding, calendar, salary, settings, setTemporaryPassword } from "./admin-adapter";
 import { API_PREFIX, http } from "./fetcher";
 import { breaks, complaints, me, meetings, productivity, reports, shell } from "./me-adapter";
 import { attendance, kpi, leave, points, tasks, withQuery, workExecute } from "./work-adapter";
@@ -89,6 +89,7 @@ export const httpAdapter: ApiClient = {
   calendar,
   salary,
   settings,
+  branding,
   tasks,
   leave,
   kpi,

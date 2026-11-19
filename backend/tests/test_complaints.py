@@ -184,3 +184,29 @@ def test_demo_complaints_match_the_mock(settings):
     assert body["messages"][0]["time"] == "16:50"
     hidden = rahim.get("/api/v1/complaints/C-0139").json()
     assert hidden["authorLabel"] == "You (hidden)" and hidden["mine"]
+
+
+def test_complaint_notifications_follow_settings_toggle(people):
+    import datetime as dt
+
+    from core.models import CompanySettings
+
+    company, admin, author, peer = people
+    with tenant_context(company):
+        CompanySettings.objects.create(
+            company=company,
+            office_start=dt.time(10),
+            office_end=dt.time(19),
+            notify_complaints=False,
+        )
+    complain(signed_in(author.user), taggedIds=["IA-0002"])
+    public_id = Complaint.all_companies.get().public_id
+    boss = signed_in(admin)
+    path = f"/api/v1/admin/complaints/{public_id}/status"
+    send(boss, "PATCH", path, {"resolution": "resolved"})
+    with tenant_context(company):
+        assert not Notification.objects.filter(event_key__contains=public_id).exists()
+        CompanySettings.objects.update(notify_complaints=True)
+    send(boss, "PATCH", path, {"validity": "valid"})
+    with tenant_context(company):
+        assert Notification.objects.filter(event_key__startswith="complaint-status:").count() == 1
