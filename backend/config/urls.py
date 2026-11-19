@@ -76,6 +76,11 @@ urlpatterns = [
     path("api/v1/admin/breaks/<str:break_id>/end", break_views.AdminEndBreakView.as_view()),
     path("api/v1/employees/<str:employee_id>/salary", payroll_views.EmployeeSalaryView.as_view()),
     path("api/v1/me/salary", payroll_views.MySalaryView.as_view()),
+    path("api/v1/me/salary/payslip", payroll_views.MyPayslipView.as_view()),
+    path(
+        "api/v1/employees/<str:employee_id>/salary/payslip",
+        payroll_views.EmployeePayslipView.as_view(),
+    ),
     path(
         "api/v1/admin/employees/<str:employee_id>/increments", payroll_views.IncrementView.as_view()
     ),

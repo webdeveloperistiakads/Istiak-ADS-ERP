@@ -2807,3 +2807,26 @@ Unpinning clears `pinnedAt`. Raw HTML in Iris answers is never rendered.
 The chat response includes `X-Conversation-ID` before the first word, allowing Stop to
 retain a newly created conversation. Disconnecting closes the model stream and stores
 any partial answer already delivered. SSE deltas preserve Markdown whitespace.
+
+
+### Payslip PDF content (B17-4)
+
+`GET /api/v1/employees/{employeeId}/salary/payslip?month=YYYY-MM`
+`GET /api/v1/me/salary/payslip?month=YYYY-MM`
+
+Fully authenticated users only. The employee route permits self or an admin in the
+same company; another employee or company returns 404. `/me` requires an employee.
+Month defaults to the current Dhaka month. Admin: the salary page's latest 12 months;
+employee: its latest four months, excluding months before joining. Invalid or
+unavailable months return 422; missing finalized roster entries return 404.
+
+Returns private, no-store JSON `PdfContent`: `fileName`, `company`, `title`,
+`meta` (label/value pairs), `sections` (heading, kind, lines, empty), `footer`.
+Like report PDFs, the browser passes this authoritative content to the existing
+jsPDF renderer and downloads `payslip-IA-1024-2026-11.pdf`. That renderer reads the
+current company name and uploaded logo through the existing company branding routes.
+The payload includes identity, month, finalized/provisional status, generated date,
+base, each signed points addition/deduction and reason (including overtime rules
+and manual entries), late deductions with dates/policy, and net pay in BDT.
+Overtime is paid through awarded points, never added a second time. Finalized
+amounts, point entries and policy use the immutable payroll snapshots.

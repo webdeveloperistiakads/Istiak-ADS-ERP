@@ -103,6 +103,10 @@ ROUTES: dict[str, RouteSpec] = {
     "api/v1/admin/breaks/<str:break_id>/end": route("POST", "/api/v1/admin/breaks/missing/end"),
     "api/v1/employees/<str:employee_id>/salary": route("GET", "/api/v1/employees/IA-0000/salary"),
     "api/v1/me/salary": route("GET", "/api/v1/me/salary"),
+    "api/v1/me/salary/payslip": route("GET", "/api/v1/me/salary/payslip"),
+    "api/v1/employees/<str:employee_id>/salary/payslip": route(
+        "GET", "/api/v1/employees/IA-0000/salary/payslip"
+    ),
     "api/v1/admin/employees/<str:employee_id>/increments": route(
         "POST", "/api/v1/admin/employees/IA-0000/increments"
     ),
@@ -353,6 +357,13 @@ FOREIGN_ROUTES = (
         "employee",
         "GET",
         "/api/v1/employees/{employee}/salary",
+        None,
+    ),
+    (
+        "api/v1/employees/<str:employee_id>/salary/payslip",
+        "employee",
+        "GET",
+        "/api/v1/employees/{employee}/salary/payslip",
         None,
     ),
     (
