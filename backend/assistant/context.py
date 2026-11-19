@@ -67,12 +67,59 @@ def employee_context(user):
     }
 
 
+def company_counts():
+    """Company-wide totals for the admin prompt: counts only, never names or salaries.
+
+    `inactive` means the employee's login is disabled; `onLeave` is the profile status,
+    and `today.onLeave` is approved leave covering today.
+    """
+    from collections import Counter
+
+    from attendance.models import LeaveRequest, LeaveStatus, OvertimeEntry, OvertimeStatus
+    from attendance.policy import business_today
+    from attendance.views import today_statuses
+    from people.models import Department, Employee, EmployeeStatus
+    from tasks.models import Task
+
+    employees = list(Employee.objects.select_related("user", "department"))
+    enabled = [e for e in employees if e.user.is_active]
+    per_department = Counter(e.department.name for e in employees)
+    for department in Department.objects.filter(archived_at__isnull=True):
+        per_department.setdefault(department.name, 0)
+    today = Counter(today_statuses(enabled).values())
+    return {
+        "employees": {
+            "total": len(employees),
+            "active": sum(e.status == EmployeeStatus.ACTIVE for e in enabled),
+            "onLeave": sum(e.status == EmployeeStatus.ON_LEAVE for e in enabled),
+            "inactive": len(employees) - len(enabled),
+        },
+        "employeesPerDepartment": dict(sorted(per_department.items())),
+        "today": {
+            "date": business_today().isoformat(),
+            "present": today["on_time"] + today["late"],
+            "late": today["late"],
+            "absent": today["absent"],
+            "onLeave": today["leave"],
+        },
+        "openTasks": Task.objects.filter(deleted_at__isnull=True).exclude(status="done").count(),
+        "pendingLeaveRequests": LeaveRequest.objects.filter(status=LeaveStatus.PENDING).count(),
+        "pendingOvertimeRequests": OvertimeEntry.objects.filter(
+            status=OvertimeStatus.PENDING
+        ).count(),
+    }
+
+
 def admin_context():
-    """AdminData / WorkData / dashboard summaries reduced to counts and totals."""
+    """Company counts first, then AdminData / WorkData / dashboard summaries as totals."""
     from dashboards import services
     from people.models import Employee
 
     context = {"employeeCount": Employee.objects.count()}
+    try:
+        context["companyCounts"] = company_counts()
+    except Exception:  # one broken aggregate must not take Iris offline
+        pass
     for name, summary in (
         ("dashboard", services.admin_dashboard),
         ("work", services.work_data),
@@ -85,7 +132,7 @@ def admin_context():
         if name == "dashboard":
             context["taskTotals"] = data.get("taskTotals")
             context["trends"] = data.get("trends")
-            context["openTasks"] = [
+            context["openTaskSamples"] = [
                 _pick(task, ("title", "status", "due")) for task in data.get("tasks", [])[:8]
             ]
             context["attendanceDays"] = len(data.get("attendance") or [])
