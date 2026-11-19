@@ -19,6 +19,7 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Person } from "@/components/surface/person";
 import { ChangeAuthenticatorButton } from "@/features/auth/change-authenticator";
+import { ReauthDialog } from "@/features/auth/reauth-dialog";
 import { DEFAULT_SALARY_POLICY, toMinutes } from "@/lib/payroll";
 import { formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -434,6 +435,9 @@ function SettingsForm({ view }: { view: AdminView }) {
 function TwoFactorSettings({ view }: { view: AdminView }) {
   const [search, setSearch] = useState("");
   const [employee, setEmployee] = useState<Employee | null>(null);
+  // Reason entered; the reset itself waits for the "credential_admin" re-check.
+  const [pending, setPending] = useState<{ employee: Employee; reason: string } | null>(null);
+  const save = useAdminCommand();
   const toast = useToast();
   const filtered = view.employees.filter((item) =>
     (item.fullName + " " + item.username).toLowerCase().includes(search.trim().toLowerCase()),
@@ -536,15 +540,46 @@ function TwoFactorSettings({ view }: { view: AdminView }) {
           if (!open) setEmployee(null);
         }}
       >
-        {employee && <ResetForm employee={employee} close={() => setEmployee(null)} />}
+        {employee && (
+          <ResetForm
+            employee={employee}
+            close={() => setEmployee(null)}
+            onReady={(reason) => {
+              setEmployee(null);
+              setPending({ employee, reason });
+            }}
+          />
+        )}
       </Dialog>
+      <ReauthDialog
+        open={pending !== null}
+        onOpenChange={(open) => !open && setPending(null)}
+        purpose="credential_admin"
+        description={t("adminC.resetConfirm", { name: pending?.employee.fullName ?? "" })}
+        confirmLabel={t("adminC.reset2fa")}
+        onConfirmed={async () => {
+          if (!pending) return;
+          await save.mutateAsync({
+            kind: "reset2fa",
+            employeeId: pending.employee.id,
+            reason: pending.reason,
+          });
+          toast({ title: t("adminC.resetDone"), tone: "success" });
+        }}
+      />
     </GlassCard>
   );
 }
 
-function ResetForm({ employee, close }: { employee: Employee; close: () => void }) {
-  const save = useAdminCommand();
-  const toast = useToast();
+function ResetForm({
+  employee,
+  close,
+  onReady,
+}: {
+  employee: Employee;
+  close: () => void;
+  onReady: (reason: string) => void;
+}) {
   const form = useForm<z.infer<typeof resetSchema>>({
     resolver: zodResolver(resetSchema),
     defaultValues: {
@@ -560,23 +595,7 @@ function ResetForm({ employee, close }: { employee: Employee; close: () => void 
       <form
         noValidate
         className="flex flex-col gap-4"
-        onSubmit={form.handleSubmit((value) =>
-          save.mutate(
-            {
-              kind: "reset2fa",
-              ...value,
-            },
-            {
-              onSuccess: () => {
-                toast({
-                  title: t("adminC.resetDone"),
-                  tone: "success",
-                });
-                close();
-              },
-            },
-          ),
-        )}
+        onSubmit={form.handleSubmit((value) => onReady(value.reason))}
       >
         <Field
           htmlFor="reset-reason"
@@ -592,18 +611,11 @@ function ResetForm({ employee, close }: { employee: Employee; close: () => void 
             aria-describedby="reset-reason-note"
           />
         </Field>
-        {save.error && (
-          <p role="alert" className="text-danger-text">
-            {save.error.message}
-          </p>
-        )}
         <DialogFooter>
-          <Button variant="secondary" onClick={close}>
+          <Button type="button" variant="secondary" onClick={close}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" disabled={save.isPending}>
-            {t("adminC.reset2fa")}
-          </Button>
+          <Button type="submit">{t("employeeForm.resetPasswordContinue")}</Button>
         </DialogFooter>
       </form>
     </DialogContent>

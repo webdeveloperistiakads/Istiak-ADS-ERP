@@ -12,7 +12,7 @@ import type {
   ShellStatus,
   TwoFactorSetup,
 } from "@/types";
-import type { EmployeeInput } from "@/lib/schemas/people";
+import type { EmployeeSaveInput } from "@/lib/schemas/people";
 import type { DashboardData } from "./admin-types";
 import type { WorkData, WorkCommand } from "./work-types";
 import type { AdminData, AdminCommand } from "./admin-c-types";
@@ -70,6 +70,11 @@ export interface ApiClient {
      * finishOnboarding; the old authenticator keeps working until the new one is confirmed.
      */
     startAuthenticatorChange(backupCode: string): Promise<void>;
+    /**
+     * "Confirm it's you": password + authenticator (or one backup) code. The server grants one
+     * protected action of this purpose within 5 minutes; the action spends the grant.
+     */
+    reauthenticate(input: ReauthInput): Promise<void>;
   };
   settings: { get(): Promise<CompanySettings> };
   shell: {
@@ -86,14 +91,30 @@ export interface ApiClient {
   employees: {
     list(): Promise<Employee[]>;
     get(id: string): Promise<Employee | null>;
-    save(value: EmployeeInput, editingId?: string): Promise<Employee>;
+    save(value: EmployeeSaveInput, editingId?: string): Promise<Employee>;
     usernameAvailable(username: string, excludeId?: string): Promise<boolean>;
+    /** Admin, after a "credential_admin" re-check: new temporary password, user signed out. */
+    setTemporaryPassword(employeeId: string, input: TemporaryPasswordInput): Promise<void>;
   };
   points: { listForEmployee(employeeId: string, month: MonthString): Promise<PointEntry[]> };
   attendance: {
     listForEmployee(employeeId: string, month: MonthString): Promise<AttendanceRecord[]>;
   };
   salary: { breakdown(employeeId: string, month: MonthString): Promise<SalaryBreakdown | null> };
+}
+
+/** Which protected action a re-check grant unlocks (backend ReauthSerializer choices). */
+export type ReauthPurpose = "backup_codes" | "authenticator_move" | "credential_admin";
+
+export interface ReauthInput {
+  currentPassword: string;
+  code: string;
+  purpose: ReauthPurpose;
+}
+
+export interface TemporaryPasswordInput {
+  temporaryPassword: string;
+  reason: string;
 }
 
 export interface ApiErrorDetails {

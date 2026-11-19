@@ -1,7 +1,7 @@
 import type { CompanySettings, SalaryBreakdown } from "@/types";
 import type { AdminCommand, AdminData } from "../admin-c-types";
 import type { AdminAttendanceMonth, AttendanceMonth, Page } from "../phase8-types";
-import { ApiError, type ApiClient } from "../types";
+import { ApiError, type ApiClient, type TemporaryPasswordInput } from "../types";
 import { http, request } from "./fetcher";
 import { withQuery } from "./work-adapter";
 
@@ -58,10 +58,7 @@ export const salary: ApiClient["salary"] = {
   },
 };
 
-/** Supplemental contract endpoint; the existing ApiClient has no credential-issuance method. */
-export function setTemporaryPassword(
-  employeeId: string,
-  input: { temporaryPassword: string; reason: string },
-): Promise<void> {
+/** Needs a "credential_admin" re-check grant first (auth.reauthenticate). */
+export function setTemporaryPassword(employeeId: string, input: TemporaryPasswordInput): Promise<void> {
   return http.post<void>(`/admin/employees/${id(employeeId)}/temporary-password`, input);
 }

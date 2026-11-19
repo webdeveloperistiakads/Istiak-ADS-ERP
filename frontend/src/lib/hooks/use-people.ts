@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
-import type { EmployeeInput } from "@/lib/schemas/people";
+import type { EmployeeSaveInput } from "@/lib/schemas/people";
 
 export function usePeople() {
   const employees = useQuery({ queryKey: ["people", "employees"], queryFn: api.employees.list });
@@ -25,7 +25,7 @@ export function usePeople() {
 export function useSaveEmployee() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ value, editingId }: { value: EmployeeInput; editingId?: string }) =>
+    mutationFn: ({ value, editingId }: { value: EmployeeSaveInput; editingId?: string }) =>
       api.employees.save(value, editingId),
     onSuccess: async () => {
       await Promise.all([

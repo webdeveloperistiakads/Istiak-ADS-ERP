@@ -188,3 +188,52 @@ describe("http read adapter", () => {
     });
   });
 });
+
+describe("http credential handoff and re-check", () => {
+  it("sends the slip password on create only, never on edit", async () => {
+    const rahim = { id: "IA-2001", username: "new.person" };
+    const input = { id: "IA-2001", username: "new.person", fullName: "New Person" };
+    serve(json(201, rahim), json(200, rahim), json(201, rahim));
+    const { employees } = httpAdapter;
+    await employees.save({ ...input, tempPassword: "Ads@Slip0Pass7" } as never);
+    await employees.save({ ...input, tempPassword: "Ads@Slip0Pass7" } as never, "IA-2001");
+    await employees.save({ ...input, tempPassword: "" } as never);
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      "POST /api/v1/admin/employees",
+      "PATCH /api/v1/admin/employees/IA-2001",
+      "POST /api/v1/admin/employees",
+    ]);
+    expect(calls[0].body).toEqual({ ...input, tempPassword: "Ads@Slip0Pass7" });
+    expect(calls[1].body).toEqual(input);
+    expect(calls[2].body).toEqual(input);
+  });
+
+  it("posts the re-check and the temporary password to their contract routes", async () => {
+    serve(new Response(null, { status: 204 }), new Response(null, { status: 204 }));
+    await expect(
+      httpAdapter.auth.reauthenticate({
+        currentPassword: "Glass@Sky7",
+        code: "123456",
+        purpose: "credential_admin",
+      }),
+    ).resolves.toBeUndefined();
+    await expect(
+      httpAdapter.employees.setTemporaryPassword("IA-1024", {
+        temporaryPassword: "Ads@Fresh0Pass7",
+        reason: "Forgot password",
+      }),
+    ).resolves.toBeUndefined();
+    expect(calls).toEqual([
+      {
+        url: "/api/v1/auth/reauthenticate",
+        method: "POST",
+        body: { currentPassword: "Glass@Sky7", code: "123456", purpose: "credential_admin" },
+      },
+      {
+        url: "/api/v1/admin/employees/IA-1024/temporary-password",
+        method: "POST",
+        body: { temporaryPassword: "Ads@Fresh0Pass7", reason: "Forgot password" },
+      },
+    ]);
+  });
+});

@@ -18,6 +18,8 @@ const probes: Probes = {
     verifyCode: () => api.auth.verifyCode("123456"),
     requestPasswordReset: () => api.auth.requestPasswordReset("test.user"),
     startAuthenticatorChange: () => api.auth.startAuthenticatorChange("ABCD-EFGH"),
+    reauthenticate: () =>
+      api.auth.reauthenticate({ currentPassword: "Example@Pass8", code: "123456", purpose: "backup_codes" }),
   },
   admin: {
     get: () => api.admin.get(),
@@ -59,6 +61,11 @@ const probes: Probes = {
         status: "active",
       }),
     usernameAvailable: () => api.employees.usernameAvailable("test.user"),
+    setTemporaryPassword: () =>
+      api.employees.setTemporaryPassword("IA-1024", {
+        temporaryPassword: "Example@Pass9",
+        reason: "Handoff",
+      }),
   },
   points: { listForEmployee: () => api.points.listForEmployee("IA-1024", "2026-11") },
   attendance: { listForEmployee: () => api.attendance.listForEmployee("IA-1024", "2026-11") },

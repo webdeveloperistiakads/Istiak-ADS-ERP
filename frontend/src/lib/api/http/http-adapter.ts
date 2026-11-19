@@ -2,7 +2,7 @@ import type { Department, Employee, JobRole, SessionUser, TwoFactorSetup } from 
 import type { DashboardData } from "../admin-types";
 import { ApiError, type ApiClient } from "../types";
 import type { WorkData } from "../work-types";
-import { admin, calendar, salary, settings } from "./admin-adapter";
+import { admin, calendar, salary, settings, setTemporaryPassword } from "./admin-adapter";
 import { API_PREFIX, http } from "./fetcher";
 import { breaks, complaints, me, meetings, productivity, reports, shell } from "./me-adapter";
 import { attendance, kpi, leave, points, tasks, withQuery, workExecute } from "./work-adapter";
@@ -31,6 +31,7 @@ const auth: ApiClient["auth"] = {
   startAuthenticatorChange: async (code) => {
     await http.post<unknown>("/me/security/authenticator/move", { code });
   },
+  reauthenticate: (input) => http.post<void>("/auth/reauthenticate", input),
 };
 
 /** The server-rendered QR for the setup step (private SVG, same-origin session cookie). */
@@ -69,12 +70,13 @@ const employees: ApiClient["employees"] = {
       throw error;
     }
   },
-  save: (value, editingId) =>
+  save: ({ tempPassword, ...value }, editingId) =>
     editingId
       ? http.patch<Employee>(`/admin/employees/${id(editingId)}`, value)
-      : http.post<Employee>("/admin/employees", value),
+      : http.post<Employee>("/admin/employees", tempPassword ? { ...value, tempPassword } : value),
   usernameAvailable: (username, excludeId) =>
     http.get<boolean>(withQuery("/admin/employees/username-available", { username, excludeId })),
+  setTemporaryPassword,
 };
 
 export const httpAdapter: ApiClient = {
