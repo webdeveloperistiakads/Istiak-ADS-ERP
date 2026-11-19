@@ -26,8 +26,6 @@ Rules:
 CONTEXT (JSON):
 """
 
-_WHITESPACE = re.compile(r"\s+")
-
 
 def system_prompt(user, conversation, message: str) -> str:
     parts = [SYSTEM_PROMPT, context_json(user)]
@@ -49,12 +47,12 @@ def as_words(deltas):
         if not delta:
             continue
         pending += delta
-        pieces = _WHITESPACE.split(pending)
-        if len(pieces) > 1:
-            for word in pieces[:-1]:
-                if word:
-                    yield word + " "
-            pending = pieces[-1]
+        # Preserve newlines/indentation: Markdown tables, lists and code need them.
+        boundary = 0
+        for match in re.finditer(r"\S+\s+", pending):
+            yield pending[boundary : match.end()]
+            boundary = match.end()
+        pending = pending[boundary:]
     if pending:
         yield pending
 

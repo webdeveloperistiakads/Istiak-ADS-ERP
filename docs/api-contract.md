@@ -458,7 +458,7 @@ data: {"done":true,"conversationId":"<uuid>","messageId":42,"text":"Iris helps y
 ```
 
 `IrisConversation`: `{"id":"<uuid>","title":"New chat","createdAt":"...Z","updatedAt":"...Z",
-"messageCount":2,"lastMessage":"…"}`; detail adds `messages: [{id,role,content,createdAt}]` where `role` is
+"pinned":false,"pinnedAt":null,"preview":"short preview","messageCount":2,"lastMessage":"…"}`; detail adds `messages: [{id,role,content,createdAt}]` where `role` is
 `user` or `assistant`. All chat routes are private to the signed-in user, regardless of role.
 
 Voice uses local `faster-whisper` only: `WHISPER_ENABLED=false` (default) hides the mic and makes
@@ -2785,3 +2785,7 @@ Iris history includes `id`, `title` (auto-generated from the first question, abo
 `pinned`, `pinnedAt`, `updatedAt`, and `preview` (up to 160 characters). `lastMessage` is kept
 for compatibility. Every new message bumps `updatedAt`; renaming and pinning preserve it.
 Unpinning clears `pinnedAt`. Raw HTML in Iris answers is never rendered.
+
+The chat response includes `X-Conversation-ID` before the first word, allowing Stop to
+retain a newly created conversation. Disconnecting closes the model stream and stores
+any partial answer already delivered. SSE deltas preserve Markdown whitespace.

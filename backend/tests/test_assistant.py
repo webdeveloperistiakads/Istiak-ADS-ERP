@@ -308,7 +308,9 @@ def test_message_bumps_date_and_auto_title_is_clean(company_a, fake_ai):
         signed_in(owner),
         CHAT,
         {
-            "message": "  A question with   whitespace and a long trailing sentence to shorten cleanly  "
+            "message": (
+                "  A question with   whitespace and a long trailing sentence to shorten cleanly  "
+            )
         },
     )
     stream_events(response)
@@ -361,3 +363,8 @@ def test_disconnect_closes_model_and_preserves_partial_answer(company_a, monkeyp
     response.close()
     assert closed == [True]
     assert Message.objects.filter(role="assistant").get().content == "First"
+
+
+def test_word_stream_preserves_markdown_whitespace():
+    markdown = "**Title**\n\n- One\n- Two\n\n```py\n    code()\n```"
+    assert "".join(services.as_words([markdown[:7], markdown[7:20], markdown[20:]])) == markdown

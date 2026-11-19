@@ -133,6 +133,7 @@ export function IrisChat({
   const deleteChat = async (id: string) => {
     const original = rows.find((row) => row.id === id);
     const previousMessages = messages;
+    const previousDraft = draft;
     const wasActive = activeId === id;
     setDeleteId(null);
     setRows((current) => current.filter((row) => row.id !== id));
@@ -145,6 +146,7 @@ export function IrisChat({
       if (wasActive) {
         setActiveId(id);
         setMessages(previousMessages);
+        setDraft(previousDraft);
       }
       setError("Could not delete this chat. Please try again.");
     } finally {
@@ -203,7 +205,13 @@ export function IrisChat({
     } catch (cause) {
       if (controller.signal.aborted) {
         setMessages((current) =>
-          current.filter((row) => !row.streaming || row.content).map((row) => ({ ...row, streaming: false })),
+          current
+            .filter((row) => !row.streaming || row.content)
+            .map((row) =>
+              row.streaming
+                ? { ...row, id: `stopped-${row.createdAt ?? Date.now()}`, streaming: false }
+                : row,
+            ),
         );
         try {
           setRows(await irisClient.listConversations());
@@ -358,7 +366,14 @@ export function IrisChat({
           <Dialog open={drawer} onOpenChange={setDrawer}>
             <DialogContent
               title="Chats"
-              className="inset-y-0 left-0 top-0 h-dvh w-[min(320px,90vw)] max-h-dvh translate-x-0 translate-y-0 rounded-l-none p-3"
+              onEscapeKeyDown={(event) => {
+                if (
+                  event.target instanceof HTMLInputElement &&
+                  event.target.getAttribute("aria-label") === "Chat title"
+                )
+                  event.preventDefault();
+              }}
+              className="inset-y-0 left-0 top-0 h-dvh w-[min(320px,90vw)] max-h-dvh translate-x-0 translate-y-0 rounded-l-none p-3 animate-[iris-drawer_180ms_ease-out]"
             >
               {sidebar}
             </DialogContent>
@@ -405,7 +420,7 @@ export function IrisChat({
                 >
                   {active?.title ?? "New chat"}
                 </button>
-                <p className="mt-0.5 text-[10px] text-muted">Iris ? Your workspace assistant</p>
+                <p className="mt-0.5 text-[10px] text-muted">Iris - Your workspace assistant</p>
               </>
             )}
           </div>

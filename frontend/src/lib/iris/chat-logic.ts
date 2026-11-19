@@ -23,8 +23,11 @@ export function splitIrisWords(text: string): string[] {
 }
 
 export function irisTitle(message: string): string {
-  const clean = cleanIrisMessage(message);
-  return clean.length > 60 ? `${clean.slice(0, 60)}…` : clean;
+  const clean = cleanIrisMessage(message).replace(/\s+/g, " ");
+  if (clean.length <= 40) return clean;
+  const prefix = clean.slice(0, 37);
+  const lastSpace = prefix.lastIndexOf(" ");
+  return `${lastSpace > 20 ? prefix.slice(0, lastSpace) : prefix}...`;
 }
 
 /** Adds the optimistic user message and an empty assistant bubble. */
@@ -32,7 +35,7 @@ export function beginIrisReply(messages: IrisMessage[], question: string, at = n
   return [
     ...messages,
     {
-      id: `user-${at.getTime()}`,
+      id: `user-${at.getTime()}-${messages.length}`,
       role: "user",
       content: cleanIrisMessage(question),
       createdAt: at.toISOString(),
@@ -66,7 +69,10 @@ export function finishIrisReply(messages: IrisMessage[], result: IrisSendResult)
     changed = true;
     return {
       ...message,
-      id: result.messageId === undefined ? `assistant-${result.conversationId}` : `assistant-${result.messageId}`,
+      id:
+        result.messageId === undefined
+          ? `assistant-${result.conversationId}`
+          : `assistant-${result.messageId}`,
       content: result.text.trim(),
       streaming: false,
     };
@@ -80,7 +86,7 @@ export function failIrisReply(messages: IrisMessage[], message: string): IrisMes
   const next = messages.map((row) => {
     if (row.id !== IRIS_STREAMING_ID) return row;
     changed = true;
-    return { ...row, content: message, streaming: false };
+    return { ...row, id: `failed-${row.createdAt ?? Date.now()}`, content: message, streaming: false };
   });
   return changed ? next : messages;
 }
@@ -110,8 +116,12 @@ export function upsertIrisSummary(
   const existing = conversations.some((row) => row.id === result.conversationId);
   const summary: IrisConversationSummary = {
     id: result.conversationId,
-    title: existing ? (conversations.find((row) => row.id === result.conversationId)?.title ?? irisTitle(question)) : irisTitle(question),
-    createdAt: existing ? (conversations.find((row) => row.id === result.conversationId)?.createdAt ?? now) : now,
+    title: existing
+      ? (conversations.find((row) => row.id === result.conversationId)?.title ?? irisTitle(question))
+      : irisTitle(question),
+    createdAt: existing
+      ? (conversations.find((row) => row.id === result.conversationId)?.createdAt ?? now)
+      : now,
     updatedAt: now,
     messageCount: existing
       ? (conversations.find((row) => row.id === result.conversationId)?.messageCount ?? 0) + 2

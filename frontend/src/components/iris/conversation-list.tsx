@@ -43,6 +43,7 @@ export function RenameInput({
         onKeyDown={(e) => {
           if (e.key === "Escape") {
             e.preventDefault();
+            e.stopPropagation();
             onCancel();
           }
         }}
@@ -74,6 +75,7 @@ export function ConversationList({
   onUpdate: (id: string, patch: { title?: string; pinned?: boolean }) => void;
   onNew: () => void;
 }) {
+  const renameRequested = React.useRef(false);
   const [search, setSearch] = React.useState("");
   const [renaming, setRenaming] = React.useState<string | null>(null);
   const groups = groupChats(rows, search);
@@ -143,23 +145,31 @@ export function ConversationList({
                     <span className="truncate">{row.title}</span>
                   </button>
                 )}
-                <DropdownMenu>
+                <DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild>
                     <button
                       type="button"
                       disabled={pending.has(row.id) || busy}
                       aria-label={`Chat options: ${row.title}`}
-                      className="ml-1 shrink-0 rounded-lg p-2 text-muted hover:bg-white/10 hover:text-white focus:opacity-100 data-[state=open]:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100"
+                      className="ml-1 shrink-0 rounded-lg p-2 text-muted hover:bg-white/10 hover:text-white focus:opacity-100 data-[state=open]:opacity-100 md:[@media(hover:hover)]:opacity-0 md:[@media(hover:hover)]:group-hover:opacity-100"
                     >
                       <MoreHorizontal className="size-4" />
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent
                     onCloseAutoFocus={(event) => {
-                      if (renaming === row.id) event.preventDefault();
+                      if (renameRequested.current) {
+                        event.preventDefault();
+                        renameRequested.current = false;
+                      }
                     }}
                   >
-                    <DropdownMenuItem onSelect={() => setRenaming(row.id)}>
+                    <DropdownMenuItem
+                      onSelect={() => {
+                        renameRequested.current = true;
+                        setRenaming(row.id);
+                      }}
+                    >
                       <Pencil />
                       Rename
                     </DropdownMenuItem>

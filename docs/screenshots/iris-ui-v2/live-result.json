@@ -1,0 +1,25 @@
+{
+  "origin": "http://127.0.0.1:3002",
+  "backend": "http://127.0.0.1:8002",
+  "checks": [
+    "Real admin login and pyotp TOTP authentication",
+    "Created three streamed chats via composer",
+    "Renamed and pinned first chat",
+    "Deleted open third chat with confirmation and empty-chat reset",
+    "Case-insensitive instant title search",
+    "Refresh persisted rename, pin, remaining chat and deletion",
+    "Mobile drawer, menu, inline rename and composer visible without horizontal overflow"
+  ],
+  "screenshots": [
+    "1440-empty.png",
+    "390-empty.png",
+    "1440-answer.png",
+    "390-answer.png",
+    "1440-menu.png",
+    "1440-rename.png",
+    "390-menu.png",
+    "390-rename.png"
+  ],
+  "browserErrors": [],
+  "streamDeltas": 57
+}

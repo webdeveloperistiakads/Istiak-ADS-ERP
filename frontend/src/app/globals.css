@@ -249,3 +249,12 @@
     animation: fade-out 160ms ease-in forwards;
   }
 }
+
+@keyframes iris-drawer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}

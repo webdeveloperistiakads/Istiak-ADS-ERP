@@ -218,8 +218,10 @@ export function ChatBody({
         >
           {messages.length === 0 ? (
             <div className="mx-auto flex min-h-full max-w-[760px] flex-col items-center justify-center px-1 py-6 text-center">
-              <IrisAvatar size="lg" />
-              <p className="mt-5 text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-text">
+              <div className="-my-2 scale-75 sm:my-0 sm:scale-100">
+                <IrisAvatar size="lg" />
+              </div>
+              <p className="mt-5 hidden text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-text sm:block">
                 A little clarity for your day
               </p>
               <h1 className="mt-3 max-w-lg text-xl font-semibold leading-relaxed text-white sm:text-2xl">
@@ -232,7 +234,7 @@ export function ChatBody({
                   : "tasks, attendance, leave or salary"}
                 .
               </p>
-              <div className="mt-7 grid w-full max-w-lg grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="mt-5 grid w-full max-w-lg grid-cols-2 gap-2 sm:mt-7">
                 {EXAMPLES[role].map((example) => (
                   <button
                     type="button"
