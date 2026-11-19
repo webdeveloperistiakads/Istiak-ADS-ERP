@@ -1088,7 +1088,6 @@
   "adminC": {
     "payBreadcrumb": "Admin · Pay & reports",
     "supportBreadcrumb": "Admin · Support",
-    "mockDownload": "Download prepared",
     "salaryIntro": "Net = base + bonus − point deductions − late deductions · 1 point = {pointValue} BDT · {lates} lates = 1 day's salary",
     "month": "Payroll month",
     "finalize": "Finalize payroll",
@@ -1444,7 +1443,6 @@
       "introClosed": "{month} · final · paid to your bank on {payDay}",
       "payslip": "Payslip PDF",
       "payslipOpenMonth": "The payslip is ready after the month is final.",
-      "payslipMock": "Payslip download is not connected yet",
       "fixedMonthly": "{role} · fixed monthly",
       "bonusTitle": "Bonus · {amount} per point",
       "deductionTitle": "Point deductions · {amount} per point",

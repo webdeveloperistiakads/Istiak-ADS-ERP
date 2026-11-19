@@ -54,6 +54,36 @@ class MySalaryView(APIView):
         return _salary(request, get_scoped_or_404(Employee, user=request.user))
 
 
+def _payslip(request, employee):
+    from payroll.payslips import payslip
+
+    content = payslip(
+        employee,
+        request.query_params.get("month", business_today().strftime("%Y-%m")),
+        admin=request.user.role == "admin",
+    )
+    response = Response(content)
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
+class EmployeePayslipView(APIView):
+    permission_classes = [IsFullyAuthenticated]
+
+    def get(self, request, employee_id):
+        employees = Employee.objects.select_related("user", "department", "job_role")
+        if request.user.role != "admin":
+            employees = employees.filter(user=request.user)
+        return _payslip(request, get_scoped_or_404(employees, employee_code=employee_id))
+
+
+class MyPayslipView(APIView):
+    permission_classes = [IsEmployee]
+
+    def get(self, request):
+        return _payslip(request, get_scoped_or_404(Employee, user=request.user))
+
+
 class IncrementView(APIView):
     permission_classes = [IsAdmin]
 

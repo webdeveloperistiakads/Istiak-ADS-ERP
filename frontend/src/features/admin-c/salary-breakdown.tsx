@@ -6,13 +6,13 @@ import { formatShortDate } from "@/lib/format";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Download, Plus, Users } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { PageHeader } from "@/components/shell/app-shell";
 import { Badge, PointsBadge } from "@/components/surface/badge";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { DataTable } from "@/components/surface/data-table";
 import { EmptyState } from "@/components/surface/empty-state";
-import { useToast } from "@/components/surface/toast";
+import { PayslipButton } from "@/components/surface/payslip-button";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ManualPointsForm } from "@/components/surface/manual-points-modal";
@@ -31,7 +31,6 @@ export function SalaryBreakdown() {
   const value = params.get("month") ?? liveMonth;
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : liveMonth;
   const [adjusting, setAdjusting] = useState(false);
-  const toast = useToast();
   return (
     <AdminBoundary>
       {({ admin, data, employees, departments }) => {
@@ -107,17 +106,7 @@ export function SalaryBreakdown() {
               }
               actions={
                 <>
-                  <Button
-                    variant="secondary"
-                    onClick={() =>
-                      toast({
-                        title: t("adminC.mockDownload"),
-                      })
-                    }
-                  >
-                    <Download />
-                    {t("adminC.payslip")}
-                  </Button>
+                  <PayslipButton employeeId={employee.id} month={month} />
                   <Button
                     disabled={
                       month !== (isMockMode ? MOCK_MONTH : todayDate().slice(0, 7)) || Boolean(finalized)
