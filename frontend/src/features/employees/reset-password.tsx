@@ -23,6 +23,26 @@ type Step = "reason" | "confirm" | "slip" | null;
  * component's state and is dropped when the slip closes.
  */
 export function ResetPasswordCard({ employee }: { employee: Employee }) {
+  return (
+    <GlassCard>
+      <CardHeader title={t("employeeForm.loginSlip")} />
+      <p className="type-label text-xs">{t("employeeForm.existingSlip")}</p>
+      <p className="type-label mt-3 text-xs">{t("employeeForm.resetPasswordHint")}</p>
+      <ResetPasswordButton employee={employee} className="mt-4 w-full" />
+    </GlassCard>
+  );
+}
+
+/** The same flow from any screen (employee edit, Settings → Employee 2FA). */
+export function ResetPasswordButton({
+  employee,
+  className,
+  variant = "secondary",
+}: {
+  employee: Employee;
+  className?: string;
+  variant?: "secondary" | "ghost";
+}) {
   const toast = useToast();
   const [step, setStep] = useState<Step>(null);
   const [reason, setReason] = useState("");
@@ -49,11 +69,8 @@ export function ResetPasswordCard({ employee }: { employee: Employee }) {
   }
 
   return (
-    <GlassCard>
-      <CardHeader title={t("employeeForm.loginSlip")} />
-      <p className="type-label text-xs">{t("employeeForm.existingSlip")}</p>
-      <p className="type-label mt-3 text-xs">{t("employeeForm.resetPasswordHint")}</p>
-      <Button className="mt-4 w-full" variant="secondary" size="sm" onClick={() => setStep("reason")}>
+    <>
+      <Button className={className} variant={variant} size="sm" onClick={() => setStep("reason")}>
         <KeyRound />
         {t("employeeForm.resetPassword")}
       </Button>
@@ -132,6 +149,6 @@ export function ResetPasswordCard({ employee }: { employee: Employee }) {
           </DialogContent>
         )}
       </Dialog>
-    </GlassCard>
+    </>
   );
 }

@@ -242,6 +242,14 @@ class AdminAttendanceView(APIView):
 # --- queued provider sync (supplemental contract routes) ---
 
 
+def _stellar_account() -> str:
+    """The account saved in Settings, else the server's STELLAR_ACCOUNT."""
+    from core.models import CompanySettings
+
+    row = CompanySettings.objects.only("stellar_account").first()
+    return (row.stellar_account if row else "") or getattr(settings, "STELLAR_ACCOUNT", "")
+
+
 class SyncStartView(APIView):
     """work.execute:sync: 202 receipt; the fake import runs in `run_jobs`."""
 
@@ -252,7 +260,7 @@ class SyncStartView(APIView):
         run = enqueue_sync(
             request.user.company,
             actor=request.user,
-            account=getattr(settings, "STELLAR_ACCOUNT", ""),
+            account=_stellar_account(),
             request_key=key,
         )
         return Response({"id": run.public_id, "status": run.status}, status=202)
@@ -360,6 +368,24 @@ class AdminOvertimeListView(APIView):
         return Response(overtime_list(OvertimeEntry.objects.all()))
 
 
+def _notify_overtime(row, status: str) -> None:
+    """Tell the employee about the decision unless Settings -> Notifications turned it off."""
+    from notifications.services import enabled, notify
+
+    user = row.employee.user
+    if not user.is_active or not enabled(row.company_id, "overtime"):
+        return
+    notify(
+        company_id=row.company_id,
+        event_key=f"overtime:{row.public_id}:{status}",
+        title="Overtime approved" if status == "approved" else "Overtime not approved",
+        body=f"Overtime on {row.work_date.isoformat()} was {status}.",
+        audience="employee",
+        users=[user],
+        related=("overtime", row.public_id),
+    )
+
+
 class AdminOvertimeDecisionView(APIView):
     """work.execute overtime: approve/reject the time, all-or-nothing.
 
@@ -427,6 +453,7 @@ class AdminOvertimeDecisionView(APIView):
                     from kpi.services import queue_overtime
 
                     queue_overtime(row)  # KPI candidate only; points wait for approval
+                _notify_overtime(row, status)
                 record_audit(
                     request,
                     action=f"overtime.{status}",

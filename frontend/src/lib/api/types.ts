@@ -15,7 +15,7 @@ import type {
 import type { EmployeeSaveInput } from "@/lib/schemas/people";
 import type { DashboardData } from "./admin-types";
 import type { WorkData, WorkCommand } from "./work-types";
-import type { AdminData, AdminCommand } from "./admin-c-types";
+import type { AdminData, AdminCommand, Branding, StellarInput } from "./admin-c-types";
 import type { MyCommand, MyCommandResult, MyData } from "./me-types";
 import type {
   BreaksApi,
@@ -76,7 +76,19 @@ export interface ApiClient {
      */
     reauthenticate(input: ReauthInput): Promise<void>;
   };
-  settings: { get(): Promise<CompanySettings> };
+  settings: {
+    get(): Promise<CompanySettings>;
+    /** Write-only Stellar account + credential. Needs a "credential_admin" re-check first. */
+    saveStellar(input: StellarInput): Promise<void>;
+  };
+  branding: {
+    /** Any signed-in user. */
+    get(): Promise<Branding>;
+    /** Admin: PNG/JPG/WEBP, square, 256-4096 px, at most 1 MB (the server checks again). */
+    uploadLogo(file: File): Promise<Branding>;
+    /** Admin: back to the built-in logo. */
+    removeLogo(): Promise<Branding>;
+  };
   shell: {
     status(): Promise<ShellStatus>;
     notifications(): Promise<AppNotification[]>;

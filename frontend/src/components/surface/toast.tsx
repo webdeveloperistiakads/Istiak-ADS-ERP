@@ -6,17 +6,7 @@ import * as React from "react";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-type ToastTone = "success" | "danger" | "info";
-
-interface ToastInput {
-  title: string;
-  description?: string;
-  tone?: ToastTone;
-}
-
-interface ToastItem extends ToastInput {
-  id: number;
-}
+import { enqueueToast, TOAST_DURATION, type ToastInput, type ToastItem, type ToastTone } from "./toast-queue";
 
 const ToastContext = React.createContext<(toast: ToastInput) => void>(() => {});
 
@@ -33,19 +23,22 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = React.useState<ToastItem[]>([]);
   const nextId = React.useRef(0);
 
+  // Max 3 on screen; a repeated message replaces the old one (see toast-queue.ts).
   const push = React.useCallback((toast: ToastInput) => {
-    setItems((current) => [...current, { ...toast, id: nextId.current++ }]);
+    const id = nextId.current++;
+    setItems((current) => enqueueToast(current, toast, id));
   }, []);
 
   return (
     <ToastContext.Provider value={push}>
-      <ToastPrimitive.Provider duration={5000}>
+      <ToastPrimitive.Provider duration={TOAST_DURATION.info}>
         {children}
         {items.map(({ id, title, description, tone = "info" }) => {
           const Icon = tones[tone].icon;
           return (
             <ToastPrimitive.Root
               key={id}
+              duration={TOAST_DURATION[tone]}
               onOpenChange={(open) => {
                 if (!open) setItems((current) => current.filter((item) => item.id !== id));
               }}

@@ -585,9 +585,9 @@ def add_manual(request, value: dict, key: str) -> PointEntry:
                     "adjustsEntryId": original.public_id if original else None,
                 },
             )
-            if value["notify"]:
-                from notifications.services import notify
+            from notifications.services import enabled, notify
 
+            if value["notify"] and enabled(actor.company_id, "points"):
                 sign = "+" if signed > 0 else ""
                 notify(
                     company_id=actor.company_id,

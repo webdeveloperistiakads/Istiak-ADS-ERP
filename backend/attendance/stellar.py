@@ -114,8 +114,11 @@ def get_fake_client() -> FakeStellarClient:
     return FakeStellarClient.from_file(Path(settings.STELLAR_FAKE_FILE or DEFAULT_FAKE_FILE))
 
 
-def get_client() -> AttendanceProvider | None:
-    """The configured provider, or None when sync is disabled."""
+def get_client(*, account: str = "", api_key: str = "") -> AttendanceProvider | None:
+    """The configured provider, or None when sync is disabled.
+
+    `account`/`api_key` are the values saved in Settings (Stellar API); they win over .env.
+    """
     kind = settings.STELLAR_CLIENT
     if kind == "disabled":
         return None
@@ -124,8 +127,20 @@ def get_client() -> AttendanceProvider | None:
     if kind == "rams":
         return StellarRamsClient(
             base_url=settings.STELLAR_BASE_URL,
-            account=settings.STELLAR_ACCOUNT,
-            api_key=settings.STELLAR_API_KEY,
+            account=account or settings.STELLAR_ACCOUNT,
+            api_key=api_key or settings.STELLAR_API_KEY,
             timeout=settings.STELLAR_TIMEOUT_SECONDS,
         )
     raise ImproperlyConfigured(f"Unknown STELLAR_CLIENT {kind!r}")
+
+
+def saved_credentials(company) -> tuple[str, str]:
+    """(account, api key) saved in Settings for `company`; ("", "") when none."""
+    from accounts.crypto import decrypt
+    from core.models import CompanySettings
+
+    row = CompanySettings.all_companies.filter(company=company).first()
+    if row is None:
+        return "", ""
+    key = decrypt(row.stellar_credential_encrypted) if row.stellar_credential_encrypted else ""
+    return row.stellar_account, key

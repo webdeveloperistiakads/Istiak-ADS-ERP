@@ -20,6 +20,7 @@ from complaints.models import (
     ComplaintStatusEvent,
 )
 from core.audit import record_audit
+from notifications.services import enabled as notifications_enabled
 from notifications.services import notify
 from people.models import Employee
 from reports.serializers import StrictSerializer
@@ -121,7 +122,7 @@ def send(request, values):
     tagged = [directory[key] for key in tags if directory[key].is_active]
     for audience in ("employee", "admin"):
         users = [u for u in tagged if u.role == audience]
-        if users:
+        if users and notifications_enabled(user.company_id, "complaints"):
             notify(
                 company_id=user.company_id,
                 event_key=f"complaint-tagged:{complaint.public_id}",
@@ -184,7 +185,11 @@ def set_status(request, complaint, values):
     complaint.resolution, complaint.validity = new
     complaint.version += 1
     complaint.save()
-    if complaint.author_id and complaint.author.is_active:
+    if (
+        complaint.author_id
+        and complaint.author.is_active
+        and notifications_enabled(complaint.company_id, "complaints")
+    ):
         notify(
             company_id=complaint.company_id,
             event_key=f"complaint-status:{event.public_id}",

@@ -1,5 +1,6 @@
+import { api } from "@/lib/api/client";
 import { t } from "@/lib/i18n";
-import type { PdfContent } from "./pdf-content";
+import { pdfSafe, type PdfContent } from "./pdf-content";
 
 /** The small part of jsPDF this module draws with. Tests pass a recorder instead. */
 export interface PdfTarget {
@@ -158,12 +159,13 @@ export function drawPdf(pdf: PdfTarget, content: PdfContent, logo?: string) {
   }
 }
 
-/** The Istiak Ads logo as a data URL, or undefined when it cannot be loaded. */
-async function loadLogo(): Promise<string | undefined> {
+/** The uploaded company logo (else the built-in one) as a data URL, or undefined. */
+async function loadLogo(url: string | null): Promise<string | undefined> {
   try {
-    const response = await fetch("/logo-256.png");
-    if (!response.ok) return undefined;
+    const response = await fetch(url ?? "/logo-256.png", { credentials: "include" });
+    if (!response.ok) return url ? loadLogo(null) : undefined;
     const blob = await response.blob();
+    if (blob.type !== "image/png") return await toPngDataUrl(blob); // jsPDF draws PNG
     return await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
@@ -175,16 +177,38 @@ async function loadLogo(): Promise<string | undefined> {
   }
 }
 
+/** JPEG/WEBP logos are redrawn once as PNG so jsPDF can embed them unchanged in look. */
+async function toPngDataUrl(blob: Blob): Promise<string | undefined> {
+  const bitmap = await createImageBitmap(blob);
+  const canvas = document.createElement("canvas");
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  canvas.getContext("2d")?.drawImage(bitmap, 0, 0);
+  bitmap.close();
+  return canvas.toDataURL("image/png");
+}
+
+/** The current company name + logo URL; the built-in branding when it cannot be read. */
+async function currentBranding() {
+  try {
+    return await api.branding.get();
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Builds the PDF with jsPDF and downloads it in one step. jsPDF is loaded
  * here, on demand, so it is never part of a page's first bundle. Call this
  * from a click handler.
  */
 export async function downloadPdf(content: PdfContent): Promise<void> {
-  const [{ jsPDF }, logo] = await Promise.all([import("jspdf"), loadLogo()]);
+  const branding = await currentBranding();
+  const [{ jsPDF }, logo] = await Promise.all([import("jspdf"), loadLogo(branding?.logoUrl ?? null)]);
   await document.fonts.ready;
   const pdf = new jsPDF({ unit: "pt", format: "a4" });
-  drawPdf(pdf as unknown as PdfTarget, content, logo);
+  const company = branding?.companyName ? pdfSafe(branding.companyName) : content.company;
+  drawPdf(pdf as unknown as PdfTarget, { ...content, company }, logo);
   // Use the browser download path directly; FileSaver's environment detection
   // can select a no-op implementation in a bundled static export.
   const blob = pdf.output("blob");

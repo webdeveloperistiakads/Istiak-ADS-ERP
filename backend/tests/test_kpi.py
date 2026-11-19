@@ -8,6 +8,7 @@ import pytest
 from django.core.management import call_command
 
 from accounts.models import User
+from attendance.models import OvertimeEntry
 from core.models import AuditEvent, Company
 from core.tenancy import tenant_context
 from kpi import services
@@ -361,3 +362,43 @@ def test_leaderboard_ties_share_rank():
     with tenant_context(demo_company()):
         rows = services.kpi_leaderboard("weekly", today=dt.date(2026, 1, 5))
     assert {r["rank"] for r in rows} == {1} and all(r["value"] == 0 for r in rows)
+
+
+# --- Settings -> Notifications toggles (B17-2) ---
+
+
+def _toggle(kind, on):
+    from core.models import CompanySettings
+
+    with tenant_context(demo_company()):
+        CompanySettings.objects.update(**{f"notify_{kind}": on})
+
+
+def test_points_notification_follows_settings_toggle(sadia, rahim):
+    from notifications.models import NotificationReceipt
+
+    _toggle("points", False)
+    manual(sadia, key="off-1", notify=True)
+    receipts = NotificationReceipt.all_companies.filter(user__username="rahim.uddin")
+    assert not receipts.filter(notification__title="Points updated").exists()
+    _toggle("points", True)
+    manual(sadia, key="on-1", notify=True)
+    assert receipts.filter(notification__title="Points updated").count() == 1
+
+
+def test_overtime_decision_notifies_unless_turned_off(sadia):
+    from notifications.models import Notification
+
+    _toggle("overtime", False)
+    body = {"ids": ["OT-1"], "status": "approved"}
+    assert send(sadia, "POST", "/api/v1/admin/overtime/decision", body).status_code == 200
+    with tenant_context(demo_company()):
+        assert not Notification.objects.filter(event_key__startswith="overtime:").exists()
+        pending = OvertimeEntry.objects.filter(status="pending").values_list("public_id", flat=True)
+        other = next(iter(pending))
+    _toggle("overtime", True)
+    body = {"ids": [other], "status": "rejected"}
+    assert send(sadia, "POST", "/api/v1/admin/overtime/decision", body).status_code == 200
+    with tenant_context(demo_company()):
+        notice = Notification.objects.get(event_key=f"overtime:{other}:rejected")
+        assert notice.title == "Overtime not approved" and notice.audience == "employee"

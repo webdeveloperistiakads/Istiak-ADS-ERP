@@ -11,6 +11,7 @@ import type { UserRole } from "@/types";
 import { MobileBottomNav } from "./mobile-bottom-nav";
 import { AdminSidebar, EmployeeSidebar } from "./sidebar";
 import { Topbar } from "./topbar";
+import { useBrandingFavicon } from "@/lib/hooks/use-branding";
 
 /**
  * Frame for every signed-in page: sidebar (≥1024px) or bottom nav (<1024px),
@@ -20,6 +21,7 @@ export function AppShell({ panel, children }: { panel: UserRole; children: React
   // The layout's RouteGuard has already checked that this user belongs here.
   const { data } = useSession();
   const user = data ?? undefined;
+  useBrandingFavicon();
   const { data: status } = useShellStatus(panel);
   const { data: notifications } = useNotifications(panel, Boolean(user));
   const markRead = useMarkNotificationsRead(panel);

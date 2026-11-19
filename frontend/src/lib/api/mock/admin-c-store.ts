@@ -1,7 +1,7 @@
 import { ApiError } from "../types";
 import type { AdminCommand, AdminData } from "../admin-c-types";
 import type { WorkData } from "../work-types";
-import { initialAdmin } from "./data/admin-c";
+import { initialAdmin, mockDevices, mockStellar } from "./data/admin-c";
 import { readPeople, writePeople } from "./store";
 import { readWork, executeWork } from "./work-store";
 import { incrementSchema, replySchema, resetSchema, settingsSchema } from "@/lib/schemas/admin-c";
@@ -31,6 +31,9 @@ export function readAdmin(): AdminData {
   const data = raw ? (JSON.parse(raw) as AdminData) : initialAdmin();
   // Complaints saved before Phase 8 had one status; read them in the new model.
   data.complaints = data.complaints.map(migrateComplaint);
+  // Saved before B17-2: devices had made-up names/locations and there was no Stellar status.
+  data.stellar ??= structuredClone(mockStellar);
+  if (data.devices.some((device) => !("punches" in device))) data.devices = structuredClone(mockDevices);
   if (!window.sessionStorage.getItem(latePolicyMigrationKey)) {
     // Migrate the old default once. Explicitly customized thresholds and all
     // finalized payroll policies remain intact.

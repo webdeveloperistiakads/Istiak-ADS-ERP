@@ -382,9 +382,56 @@ def admin_data():
         ],
         "resets": resets,
         "security": security_rows,
-        "devices": [],
+        "devices": scanner_devices(),
+        "stellar": stellar_status(),
         "finalized": payroll["finalized"],
     }
+
+
+PROVIDERS = {"disabled": "disabled", "fake": "test_data", "rams": "rams"}
+
+
+def stellar_status():
+    """What the Settings page may truthfully say about the scanner import (no secrets)."""
+    from attendance.models import SyncRun
+    from core.settings_api import current as current_settings
+
+    row = current_settings()
+    run = SyncRun.objects.order_by("-started_at", "-pk").first()
+    last = None
+    if run is not None:
+        last = {
+            "status": run.status,
+            "at": iso_utc(run.finished_at or run.started_at),
+            "inserted": run.inserted_count,
+        }
+        if run.status == "failed" and run.safe_error_code:
+            last["error"] = run.safe_error_code
+    return {
+        "provider": PROVIDERS.get(django_settings.STELLAR_CLIENT, "disabled"),
+        "account": row.stellar_account,
+        "credentialSet": bool(row.stellar_credential_encrypted),
+        "baseUrl": django_settings.STELLAR_BASE_URL,
+        "lastSync": last,
+    }
+
+
+def scanner_devices():
+    """Scanner devices seen in imported punches: punch count and latest punch (UTC ISO)."""
+    from django.db.models import Count, Max
+
+    from attendance.models import AttendancePunch
+
+    rows = (
+        AttendancePunch.objects.exclude(provider_device_id="")
+        .values("provider_device_id")
+        .annotate(punches=Count("pk"), last=Max("punched_at"))
+        .order_by("provider_device_id")
+    )
+    return [
+        {"id": r["provider_device_id"], "punches": r["punches"], "lastPunch": iso_utc(r["last"])}
+        for r in rows
+    ]
 
 
 def last_successful_sync():
