@@ -16,7 +16,7 @@ import { breakSeconds, dhakaTime, formatClock, isOverLimit, toMinutesRounded } f
 /**
  * Lunch Zone lock. While a break runs, a centred timer covers the employee
  * app: the page behind is inert, Escape and outside clicks do nothing, and
- * only "Stop break" or "Log out" work. The running break lives in the mock
+ * only "Stop break" or "Log out" work. The running break lives in session state
  * store, so a refresh brings the lock straight back.
  */
 export function BreakLock() {

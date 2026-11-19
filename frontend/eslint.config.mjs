@@ -17,12 +17,24 @@ const eslintConfig = defineConfig([
             "Use <Select> from @/components/surface/select — native <select> is not allowed (docs/rules.md)",
         },
         {
-          selector:
-            "JSXAttribute[name.name='type'][value.value=/^(date|time|datetime-local|month|week)$/]",
+          selector: "JSXAttribute[name.name='type'][value.value=/^(date|time|datetime-local|month|week)$/]",
           message:
             "Use <DatePicker> from @/components/surface/date-picker — native date/time inputs are not allowed (docs/rules.md)",
         },
       ],
+      "no-alert": "error",
+    },
+  },
+  {
+    // B16-5 removes them
+    files: [
+      "src/components/iris/**/*.{ts,tsx}",
+      "src/lib/iris/**/*.{ts,tsx}",
+      "src/features/assistant/**/*.{ts,tsx}",
+      "src/app/**/iris/**/*.{ts,tsx}",
+    ],
+    rules: {
+      "no-alert": "off",
     },
   },
   globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),

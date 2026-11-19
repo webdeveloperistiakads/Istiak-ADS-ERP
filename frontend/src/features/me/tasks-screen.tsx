@@ -17,7 +17,8 @@ import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { ownTaskSections } from "@/lib/logic/tasks";
 import { ownTaskSchema } from "@/lib/schemas/tasks";
 import { useTaskAction } from "@/lib/hooks/use-tasks";
-import { MOCK_TODAY } from "@/lib/clock";
+import { todayDate } from "@/lib/clock";
+import { isMockMode } from "@/lib/api/mode";
 import { t } from "@/lib/i18n";
 import type { TaskInput } from "@/lib/api/phase8-types";
 import type { WorkTask } from "@/lib/api/work-types";
@@ -32,7 +33,8 @@ export function MyTasksScreen() {
   return (
     <MyBoundary>
       {(data) => {
-        const sections = ownTaskSections(data.tasks, MOCK_TODAY);
+        const today = isMockMode ? "2026-11-10" : todayDate();
+        const sections = ownTaskSections(data.tasks, today);
         return (
           <>
             <PageHeader
@@ -57,7 +59,7 @@ export function MyTasksScreen() {
                       <div key={task.id} className="rounded-card border border-line-soft p-4">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <h3 className="font-semibold text-white">{task.title}</h3>
-                          {task.due < MOCK_TODAY && <Badge tone="warning">{t("work.overdue")}</Badge>}
+                          {task.due < today && <Badge tone="warning">{t("work.overdue")}</Badge>}
                         </div>
                         <p className="type-label mt-2">
                           {task.client} · {formatShortDate(task.due)} · {t(`work.${task.priority}`)}
@@ -152,7 +154,12 @@ function TaskEditor({ editor, close }: { editor: Editor; close: () => void }) {
           }}
         >
           <Field htmlFor="reschedule-due" label={t("work.due")} required>
-            <DatePicker id="reschedule-due" min={MOCK_TODAY} value={due} onChange={setDue} />
+            <DatePicker
+              id="reschedule-due"
+              min={isMockMode ? "2026-11-10" : todayDate()}
+              value={due}
+              onChange={setDue}
+            />
           </Field>
           {action.error && (
             <p role="alert" className="text-danger-text">
@@ -221,7 +228,7 @@ function TaskEditor({ editor, close }: { editor: Editor; close: () => void }) {
                 render={({ field }) => (
                   <DatePicker
                     id="own-task-due"
-                    min={MOCK_TODAY}
+                    min={isMockMode ? "2026-11-10" : todayDate()}
                     value={field.value ?? ""}
                     onChange={field.onChange}
                   />

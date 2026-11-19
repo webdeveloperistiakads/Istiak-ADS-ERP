@@ -31,7 +31,8 @@ export function TasksScreen() {
   return (
     <WorkBoundary>
       {({ data, employees, departments }) => {
-        const rows = filterTasks(data.tasks, employees, filters),
+        const today = todayDate();
+        const rows = filterTasks(data.tasks, employees, filters, today),
           counts = taskCounts(rows);
         const employeeOptions = [
           {
@@ -43,7 +44,6 @@ export function TasksScreen() {
             label: e.fullName,
           })),
         ];
-        const today = todayDate();
         return (
           <>
             <PageHeader

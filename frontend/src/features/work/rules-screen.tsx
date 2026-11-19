@@ -16,6 +16,8 @@ import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { formatBdt, formatSigned } from "@/lib/format";
 import { t } from "@/lib/i18n";
+import { formatDisplayDate } from "@/lib/format";
+import { todayDate } from "@/lib/clock";
 import type { KpiRule } from "@/lib/api/work-types";
 import { WorkBoundary, type WorkView } from "./boundary";
 import { useWorkCommand } from "./hooks";
@@ -45,7 +47,16 @@ export function RulesScreen() {
       {(view) => {
         const { data, employees } = view;
         const rule = selected ?? data.rules[0] ?? blank;
-        const result = previewRules(data.rules, data.events, employees, undefined, undefined, view.settings);
+        const today = todayDate();
+        const result = previewRules(
+          data.rules,
+          data.events,
+          employees,
+          undefined,
+          undefined,
+          view.settings,
+          today,
+        );
         return (
           <>
             <PageHeader
@@ -216,7 +227,10 @@ export function RulesScreen() {
             </div>
             <Dialog open={preview} onOpenChange={setPreview}>
               <DialogContent
-                title={t("work.previewTitle")}
+                title={t("work.previewTitle", {
+                  from: formatDisplayDate(result.from),
+                  to: formatDisplayDate(result.to),
+                })}
                 description={t("work.rulePreview", {
                   fires: result.fires,
                   people: result.people,
@@ -285,6 +299,7 @@ function RuleBuilder({
     undefined,
     undefined,
     view.settings,
+    todayDate(),
   );
   return (
     <GlassCard className="min-w-0">
