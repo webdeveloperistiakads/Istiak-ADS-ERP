@@ -57,13 +57,34 @@ export class MockIrisClient implements IrisClient {
   async listConversations(): Promise<IrisConversationSummary[]> {
     return this.conversations
       .slice()
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .sort(
+        (a, b) =>
+          Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
+          (b.pinnedAt ?? "").localeCompare(a.pinnedAt ?? "") ||
+          b.updatedAt.localeCompare(a.updatedAt),
+      )
       .map(summarize);
   }
 
   async getConversation(id: string): Promise<IrisConversation | null> {
     const found = this.conversations.find((row) => row.id === id);
     return found ? copy(found) : null;
+  }
+
+  async updateConversation(
+    id: string,
+    patch: { title?: string; pinned?: boolean },
+  ): Promise<IrisConversationSummary> {
+    const row = this.conversations.find((chat) => chat.id === id);
+    if (!row) throw new Error("Chat not found.");
+    if (patch.title !== undefined && (!patch.title.trim() || patch.title.trim().length > 80))
+      throw new Error("Use 1-80 characters.");
+    if (patch.title !== undefined) row.title = patch.title.trim();
+    if (patch.pinned !== undefined) {
+      row.pinned = patch.pinned;
+      row.pinnedAt = patch.pinned ? new Date().toISOString() : null;
+    }
+    return summarize(row);
   }
 
   async deleteConversation(id: string): Promise<void> {
@@ -84,6 +105,8 @@ export class MockIrisClient implements IrisClient {
       conversation = {
         id: `mock-iris-${this.sequence}`,
         title: irisTitle(question),
+        pinned: false,
+        pinnedAt: null,
         createdAt: now,
         updatedAt: now,
         messageCount: 0,
@@ -100,8 +123,10 @@ export class MockIrisClient implements IrisClient {
       createdAt: now,
     });
 
+    input.onConversation?.(conversation.id);
     const text = mockAnswer(input.role, question);
     for (const word of splitIrisWords(text)) {
+      input.signal?.throwIfAborted();
       await this.wait();
       input.onToken(word);
     }

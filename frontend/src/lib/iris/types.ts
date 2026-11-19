@@ -14,6 +14,9 @@ export interface IrisMessage {
 export interface IrisConversationSummary {
   id: string;
   title: string;
+  pinned?: boolean;
+  pinnedAt?: string | null;
+  preview?: string;
   createdAt: string;
   updatedAt: string;
   messageCount: number;
@@ -37,6 +40,8 @@ export interface IrisSendInput {
   message: string;
   conversationId?: string;
   onToken: (token: string) => void;
+  signal?: AbortSignal;
+  onConversation?: (id: string) => void;
 }
 
 export interface IrisSendResult {
@@ -49,6 +54,10 @@ export interface IrisClient {
   listConversations(): Promise<IrisConversationSummary[]>;
   getConversation(id: string): Promise<IrisConversation | null>;
   deleteConversation(id: string): Promise<void>;
+  updateConversation(
+    id: string,
+    patch: { title?: string; pinned?: boolean },
+  ): Promise<IrisConversationSummary>;
   sendMessage(input: IrisSendInput): Promise<IrisSendResult>;
   voiceEnabled(): Promise<boolean>;
   transcribe(audio: Blob): Promise<string>;

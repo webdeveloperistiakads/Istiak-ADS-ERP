@@ -17,6 +17,8 @@ import {
 } from "@/lib/iris/chat-logic";
 import { irisClient } from "@/lib/iris/client";
 import type { IrisConversationSummary, IrisMessage } from "@/lib/iris/types";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { ConversationList } from "./conversation-list";
 import { IrisAvatar } from "./iris-avatar";
 
 const EXAMPLES = ["iris.exampleOne", "iris.exampleTwo", "iris.exampleThree"] as const;
@@ -36,13 +38,7 @@ function ThinkingDots() {
   );
 }
 
-function MessageBubble({
-  message,
-  canSpeak,
-}: {
-  message: IrisMessage;
-  canSpeak: boolean;
-}) {
+function MessageBubble({ message, canSpeak }: { message: IrisMessage; canSpeak: boolean }) {
   const isUser = message.role === "user";
   const speak = () => {
     if (typeof window === "undefined" || !("speechSynthesis" in window) || !message.content) return;
@@ -87,71 +83,6 @@ function MessageBubble({
   );
 }
 
-function ConversationList({
-  rows,
-  activeId,
-  busy,
-  onSelect,
-  onDelete,
-  onNew,
-}: {
-  rows: IrisConversationSummary[];
-  activeId: string | null;
-  busy: boolean;
-  onSelect: (id: string) => void;
-  onDelete: (id: string) => void;
-  onNew: () => void;
-}) {
-  return (
-    <aside className="glass flex w-56 shrink-0 flex-col overflow-hidden rounded-[18px] border border-line-soft">
-      <div className="border-b border-line-soft p-3">
-        <button
-          type="button"
-          onClick={onNew}
-          disabled={busy}
-          className="flex h-10 w-full items-center justify-center gap-2 rounded-button border border-sky/30 bg-sky-soft text-sm font-semibold text-white transition-colors hover:bg-sky/25 disabled:opacity-60"
-        >
-          <Plus className="size-4" />
-          {t("iris.newChat")}
-        </button>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
-        <p className="type-eyebrow px-2 pb-1 pt-2">{t("iris.pastChats")}</p>
-        {rows.length === 0 ? (
-          <p className="px-2 py-3 text-xs text-muted">{t("iris.noChats")}</p>
-        ) : (
-          rows.map((row) => (
-            <div key={row.id} className="group relative">
-              <button
-                type="button"
-                onClick={() => onSelect(row.id)}
-                className={cn(
-                  "w-full rounded-button border px-2.5 py-2 pr-8 text-left transition-colors",
-                  activeId === row.id
-                    ? "border-sky/40 bg-sky-soft"
-                    : "border-transparent hover:bg-white/5",
-                )}
-              >
-                <span className="block truncate text-[13px] font-medium text-white">{row.title}</span>
-                <span className="mt-0.5 block truncate text-[11px] text-muted">{row.lastMessage}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onDelete(row.id)}
-                aria-label={`${t("iris.delete")}: ${row.title}`}
-                title={t("iris.delete")}
-                className="absolute right-1.5 top-2.5 rounded-md p-1 text-muted opacity-70 transition-colors hover:bg-danger/20 hover:text-danger-text focus:opacity-100 group-hover:opacity-100"
-              >
-                <Trash2 className="size-3.5" />
-              </button>
-            </div>
-          ))
-        )}
-      </div>
-    </aside>
-  );
-}
-
 export function IrisChat({
   role,
   compact = false,
@@ -167,6 +98,9 @@ export function IrisChat({
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const recorderRef = React.useRef<MediaRecorder | null>(null);
   const chunksRef = React.useRef<Blob[]>([]);
+  const [drawer, setDrawer] = React.useState(false);
+  const [deleteId, setDeleteId] = React.useState<string | null>(null);
+  const [pending, setPending] = React.useState<Set<string>>(new Set());
   const [rows, setRows] = React.useState<IrisConversationSummary[]>([]);
   const [activeId, setActiveId] = React.useState<string | null>(null);
   const [messages, setMessages] = React.useState<IrisMessage[]>([]);
@@ -178,8 +112,14 @@ export function IrisChat({
   const fullHref = role === "admin" ? "/admin/iris/" : "/me/iris/";
 
   React.useEffect(() => {
-    void irisClient.listConversations().then(setRows).catch(() => setRows([]));
-    void irisClient.voiceEnabled().then(setVoiceEnabled).catch(() => setVoiceEnabled(false));
+    void irisClient
+      .listConversations()
+      .then(setRows)
+      .catch(() => setRows([]));
+    void irisClient
+      .voiceEnabled()
+      .then(setVoiceEnabled)
+      .catch(() => setVoiceEnabled(false));
   }, []);
 
   React.useEffect(() => {
@@ -196,6 +136,7 @@ export function IrisChat({
 
   const loadConversation = async (id: string) => {
     if (busy) return;
+    setDrawer(false);
     setError(null);
     try {
       const detail = await irisClient.getConversation(id);
@@ -212,20 +153,62 @@ export function IrisChat({
 
   const newChat = () => {
     if (busy) return;
+    setDrawer(false);
     setActiveId(null);
     setMessages([]);
     setDraft("");
     setError(null);
   };
 
+  const updateChat = async (id: string, patch: { title?: string; pinned?: boolean }) => {
+    if (pending.has(id)) return;
+    const original = rows.find((row) => row.id === id);
+    if (!original) return;
+    const optimistic = {
+      ...original,
+      ...patch,
+      ...(patch.pinned !== undefined ? { pinnedAt: patch.pinned ? new Date().toISOString() : null } : {}),
+    };
+    setRows((current) => current.map((row) => (row.id === id ? optimistic : row)));
+    setPending((current) => new Set(current).add(id));
+    try {
+      const saved = await irisClient.updateConversation(id, patch);
+      setRows((current) => current.map((row) => (row.id === id ? saved : row)));
+    } catch {
+      setRows((current) => current.map((row) => (row.id === id ? original : row)));
+      setError("Could not update this chat. Please try again.");
+    } finally {
+      setPending((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+    }
+  };
+
   const deleteChat = async (id: string) => {
-    if (busy || !window.confirm(t("iris.deleteConfirm"))) return;
+    const original = rows.find((row) => row.id === id);
+    const previousMessages = messages;
+    const wasActive = activeId === id;
+    setDeleteId(null);
+    setRows((current) => current.filter((row) => row.id !== id));
+    if (wasActive) newChat();
+    setPending((current) => new Set(current).add(id));
     try {
       await irisClient.deleteConversation(id);
-      setRows((current) => current.filter((row) => row.id !== id));
-      if (activeId === id) newChat();
     } catch {
-      setError(t("iris.error"));
+      if (original) setRows((current) => [...current, original]);
+      if (wasActive) {
+        setActiveId(id);
+        setMessages(previousMessages);
+      }
+      setError("Could not delete this chat. Please try again.");
+    } finally {
+      setPending((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
     }
   };
 
@@ -294,6 +277,48 @@ export function IrisChat({
     }
   };
 
+  const sidebar = (
+    <ConversationList
+      rows={rows}
+      activeId={activeId}
+      busy={busy}
+      pending={pending}
+      onSelect={(id) => void loadConversation(id)}
+      onDelete={setDeleteId}
+      onUpdate={(id, patch) => void updateChat(id, patch)}
+      onNew={newChat}
+    />
+  );
+  const confirmation = (
+    <Dialog
+      open={Boolean(deleteId)}
+      onOpenChange={(open) => {
+        if (!open) setDeleteId(null);
+      }}
+    >
+      <DialogContent title="Delete this chat?" description="This can't be undone.">
+        <div className="flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={() => setDeleteId(null)}
+            className="rounded-button border border-white/15 px-4 py-2 text-sm text-white"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (deleteId) void deleteChat(deleteId);
+            }}
+            className="rounded-button border border-danger/40 bg-danger/20 px-4 py-2 text-sm text-danger-text"
+          >
+            Delete chat
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+
   if (compact) {
     return (
       <div
@@ -305,6 +330,13 @@ export function IrisChat({
         aria-label={t("iris.assistant")}
       >
         <div className="flex items-center gap-3 border-b border-line-soft px-4 py-3">
+          <button
+            type="button"
+            onClick={() => setDrawer(true)}
+            className="rounded-lg border border-white/15 px-2 py-1.5 text-xs text-white md:hidden"
+          >
+            Chats
+          </button>
           <IrisAvatar />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-white">{t("iris.title")}</p>
@@ -377,17 +409,26 @@ export function IrisChat({
   }
 
   return (
-    <div className={cn("flex min-h-[560px] flex-col gap-3 lg:flex-row", className)}>
-      <ConversationList
-        rows={rows}
-        activeId={activeId}
-        busy={busy}
-        onSelect={(id) => void loadConversation(id)}
-        onDelete={(id) => void deleteChat(id)}
-        onNew={newChat}
-      />
+    <div className={cn("flex min-h-[560px] gap-3", className)}>
+      {confirmation}
+      <div className="hidden w-64 shrink-0 md:block">{sidebar}</div>
+      <Dialog open={drawer} onOpenChange={setDrawer}>
+        <DialogContent
+          title="Chats"
+          className="inset-y-0 left-0 top-0 h-dvh w-[min(320px,90vw)] max-h-dvh translate-x-0 translate-y-0 rounded-l-none p-3"
+        >
+          {sidebar}
+        </DialogContent>
+      </Dialog>
       <section className="glass-strong flex min-h-[560px] min-w-0 flex-1 flex-col overflow-hidden rounded-[18px] border border-line-soft">
         <div className="flex items-center gap-3 border-b border-line-soft px-4 py-3 sm:px-5">
+          <button
+            type="button"
+            onClick={() => setDrawer(true)}
+            className="rounded-lg border border-white/15 px-2 py-1.5 text-xs text-white md:hidden"
+          >
+            Chats
+          </button>
           <IrisAvatar />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-bold text-white">{t("iris.title")}</p>
@@ -396,7 +437,7 @@ export function IrisChat({
           {activeId ? (
             <button
               type="button"
-              onClick={() => void deleteChat(activeId)}
+              onClick={() => setDeleteId(activeId)}
               aria-label={t("iris.delete")}
               title={t("iris.delete")}
               className="rounded-md p-2 text-muted transition-colors hover:bg-danger/20 hover:text-danger-text"
@@ -496,7 +537,10 @@ function ChatBody({
         }}
       >
         {error ? (
-          <p role="alert" className="mb-2 rounded-button border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger-text">
+          <p
+            role="alert"
+            className="mb-2 rounded-button border border-danger/30 bg-danger/10 px-3 py-2 text-xs text-danger-text"
+          >
             {error}
           </p>
         ) : null}
