@@ -16,7 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { formatBdt, formatNumber, formatSigned } from "@/lib/format";
-import { MOCK_MONTH, MOCK_TODAY } from "@/lib/clock";
+import { MOCK_MONTH, todayDate } from "@/lib/clock";
+import { isMockMode } from "@/lib/api/mode";
 import { t } from "@/lib/i18n";
 import type { Employee } from "@/types";
 import type { PayrollRow } from "@/lib/api/admin-c-types";
@@ -27,7 +28,7 @@ import { isMonthClosed, monthLabel, payrollRows, payrollTotals } from "./logic";
 import { incrementSchema } from "./schemas";
 import type { z } from "zod";
 
-export function recentMonths(month: string = MOCK_MONTH, count = 12) {
+export function recentMonths(month: string = isMockMode ? "2026-11" : todayDate().slice(0, 7), count = 12) {
   const start = new Date(month + "-01T00:00:00Z");
   return Array.from(
     {
@@ -42,7 +43,7 @@ export function recentMonths(month: string = MOCK_MONTH, count = 12) {
 }
 
 export function SalaryScreen() {
-  const [month, setMonth] = useState(MOCK_MONTH);
+  const [month, setMonth] = useState(isMockMode ? MOCK_MONTH : todayDate().slice(0, 7));
   const [department, setDepartment] = useState("all");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState("IA-1024");
@@ -318,7 +319,9 @@ function SalaryPanel({
   const max = Math.max(1, ...chart.map((item) => item.net));
   const startingBase =
     employee.baseSalary -
-    increments.filter((item) => item.effectiveDate <= MOCK_TODAY).reduce((sum, item) => sum + item.amount, 0);
+    increments
+      .filter((item) => item.effectiveDate <= (isMockMode ? "2026-11-10" : todayDate()))
+      .reduce((sum, item) => sum + item.amount, 0);
   return (
     <GlassCard>
       <div className="flex items-center gap-3">
@@ -404,7 +407,7 @@ function IncrementForm({ employee, close }: { employee: Employee; close: () => v
     defaultValues: {
       employeeId: employee.id,
       amount: 1000,
-      effectiveDate: MOCK_TODAY,
+      effectiveDate: isMockMode ? "2026-11-10" : todayDate(),
       reason: "",
     },
   });
@@ -453,7 +456,7 @@ function IncrementForm({ employee, close }: { employee: Employee; close: () => v
                 id="increment-date"
                 value={field.value}
                 onChange={field.onChange}
-                min="2026-11-01"
+                min={`${isMockMode ? "2026-11" : todayDate().slice(0, 7)}-01`}
               />
             )}
           />

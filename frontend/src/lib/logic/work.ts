@@ -1,5 +1,4 @@
 import { isLate, minutesAfterStart, toMinutes, pointsToBdt, DEFAULT_SALARY_POLICY } from "@/lib/payroll";
-import { MOCK_MONTH } from "@/lib/clock";
 import { todayDate } from "@/lib/clock";
 import { rankKpi } from "./rankings";
 import type { AttendanceRecord, Employee, SalaryPolicy } from "@/types";
@@ -11,6 +10,8 @@ import type {
   WorkData,
   WorkTask,
 } from "@/lib/api/work-types";
+import { addDays, parseDate, toDateString } from "@/lib/format";
+import { apiMode } from "@/lib/api/mode";
 
 export const statuses = ["pending", "in_progress", "done", "blocked"] as const;
 
@@ -19,6 +20,25 @@ export function taskCounts(tasks: WorkTask[]) {
     (typeof statuses)[number],
     number
   >;
+}
+
+function startOfWeek(date: string) {
+  const value = parseDate(date);
+  const day = (value.getDay() + 6) % 7; // Monday
+  value.setDate(value.getDate() - day);
+  return toDateString(value);
+}
+
+export function weekRange(today = todayDate()) {
+  if (apiMode === "mock") return { from: "2026-11-07", to: "2026-11-13" };
+  const from = startOfWeek(today);
+  return { from, to: addDays(from, 6) };
+}
+
+export function lastWeekRange(today = todayDate()) {
+  if (apiMode === "mock") return { from: "2026-10-31", to: "2026-11-06" };
+  const current = startOfWeek(today);
+  return { from: addDays(current, -7), to: addDays(current, -1) };
 }
 
 export function filterTasks(
@@ -31,8 +51,9 @@ export function filterTasks(
     due: string;
     overdue: boolean;
   },
-  today = "2026-11-10",
+  today = todayDate(),
 ) {
+  const week = weekRange(today);
   return tasks.filter(
     (task) =>
       (!filter.search ||
@@ -41,9 +62,7 @@ export function filterTasks(
       (filter.departmentId === "all" ||
         employees.find((e) => e.id === task.employeeId)?.departmentId === filter.departmentId) &&
       (filter.due === "all" ||
-        (filter.due === "today"
-          ? task.due === today
-          : task.due >= "2026-11-07" && task.due <= "2026-11-13")) &&
+        (filter.due === "today" ? task.due === today : task.due >= week.from && task.due <= week.to)) &&
       (!filter.overdue || (task.status !== "done" && task.due < today)),
   );
 }
@@ -82,11 +101,13 @@ export function overtimePoints(minutes: number, alreadyApprovedMinutes = 0) {
   );
 }
 
-export function periodContains(date: string, period: string) {
-  return (
-    period === "all" ||
-    (period === "weekly" ? date >= "2026-11-07" && date <= "2026-11-13" : date.startsWith(MOCK_MONTH))
-  );
+export function periodContains(date: string, period: string, today = todayDate()) {
+  if (period === "all") return true;
+  if (period === "weekly") {
+    const week = weekRange(today);
+    return date >= week.from && date <= week.to;
+  }
+  return date.startsWith(apiMode === "mock" ? "2026-11" : today.slice(0, 7));
 }
 
 export function ruleMatches(rule: KpiRule, event: MockEvent, employees: Employee[]) {
@@ -108,10 +129,12 @@ export function previewRules(
   rules: KpiRule[],
   events: MockEvent[],
   employees: Employee[],
-  from = "2026-10-31",
-  to = "2026-11-06",
+  from?: string,
+  to?: string,
   policy: SalaryPolicy = DEFAULT_SALARY_POLICY,
+  today = todayDate(),
 ) {
+  const range = from && to ? { from, to } : lastWeekRange(today);
   const used = new Map<string, number>();
   const seen = new Set<string>();
   const rows: {
@@ -121,7 +144,7 @@ export function previewRules(
     points: number;
   }[] = [];
   for (const event of [...events].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id))) {
-    if (event.date < from || event.date > to || seen.has(event.id)) continue;
+    if (event.date < range.from || event.date > range.to || seen.has(event.id)) continue;
     seen.add(event.id);
     for (const rule of rules) {
       if (!ruleMatches(rule, event, employees)) continue;
@@ -150,6 +173,8 @@ export function previewRules(
       rows.reduce((sum, r) => sum + r.points, 0),
       policy,
     ),
+    from: range.from,
+    to: range.to,
   };
 }
 

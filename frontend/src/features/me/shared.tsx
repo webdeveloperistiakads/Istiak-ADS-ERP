@@ -20,7 +20,7 @@ export function MyBoundary({ children }: { children: (data: MyData) => React.Rea
   return children(query.data);
 }
 
-/** Today and the current time, from the mock clock in mock mode. */
+/** Today and the current time, from the app clock. */
 export function currentMoment() {
   const date = toDateString(today());
   return { date, month: date.slice(0, 7), time: nowTime() };

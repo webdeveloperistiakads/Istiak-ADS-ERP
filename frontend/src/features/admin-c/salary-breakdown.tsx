@@ -18,7 +18,8 @@ import { Dialog } from "@/components/ui/dialog";
 import { ManualPointsForm } from "@/components/surface/manual-points-modal";
 import { formatBdt, formatNumber, formatSigned, formatTime } from "@/lib/format";
 import { pointsToBdt, latesTowardNextCut } from "@/lib/payroll";
-import { MOCK_MONTH } from "@/lib/clock";
+import { MOCK_MONTH, todayDate } from "@/lib/clock";
+import { isMockMode } from "@/lib/api/mode";
 import { t } from "@/lib/i18n";
 import { AdminBoundary } from "./boundary";
 import { lateGroups, lateRecords, monthLabel, payrollRows } from "./logic";
@@ -26,8 +27,9 @@ import { lateGroups, lateRecords, monthLabel, payrollRows } from "./logic";
 export function SalaryBreakdown() {
   const params = useSearchParams();
   const id = params.get("id");
-  const value = params.get("month") ?? MOCK_MONTH;
-  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : MOCK_MONTH;
+  const liveMonth = isMockMode ? MOCK_MONTH : todayDate().slice(0, 7);
+  const value = params.get("month") ?? liveMonth;
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : liveMonth;
   const [adjusting, setAdjusting] = useState(false);
   const toast = useToast();
   return (
@@ -117,7 +119,9 @@ export function SalaryBreakdown() {
                     {t("adminC.payslip")}
                   </Button>
                   <Button
-                    disabled={month !== MOCK_MONTH || Boolean(finalized)}
+                    disabled={
+                      month !== (isMockMode ? MOCK_MONTH : todayDate().slice(0, 7)) || Boolean(finalized)
+                    }
                     onClick={() => setAdjusting(true)}
                   >
                     <Plus />

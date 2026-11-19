@@ -14,7 +14,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
 import { employeeTotals } from "@/lib/employees";
 import { formatDisplayDate, formatDuration, formatTime } from "@/lib/format";
-import { dayPeriod, MOCK_TODAY, todayDate } from "@/lib/clock";
+import { dayPeriod, todayDate } from "@/lib/clock";
 import { useSession } from "@/lib/auth/session";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -227,7 +227,7 @@ export function DashboardScreen() {
           />
           <div className="divide-y divide-line-soft">
             {data.tasks
-              .filter((task) => task.due >= MOCK_TODAY)
+              .filter((task) => task.due >= todayDate())
               .slice(0, 5)
               .map((task) => (
                 <div key={task.id} className="flex items-center gap-3 py-4">

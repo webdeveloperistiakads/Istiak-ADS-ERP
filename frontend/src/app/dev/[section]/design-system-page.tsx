@@ -59,25 +59,34 @@ const swatches = [
   { name: "Sky Soft", value: "rgba(71,172,228,.18)", use: "Glow, hover, focus ring", fill: "bg-sky-soft" },
   {
     name: "Background",
-    value: "#13254A → #0B1A37",
+    value: "#13254A ÔåÆ #0B1A37",
     use: "Page gradient + sky glows",
     fill: "bg-gradient-to-b from-navy-light to-navy",
   },
   { name: "White", value: "#FFFFFF", use: "Headings, main text", fill: "bg-white" },
-  { name: "Muted", value: "#BECBDE", use: "Labels, sub-text · 9.2:1 on navy", fill: "bg-muted" },
-  { name: "Success", value: "#22C55E · text #86EFAC", use: "Done, +points, bonus", fill: "bg-success" },
-  { name: "Warning", value: "#F59E0B · text #FCD34D", use: "In progress, late", fill: "bg-warning" },
-  { name: "Danger", value: "#EF4444 · text #FCA5A5", use: "Blocked, −points, deduction", fill: "bg-danger" },
+  { name: "Muted", value: "#BECBDE", use: "Labels, sub-text ┬À 9.2:1 on navy", fill: "bg-muted" },
+  { name: "Success", value: "#22C55E ┬À text #86EFAC", use: "Done, +points, bonus", fill: "bg-success" },
+  { name: "Warning", value: "#F59E0B ┬À text #FCD34D", use: "In progress, late", fill: "bg-warning" },
+  {
+    name: "Danger",
+    value: "#EF4444 ┬À text #FCA5A5",
+    use: "Blocked, ÔêÆpoints, deduction",
+    fill: "bg-danger",
+  },
 ];
 
 const typeScale = [
-  { className: "type-display", sample: "Display 32 / Bold", spec: "32/40 · 700 · −2%" },
-  { className: "type-title", sample: "Page title 24 / Bold", spec: "24/32 · 700" },
-  { className: "type-section", sample: "Section 18 / Semibold", spec: "18/26 · 600" },
-  { className: "type-card", sample: "Card title 16 / Semibold", spec: "16/24 · 600" },
-  { className: "type-body", sample: "Body 14 / Regular — readable on glass", spec: "14/22 · 400 · #C9D5E8" },
-  { className: "type-label", sample: "Label 13 / Medium", spec: "13/18 · 500 · #BECBDE" },
-  { className: "type-eyebrow", sample: "Eyebrow 11 / Caps", spec: "11/16 · 600 · +10%" },
+  { className: "type-display", sample: "Display 32 / Bold", spec: "32/40 ┬À 700 ┬À ÔêÆ2%" },
+  { className: "type-title", sample: "Page title 24 / Bold", spec: "24/32 ┬À 700" },
+  { className: "type-section", sample: "Section 18 / Semibold", spec: "18/26 ┬À 600" },
+  { className: "type-card", sample: "Card title 16 / Semibold", spec: "16/24 ┬À 600" },
+  {
+    className: "type-body",
+    sample: "Body 14 / Regular ÔÇö readable on glass",
+    spec: "14/22 ┬À 400 ┬À #C9D5E8",
+  },
+  { className: "type-label", sample: "Label 13 / Medium", spec: "13/18 ┬À 500 ┬À #BECBDE" },
+  { className: "type-eyebrow", sample: "Eyebrow 11 / Caps", spec: "11/16 ┬À 600 ┬À +10%" },
 ];
 
 const buttonRows: { label: string; variant: ButtonProps["variant"]; text: string; icon?: React.ReactNode }[] =
@@ -121,7 +130,7 @@ const sampleUser: SessionUser = {
   username: "sadia.karim",
   role: "admin",
   fullName: "Sadia Karim",
-  subtitle: "Admin · HR & Operations",
+  subtitle: "Admin ┬À HR & Operations",
   avatarTone: "sky",
   firstLogin: false,
   authStep: "done",
@@ -130,7 +139,7 @@ const sampleStatus: ShellStatus = { scannerOnline: true, lastSync: "17:20", open
 const sampleNotifications: AppNotification[] = [
   {
     id: "1",
-    title: "New complaint · Facilities",
+    title: "New complaint ┬À Facilities",
     body: "AC in editing room not working",
     when: "35 min ago",
     read: false,
@@ -170,7 +179,7 @@ const sampleRows: SampleRow[] = [
     tone: "sky",
     department: "Graphic Design",
     role: "Senior Graphic Designer",
-    hours: "10:00 – 19:00",
+    hours: "10:00 ÔÇô 19:00",
     today: "on_time",
     kpi: 24,
   },
@@ -181,7 +190,7 @@ const sampleRows: SampleRow[] = [
     tone: "lavender",
     department: "Video Editing",
     role: "Video Editor",
-    hours: "10:00 – 19:00",
+    hours: "10:00 ÔÇô 19:00",
     today: "on_time",
     kpi: 21,
   },
@@ -192,7 +201,7 @@ const sampleRows: SampleRow[] = [
     tone: "mint",
     department: "Digital Marketing",
     role: "Campaign Manager",
-    hours: "10:00 – 19:00",
+    hours: "10:00 ÔÇô 19:00",
     today: "late",
     kpi: 19,
   },
@@ -203,7 +212,7 @@ const sampleRows: SampleRow[] = [
     tone: "peach",
     department: "Digital Marketing",
     role: "Media Buyer",
-    hours: "10:00 – 19:00",
+    hours: "10:00 ÔÇô 19:00",
     today: "on_time",
     kpi: 13,
   },
@@ -214,7 +223,7 @@ const sampleRows: SampleRow[] = [
     tone: "pink",
     department: "Sales & Content",
     role: "Content Writer",
-    hours: "10:00 – 19:00",
+    hours: "10:00 ÔÇô 19:00",
     today: "leave",
     kpi: 10,
   },
@@ -225,7 +234,7 @@ const sampleRows: SampleRow[] = [
     tone: "slate",
     department: "Video Editing",
     role: "Motion Designer",
-    hours: "10:00 – 19:00",
+    hours: "10:00 ÔÇô 19:00",
     today: "late",
     kpi: -2,
   },
@@ -279,7 +288,7 @@ function Section({
     <section className="flex flex-col gap-5">
       <div>
         <p className="type-eyebrow">
-          {number} · {eyebrow}
+          {number} ┬À {eyebrow}
         </p>
         <h2 className="type-title text-[22px]">{title}</h2>
       </div>
@@ -295,7 +304,7 @@ const Mono = ({ children, className }: { children: React.ReactNode; className?: 
   <p className={cn("font-mono text-xs leading-5 text-body", className)}>{children}</p>
 );
 
-export default function DesignSystemPage() {
+export function DesignSystemPage() {
   const toast = useToast();
   const previewAction = () => toast({ title: t("qa.previewAction") });
   const [view, setView] = React.useState<"kanban" | "table">("kanban");
@@ -312,7 +321,7 @@ export default function DesignSystemPage() {
       <header className="flex flex-wrap items-center gap-6">
         <BrandLogo size={72} className="rounded-[20px]" />
         <div>
-          <p className="type-eyebrow">Design system · v1.0 · 10 Nov 2026</p>
+          <p className="type-eyebrow">Design system ┬À v1.0 ┬À 10 Nov 2026</p>
           <h1 className="type-display">Istiak Ads Management</h1>
           <p className="type-body">
             Glassy + glossy dark theme for the Admin and Employee panels. Desktop first at 1440px. Inter for
@@ -335,7 +344,7 @@ export default function DesignSystemPage() {
         </div>
         <Note>
           Contrast rule: status colors are used as tinted fills with a lighter text shade (e.g. #86EFAC on 13%
-          green) so every label stays above 4.5:1 on glass. Primary buttons use navy text on sky (≥5:1).
+          green) so every label stays above 4.5:1 on glass. Primary buttons use navy text on sky (ÔëÑ5:1).
         </Note>
       </Section>
 
@@ -350,7 +359,7 @@ export default function DesignSystemPage() {
             ))}
             <div className="flex items-baseline justify-between gap-4">
               <p className="tabular text-[28px] font-bold leading-9 text-white">{formatBdt(33500)}</p>
-              <Mono>Numbers · tabular</Mono>
+              <Mono>Numbers ┬À tabular</Mono>
             </div>
           </GlassCard>
         </Section>
@@ -359,20 +368,20 @@ export default function DesignSystemPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <GlassCard>
               <p className="type-card mb-2">Glass card</p>
-              <Mono>white 6–8% · blur 18px</Mono>
+              <Mono>white 6ÔÇô8% ┬À blur 18px</Mono>
               <Mono>border 1px white 16%</Mono>
               <Mono>inset top highlight 18%</Mono>
               <Mono>radius 16</Mono>
             </GlassCard>
             <GlassCard surface="strong">
               <p className="type-card mb-2">Glass strong</p>
-              <Mono>navy 86–90% · blur 24px</Mono>
+              <Mono>navy 86ÔÇô90% ┬À blur 24px</Mono>
               <Mono>for modals, toasts, menus</Mono>
               <Mono>radius 20</Mono>
             </GlassCard>
             <GlassCard surface="tint">
               <p className="type-card mb-2">Glass tint</p>
-              <Mono>sky 8–20% · border sky 40%</Mono>
+              <Mono>sky 8ÔÇô20% ┬À border sky 40%</Mono>
               <Mono>highlights, totals, &quot;you&quot;</Mono>
             </GlassCard>
             <GlassCard>
@@ -382,12 +391,12 @@ export default function DesignSystemPage() {
                 <span className="size-11 rounded-button border border-line bg-white/10" />
                 <span className="h-6 w-14 rounded-full border border-line bg-white/10" />
               </div>
-              <Mono>card 16 · button 10 · badge pill</Mono>
+              <Mono>card 16 ┬À button 10 ┬À badge pill</Mono>
             </GlassCard>
             <GlassCard className="sm:col-span-2">
-              <p className="type-card mb-2">Shadow · soft, layered, blue-tinted</p>
+              <p className="type-card mb-2">Shadow ┬À soft, layered, blue-tinted</p>
               <Mono>
-                0 1 2 rgba(2,8,24,.45) · 0 10 28 −8 rgba(4,16,48,.65) · 0 28 64 −28 rgba(71,172,228,.28)
+                0 1 2 rgba(2,8,24,.45) ┬À 0 10 28 ÔêÆ8 rgba(4,16,48,.65) ┬À 0 28 64 ÔêÆ28 rgba(71,172,228,.28)
               </Mono>
             </GlassCard>
           </div>
@@ -424,9 +433,9 @@ export default function DesignSystemPage() {
             ))}
             <p className="type-label">Sizes &amp; icon</p>
             <div className="col-span-4 flex flex-wrap items-center gap-4">
-              <Button size="sm">Small · 36</Button>
-              <Button>Default · 44</Button>
-              <Button size="lg">Large · 52</Button>
+              <Button size="sm">Small ┬À 36</Button>
+              <Button>Default ┬À 44</Button>
+              <Button size="lg">Large ┬À 52</Button>
               <Button variant="secondary" size="icon" aria-label="Notifications" className="relative">
                 <Bell />
                 <span className="tabular absolute -right-1 -top-1 flex size-[18px] items-center justify-center rounded-full border-2 border-navy bg-danger text-[10px] font-bold text-navy">
@@ -463,7 +472,7 @@ export default function DesignSystemPage() {
                 aria-describedby="ds-username-note"
               />
             </Field>
-            <Field label="Employee name" htmlFor="ds-name" hint="Focus · sky border + 4px soft ring">
+            <Field label="Employee name" htmlFor="ds-name" hint="Focus ┬À sky border + 4px soft ring">
               <Input
                 id="ds-name"
                 defaultValue="Nusrat Jahan"
@@ -484,12 +493,12 @@ export default function DesignSystemPage() {
               />
             </Field>
             <Field label="Office hours" htmlFor="ds-hours" hint="Read-only">
-              <Input id="ds-hours" readOnly value="10:00 AM – 7:00 PM" aria-describedby="ds-hours-note" />
+              <Input id="ds-hours" readOnly value="10:00 AM ÔÇô 7:00 PM" aria-describedby="ds-hours-note" />
             </Field>
           </GlassCard>
 
           <GlassCard className="flex flex-col gap-4">
-            <Field label="Department" htmlFor="ds-department" hint="Select · closed">
+            <Field label="Department" htmlFor="ds-department" hint="Select ┬À closed">
               <Select
                 id="ds-department"
                 value={department}
@@ -497,7 +506,7 @@ export default function DesignSystemPage() {
                 options={departmentOptions}
               />
             </Field>
-            <Field label="Role / Post" htmlFor="ds-role" hint="Select · open menu (glass strong)">
+            <Field label="Role / Post" htmlFor="ds-role" hint="Select ┬À open menu (glass strong)">
               <Select id="ds-role" value={role} onChange={setRole} options={roleOptions} />
             </Field>
             {/* Static copy of the open menu so it can be compared without clicking. */}
@@ -539,7 +548,7 @@ export default function DesignSystemPage() {
                 defaultMonth={parseDate("2026-11-01")}
               />
             </div>
-            <Field label="6-digit code" htmlFor="ds-otp" hint="OTP input · paste works">
+            <Field label="6-digit code" htmlFor="ds-otp" hint="OTP input ┬À paste works">
               <div id="ds-otp">
                 <OtpInput value={otp} onChange={setOtp} />
               </div>
@@ -607,7 +616,7 @@ export default function DesignSystemPage() {
               onLogout={previewAction}
             />
             <div className="flex flex-col gap-6 px-4 py-7 sm:px-8">
-              <p className="type-eyebrow">Content area · padding 28 / 32 · gap 24</p>
+              <p className="type-eyebrow">Content area ┬À padding 28 / 32 ┬À gap 24</p>
               <div className="grid gap-6 sm:grid-cols-3">
                 {[0, 1, 2].map((index) => (
                   <div key={index} className="h-[120px] rounded-card border border-line bg-white/10" />
@@ -631,7 +640,7 @@ export default function DesignSystemPage() {
             label="Present today"
             value="24"
             valueSuffix="/ 27"
-            trend="▲ 2 vs yesterday"
+            trend="Ôû▓ 2 vs yesterday"
             trendTone="success"
             progress={89}
           />
@@ -640,7 +649,7 @@ export default function DesignSystemPage() {
             tone="warning"
             label="Late today"
             value="3"
-            trend="▲ 1 vs yesterday"
+            trend="Ôû▓ 1 vs yesterday"
             trendTone="danger"
             hint="After 10:10 AM grace"
           />
@@ -678,15 +687,15 @@ export default function DesignSystemPage() {
                 {
                   name: "Tanvir Ahmed",
                   tone: "lavender" as const,
-                  title: "Shapla Foods winter reel — final cut",
-                  meta: "Tanvir Ahmed · Video Editing",
+                  title: "Shapla Foods winter reel ÔÇö final cut",
+                  meta: "Tanvir Ahmed ┬À Video Editing",
                   status: "in_progress" as const,
                 },
                 {
                   name: "Farhana Akter",
                   tone: "mint" as const,
                   title: "Meghna Textiles retargeting setup",
-                  meta: "Farhana Akter · Digital Marketing",
+                  meta: "Farhana Akter ┬À Digital Marketing",
                   status: "pending" as const,
                 },
               ].map((task) => (
@@ -704,7 +713,7 @@ export default function DesignSystemPage() {
           <GlassCard surface="tint" className="flex flex-col justify-between gap-4">
             <CardHeader
               title="Glass tint"
-              subtitle="Highlights, totals, “you”"
+              subtitle="Highlights, totals, ÔÇ£youÔÇØ"
               action={<Badge tone="info">You</Badge>}
               className="mb-0"
             />
@@ -768,7 +777,7 @@ export default function DesignSystemPage() {
               </DialogTrigger>
               <DialogContent eyebrow="Manual points" title="Give or deduct points">
                 <div className="glass-tint flex items-center justify-between rounded-xl px-4 py-3.5">
-                  <p className="type-body text-white">Salary effect · November</p>
+                  <p className="type-body text-white">Salary effect ┬À November</p>
                   <p className="tabular text-lg font-bold text-success-text">{formatBdt(200, true)}</p>
                 </div>
                 <DialogFooter>

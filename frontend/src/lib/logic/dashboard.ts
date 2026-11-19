@@ -5,19 +5,19 @@ import { addDays } from "@/lib/format";
 import { isLate } from "@/lib/payroll";
 import { isScheduledDay } from "./leave";
 import { overtimeMinutes } from "./work";
-import { MOCK_TODAY } from "@/lib/clock";
+import { todayDate } from "@/lib/clock";
 
-export function dashboardTotals(data: DashboardData) {
+export function dashboardTotals(data: DashboardData, today = todayDate()) {
   const pending = data.tasks.filter((task) => task.status !== "done");
   const workingDays = data.attendance.filter((day) => !day.weeklyOff);
   const records = workingDays.flatMap((day) => day.records);
   const present = records.filter((record) => record.status === "on_time" || record.status === "late").length;
   return {
     pending: data.taskTotals?.pending ?? pending.length,
-    overdue: data.taskTotals?.overdue ?? pending.filter((task) => task.due < MOCK_TODAY).length,
+    overdue: data.taskTotals?.overdue ?? pending.filter((task) => task.due < today).length,
     dueWeek:
       data.taskTotals?.dueWeek ??
-      pending.filter((task) => task.due >= MOCK_TODAY && task.due <= "2026-11-15").length,
+      pending.filter((task) => task.due >= today && task.due <= addDays(today, 5)).length,
     overtimeMinutes: data.overtime.reduce((sum, entry) => sum + entry.minutes, 0),
     overtimeEmployees: new Set(data.overtime.map((entry) => entry.employeeId)).size,
     overtimePending: data.overtime.filter((entry) => entry.pending).length,
