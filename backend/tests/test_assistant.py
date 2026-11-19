@@ -368,3 +368,131 @@ def test_disconnect_closes_model_and_preserves_partial_answer(company_a, monkeyp
 def test_word_stream_preserves_markdown_whitespace():
     markdown = "**Title**\n\n- One\n- Two\n\n```py\n    code()\n```"
     assert "".join(services.as_words([markdown[:7], markdown[7:20], markdown[20:]])) == markdown
+
+
+def _admin_prompt(admin, question="How many employees do we have?"):
+    response = post(signed_in(admin), CHAT, {"message": question})
+    assert response.status_code == 200
+    stream_events(response)
+
+
+def _headcount_company(company):
+    """3 employees in 2 departments: one on approved leave today, one absent, one late;
+    plus a disabled login, an open task, a pending leave and a pending overtime."""
+    import datetime as dt
+
+    from django.utils import timezone
+
+    from attendance.models import AttendanceRecord, LeaveRequest, OvertimeEntry
+    from attendance.policy import business_today, business_tz
+    from people.models import Department, Employee
+    from tasks.models import Task
+
+    today = business_today()
+    people = [make_employee(company, f"IA-000{n}", f"iris.head{n}") for n in (1, 2, 3, 4)]
+    Employee.all_companies.filter(pk__in=[p.pk for p in people]).update(weekly_off=[])
+    design = Department.all_companies.create(
+        company=company, public_id="dept-design", name="Design", normalized_name="design"
+    )
+    Employee.all_companies.filter(pk=people[2].pk).update(department=design)
+    people[3].user.is_active = False
+    people[3].user.save(update_fields=["is_active"])
+
+    LeaveRequest.all_companies.create(
+        company=company,
+        employee=people[0],
+        public_id="lv-today",
+        from_date=today,
+        to_date=today,
+        reason="Family",
+        status="approved",
+        requested_at=timezone.now(),
+    )
+    LeaveRequest.all_companies.create(
+        company=company,
+        employee=people[1],
+        public_id="lv-next",
+        from_date=today + dt.timedelta(days=7),
+        to_date=today + dt.timedelta(days=7),
+        reason="Trip",
+        requested_at=timezone.now(),
+    )
+    AttendanceRecord.all_companies.create(
+        company=company, employee=people[1], work_date=today, status="absent"
+    )
+    late = AttendanceRecord.all_companies.create(
+        company=company,
+        employee=people[2],
+        work_date=today,
+        status="late",
+        check_in_at=dt.datetime.combine(today, dt.time(11), tzinfo=business_tz()),
+        check_out_at=dt.datetime.combine(today, dt.time(21), tzinfo=business_tz()),
+    )
+    OvertimeEntry.all_companies.create(
+        company=company,
+        public_id="ot-1",
+        employee=people[2],
+        attendance_record=late,
+        work_date=today,
+        office_end=dt.time(19),
+        check_out=dt.time(21),
+        reason="Launch",
+    )
+    for n, status in enumerate(("pending", "done")):
+        Task.all_companies.create(
+            company=company,
+            employee=people[0],
+            created_by=people[0].user,
+            public_id=f"t-{n}",
+            title=f"Task {n}",
+            status=status,
+            due_date=today,
+            original_due=today,
+        )
+    return people
+
+
+def test_admin_prompt_has_company_headcount(company_a, company_b, fake_ai):
+    people = _headcount_company(company_a)
+    make_employee(company_b, "IA-0009", "iris.foreign")  # another company: never counted
+    admin = make_user(company_a, "iris.head.admin", role="admin")
+
+    _admin_prompt(admin)
+    system = fake_ai.calls[0][0]
+    body = system.split("CONTEXT (JSON):\n", 1)[1].strip()
+    context, _ = json.JSONDecoder().raw_decode(body)
+    counts = context["companyCounts"]
+
+    assert counts["employees"] == {"total": 4, "active": 3, "onLeave": 0, "inactive": 1}
+    assert counts["employeesPerDepartment"] == {"Dept X": 3, "Design": 1}
+    assert {k: v for k, v in counts["today"].items() if k != "date"} == {
+        "present": 1,
+        "late": 1,
+        "absent": 1,
+        "onLeave": 1,
+    }
+    assert counts["openTasks"] == 1
+    assert counts["pendingLeaveRequests"] == 1
+    assert counts["pendingOvertimeRequests"] == 1
+    # totals only: no employee names, codes or salaries
+    for person in people:
+        assert person.user.full_name not in system
+        assert person.employee_code not in system
+    assert "baseSalary" not in system
+    assert "30000" not in system
+
+
+def test_employee_prompt_has_no_company_headcount(company_a, fake_ai):
+    people = _headcount_company(company_a)
+
+    _admin_prompt(people[1].user, "How many employees do we have?")
+    system = fake_ai.calls[0][0]
+
+    assert "companyCounts" not in system
+    assert "employeesPerDepartment" not in system
+    assert "pendingLeaveRequests" not in system
+    assert people[1].user.full_name in system
+    for other in (people[0], people[2], people[3]):
+        assert other.user.full_name not in system
+        assert other.employee_code not in system
+    assert "Family" not in system and "Launch" not in system
