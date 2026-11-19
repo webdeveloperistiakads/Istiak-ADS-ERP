@@ -1,0 +1,26 @@
+{
+  "origin": "http://127.0.0.1:3052",
+  "backend": "http://127.0.0.1:8052",
+  "checks": [
+    "Real admin login with pyotp TOTP",
+    "All 7 pages open directly by URL with their own title and active menu item",
+    "/admin/settings/ opens Company info; old #stellar / #points-salary links open their pages",
+    "Menu opens every page; highlight slides to it; Back/Forward move between pages",
+    "Saved Company name, Late policy grace minutes and a Notifications switch; all survived reload",
+    "Menu click and browser Back with unsaved edits show the app dialog; Keep editing stays",
+    "Sidebar link + Save and continue saves then leaves; Discard leaves without saving",
+    "Skeleton shaped like the Late policy card shows while its data loads, then the page fades in",
+    "390 px: menu is a one-row horizontal tab bar, active tab in view, no page side-scroll",
+    "prefers-reduced-motion: content swaps in without the slide"
+  ],
+  "screenshots": [
+    "1440-unsaved-dialog.png",
+    "1440-company.png",
+    "1440-late-policy.png",
+    "1440-two-factor.png",
+    "1440-skeleton-late-policy.png",
+    "390-notifications.png",
+    "390-company.png"
+  ],
+  "browserErrors": []
+}

@@ -4,7 +4,7 @@ import type { settingsSchema } from "./schemas";
 
 export type SettingsValues = z.infer<typeof settingsSchema>;
 
-/** Settings sections whose fields are edited in the shared form and saved by their own button. */
+/** Settings pages whose fields are edited in a form and saved by the page's own button. */
 export const SECTION_FIELDS = {
   company: ["name", "phone", "address"],
   "late-policy": ["graceMinutes", "latesPerDeduction", "lateKpiEnabled"],
@@ -21,18 +21,17 @@ export const FORM_SECTIONS = Object.keys(SECTION_FIELDS) as FormSection[];
 export const isFormSection = (id: string): id is FormSection => id in SECTION_FIELDS;
 
 /**
- * The PUT body for one section (or "all"): the server's saved values, with only that section's
- * edits on top, so saving one card never sends another card's unsaved edits. Fields the page
+ * The PUT body for one settings page: the server's saved values, with only that page's
+ * edits on top, so saving one page never sends another page's values. Fields the page
  * never edits (time zone, currency, day divisor, Stellar mask, sync interval) always come from
  * the server.
  */
 export function sectionPayload(
   server: AdminSettings,
   values: SettingsValues,
-  section: FormSection | "all",
+  section: FormSection,
 ): AdminSettings {
-  const fields =
-    section === "all" ? FORM_SECTIONS.flatMap((s) => SECTION_FIELDS[s]) : SECTION_FIELDS[section];
+  const fields = SECTION_FIELDS[section];
   const next: AdminSettings = structuredClone(server);
   for (const field of fields) {
     (next as unknown as Record<string, unknown>)[field] = structuredClone(values[field]);

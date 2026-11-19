@@ -10,7 +10,11 @@ const namedScreens = [
   "src/features/work/rules-screen.tsx",
   "src/features/admin-c/salary-screen.tsx",
   "src/features/admin-c/salary-breakdown.tsx",
-  "src/features/admin-c/settings-screen.tsx",
+  "src/features/admin-c/settings/settings-shell.tsx",
+  "src/features/admin-c/settings/form-pages.tsx",
+  "src/features/admin-c/settings/stellar-page.tsx",
+  "src/features/admin-c/settings/two-factor-page.tsx",
+  "src/features/admin-c/settings/skeleton.tsx",
 ];
 
 function isGuardedMockToken(line: string) {

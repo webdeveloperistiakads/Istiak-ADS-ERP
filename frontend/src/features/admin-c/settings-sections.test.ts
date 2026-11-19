@@ -41,11 +41,6 @@ describe("Settings sections", () => {
     expect([late.name, late.graceMinutes]).toEqual(["Istiak Ads", 20]);
   });
 
-  it("'all' sends every card's edits", () => {
-    const all = sectionPayload(server, edited, "all");
-    expect([all.name, all.graceMinutes, all.notifications.points]).toEqual(["Istiak Ads Ltd", 20, false]);
-  });
-
   it("finds the cards with unsaved changes, including nested notification switches", () => {
     expect(dirtySections({})).toEqual([]);
     expect(dirtySections({ name: true, notifications: { overtime: true } })).toEqual([

@@ -1242,7 +1242,6 @@
     "logoSquare": "The logo must be square.",
     "logoPixels": "The logo must be between 256 and 4096 px on each side.",
     "saveSection": "Save",
-    "saveAll": "Save all changes",
     "saving": "Saving…",
     "unsavedTitle": "Unsaved changes",
     "unsavedBody": "{section} has changes that are not saved yet.",
