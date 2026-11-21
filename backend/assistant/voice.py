@@ -11,6 +11,8 @@ from django.conf import settings
 
 MAX_AUDIO_BYTES = 10 * 1024 * 1024
 MAX_AUDIO_SECONDS = 60.0
+# Languages the UI offers. None/"auto" lets Whisper detect the language itself.
+SUPPORTED_LANGUAGES = frozenset({"en", "bn"})
 
 _model = None
 _model_lock = threading.Lock()
@@ -118,7 +120,16 @@ def decode_audio(data: bytes):
     return np.frombuffer(raw.getbuffer(), dtype=dtype).astype(np.float32) / 32768.0
 
 
-def transcribe_audio(data: bytes) -> str:
+def normalize_language(value) -> str | None:
+    """Map the optional request field to a Whisper language code (None = auto-detect)."""
+    if value in (None, "", "auto"):
+        return None
+    if value not in SUPPORTED_LANGUAGES:
+        raise AudioInvalid("Choose English (en), Bangla (bn) or auto.")
+    return value
+
+
+def transcribe_audio(data: bytes, language: str | None = None) -> str:
     """Transcribe up to 60 seconds of audio entirely on this machine."""
     if not settings.WHISPER_ENABLED:
         raise VoiceDisabled("Iris voice is disabled.")
@@ -130,5 +141,8 @@ def transcribe_audio(data: bytes) -> str:
         raise AudioTooLong("Audio must be 60 seconds or shorter.")
 
     audio = decode_audio(data)
-    segments, _info = get_model().transcribe(audio, beam_size=5, vad_filter=True)
+    options = {"beam_size": 5, "vad_filter": True}
+    if language:
+        options["language"] = language
+    segments, _info = get_model().transcribe(audio, **options)
     return "".join(segment.text for segment in segments).strip()

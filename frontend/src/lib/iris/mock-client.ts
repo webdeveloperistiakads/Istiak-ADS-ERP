@@ -145,13 +145,4 @@ export class MockIrisClient implements IrisClient {
 
     return { conversationId: conversation.id, text, messageId };
   }
-
-  async voiceEnabled(): Promise<boolean> {
-    return false;
-  }
-
-  async transcribe(audio: Blob): Promise<string> {
-    void audio;
-    throw new Error("Voice is not available in mock mode.");
-  }
 }

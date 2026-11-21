@@ -59,6 +59,4 @@ export interface IrisClient {
     patch: { title?: string; pinned?: boolean },
   ): Promise<IrisConversationSummary>;
   sendMessage(input: IrisSendInput): Promise<IrisSendResult>;
-  voiceEnabled(): Promise<boolean>;
-  transcribe(audio: Blob): Promise<string>;
 }

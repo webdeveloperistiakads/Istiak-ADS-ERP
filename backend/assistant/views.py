@@ -20,6 +20,7 @@ from assistant.services import answer_words
 from assistant.voice import (
     AudioInvalid,
     VoiceDisabled,
+    normalize_language,
     transcribe_audio,
     voice_status,
 )
@@ -213,7 +214,11 @@ class TranscribeView(APIView):
         if upload is None:
             raise DRFValidationError({"audio": ["Choose an audio recording first."]})
         try:
-            text = transcribe_audio(upload.read())
+            language = normalize_language(request.data.get("language"))
+        except AudioInvalid as exc:
+            raise DRFValidationError({"language": [str(exc)]}) from exc
+        try:
+            text = transcribe_audio(upload.read(), language=language)
         except VoiceDisabled as exc:
             raise ContractError(503, "voice_disabled", message=str(exc)) from exc
         except AudioInvalid as exc:

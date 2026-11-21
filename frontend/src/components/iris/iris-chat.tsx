@@ -37,12 +37,7 @@ export function IrisChat({
   const inputId = React.useId();
   const { data: user } = useSession();
   const abortRef = React.useRef<AbortController | null>(null);
-  const cancelledVoice = React.useRef(false);
-  const recordingTimer = React.useRef<ReturnType<typeof setInterval> | null>(null);
-  const [seconds, setSeconds] = React.useState(0);
   const [renamingHeader, setRenamingHeader] = React.useState(false);
-  const recorderRef = React.useRef<MediaRecorder | null>(null);
-  const chunksRef = React.useRef<Blob[]>([]);
   const [drawer, setDrawer] = React.useState(false);
   const [deleteId, setDeleteId] = React.useState<string | null>(null);
   const [pending, setPending] = React.useState<Set<string>>(new Set());
@@ -52,7 +47,6 @@ export function IrisChat({
   const [draft, setDraft] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
-  const [voiceEnabled, setVoiceEnabled] = React.useState(false);
   const [listening, setListening] = React.useState(false);
   const fullHref = role === "admin" ? "/admin/iris/" : "/me/iris/";
 
@@ -61,21 +55,9 @@ export function IrisChat({
       .listConversations()
       .then(setRows)
       .catch(() => setRows([]));
-    void irisClient
-      .voiceEnabled()
-      .then(setVoiceEnabled)
-      .catch(() => setVoiceEnabled(false));
   }, []);
 
-  React.useEffect(
-    () => () => {
-      abortRef.current?.abort();
-      cancelledVoice.current = true;
-      if (recordingTimer.current) clearInterval(recordingTimer.current);
-      if (recorderRef.current?.state !== "inactive") recorderRef.current?.stop();
-    },
-    [],
-  );
+  React.useEffect(() => () => abortRef.current?.abort(), []);
 
   const loadConversation = async (id: string) => {
     if (busy) return;
@@ -228,49 +210,9 @@ export function IrisChat({
     }
   };
 
-  const toggleVoice = async () => {
-    if (listening) {
-      recorderRef.current?.stop();
-      return;
-    }
-    setError(null);
-    cancelledVoice.current = false;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      chunksRef.current = [];
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) chunksRef.current.push(event.data);
-      };
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
-        const audio = new Blob(chunksRef.current, { type: recorder.mimeType || "audio/webm" });
-        setListening(false);
-        if (recordingTimer.current) clearInterval(recordingTimer.current);
-        chunksRef.current = [];
-        if (cancelledVoice.current) return;
-        try {
-          const text = await irisClient.transcribe(audio);
-          if (text) setDraft((current) => (current.trim() ? `${current.trim()} ${text}` : text));
-        } catch {
-          setError(t("iris.transcribeError"));
-        }
-      };
-      recorder.start();
-      recorderRef.current = recorder;
-      setListening(true);
-      setSeconds(0);
-      const started = Date.now();
-      recordingTimer.current = setInterval(() => {
-        const elapsed = Math.min(60, Math.floor((Date.now() - started) / 1000));
-        setSeconds(elapsed);
-        if (elapsed >= 60 && recorder.state !== "inactive") recorder.stop();
-      }, 250);
-    } catch {
-      setError(t("iris.transcribeError"));
-      setListening(false);
-    }
-  };
+  const handleTranscript = React.useCallback((text: string) => {
+    setDraft((current) => (current.trim() ? `${current.trim()} ${text}` : text));
+  }, []);
 
   const sidebar = (
     <ConversationList
@@ -324,18 +266,13 @@ export function IrisChat({
       messages={messages}
       busy={busy}
       locked={locked}
-      voiceEnabled={voiceEnabled}
       listening={listening}
-      seconds={seconds}
       draft={draft}
       inputId={inputId}
       onDraftChange={setDraft}
       onSend={send}
-      onToggleVoice={() => void toggleVoice()}
-      onCancelVoice={() => {
-        cancelledVoice.current = true;
-        recorderRef.current?.stop();
-      }}
+      onTranscript={handleTranscript}
+      onListeningChange={setListening}
       onStop={() => abortRef.current?.abort()}
     />
   );

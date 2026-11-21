@@ -148,41 +148,4 @@ export class HttpIrisClient implements IrisClient {
     if (done) return done;
     return { conversationId: input.conversationId ?? "", text: joined };
   }
-
-  async voiceEnabled(): Promise<boolean> {
-    try {
-      const response = await fetch(`${API_PREFIX}/assistant/voice`, {
-        headers: { Accept: "application/json" },
-        credentials: "include",
-      });
-      if (!response.ok) return false;
-      const body = (await response.json()) as { enabled?: unknown };
-      return body.enabled === true;
-    } catch {
-      return false;
-    }
-  }
-
-  async transcribe(audio: Blob): Promise<string> {
-    if (!csrfToken()) await bootstrapCsrf();
-    const form = new FormData();
-    form.append("audio", audio, "iris-recording.webm");
-    const send = () => {
-      const token = csrfToken();
-      return fetch(`${API_PREFIX}/assistant/transcribe`, {
-        method: "POST",
-        headers: token ? { [CSRF_HEADER]: token } : {},
-        credentials: "include",
-        body: form,
-      });
-    };
-    let response = await send();
-    if (response.status === 419) {
-      await bootstrapCsrf();
-      response = await send();
-    }
-    if (!response.ok) throw await toApiError(response);
-    const body = (await response.json()) as { text?: unknown };
-    return typeof body.text === "string" ? body.text.trim() : "";
-  }
 }

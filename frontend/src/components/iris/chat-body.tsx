@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import * as React from "react";
-import { ArrowDown, ArrowUp, Check, Copy, Mic, Square, Volume2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Copy, Square, Volume2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
@@ -9,6 +9,7 @@ import { IRIS_MAX_MESSAGE_CHARS } from "@/lib/iris/chat-logic";
 import { nearChatBottom, sendsOnEnter } from "@/lib/iris/history";
 import type { IrisMessage } from "@/lib/iris/types";
 import type { UserRole } from "@/types";
+import { SpeechToText } from "@/features/speech-to-text";
 import { IrisAvatar } from "./iris-avatar";
 
 const EXAMPLES = {
@@ -142,15 +143,14 @@ interface Props {
   messages: IrisMessage[];
   busy: boolean;
   locked: boolean;
-  voiceEnabled: boolean;
+  /** True while voice typing is recording or transcribing; sending waits for the text. */
   listening: boolean;
-  seconds: number;
   draft: string;
   inputId: string;
   onDraftChange: (value: string) => void;
   onSend: (value: string) => void;
-  onToggleVoice: () => void;
-  onCancelVoice: () => void;
+  onTranscript: (text: string) => void;
+  onListeningChange: (active: boolean) => void;
   onStop: () => void;
 }
 export function ChatBody({
@@ -159,18 +159,19 @@ export function ChatBody({
   messages,
   busy,
   locked,
-  voiceEnabled,
   listening,
-  seconds,
   draft,
   inputId,
   onDraftChange,
   onSend,
-  onToggleVoice,
-  onCancelVoice,
+  onTranscript,
+  onListeningChange,
   onStop,
 }: Props) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
+  const [speechPreview, setSpeechPreview] = React.useState("");
+  const shownDraft =
+    listening && speechPreview ? [draft.trim(), speechPreview].filter(Boolean).join(" ") : draft;
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const following = React.useRef(true);
   const [newMessages, setNewMessages] = React.useState(false);
@@ -195,7 +196,7 @@ export function ChatBody({
       node.style.height = "auto";
       node.style.height = `${Math.min(168, node.scrollHeight)}px`;
     }
-  }, [draft]);
+  }, [shownDraft]);
   const send = (text: string) => {
     if (locked || listening || !text.trim()) return;
     following.current = true;
@@ -280,19 +281,6 @@ export function ChatBody({
         }}
       >
         <div className="mx-auto max-w-[760px]">
-          {listening && (
-            <div role="status" className="mb-2 flex items-center gap-2 text-xs text-danger-text">
-              <span className="size-2 animate-pulse rounded-full bg-red-500" />
-              Recording {seconds}s / 60s
-              <button
-                type="button"
-                onClick={onCancelVoice}
-                className="ml-auto rounded px-2 py-1 text-muted hover:text-white"
-              >
-                Cancel
-              </button>
-            </div>
-          )}
           <div className="rounded-2xl border border-white/15 bg-white/[0.04] p-2 focus-within:border-sky/40 focus-within:ring-2 focus-within:ring-sky/10">
             <label htmlFor={inputId} className="sr-only">
               Message Iris
@@ -300,7 +288,9 @@ export function ChatBody({
             <textarea
               ref={textareaRef}
               id={inputId}
-              value={draft}
+              value={shownDraft}
+              readOnly={listening}
+              aria-busy={listening}
               maxLength={IRIS_MAX_MESSAGE_CHARS}
               rows={1}
               onChange={(e) => onDraftChange(e.target.value)}
@@ -317,22 +307,12 @@ export function ChatBody({
               <p className="flex-1 px-2 text-[10px] text-muted">
                 {draft.length >= 1800 ? `${draft.length} / 2000` : "Shift + Enter for a new line"}
               </p>
-              {voiceEnabled && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={onToggleVoice}
-                  aria-label={listening ? "Finish recording" : "Record a voice message"}
-                  className={cn(
-                    "rounded-xl border p-2",
-                    listening
-                      ? "border-danger/40 bg-danger/20 text-danger-text"
-                      : "border-white/10 text-muted hover:text-white",
-                  )}
-                >
-                  {listening ? <Square className="size-4" /> : <Mic className="size-4" />}
-                </button>
-              )}
+              <SpeechToText
+                disabled={busy || locked}
+                onTranscript={onTranscript}
+                onPreview={setSpeechPreview}
+                onActiveChange={onListeningChange}
+              />
               {busy ? (
                 <button
                   type="button"

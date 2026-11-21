@@ -4,6 +4,8 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- Fix: no more hydration-mismatch console error when a browser extension (for example ColorZilla) adds attributes to `<body>`; only `<body>`'s own attributes are ignored.
+- Speech to text: reusable voice-typing control (`frontend/src/features/speech-to-text`) in the Iris composer, with a live browser preview while speaking, local Whisper final text when the mic stops, an EN/বাং language toggle, Escape/Cancel and fallback to the preview if the server is off. `POST /api/v1/assistant/transcribe` accepts an optional `language` (`en`, `bn`, `auto`). Frontend 539 tests, tsc and ESLint passed; 12 backend voice tests and ruff passed.
 - Docs reorganised into sub-folders (`process/`, `product/`, `design/`, `frontend/`, `backend/`, `qa/`, `archive/laravel/`) with a new `docs/README.md` index; every link and `docs/` path reference in docs, backend and frontend comments, verify scripts and `.gitignore` updated. Content unchanged.
 - B16-4 (PR #43): Iris admin context now includes company headcount and totals (employees by department/status, today present/late/absent/on leave, open tasks, pending leave/overtime) with no names, codes or salaries; employee context unchanged; 52 affected backend tests passed, ruff clean.
 - B17-3 (PR #42): use live-clock dates in HTTP/production (mock dates preserved in mock mode), gate/soften HTTP-facing mock/demo wording, exclude /dev/design-system from production builds, and add a reusable ConfirmDialog with ESLint no-alert (Iris excluded); 48 frontend test files/481 tests, tsc, ESLint and build passed.

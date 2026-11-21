@@ -32,9 +32,10 @@ def audio_file(seconds: int = 1):
     return SimpleUploadedFile("iris.wav", wav_bytes(seconds), content_type="audio/wav")
 
 
-def post_audio(client, upload=None):
+def post_audio(client, upload=None, **extra):
     client.get("/api/v1/auth/csrf")
     data = {} if upload is None else {"audio": upload}
+    data.update(extra)
     return client.post(TRANSCRIBE, data, **csrf_headers(client))
 
 
@@ -120,3 +121,32 @@ def test_model_failure_is_a_safe_503(company_a, monkeypatch):
         response = post_audio(client, audio_file())
     assert_error(response, 503, "voice_unavailable")
     assert "secret" not in response.content.decode()
+
+
+@pytest.mark.parametrize(
+    "sent, expected", [("bn", "bn"), ("en", "en"), ("auto", None), (None, None)]
+)
+def test_transcribe_passes_optional_language(company_a, monkeypatch, sent, expected):
+    fake = FakeModel()
+    monkeypatch.setattr(voice, "get_model", lambda: fake)
+    client = signed_in(make_user(company_a, f"iris.voice.lang.{sent}", role="employee"))
+    extra = {} if sent is None else {"language": sent}
+
+    with override_settings(WHISPER_ENABLED=True):
+        response = post_audio(client, audio_file(), **extra)
+
+    assert response.status_code == 200
+    assert fake.calls[0][1].get("language") == expected
+
+
+def test_transcribe_rejects_unknown_language(company_a, monkeypatch):
+    fake = FakeModel()
+    monkeypatch.setattr(voice, "get_model", lambda: fake)
+    client = signed_in(make_user(company_a, "iris.voice.lang.bad", role="admin"))
+
+    with override_settings(WHISPER_ENABLED=True):
+        response = post_audio(client, audio_file(), language="fr")
+
+    assert_error(response, 422, "validation")
+    assert "language" in response.json()["errors"]
+    assert fake.calls == []

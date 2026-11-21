@@ -488,8 +488,22 @@
     "deleteConfirm": "Delete this chat?",
     "voice": "Speak to Iris",
     "listening": "Listening…",
-    "speak": "Read aloud",
-    "transcribeError": "I could not understand that audio."
+    "speak": "Read aloud"
+  },
+  "speechToText": {
+    "recordVoice": "Start voice typing",
+    "finishRecording": "Stop and use the text",
+    "listening": "Listening… {seconds}s / {limit}s",
+    "transcribing": "Turning speech into text…",
+    "cancel": "Cancel",
+    "dismissError": "Dismiss error",
+    "micPermissionError": "Microphone access is needed for voice typing.",
+    "transcribeError": "I could not understand that audio. Please try again.",
+    "noSpeech": "I didn't catch any speech. Please try again.",
+    "english": "English",
+    "bangla": "Bangla",
+    "switchLanguage": "Speech language: {language}. Switch language",
+    "liveHint": "Live preview uses your browser's speech service; the final text is made on your company server."
   },
   "shell": {
     "scannerOnline": "Stellar scanner online",

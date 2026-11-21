@@ -9,7 +9,6 @@ import type { IrisConversationSummary, IrisMessage } from "@/lib/iris/types";
 
 const client = vi.hoisted(() => ({
   listConversations: vi.fn(),
-  voiceEnabled: vi.fn(),
   getConversation: vi.fn(),
   updateConversation: vi.fn(),
   deleteConversation: vi.fn(),
@@ -29,7 +28,6 @@ const rows: IrisConversationSummary[] = ["Alpha", "Beta", "Gamma"].map((title, i
 beforeEach(() => {
   vi.resetAllMocks();
   client.listConversations.mockResolvedValue(rows);
-  client.voiceEnabled.mockResolvedValue(false);
   client.getConversation.mockImplementation(async (id) => ({
     ...rows.find((row) => row.id === id),
     messages: [{ id: "m", role: "assistant", content: "A saved answer" }],
@@ -173,15 +171,13 @@ function bodyProps() {
     messages: [answer],
     busy: false,
     locked: false,
-    voiceEnabled: false,
     listening: false,
-    seconds: 0,
     draft: "Question",
     inputId: "test-input",
     onDraftChange: vi.fn(),
     onSend: vi.fn(),
-    onToggleVoice: vi.fn(),
-    onCancelVoice: vi.fn(),
+    onTranscript: vi.fn(),
+    onListeningChange: vi.fn(),
     onStop: vi.fn(),
   };
 }

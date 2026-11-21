@@ -397,7 +397,7 @@ original 96-row inventory. These are supplemental implementation facts, not new 
 | GET | `/api/v1/me/complaint-draft` | E | none | [MyCommandResult](#json-mycommandresult) | Reload the saved complaint draft. |
 | POST | `/api/v1/assistant/chat` | A, E | `{"conversationId":"<uuid>","message":"text"}` | `text/event-stream` | Iris answer streamed word by word; both messages stored. |
 | GET | `/api/v1/assistant/voice` | A, E | none | `{"enabled":bool,"model":string}` | Local voice capability for the UI. |
-| POST | `/api/v1/assistant/transcribe` | A, E | multipart `audio` file | `{"text":string}` | Local faster-whisper transcription; in-memory only. |
+| POST | `/api/v1/assistant/transcribe` | A, E | multipart `audio` file, optional `language` (`en`, `bn`, `auto`) | `{"text":string}` | Local faster-whisper transcription; in-memory only. |
 | GET | `/api/v1/assistant/conversations` | A, E | none | `IrisConversation[]` | Own chats only; pinned first (newest pin), then updatedAt descending (max 50). |
 | GET | `/api/v1/assistant/conversations/{id}` | A, E | none | `IrisConversation` with `messages` | Own chat detail; 404 for anyone else's. |
 | PATCH | `/api/v1/assistant/conversations/{id}` | A, E | `{"title"?:string,"pinned"?:bool}` | `IrisConversation` | Own chats only (others return 404); trimmed title 1-80 chars, invalid returns 422; normal write throttle. |
@@ -475,9 +475,14 @@ Voice uses local `faster-whisper` only: `WHISPER_ENABLED=false` (default) hides 
 `GET /api/v1/assistant/voice` report `enabled: false`; `WHISPER_ENABLED=true` loads `WHISPER_MODEL`
 (latest verified: `small`) on CPU on the first request. `POST /api/v1/assistant/transcribe` accepts one
 multipart `audio` file up to 10 MB and 60 seconds, keeps the bytes in memory, writes no audio to disk,
-and returns `{"text":"..."}`. Empty/missing/oversized/too-long audio returns `422 validation`;
+and returns `{"text":"..."}`. The optional multipart `language` field is `en`, `bn` or `auto`
+(missing/empty/`auto` lets Whisper detect the language); any other value returns `422 validation`
+with an `errors.language` entry. Empty/missing/oversized/too-long audio returns `422 validation`;
 disabled voice returns `503 voice_disabled` and model failures return `503 voice_unavailable` with a
-generic message. Browser text-to-speech is local speech synthesis; no cloud speech API is called.
+generic message. Browser text-to-speech is local speech synthesis. The frontend speech-to-text
+control may also show a live preview through the browser's Web Speech API (Chrome/Edge send that
+audio to the browser vendor's speech service); the server never calls a cloud speech API, and the
+final text comes from this endpoint whenever voice is enabled.
 
 ## DTO schemas and JSON examples
 

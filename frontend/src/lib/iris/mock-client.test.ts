@@ -28,12 +28,10 @@ describe("Mock Iris client", () => {
     expect(await client.listConversations()).toEqual([]);
   });
 
-  it("answers Bangla questions in Bangla and keeps voice off in mock mode", async () => {
+  it("answers Bangla questions in Bangla", async () => {
     const client = new MockIrisClient(0);
     const tokens: string[] = [];
     const result = await client.sendMessage({ role: "admin", message: "আমার কাজ", onToken: (t) => tokens.push(t) });
-    expect(result.text).toMatch(/[\u0980-\u09FF]/);
-    expect(await client.voiceEnabled()).toBe(false);
-    await expect(client.transcribe(new Blob())).rejects.toThrow(/mock mode/);
+    expect(result.text).toMatch(/[\u0980-\u09FF]/);
   });
 });
