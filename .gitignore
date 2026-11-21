@@ -50,4 +50,4 @@ desktop.ini
 .cursor/
 
 # Design reference (25 MB, kept locally only)
-docs/design-reference/*.pdf
+docs/design/reference/*.pdf

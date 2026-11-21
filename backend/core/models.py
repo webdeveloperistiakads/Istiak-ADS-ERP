@@ -1,4 +1,4 @@
-"""Company root table and the tenant base models (docs/backend-plan.md, notation T/A/P)."""
+"""Company root table and the tenant base models (docs/backend/backend-plan.md, notation T/A/P)."""
 
 import uuid
 

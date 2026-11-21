@@ -1,6 +1,6 @@
 # Backend (Django)
 
-Python 3.12+, Django 6.1 + DRF. Plan: [docs/backend-plan.md](../docs/backend-plan.md); wire contract: [docs/api-contract.md](../docs/api-contract.md).
+Python 3.12+, Django 6.1 + DRF. Plan: [docs/backend/backend-plan.md](../docs/backend/backend-plan.md); wire contract: [docs/backend/api-contract.md](../docs/backend/api-contract.md).
 
 > **Current local database: SQLite** (`DATABASE_URL=sqlite:///db.sqlite3` in `.env`), for local dev/tests only.
 > PostgreSQL is the real target; switch with the steps below as soon as the database role exists.

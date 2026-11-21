@@ -37,7 +37,7 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-// Route map: docs/frontend-build-plan.md, section C. Static export → trailing slashes.
+// Route map: docs/frontend/frontend-build-plan.md, section C. Static export → trailing slashes.
 const admin = {
   dashboard: { href: "/admin/dashboard/", label: "nav.dashboard", icon: LayoutDashboard },
   iris: { href: "/admin/iris/", label: "nav.iris", icon: Sparkles },

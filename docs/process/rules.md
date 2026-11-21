@@ -25,7 +25,7 @@ Last updated: 2026-10-18
 6. Every implemented feature includes meaningful tests and updated docs. Do not claim tests passed unless they ran successfully. Documentation-only changes use documentation verification instead of application tests.
 7. Do not change the fixed stack or add future modules without owner approval. Confirm pending decisions before implementing dependent behavior.
 8. Preserve user work and data. Never delete production data, rewrite shared history, or edit migrations already applied in production.
-9. **A task is NOT done until [docs/project-documentation.md](project-documentation.md) (task log + affected feature section) and [CHANGELOG.md](../CHANGELOG.md) are updated.** Refresh current state when it changes; this includes documentation, maintenance, and test tasks.
+9. **A task is NOT done until [docs/product/project-documentation.md](../product/project-documentation.md) (task log + affected feature section) and [CHANGELOG.md](../../CHANGELOG.md) are updated.** Refresh current state when it changes; this includes documentation, maintenance, and test tasks.
 
 ## Git workflow
 
@@ -37,7 +37,7 @@ Last updated: 2026-10-18
 | `refactor/<name>`, `chore/<name>`, `test/<name>` | One focused restructuring, maintenance, or test task from current `dev` |
 | `hotfix/<name>` | Urgent production repair from `main`, merged into both `main` and `dev` |
 
-Follow [Branching.md](Branching.md) for the complete workflow, protection setup, commands, and onboarding. Open an issue-linked PR using [the template](../.github/pull_request_template.md) into `dev`; squash merge ordinary tasks. Synchronize published task branches by merging `origin/dev`, never rebasing. Release `dev` into `main` with a merge commit, never squash. Hotfixes start at `main` and merge into both permanent branches with merge commits. Release-ancestry synchronization PRs from `main` to `dev` also preserve merge commits. Production deployment requires separate owner authorization. Direct pushes to `main` and `dev`, force-pushes to shared branches, and bypassing configured protections are forbidden.
+Follow [Branching.md](Branching.md) for the complete workflow, protection setup, commands, and onboarding. Open an issue-linked PR using [the template](../../.github/pull_request_template.md) into `dev`; squash merge ordinary tasks. Synchronize published task branches by merging `origin/dev`, never rebasing. Release `dev` into `main` with a merge commit, never squash. Hotfixes start at `main` and merge into both permanent branches with merge commits. Release-ancestry synchronization PRs from `main` to `dev` also preserve merge commits. Production deployment requires separate owner authorization. Direct pushes to `main` and `dev`, force-pushes to shared branches, and bypassing configured protections are forbidden.
 
 The owner explicitly authorized two narrow setup exceptions: the original Phase 0 documentation bootstrap on `main`, and this follow-up `docs/branching-and-dev-docs` task's branch push, local `--no-ff` merge into `dev` if `gh` is unavailable, `dev` push, and initial fast-forward or merge promotion to `main` and push. No PR/issue is required for this follow-up setup. These exceptions do not carry forward to other tasks or permit protection bypasses or force-pushes. Stop publication and report the exact error if a push fails. Preserve pre-existing history and remotes.
 
@@ -64,7 +64,7 @@ Review for correctness, tenant isolation, authorization, API compatibility, data
 
 ## Backend
 
-- Stack and phases are defined in [backend-plan](backend-plan.md): Python 3.12+, Django 6.1 + DRF, PostgreSQL, code in `backend/`. The wire contract is [api-contract](api-contract.md).
+- Stack and phases are defined in [backend-plan](../backend/backend-plan.md): Python 3.12+, Django 6.1 + DRF, PostgreSQL, code in `backend/`. The wire contract is [api-contract](../backend/api-contract.md).
 - One branch per phase: `feature/backend-bN` (for example `feature/backend-b3`) from current `dev`; a large phase may use `feature/backend-bN-<topic>`. PRs target `dev`, never `main`.
 - Each PR passes `ruff check .`, `ruff format --check .` and `pytest` from `backend/` on real PostgreSQL, and covers 401/403/404 access and two-company isolation for its endpoints.
 - Validate input in DRF serializers with explicit writable fields; business logic lives in services, not views. Settings come from `.env`; never commit it.
@@ -78,8 +78,8 @@ Every dropdown in the frontend uses the shared custom `<Select>` component from 
 
 - Import `<Select>` from `@/components/surface/select` and pass `options`, `value`, and `onChange(value)`. The trigger matches `RecessedInput` (44px height, 14px font) so it aligns inside forms; `searchable` defaults to on when there are more than six options.
 - The component provides the dark skeuomorphic look, a portalled panel that never clips, WAI-ARIA listbox keyboard support (arrows, Home/End, Enter, Escape, type-ahead, search box), disabled options, badges, `invalid` error styling, and reduced-motion behavior. Do not rebuild these behaviors per screen.
-- Works with plain `useState` and with React Hook Form via `<Controller>`; the `name` prop renders a hidden input for plain HTML forms. See [frontend](frontend.md#components-and-rendering) for usage examples and [projectDesign](projectDesign.md#dropdown) for the full spec.
-- ESLint enforces this rule: `no-restricted-syntax` in `frontend/eslint.config.mjs` fails the build on any `<select>` outside `select.tsx` with the message "Use <Select> from @/components/surface/select — native <select> is not allowed (docs/rules.md)".
+- Works with plain `useState` and with React Hook Form via `<Controller>`; the `name` prop renders a hidden input for plain HTML forms. See [frontend](../frontend/frontend.md#components-and-rendering) for usage examples and [projectDesign](../design/projectDesign.md#dropdown) for the full spec.
+- ESLint enforces this rule: `no-restricted-syntax` in `frontend/eslint.config.mjs` fails the build on any `<select>` outside `select.tsx` with the message "Use <Select> from @/components/surface/select — native <select> is not allowed (docs/process/rules.md)".
 - Use dropdowns only for genuinely selectable lists. Binary settings use `Toggle`; 2–4 exclusive filters use `SegmentedControl` (for example the status filter on the employees page).
 
 ## Pull request checklist
@@ -91,7 +91,7 @@ Every dropdown in the frontend uses the shared custom `<Select>` component from 
 - [ ] Validation, error, loading, and empty states work where applicable.
 - [ ] Meaningful tests, lint, typecheck, and formatting checks (`npm.cmd run format:check`) passed; exact commands/results are reported.
 - [ ] Relevant docs and safe environment templates are updated.
-- [ ] `docs/project-documentation.md` affected feature section, task log, and current state where needed are updated.
+- [ ] `docs/product/project-documentation.md` affected feature section, task log, and current state where needed are updated.
 - [ ] `CHANGELOG.md` records this task under `Unreleased`, or under the dated version during release preparation.
 - [ ] Dependencies are justified; lockfiles are committed when dependencies change.
 - [ ] Migrations are additive and rollback/data impact is explained.
@@ -101,6 +101,6 @@ Every dropdown in the frontend uses the shared custom `<Select>` component from 
 
 ## Definition of done
 
-A feature is done when it meets documented acceptance criteria, respects company isolation and permissions, includes meaningful passing tests, passes required checks, has accurate docs, and receives authorized review before merge. **Every task also requires an updated [living developer reference](project-documentation.md), including its task log and affected feature section, and an updated [changelog](../CHANGELOG.md).** Update current state when necessary. A release is done only after authorized deployment, migrations, smoke tests, and monitoring checks succeed. "Implemented locally," "merged," and "deployed" must be reported as different states.
+A feature is done when it meets documented acceptance criteria, respects company isolation and permissions, includes meaningful passing tests, passes required checks, has accurate docs, and receives authorized review before merge. **Every task also requires an updated [living developer reference](../product/project-documentation.md), including its task log and affected feature section, and an updated [changelog](../../CHANGELOG.md).** Update current state when necessary. A release is done only after authorized deployment, migrations, smoke tests, and monitoring checks succeed. "Implemented locally," "merged," and "deployed" must be reported as different states.
 
 For Phase 0, completion means the requested Markdown and `.gitignore` exist, links/structure/decisions are checked, no application scaffolding or secrets are introduced, the documentation is committed, and the authorized private GitHub repository plus `main` and `dev` are published. Any missing GitHub access must be reported explicitly.

@@ -1,6 +1,6 @@
 """Paid leave (B4b): apply, decide, and the PL overlay used by calendars and the late rule.
 
-Rules (docs/api-contract.md "Leave/calendar"): real inclusive dates, to >= from, at most 365
+Rules (docs/backend/api-contract.md "Leave/calendar"): real inclusive dates, to >= from, at most 365
 days, reason 1-1000, PL only; at least one scheduled day; no overlap with a pending/approved
 range (409); no check-in on an affected scheduled day (422). Rejected ranges can be reapplied.
 Finalized-month checks arrive with payroll (B7).

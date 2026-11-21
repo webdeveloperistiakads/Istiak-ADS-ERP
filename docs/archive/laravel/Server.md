@@ -1,4 +1,4 @@
-> Superseded — see [backend-plan.md](backend-plan.md). Laravel content below is historical.
+> Superseded — see [backend-plan.md](../../backend/backend-plan.md). Laravel content below is historical.
 
 # Runtime, deployment, and operations plan
 
@@ -52,7 +52,7 @@ Docker and Docker Compose are used **for local development only**. The local sta
 | `postgres` | PostgreSQL 16+, named durable volume | Private port 5432; optional loopback-only debug mapping |
 | `scheduler` | Runs `php artisan schedule:run` every minute, as production cron does | No public port |
 
-Later setup will provide reviewed `compose.yaml`, Dockerfiles, health checks, and `.env.example` templates. Verify compatible pinned base-image versions during scaffolding. Do not rely only on container startup order: use readiness checks and bounded application connection retries. The frontend can also run without Docker against its mock API adapter (see [frontend](frontend.md#api-and-server-state)).
+Later setup will provide reviewed `compose.yaml`, Dockerfiles, health checks, and `.env.example` templates. Verify compatible pinned base-image versions during scaffolding. Do not rely only on container startup order: use readiness checks and bounded application connection retries. The frontend can also run without Docker against its mock API adapter (see [frontend](../../frontend/frontend.md#api-and-server-state)).
 
 Planned local sequence once those files exist:
 

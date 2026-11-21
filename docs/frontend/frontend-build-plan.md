@@ -1,10 +1,10 @@
 # Frontend build plan
 
-This is the source of truth for the Istiak Ads Management frontend. Where it disagrees with an older document in `/docs` on visual design, auth flow, routes or frontend scope, this file wins (owner decision, 11 Nov 2026). Branching, commit, security and contribution rules in [rules](rules.md), [Agents](Agents.md) and [Branching](Branching.md) still apply.
+This is the source of truth for the Istiak Ads Management frontend. Where it disagrees with an older document in `/docs` on visual design, auth flow, routes or frontend scope, this file wins (owner decision, 11 Nov 2026). Branching, commit, security and contribution rules in [rules](../process/rules.md), [Agents](../process/Agents.md) and [Branching](../process/Branching.md) still apply.
 
 Last updated: 2026-11-11
 
-- **Design source:** `docs/design-reference/Istiak Ads Management.pdf` (33 pages, kept locally, not committed). Read every page before building a screen.
+- **Design source:** `docs/design/reference/Istiak Ads Management.pdf` (33 pages, kept locally, not committed). Read every page before building a screen.
 - **Scope:** frontend only. No backend, no database, no real auth, no network calls. All data comes from typed mock data behind an API interface so the Laravel API can replace it later.
 - **Location:** the Next.js app lives in `frontend/`.
 
@@ -205,7 +205,7 @@ One commit per phase. Stop after each phase and report.
 | 4 | Admin B | Tasks (Kanban + Table), Attendance, Overtime, KPI rules (with rule builder), Points (+ manual points modal), Leaderboards | Done (11 Nov 2026) |
 | 5 | Admin C | Salary, Salary breakdown, Daily reports (PDF list + preview + AI summary), AI reports, Complaint inbox, Settings (all sub-sections) | Done (11 Nov 2026) |
 | 6 | Employee panel | All 9 employee routes, desktop + mobile (mobile dashboard per PDF), notifications dropdown | Done (11 Nov 2026) |
-| 7 | QA pass | Responsive check at 1440 / 1024 / 768 / 390, keyboard focus, contrast, side-by-side comparison of every screen with the PDF. No new features. | Done (14 Nov 2026): all four widths, keyboard/focus, contrast and reduced motion verified; see [QA checklist](qa-checklist.md) |
+| 7 | QA pass | Responsive check at 1440 / 1024 / 768 / 390, keyboard focus, contrast, side-by-side comparison of every screen with the PDF. No new features. | Done (14 Nov 2026): all four widths, keyboard/focus, contrast and reduced motion verified; see [QA checklist](../qa/qa-checklist.md) |
 | 8 | Owner changes | [Phase 8 spec](phase-8-spec.md); 8A foundations followed by 8B reports, complaints, onboarding and productivity | Done (14 Nov 2026): C-1 through C-14; final acceptance recorded in project-documentation |
 
 Phase 8 owner authorization: one commit per item and push only `feature/frontend-phase-8`; no merge or PR. jsPDF 4.2.1 is the sole added dependency.
@@ -227,7 +227,7 @@ Phase 8 owner authorization: one commit per item and push only `feature/frontend
 - Never undo or break earlier phases. Changes to shared code must be backward-compatible; re-check earlier pages.
 - UI strings go in `src/messages/en.json`. The `/dev` pages are the only exception.
 - From Phase 2 on, add tests only for real logic.
-- Each phase ends with `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` passing, an updated [project-documentation.md](project-documentation.md) and [CHANGELOG.md](../CHANGELOG.md), and one commit on `feature/frontend-phase-<n>` (from `dev`). Never push or merge; the owner does that.
+- Each phase ends with `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` passing, an updated [project-documentation.md](../product/project-documentation.md) and [CHANGELOG.md](../../CHANGELOG.md), and one commit on `feature/frontend-phase-<n>` (from `dev`). Never push or merge; the owner does that.
 
 ## G. Folder structure
 

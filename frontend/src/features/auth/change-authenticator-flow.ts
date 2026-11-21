@@ -3,7 +3,7 @@ import { t } from "@/lib/i18n";
 import type { SessionUser } from "@/types";
 
 /**
- * "Change authenticator" (docs/api-contract.md, me.execute:moveAuthenticator row):
+ * "Change authenticator" (docs/backend/api-contract.md, me.execute:moveAuthenticator row):
  * code → one unused backup code starts the change (it is used up);
  * setup → QR + key, a 6-digit code from the new phone confirms it;
  * codes → the eight new backup codes, shown once, then finish.

@@ -1,4 +1,4 @@
-"""Session + CSRF authentication with sign-in steps (docs/backend-plan.md, B2)."""
+"""Session + CSRF authentication with sign-in steps (docs/backend/backend-plan.md, B2)."""
 
 from datetime import timedelta
 

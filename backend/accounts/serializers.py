@@ -5,7 +5,7 @@ from accounts.twofactor import is_code_shape, normalize_code
 
 
 def session_user(user, step: str) -> dict:
-    """SessionUser DTO (docs/api-contract.md). Employees add employeeId and "Role · Department"."""
+    """SessionUser DTO (docs/backend/api-contract.md). Employees add employeeId and "Role · Department"."""
     body = {
         "username": user.username,
         "role": user.role,

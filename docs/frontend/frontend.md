@@ -1,6 +1,6 @@
 # Frontend architecture
 
-> Frontend parts superseded by docs/frontend-build-plan.md (11 Nov 2026).
+> Frontend parts superseded by docs/frontend/frontend-build-plan.md (11 Nov 2026).
 
 This document defines how the Next.js frontend is structured and how it interacts with the Laravel API. It establishes consistent boundaries for rendering, authentication, forms, server state, accessibility, and localization. The frontend ships as a static export for cPanel shared hosting.
 
@@ -20,9 +20,9 @@ Last updated: 2026-10-18
 
 ## Stack and structure
 
-Use the latest stable Next.js available when implementation begins, App Router, React, and strict TypeScript. Pin compatible versions and commit the dependency lockfile at that time. Styling uses Tailwind CSS and shadcn/ui; icons use lucide-react. Server state uses TanStack Query; forms use React Hook Form and Zod. See [Structure](Structure.md) for the detailed tree and [design](projectDesign.md) for visual tokens.
+Use the latest stable Next.js available when implementation begins, App Router, React, and strict TypeScript. Pin compatible versions and commit the dependency lockfile at that time. Styling uses Tailwind CSS and shadcn/ui; icons use lucide-react. Server state uses TanStack Query; forms use React Hook Form and Zod. See [Structure](../product/Structure.md) for the detailed tree and [design](../design/projectDesign.md) for visual tokens.
 
-**Static export is mandatory.** Set `output: 'export'` and `trailingSlash: true` in `next.config.ts`; production serves only the generated `out/` files (see [Server](Server.md#production-runtime)). Therefore: no Server Actions, no Route Handlers, no middleware/proxy, no `cookies()`/`headers()` or other request-time APIs, no ISR or on-demand revalidation, no `next/image` optimization (use `unoptimized`), and no dynamic route segments that need unknown IDs at build time. Anything that needs a Node server is not allowed. All data loads in the browser from the Laravel API.
+**Static export is mandatory.** Set `output: 'export'` and `trailingSlash: true` in `next.config.ts`; production serves only the generated `out/` files (see [Server](../archive/laravel/Server.md#production-runtime)). Therefore: no Server Actions, no Route Handlers, no middleware/proxy, no `cookies()`/`headers()` or other request-time APIs, no ISR or on-demand revalidation, no `next/image` optimization (use `unoptimized`), and no dynamic route segments that need unknown IDs at build time. Anything that needs a Node server is not allowed. All data loads in the browser from the Laravel API.
 
 Use `frontend/src/app` for routes, `components/ui` for shadcn primitives, `components/layout` for shells, and `features/<feature>` for business components, API functions, schemas, hooks, and types. Shared infrastructure belongs in `lib`; text resources belong in `messages/en.json`. No business access rules should live only in a component.
 
@@ -52,7 +52,7 @@ Each group has a layout. The root layout owns theme, locale, and shared provider
 - App-level components (`GlassCard`, `StatCard`, `Badge`, `Select`, `DatePicker`, `DataTable`, `SegmentedControl`, `EmptyState` and others) live in `frontend/src/components/surface/`, restyled shadcn/Radix primitives in `components/ui/`, and the shells (`AdminSidebar`, `EmployeeSidebar`, `Topbar`, `MobileBottomNav`, `AppShell`) in `components/shell/`. All of them are driven by the tokens in `globals.css`; see [frontend-build-plan](frontend-build-plan.md#b-component-list).
 - Designation is shown in the UI as 'Role / Post' (job title), NOT a permission role.
 - RecessedTextarea auto-grows (max 240px) and must be used for all multi-line text fields.
-- `<Select>` (`components/surface/select.tsx`) is the only dropdown. Native `<select>` is banned by ESLint and [rules](rules.md#ui-rule-dropdowns); the former `RecessedSelect` was removed. It takes `options: { value, label, badge?, disabled? }[]`, a `value: string`, and `onChange(value: string)`; `placeholder`, `label`/`aria-label`, `id`, `name` (hidden input), `disabled`, `invalid`, and `searchable` (defaults to `true` above six options) are optional. It renders a portalled panel with a search box, full keyboard support, and the skeuomorphic styling specified in [projectDesign](projectDesign.md#dropdown). Use it with plain state or with React Hook Form:
+- `<Select>` (`components/surface/select.tsx`) is the only dropdown. Native `<select>` is banned by ESLint and [rules](../process/rules.md#ui-rule-dropdowns); the former `RecessedSelect` was removed. It takes `options: { value, label, badge?, disabled? }[]`, a `value: string`, and `onChange(value: string)`; `placeholder`, `label`/`aria-label`, `id`, `name` (hidden input), `disabled`, `invalid`, and `searchable` (defaults to `true` above six options) are optional. It renders a portalled panel with a search box, full keyboard support, and the skeuomorphic styling specified in [projectDesign](../design/projectDesign.md#dropdown). Use it with plain state or with React Hook Form:
 
 ```tsx
 // Plain state (for example a list filter)
@@ -90,7 +90,7 @@ const [departmentId, setDepartmentId] = useState("");
 
 `lib/api/` defines a typed API interface with two adapters: a live adapter (central fetch wrapper against Laravel) and a mock adapter (realistic synthetic data, simulated latency, and simulated errors) for building the UI before the backend exists. `NEXT_PUBLIC_API_MODE` (`mock` or `live`) selects the adapter at build time; production builds use `live`. UI and feature code call the interface only and never import mock data directly. Feature `api.ts` files expose typed endpoint functions and query hooks. The browser uses relative `/api/v1` URLs; hosting rewrite rules route those paths to Laravel. Next.js defines no API routes.
 
-The client sets JSON accept headers, `credentials: 'include'`, handles the XSRF header for mutations, parses the [backend response contract](backend.md#response-contract), and throws a typed `ApiError` with status, code, request ID, message, and field errors. Never swallow errors or interpret failure as an empty list.
+The client sets JSON accept headers, `credentials: 'include'`, handles the XSRF header for mutations, parses the [backend response contract](../archive/laravel/backend.md#response-contract), and throws a typed `ApiError` with status, code, request ID, message, and field errors. Never swallow errors or interpret failure as an empty list.
 
 Query keys include the verified company ID, resource, filters, pagination, and relevant user ID for personal data, for example `['company', companyId, 'employees', { page, search, status }]`. Company ID in a cache key is a namespace, not authority to choose a tenant on the server. Clear the entire query cache on logout, session expiry, or identity changes.
 

@@ -1,7 +1,7 @@
 import type { PointEntry, SalaryBreakdown, SalaryPolicy, TimeString } from "@/types";
 
 /**
- * Salary, points and late rules (docs/frontend-build-plan.md, section F):
+ * Salary, points and late rules (docs/frontend/frontend-build-plan.md, section F):
  *   net = base + bonus − point deductions − late deductions
  *   1 point = 100 BDT · 3 late days = 1 day's salary · day rate = base ÷ 30
  *   late = check-in after office start + 10 min grace

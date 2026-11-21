@@ -30,5 +30,5 @@ Rendered dashboard (light surfaces):
 
 All measured pairs ≥ 4.5:1 (WCAG 2.2 AA for normal text; controls/focus ≥ 3:1 satisfied by design). No below-threshold findings.
 
-Screenshots: [`docs/screenshots/frontend-skeuomorphic/`](./screenshots/frontend-skeuomorphic/)
+Screenshots: [`docs/qa/screenshots/frontend-skeuomorphic/`](../qa/screenshots/frontend-skeuomorphic/)
 - 01-login-dark.png, 02-dashboard-dark.png, 03-employees-list-dark.png, 04-employee-new-dark.png, 05-departments-dark.png, 06-designations-dark.png, 07-designations-light.png, 08-employee-profile-dark.png, 09-dashboard-mobile-dark.png

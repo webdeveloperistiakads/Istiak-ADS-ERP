@@ -1,4 +1,4 @@
-> Superseded — see [backend-plan.md](backend-plan.md). Laravel content below is historical.
+> Superseded — see [backend-plan.md](../../backend/backend-plan.md). Laravel content below is historical.
 
 # Database design and data lifecycle
 
@@ -263,6 +263,6 @@ Production seed/setup operations are explicit and idempotent: create Istiak Ads 
 
 > Decision pending — default assumed: Take encrypted daily PostgreSQL backups (`pg_dump` by cron) and copy them off the hosting account, retain 7 daily, 4 weekly, and 6 monthly copies, and test a restore at least monthly. Initial recovery targets are RPO 24 hours and RTO 4 hours, subject to owner approval of storage, cost, and operational capability.
 
-> Decision pending — default assumed: Retain employee profiles, attendance, and point entries after deactivation; retain activity logs for 12 months. Phase 5 screenshot retention is covered in [Project](Project.md#phase-5--desktop-activity-agent). Legal retention, employee privacy requests, backup expiry, and eventual purge/anonymization require owner-approved policy before production; do not implement automatic business-record deletion now.
+> Decision pending — default assumed: Retain employee profiles, attendance, and point entries after deactivation; retain activity logs for 12 months. Phase 5 screenshot retention is covered in [Project](../../product/Project.md#phase-5--desktop-activity-agent). Legal retention, employee privacy requests, backup expiry, and eventual purge/anonymization require owner-approved policy before production; do not implement automatic business-record deletion now.
 
 Take an additional verified backup before risky migrations or releases. Back up private files (attendance imports, screenshots) separately from code. Restrict backup credentials and access, record backup success/failure, and rehearse restoration in an isolated environment without sending real WhatsApp messages. Queue tables are not the authoritative business record. See [Server](Server.md#backups-monitoring-and-rollback) for the recovery runbook.

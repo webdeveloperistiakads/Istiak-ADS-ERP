@@ -1,6 +1,6 @@
 # Product design system
 
-> Frontend parts superseded by docs/frontend-build-plan.md (11 Nov 2026).
+> Frontend parts superseded by docs/frontend/frontend-build-plan.md (11 Nov 2026).
 
 This document describes a premium, modern, clean, and trustworthy interface for Istiak Ads Management. It applies the Istiak Ads brand from the company website (istiakads.com), adapted for a dense administrative dashboard, and defines Phase 1 screen behavior so future implementation remains coherent across administrative and employee workflows.
 
@@ -28,7 +28,7 @@ All text meets WCAG 2.2 AA: at least 4.5:1 for normal text and 3:1 for large tex
 
 ## Brand palette
 
-> Superseded: see [frontend-build-plan](frontend-build-plan.md#a-design-tokens).
+> Superseded: see [frontend-build-plan](../frontend/frontend-build-plan.md#a-design-tokens).
 
 > Resolved (pending decision #4, brand palette): The owner approved the Istiak Ads website palette below. Brand values are kept exactly; dashboard-specific shades and functional colors are additions, not replacements.
 
@@ -49,7 +49,7 @@ All text meets WCAG 2.2 AA: at least 4.5:1 for normal text and 3:1 for large tex
 
 ## Functional colors
 
-> Superseded: see [frontend-build-plan](frontend-build-plan.md#a-design-tokens).
+> Superseded: see [frontend-build-plan](../frontend/frontend-build-plan.md#a-design-tokens).
 
 A dashboard needs colors the marketing site does not define. These are additions; use them through semantic tokens, never raw values in feature components.
 
@@ -84,11 +84,11 @@ A dashboard needs colors the marketing site does not define. These are additions
 | `success-subtle` | `#DCFCE7` | Success alert background, with `#166534` text | 6.49:1 |
 | `info-subtle` | `#E6F2FF` | Informational alert / selected row, with `brand-blue-strong` text | 5.11:1 |
 
-Phase 1 roles: `danger` covers errors, failed actions, destructive actions, and the Inactive status; `warning` covers warnings, items needing attention, and Onboarding pending; `success` covers Active, Onboarded, and completed actions. The owner also reserved `danger` for negative points and absence, and `warning` for late arrival; apply them when Phase 2 attendance and Phase 3 points are built (see [Project](Project.md#phase-roadmap)). Status colors describe state, not employee worth. Never communicate status by color alone: always pair it with a text label or icon.
+Phase 1 roles: `danger` covers errors, failed actions, destructive actions, and the Inactive status; `warning` covers warnings, items needing attention, and Onboarding pending; `success` covers Active, Onboarded, and completed actions. The owner also reserved `danger` for negative points and absence, and `warning` for late arrival; apply them when Phase 2 attendance and Phase 3 points are built (see [Project](../product/Project.md#phase-roadmap)). Status colors describe state, not employee worth. Never communicate status by color alone: always pair it with a text label or icon.
 
 ## Theme tokens
 
-> Superseded: see [frontend-build-plan](frontend-build-plan.md#a-design-tokens).
+> Superseded: see [frontend-build-plan](../frontend/frontend-build-plan.md#a-design-tokens).
 
 Implement these as CSS custom properties on `:root` (light) with a `.dark` override, compatible with the selected shadcn/Tailwind versions. Feature components use the semantic tokens only.
 
@@ -154,19 +154,19 @@ Dark status colors: text uses `#4ADE80` (success, 8.62:1 on card), `#FCD34D` (wa
 
 ## Skeuomorphic layer
 
-> Superseded: see [frontend-build-plan](frontend-build-plan.md#a-design-tokens).
+> Superseded: see [frontend-build-plan](../frontend/frontend-build-plan.md#a-design-tokens).
 
 > Resolved (owner, 2026-10-18): The Phase 1 dashboard uses a premium, modern **skeuomorphic** UI on the Istiak Ads deep-blue (navy) base: physical depth, light, and material that stays clean, professional, and readable in a dense admin dashboard. It is not flat, not cartoonish, and not low-contrast neumorphism. **Dark deep-blue is the default theme**; light mode stays available through the theme toggle as the secondary theme. Skeuomorphism is an addition on top of the approved brand palette, functional/status colors, typography, and every WCAG contrast rule — never a replacement for them.
 
-> Resolved (owner, 2026-10-18): Login is temporarily bypassed in local development through `NEXT_PUBLIC_DEV_AUTH_BYPASS` (`off` | `admin` | `employee`); see [frontend](frontend.md#authentication-and-authorization). Auth screens remain fully built and tested.
+> Resolved (owner, 2026-10-18): Login is temporarily bypassed in local development through `NEXT_PUBLIC_DEV_AUTH_BYPASS` (`off` | `admin` | `employee`); see [frontend](../frontend/frontend.md#authentication-and-authorization). Auth screens remain fully built and tested.
 
 All values below are implemented as CSS variables and Tailwind utilities. Feature components never hard-code shadows or gradients.
 
 ### Approved reference prototypes
 
 The production implementation faithfully reflects the owner-approved prototypes committed to the repository:
-- `docs/design-reference/design-dashboard.html`: Full skeuomorphic admin dashboard with real logo, dynamic stat cards with meters, recently added table in recessed well, onboarding progress gauge, team capacity meters, and Asia/Dhaka schedule cards.
-- `docs/design-reference/design-components.html`: Complete tactile design system tokens, button variants, recessed inputs, status badges, and segmented control.
+- `docs/design/reference/design-dashboard.html`: Full skeuomorphic admin dashboard with real logo, dynamic stat cards with meters, recently added table in recessed well, onboarding progress gauge, team capacity meters, and Asia/Dhaka schedule cards.
+- `docs/design/reference/design-components.html`: Complete tactile design system tokens, button variants, recessed inputs, status badges, and segmented control.
 
 All values are implemented in `frontend/src/app/globals.css` as CSS custom properties with utilities (`.surface-raised`, `.surface-well`, `.btn-primary`, `.btn-secondary`, `.btn-destructive`, `.input-recessed`, `.segmented-control`, `.badge-tactile-*`).
 
@@ -196,14 +196,14 @@ Light mode uses the exact inverted physical construction (`#FFFFFF` to `#F1F5F9`
 
 ### Dropdown
 
-The one dropdown component is `<Select>` (`frontend/src/components/surface/select.tsx`); native `<select>` is banned by [rules](rules.md#ui-rule-dropdowns) and ESLint. It replaces every former `RecessedSelect`.
+The one dropdown component is `<Select>` (`frontend/src/components/surface/select.tsx`); native `<select>` is banned by [rules](../process/rules.md#ui-rule-dropdowns) and ESLint. It replaces every former `RecessedSelect`.
 
 - **API:** `options: { value, label, badge?, disabled? }[]`, `value: string`, `onChange(value: string)`, plus `placeholder?`, `label`/`aria-label?`, `id?`, `name?` (renders a hidden input), `disabled?`, `invalid?`, `className?`, `searchable?` (defaults to `true` when there are more than six options). Works with plain `useState` and React Hook Form `<Controller>`.
 - **Trigger:** 44px tall, 14px font, 14px horizontal padding, 10px radius — the same metrics as `RecessedInput` so controls align in a grid. Engraved `--well` background with `--well-shadow` inset and `--input-border`, right-aligned chevron. Hover: text brightens to `--ink` (dark) / stays `--ink` (light). Open or focus: `#4A9FD9` border (dark) / `#007BFF` (light) with a `rgba(74, 159, 217, 0.25)` / `rgba(0, 123, 255, 0.25)` glow ring. `invalid` mirrors the `RecessedInput` error style; placeholder uses `--ink-3` (dark) / `--ink-2` (light).
 - **Panel:** portalled to `document.body` and positioned `fixed` from the trigger's `getBoundingClientRect()`, so cards never clip it. Width equals the trigger (minimum 220px), repositions on scroll/resize, flips upward with `transform-origin: bottom` when the space below is insufficient, and uses `z-index: 60` — above the top bar (`z-20`) and the mobile drawer (`z-50`). Level-2 raised surface, 14px radius, `0 20px 50px rgba(2, 8, 20, 0.85)` + `0 0 25px rgba(0, 123, 255, 0.15)` shadow. The search box (when enabled) is focused first; option rows are 40px with hover/active `rgba(0, 123, 255, 0.18)` tint, a check icon for the current value, an optional right-aligned badge pill, and a dimmed non-interactive state for `disabled` options (with `aria-disabled`).
 - **Motion:** opens over 240ms `cubic-bezier(0.16, 1, 0.3, 1)` from `opacity: 0, translateY(-8px), scaleY(0.92)`; closes in reverse over 160ms; chevron rotates 0° → 180° in 250ms; option rows stagger in with `translateX(-6px)` + fade, 20ms steps, capped at the first 8 rows. `prefers-reduced-motion` drops transforms and stagger for an instant fade. Only `transform`/`opacity` animate.
 - **Behavior and a11y:** WAI-ARIA select-only combobox — trigger `<button type="button">` with `aria-haspopup="listbox"`, `aria-expanded`, `aria-controls`, `aria-activedescendant`; `role="listbox"` panel with `role="option"` rows carrying unique ids and `aria-selected`. <kbd>Enter</kbd>/<kbd>Space</kbd>/<kbd>ArrowDown</kbd>/<kbd>ArrowUp</kbd> open; arrows, <kbd>Home</kbd>, <kbd>End</kbd> move the active option (skipping disabled rows); <kbd>Enter</kbd> selects and closes; <kbd>Escape</kbd> closes and refocuses the trigger; <kbd>Tab</kbd> closes; letter keys type ahead when the search box is off; clicking outside closes. The panel has a `No results` empty state while filtering.
-- **Examples:** plain state and React Hook Form usage are documented in [frontend](frontend.md#components-and-rendering); tests live in `frontend/src/components/surface/select.test.tsx`.
+- **Examples:** plain state and React Hook Form usage are documented in [frontend](../frontend/frontend.md#components-and-rendering); tests live in `frontend/src/components/surface/select.test.tsx`.
 
 ### Motion and performance
 
@@ -214,12 +214,12 @@ Hover and press transitions use 150ms; elevation changes use 250–300ms. `prefe
 - Measure WCAG 2.2 AA contrast on the real gradient backgrounds at the darkest and lightest point (text ≥ 4.5:1; large text, controls, and focus ≥ 3:1) and document the results. Verified 100% compliant in `frontend/scripts/capture.mjs`.
 - Never communicate state by shadow or color alone; keep labels and icons.
 - No new hue families beyond the documented palette.
-- Reusable primitives (`Surface`, `TactileButton`, `RecessedInput`, `RecessedTextarea`, `Select`, `Toggle`, `SegmentedControl`, `TemporaryPasswordCard`, `PageHeader`, `EmptyState`) in `components/surface/` are shared across all routes. Native `<select>` is banned; every dropdown uses `Select` ([rules](rules.md#ui-rule-dropdowns)).
-- Screenshots verifying all dark/light and mobile views are recorded in `docs/screenshots/frontend-skeuomorphic/`.
+- Reusable primitives (`Surface`, `TactileButton`, `RecessedInput`, `RecessedTextarea`, `Select`, `Toggle`, `SegmentedControl`, `TemporaryPasswordCard`, `PageHeader`, `EmptyState`) in `components/surface/` are shared across all routes. Native `<select>` is banned; every dropdown uses `Select` ([rules](../process/rules.md#ui-rule-dropdowns)).
+- Screenshots verifying all dark/light and mobile views are recorded in `docs/qa/screenshots/frontend-skeuomorphic/`.
 
 ## Typography
 
-> Superseded: see [frontend-build-plan](frontend-build-plan.md#a-design-tokens).
+> Superseded: see [frontend-build-plan](../frontend/frontend-build-plan.md#a-design-tokens).
 
 > Resolved (pending decision #5, typography): The owner approved Montserrat for English headings and UI and reserved Hind Siliguri for Bangla. Times New Roman is not used anywhere in the product.
 
@@ -244,7 +244,7 @@ Size scale: **13 / 14 / 16 / 18 / 20 / 24 / 30 px**. Do not introduce other size
 
 ## Spacing, radius, shadow, and motion
 
-> Superseded: see [frontend-build-plan](frontend-build-plan.md#a-design-tokens).
+> Superseded: see [frontend-build-plan](../frontend/frontend-build-plan.md#a-design-tokens).
 
 **Spacing.** Use the default Tailwind 4px scale: 4, 8, 12, 16, 20, 24, 32, 40, 48, 64px. Do not reproduce the irregular values found in the website extraction (3, 5, 7, 13, 273, 293, 447px). Page gutters are 16px mobile, 24px tablet, and 32px desktop. Form sections use 24px gaps; related fields use 16px. Aim for 44px touch targets and 40px desktop controls. Keep long prose to a readable line length.
 
@@ -380,7 +380,7 @@ Tailwind's default `text-xs` is 12px; the override to 13px keeps the scale above
 
 ## Navigation and screens
 
-Desktop layout: 256px sidebar, 80px top bar, content padding 28/32 and gap 24. Navigation groups and items for the Admin and Employee panels are listed in [frontend-build-plan](frontend-build-plan.md#c-route-map). Single dark glass theme; there is no theme control.
+Desktop layout: 256px sidebar, 80px top bar, content padding 28/32 and gap 24. Navigation groups and items for the Admin and Employee panels are listed in [frontend-build-plan](../frontend/frontend-build-plan.md#c-route-map). Single dark glass theme; there is no theme control.
 
 At small sizes, collapse the sidebar into an accessible drawer with focus management. Keep primary actions visible and allow tables to scroll within a labeled region rather than causing page-wide overflow. Employee navigation contains only own profile and schedule in Phase 1, later adding own attendance, own points, the leaderboard, and own activity reports.
 
@@ -424,7 +424,7 @@ Every interactive component defines all applicable states:
 
 Show pending labels on submit and prevent duplicate actions; success notifications supplement persistent resulting state. Empty-state examples: "No employees yet" with "Add employee"; "No matching employees" with "Clear filters"; "No departments yet" with "Add department". Do not show an admin action to an employee.
 
-Confirm keyboard navigation, screen-reader naming, focus order, contrast, theme persistence, and small-screen usability as part of feature completion. See [frontend](frontend.md) for accessibility and localization implementation rules.
+Confirm keyboard navigation, screen-reader naming, focus order, contrast, theme persistence, and small-screen usability as part of feature completion. See [frontend](../frontend/frontend.md) for accessibility and localization implementation rules.
 
 ## Date & time pickers
 

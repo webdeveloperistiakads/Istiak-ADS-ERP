@@ -45,7 +45,7 @@ Direct pushes to `main` and `dev` are forbidden. Force-pushing shared or publish
 ## Pull request rules
 
 - Ordinary task PRs target `dev`; hotfix and release exceptions are below.
-- Fill [the PR template](../.github/pull_request_template.md), link the relevant issue, explain behavior and validation, and include screenshots for UI changes using synthetic data. For documentation-only work, mark UI/test items not applicable with a reason.
+- Fill [the PR template](../../.github/pull_request_template.md), link the relevant issue, explain behavior and validation, and include screenshots for UI changes using synthetic data. For documentation-only work, mark UI/test items not applicable with a reason.
 - All applicable checks must pass, discussions must be resolved, and the branch must include current target changes. CI is not built in Phase 0: report manual documentation checks and never describe nonexistent checks as passing.
 - Once there is more than one developer, require at least **one approval from someone other than the author**. While there is one developer, the owner may self-review and merge a PR; agents cannot supply owner approval. Keep PRs required in solo mode, with approval count disabled until another reviewer is available.
 - **Squash merge ordinary task PRs into `dev`**, with a Conventional Commit squash title. Delete the branch afterward.
@@ -58,7 +58,7 @@ Normal PRs require issues. The owner explicitly waived PR tooling and issue crea
 
 Use semantic version tags on `main`: `vMAJOR.MINOR.PATCH`, for example `v0.1.0`, `v0.2.0`, or `v0.2.1`. During `0.x`, minor releases may change unstable interfaces; document breaking changes explicitly. After `1.0.0`, increment major for incompatible public contract changes, minor for backward-compatible features, and patch for fixes.
 
-1. Prepare release notes on a `chore/<release-description>` branch from `dev`. Move relevant entries from [CHANGELOG.md](../CHANGELOG.md)'s `Unreleased` section into a dated version section, leaving `Unreleased` in place. Merge that PR into `dev` normally.
+1. Prepare release notes on a `chore/<release-description>` branch from `dev`. Move relevant entries from [CHANGELOG.md](../../CHANGELOG.md)'s `Unreleased` section into a dated version section, leaving `Unreleased` in place. Merge that PR into `dev` normally.
 2. Open a release PR from `dev` to `main`, validate deployability, and obtain the required review. Merge using a merge commit.
 3. Tag the actual release commit on `main` with an annotated tag, for example `git tag -a v0.1.0 -m "Release v0.1.0"`, and push that specific tag with `git push origin v0.1.0`. Never move a published tag.
 4. Synchronize release ancestry back into `dev` through a reviewed `main` → `dev` merge PR when necessary. Do not squash permanent branch history. Application deployment is a separate owner-authorized action; a tag alone does not mean deployment happened.
@@ -118,7 +118,7 @@ git switch -c feature/12-employee-crud
 
 # Work in small steps; update living docs and changelog; run relevant checks.
 git status --short
-git add docs/project-documentation.md CHANGELOG.md
+git add docs/product/project-documentation.md CHANGELOG.md
 # Stage other intended task files explicitly, then inspect everything staged.
 git diff --cached --check
 git diff --cached
@@ -141,7 +141,7 @@ Fill the PR template and link the issue in either interface. After merge, fetch,
 ## First day for a new developer
 
 1. Obtain repository access and confirm the clone URL with the owner. Configure Git name/email and the account's required authentication; never share credentials.
-2. Read [Agents](Agents.md), [rules](rules.md), [Project](Project.md), this workflow, and [the living developer documentation](project-documentation.md). Continue with the reading matrix for your assigned task.
+2. Read [Agents](Agents.md), [rules](rules.md), [Project](../product/Project.md), this workflow, and [the living developer documentation](../product/project-documentation.md). Continue with the reading matrix for your assigned task.
 3. Inspect the current state and setup section. There is no runnable application in Phase 0; do not install packages or scaffold a framework just to onboard.
 4. Review the assigned issue, acceptance criteria, and pending decisions with the owner as needed. Create the correct temporary branch from updated `dev`.
 5. Make a small change, validate it, update the affected feature section, task log, and changelog, then open a PR to `dev`. Request an independent review when another developer is available.

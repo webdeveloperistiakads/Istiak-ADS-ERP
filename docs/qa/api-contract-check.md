@@ -2,7 +2,7 @@
 
 Checked 18 Nov 2026 against `origin/dev` (`901f4e2`). Sources:
 
-- `docs/api-contract.md` — 88 compatibility method/path rows plus 8 supplemental rows.
+- `docs/backend/api-contract.md` — 88 compatibility method/path rows plus 8 supplemental rows.
 - `backend/config/urls.py` — every `urlpatterns` entry; methods were read from the view classes
   actually defined (not Django's permissive default `http_method_names`).
 - `frontend/src/lib/api/http/*.ts` (read only) — every `http.*` / `request(...)` call and the
@@ -26,7 +26,7 @@ and the other 7 supplemental routes are all built.
 ## (b) Built but not in the contract
 
 These are real method/path combinations in `backend/config/urls.py` with no row in
-`docs/api-contract.md`. Step 4 adds them to the contract as **supplemental** rows.
+`docs/backend/api-contract.md`. Step 4 adds them to the contract as **supplemental** rows.
 
 | HTTP | Path | View |
 | --- | --- | --- |

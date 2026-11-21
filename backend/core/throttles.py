@@ -1,4 +1,4 @@
-"""Per-user API speed limits (docs/backend-plan.md).
+"""Per-user API speed limits (docs/backend/backend-plan.md).
 
 Auth/CSRF/health/public routes keep their own rules and are exempt here. Business reads,
 business writes and the attendance sync endpoint use separate scopes so one button cannot

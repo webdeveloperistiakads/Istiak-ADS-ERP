@@ -5,7 +5,7 @@ import { ApiError, type ApiClient } from "../types";
 import type { WorkCommand, WorkData, WorkTask } from "../work-types";
 import { http, request } from "./fetcher";
 
-/** Work writes plus tasks, leave, KPI, points and attendance (docs/api-contract.md rows). */
+/** Work writes plus tasks, leave, KPI, points and attendance (docs/backend/api-contract.md rows). */
 
 const id = (value: string) => encodeURIComponent(value);
 

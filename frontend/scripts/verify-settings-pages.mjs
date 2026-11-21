@@ -12,7 +12,7 @@ import { join, resolve } from "node:path";
 const origin = "http://127.0.0.1:3052";
 const credentialsPath = join(tmpdir(), "settings-pages-credentials.json");
 const credentials = JSON.parse(await readFile(credentialsPath, "utf8"));
-const output = resolve("../docs/screenshots/settings-pages");
+const output = resolve("../docs/qa/screenshots/settings-pages");
 await mkdir(output, { recursive: true });
 
 const pages = [

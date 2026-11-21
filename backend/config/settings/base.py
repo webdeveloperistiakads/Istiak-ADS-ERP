@@ -74,7 +74,7 @@ BUSINESS_TIME_ZONE = env("BUSINESS_TIME_ZONE", default="Asia/Dhaka")
 LANGUAGE_CODE = "en"
 USE_I18N = False
 
-# Session cookie: 120-minute sliding inactivity timeout (docs/backend-plan.md).
+# Session cookie: 120-minute sliding inactivity timeout (docs/backend/backend-plan.md).
 SESSION_COOKIE_AGE = 7200
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_HTTPONLY = True

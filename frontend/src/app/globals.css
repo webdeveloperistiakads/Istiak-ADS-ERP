@@ -2,7 +2,7 @@
 
 /*
  * Design tokens — exact values from page 1 of the design PDF
- * (docs/frontend-build-plan.md, section A). Single dark theme.
+ * (docs/frontend/frontend-build-plan.md, section A). Single dark theme.
  * Components use these tokens and the surface utilities below; no raw
  * colors, shadows or gradients in feature code.
  */

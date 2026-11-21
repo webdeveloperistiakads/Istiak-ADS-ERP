@@ -23,7 +23,7 @@ Modified files at handoff:
 
 ```text
 CHANGELOG.md
-docs/project-documentation.md
+docs/product/project-documentation.md
 frontend/package-lock.json
 frontend/package.json
 frontend/src/components/shell/sidebar.tsx

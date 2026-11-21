@@ -1,4 +1,4 @@
-# Runtime dependencies (owner-approved, docs/backend-plan.md). Exact pins.
+# Runtime dependencies (owner-approved, docs/backend/backend-plan.md). Exact pins.
 Django==6.1.3
 djangorestframework==3.18.3
 django-environ==0.14.0

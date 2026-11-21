@@ -2,7 +2,7 @@ import { t } from "@/lib/i18n";
 import { ApiError, type ApiErrorDetails } from "../types";
 
 /**
- * One fetch helper for the live Django API (docs/api-contract.md, "Wire conventions").
+ * One fetch helper for the live Django API (docs/backend/api-contract.md, "Wire conventions").
  * Same-origin cookies (session + XSRF-TOKEN), CSRF header on every mutation, and the
  * contract error body turned into the ApiError the screens already handle.
  */

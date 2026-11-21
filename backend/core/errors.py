@@ -1,4 +1,4 @@
-"""Contract error format (docs/api-contract.md, "Access and errors").
+"""Contract error format (docs/backend/api-contract.md, "Access and errors").
 
 Every error body is {"message", "code", "details", "errors", "requestId"} and X-Request-ID
 repeats requestId. Messages are safe English; no SQL, stack traces or model names.

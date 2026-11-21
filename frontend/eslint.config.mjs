@@ -6,7 +6,7 @@ const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
   {
-    // docs/rules.md "UI rule: dropdowns": one Select, one DatePicker.
+    // docs/process/rules.md "UI rule: dropdowns": one Select, one DatePicker.
     files: ["src/**/*.{ts,tsx}"],
     rules: {
       "no-restricted-syntax": [
@@ -14,12 +14,12 @@ const eslintConfig = defineConfig([
         {
           selector: "JSXOpeningElement[name.name='select']",
           message:
-            "Use <Select> from @/components/surface/select — native <select> is not allowed (docs/rules.md)",
+            "Use <Select> from @/components/surface/select — native <select> is not allowed (docs/process/rules.md)",
         },
         {
           selector: "JSXAttribute[name.name='type'][value.value=/^(date|time|datetime-local|month|week)$/]",
           message:
-            "Use <DatePicker> from @/components/surface/date-picker — native date/time inputs are not allowed (docs/rules.md)",
+            "Use <DatePicker> from @/components/surface/date-picker — native date/time inputs are not allowed (docs/process/rules.md)",
         },
       ],
       "no-alert": "error",

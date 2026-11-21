@@ -4,6 +4,7 @@ All notable changes to Istiak Ads Management are recorded here. The format follo
 
 ## [Unreleased]
 
+- Docs reorganised into sub-folders (`process/`, `product/`, `design/`, `frontend/`, `backend/`, `qa/`, `archive/laravel/`) with a new `docs/README.md` index; every link and `docs/` path reference in docs, backend and frontend comments, verify scripts and `.gitignore` updated. Content unchanged.
 - B16-4 (PR #43): Iris admin context now includes company headcount and totals (employees by department/status, today present/late/absent/on leave, open tasks, pending leave/overtime) with no names, codes or salaries; employee context unchanged; 52 affected backend tests passed, ruff clean.
 - B17-3 (PR #42): use live-clock dates in HTTP/production (mock dates preserved in mock mode), gate/soften HTTP-facing mock/demo wording, exclude /dev/design-system from production builds, and add a reusable ConfirmDialog with ESLint no-alert (Iris excluded); 48 frontend test files/481 tests, tsc, ESLint and build passed.
 - B16-5 (PR #41): redesigned Iris with searchable chat history, rename/pin/unpin/delete, a full-screen chat (phone drawer, Markdown, copy/read-aloud, stop, growing composer, timed voice) and shared floating window UI, plus owner-only PATCH /api/v1/assistant/conversations/{id}; 221 affected backend tests and 475 frontend tests with ruff/format/migration/tsc/ESLint checks passed. Run `python manage.py migrate` and `npm install` in frontend (new Iris UI deps).

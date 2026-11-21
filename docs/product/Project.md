@@ -1,6 +1,6 @@
 # Project vision and scope
 
-> Frontend parts superseded by docs/frontend-build-plan.md (11 Nov 2026).
+> Frontend parts superseded by docs/frontend/frontend-build-plan.md (11 Nov 2026).
 
 This document defines the product purpose, users, boundaries, and phased roadmap for Istiak Ads Management. It is the product source of truth for implementation planning. Each product phase is implemented only after its own owner-authorized task; later phases are described so that earlier data models leave room for them.
 
@@ -53,7 +53,7 @@ The owner approved this order. Each phase needs its own authorized implementatio
 | 4 | WhatsApp: welcome message to the employee on login; daily 12:00 PM message with admin-editable text, through the WhatsApp Business Cloud API |
 | 5 | Desktop agent (separate application, later): mouse and keyboard active time only (never keystroke content), screenshots with an admin-set daily count; daily/hourly, weekly, monthly, and yearly reports and summary; employee consent and a visible tray icon required |
 
-Frontend scope (owner, 11 Nov 2026): Tasks, KPI rules and points, Leaderboards, Overtime, Salary, Daily reports, AI reports and Complaints are committed and are built with mock data as listed in [frontend-build-plan](frontend-build-plan.md#e-phases). They are no longer "possible" or "dropped". Backend work for them still needs its own authorized task.
+Frontend scope (owner, 11 Nov 2026): Tasks, KPI rules and points, Leaderboards, Overtime, Salary, Daily reports, AI reports and Complaints are committed and are built with mock data as listed in [frontend-build-plan](../frontend/frontend-build-plan.md#e-phases). They are no longer "possible" or "dropped". Backend work for them still needs its own authorized task.
 
 ## Phase 1 scope
 
@@ -67,7 +67,7 @@ Frontend scope (owner, 11 Nov 2026): Tasks, KPI rules and points, Leaderboards, 
 - **Admin dashboard (owner confirmed for Phase 1):** basic active-employee, department, and onboarding-status counts derived from authorized company data.
 - **Audit:** record security and material business changes (account creation, temporary-password issue, password change and recovery, security-question changes, schedule edits, deactivation) without storing passwords, answers, session identifiers, or recovery tokens.
 
-> Resolved (owner, 2026-10-17): Office hours are same-day times in the company timezone (no overnight shifts); total working hours is entered separately (it may exclude breaks) and must be greater than 0 and at most 24. Security questions are chosen from a predefined catalog; answers are trimmed, lower-cased, and whitespace-collapsed before hashing. Recovery locks for 30 minutes after 5 failed answer attempts per account, and never reveals whether an email exists (unknown emails receive decoy questions). The password policy is in [Server](Server.md#environment-variables).
+> Resolved (owner, 2026-10-17): Office hours are same-day times in the company timezone (no overnight shifts); total working hours is entered separately (it may exclude breaks) and must be greater than 0 and at most 24. Security questions are chosen from a predefined catalog; answers are trimmed, lower-cased, and whitespace-collapsed before hashing. Recovery locks for 30 minutes after 5 failed answer attempts per account, and never reveals whether an email exists (unknown emails receive decoy questions). The password policy is in [Server](../archive/laravel/Server.md#environment-variables).
 
 > Resolved (owner, 2026-10-17): Employee fields are employee code, full name, login email, optional phone, optional department, optional designation, joining date, office start time, office end time, total working hours, and active status. The admin hands over the temporary password to the employee in person; no invitation or reset email is sent.
 

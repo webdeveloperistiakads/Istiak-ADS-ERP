@@ -261,7 +261,7 @@ Period=round(sum daily scores/eligible days); no eligible dates score null, No d
 
 ## Conflicts and reconciliation checklist
 
-Design PDF `docs/design-reference/Istiak Ads Management.pdf` is absent in this worktree (documented as local/uncommitted). PDF conflicts below are supported by build-plan/living documentation and code, not fresh visual page inspection. Build agents should inspect PDF if available for spacing/details; owner decisions win. Preserve dark glass.
+Design PDF `docs/design/reference/Istiak Ads Management.pdf` is absent in this worktree (documented as local/uncommitted). PDF conflicts below are supported by build-plan/living documentation and code, not fresh visual page inspection. Build agents should inspect PDF if available for spacing/details; owner decisions win. Preserve dark glass.
 
 | Current source/behavior | Required change |
 | --- | --- |

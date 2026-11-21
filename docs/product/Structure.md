@@ -1,6 +1,6 @@
 # Planned repository structure and naming
 
-> Frontend parts superseded by docs/frontend-build-plan.md (11 Nov 2026).
+> Frontend parts superseded by docs/frontend/frontend-build-plan.md (11 Nov 2026).
 
 This document maps the planned monorepo and assigns responsibility to each directory. Trees below are design targets for later phases, not a claim that applications or infrastructure already exist; Phase 0 creates only documentation, root pointers, README, and ignore rules.
 
@@ -30,18 +30,14 @@ istiak-ads-management/
 │   └── frontend/Dockerfile
 ├── deploy/
 │   └── cpanel/                     # Later: .htaccess rules and deployment notes
-├── docs/
-│   ├── Project.md
-│   ├── frontend.md
-│   ├── backend.md
-│   ├── projectDesign.md
-│   ├── rules.md
-│   ├── Structure.md
-│   ├── Agents.md
-│   ├── Database.md
-│   ├── Server.md
-│   ├── Branching.md
-│   └── project-documentation.md
+├── docs/                           # Index: docs/README.md
+│   ├── process/                    # Agents.md, Branching.md, rules.md
+│   ├── product/                    # Project.md, Structure.md, project-documentation.md
+│   ├── design/                     # projectDesign.md, contrast-report.md, reference/
+│   ├── frontend/                   # frontend-build-plan.md, frontend.md, phase-8-spec.md
+│   ├── backend/                    # backend-plan.md, api-contract.md, integrations/
+│   ├── qa/                         # checklists, verification reports, screenshots/
+│   └── archive/laravel/            # superseded backend.md, Database.md, Server.md
 ├── .github/
 │   ├── pull_request_template.md
 │   ├── ISSUE_TEMPLATE/
@@ -64,18 +60,18 @@ Do not create empty application directories just to match a diagram. Runtime fil
 
 | File | Responsibility |
 | --- | --- |
-| [Branching.md](Branching.md) | Permanent/temporary branches, PR and release policy, protection setup, first-day onboarding |
+| [Branching.md](../process/Branching.md) | Permanent/temporary branches, PR and release policy, protection setup, first-day onboarding |
 | [project-documentation.md](project-documentation.md) | Living current state, setup status, per-feature implementation references, newest-first task log |
-| [CHANGELOG.md](../CHANGELOG.md) | Keep a Changelog entries under Unreleased and future dated semantic versions |
-| [PR template](../.github/pull_request_template.md) | Summary, type, linked issue, validation, screenshots, delivery checklist |
-| [Feature request](../.github/ISSUE_TEMPLATE/feature_request.md) | Proposed problem, scope, acceptance criteria, data/permission implications |
-| [Bug report](../.github/ISSUE_TEMPLATE/bug_report.md) | Reproduction, expected/actual behavior, environment, redacted evidence |
+| [CHANGELOG.md](../../CHANGELOG.md) | Keep a Changelog entries under Unreleased and future dated semantic versions |
+| [PR template](../../.github/pull_request_template.md) | Summary, type, linked issue, validation, screenshots, delivery checklist |
+| [Feature request](../../.github/ISSUE_TEMPLATE/feature_request.md) | Proposed problem, scope, acceptance criteria, data/permission implications |
+| [Bug report](../../.github/ISSUE_TEMPLATE/bug_report.md) | Reproduction, expected/actual behavior, environment, redacted evidence |
 
-These files exist in Phase 0. Every task updates the living feature reference/task log and changelog; see [rules](rules.md) and [Agents](Agents.md). Application trees and CI configuration below remain planned.
+These files exist in Phase 0. Every task updates the living feature reference/task log and changelog; see [rules](../process/rules.md) and [Agents](../process/Agents.md). Application trees and CI configuration below remain planned.
 
 ## Frontend tree
 
-The current frontend tree is in [frontend-build-plan](frontend-build-plan.md#g-folder-structure). In short: `frontend/src/app` holds `(auth)/login/...`, `(admin)/admin/...`, `(employee)/me/...` and `dev/design-system`; `components/ui` holds restyled shadcn/Radix primitives, `components/surface` app-level components, `components/shell` the shells; `features/<feature>` holds screen code; `lib/api` holds the API interface and the mock adapter; `messages/en.json` holds UI strings.
+The current frontend tree is in [frontend-build-plan](../frontend/frontend-build-plan.md#g-folder-structure). In short: `frontend/src/app` holds `(auth)/login/...`, `(admin)/admin/...`, `(employee)/me/...` and `dev/design-system`; `components/ui` holds restyled shadcn/Radix primitives, `components/surface` app-level components, `components/shell` the shells; `features/<feature>` holds screen code; `lib/api` holds the API interface and the mock adapter; `messages/en.json` holds UI strings.
 
 Only feature code imports from `lib/api` through its `api.ts`; nothing outside `lib/api/mock/` imports mock data. Keep focused component tests next to the component if supported by the chosen runner. Avoid multiple competing test folder conventions. Reserved Next.js files follow the stable version's requirements; verify version-specific configuration when scaffolding.
 
@@ -150,7 +146,7 @@ backend/
 └── phpunit.xml
 ```
 
-Spatie roles and permissions use package models or reviewed custom extensions as needed for team constraints. Do not invent a parallel RBAC system. Framework-owned tables and published package migrations are documented in [Database](Database.md).
+Spatie roles and permissions use package models or reviewed custom extensions as needed for team constraints. Do not invent a parallel RBAC system. Framework-owned tables and published package migrations are documented in [Database](../archive/laravel/Database.md).
 
 ## Ownership boundaries
 

@@ -1,4 +1,4 @@
-> Superseded — see [backend-plan.md](backend-plan.md). Laravel content below is historical.
+> Superseded — see [backend-plan.md](../../backend/backend-plan.md). Laravel content below is historical.
 
 # Backend architecture and API contract
 
@@ -32,7 +32,7 @@ Sanctum uses first-party stateful session authentication. Browser login uses coo
 
 Validate login input, use generic credential failure messages, throttle by normalized login identifier plus IP, and use framework password hashing (configured bcrypt/Argon2, never custom hashing). Enforce `users.is_active` and `companies.is_active` on every protected request. There is no public registration and no email delivery.
 
-**Temporary passwords and onboarding.** Admin sets a temporary password; first login requires password change, Google Authenticator TOTP confirmation and exactly eight one-use backup codes before business access. Every later login requires TOTP or an unused backup code. Restricted challenge steps and current SessionUser DTOs are defined in [api-contract.md](api-contract.md), replacing the old onboarding flags.
+**Temporary passwords and onboarding.** Admin sets a temporary password; first login requires password change, Google Authenticator TOTP confirmation and exactly eight one-use backup codes before business access. Every later login requires TOTP or an unused backup code. Restricted challenge steps and current SessionUser DTOs are defined in [api-contract.md](../../backend/api-contract.md), replacing the old onboarding flags.
 
 **TOTP and backup codes.** Encrypt the TOTP secret and hash each random one-use code. Regeneration invalidates old codes and requires recent password/factor verification. Five wrong attempts lock for 15 minutes. Admin reset requires a written reason and revokes sessions/setup/codes. Do not build security-question catalogs or answers.
 

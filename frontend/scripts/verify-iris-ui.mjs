@@ -11,7 +11,7 @@ import { spawnSync } from "node:child_process";
 const origin = "http://127.0.0.1:3002";
 const credentialsPath = join(tmpdir(), "iris-b16-5-credentials.json");
 const credentials = JSON.parse(await readFile(credentialsPath, "utf8"));
-const output = resolve("../docs/screenshots/iris-ui-v2");
+const output = resolve("../docs/qa/screenshots/iris-ui-v2");
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });

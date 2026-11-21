@@ -7,7 +7,7 @@ import { API_PREFIX, http } from "./fetcher";
 import { breaks, complaints, me, meetings, productivity, reports, shell } from "./me-adapter";
 import { attendance, kpi, leave, points, tasks, withQuery, workExecute } from "./work-adapter";
 
-/** Live auth (docs/api-contract.md, auth rows). Paths are under /api/v1. */
+/** Live auth (docs/backend/api-contract.md, auth rows). Paths are under /api/v1. */
 const auth: ApiClient["auth"] = {
   me: async () => {
     try {
@@ -39,7 +39,7 @@ export const twoFactorQrUrl = `${API_PREFIX}/auth/two-factor/qr`;
 
 const id = (value: string) => encodeURIComponent(value);
 
-/** Live reads: aggregates plus the People lists (docs/api-contract.md rows). */
+/** Live reads: aggregates plus the People lists (docs/backend/api-contract.md rows). */
 const dashboard: ApiClient["dashboard"] = { get: () => http.get<DashboardData>("/admin/dashboard") };
 const workGet: Pick<ApiClient["work"], "get"> = { get: () => http.get<WorkData>("/admin/work") };
 

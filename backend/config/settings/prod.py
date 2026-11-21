@@ -11,5 +11,5 @@ SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SECURE_SSL_REDIRECT = env.bool("SECURE_SSL_REDIRECT", default=True)
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-# HSTS is enabled only once every intended subdomain serves HTTPS (docs/backend-plan.md).
+# HSTS is enabled only once every intended subdomain serves HTTPS (docs/backend/backend-plan.md).
 SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)

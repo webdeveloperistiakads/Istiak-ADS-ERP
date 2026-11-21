@@ -14,18 +14,18 @@ Last updated: 2026-11-18
 
 ## How to use this file
 
-Read [Agents](Agents.md), [rules](rules.md), and [Branching](Branching.md) before starting work. Use the inventory here to discover existing behavior, then follow links to the relevant design specification. Do not copy long API/schema specifications into this file; link the authoritative contract and describe implementation-specific behavior once it exists.
+Read [Agents](../process/Agents.md), [rules](../process/rules.md), and [Branching](../process/Branching.md) before starting work. Use the inventory here to discover existing behavior, then follow links to the relevant design specification. Do not copy long API/schema specifications into this file; link the authoritative contract and describe implementation-specific behavior once it exists.
 
-For each task, update the affected feature's purpose, behavior, key files, API endpoints, tables, permissions, verification, and limitations. Add a subsection when introducing a new module. Mark unimplemented plans explicitly. A task log entry alone is insufficient if a feature description or current-state statement becomes stale. Update [CHANGELOG.md](../CHANGELOG.md) in the same task; changelog entries summarize notable changes while the task log records delivery detail. For a verification-only task with no changed behavior, state that explicitly and record the validation result.
+For each task, update the affected feature's purpose, behavior, key files, API endpoints, tables, permissions, verification, and limitations. Add a subsection when introducing a new module. Mark unimplemented plans explicitly. A task log entry alone is insufficient if a feature description or current-state statement becomes stale. Update [CHANGELOG.md](../../CHANGELOG.md) in the same task; changelog entries summarize notable changes while the task log records delivery detail. For a verification-only task with no changed behavior, state that explicitly and record the validation result.
 
 Task entries use the owner's `Asia/Dhaka` calendar date, newest first. Same-day entries put the latest task first. Report actual outcomes and blockers; never invent a PR, test result, deployment, or remote publication. Git refs and the final delivery report identify publication status; file existence does not prove a push or configured hosting rule.
 
 ## Current state of the project
 
-- **Django backend B1–B8a is implemented:** [backend-plan.md](backend-plan.md) and [api-contract.md](api-contract.md) define the current Django/DRF build. Salary, daily reports and Meeting Zone are implemented; period reports, productivity, remaining modules and the live adapter are future work. Local verification uses SQLite per `backend/README.md`; PostgreSQL remains the target, with row-lock race verification pending there. Older Laravel planning sections below are historical.
+- **Django backend B1–B8a is implemented:** [backend-plan.md](../backend/backend-plan.md) and [api-contract.md](../backend/api-contract.md) define the current Django/DRF build. Salary, daily reports and Meeting Zone are implemented; period reports, productivity, remaining modules and the live adapter are future work. Local verification uses SQLite per `backend/README.md`; PostgreSQL remains the target, with row-lock race verification pending there. Older Laravel planning sections below are historical.
 
 
-- **Phase 8 is implemented:** all C-1 through C-14 mock frontend workflows are on `feature/frontend-phase-8`. See the feature sections below and [Phase 8 spec](phase-8-spec.md). Backend, real AI, TOTP provisioning and deployment remain separate work.
+- **Phase 8 is implemented:** all C-1 through C-14 mock frontend workflows are on `feature/frontend-phase-8`. See the feature sections below and [Phase 8 spec](../frontend/phase-8-spec.md). Backend, real AI, TOTP provisioning and deployment remain separate work.
 
 Checked against the repository on 2026-11-14.
 
@@ -36,13 +36,13 @@ Checked against the repository on 2026-11-14.
 - **Frontend Phase 5 (Admin C) is built:** salary and breakdown, daily/AI reports, complaints and settings.
 - **Frontend Phase 6 (Employee panel) is built:** all nine `/me/*` routes and the notifications dropdown. See [Employee panel](#employee-panel--implemented-frontend-phase-6).
 - **Frontend Phase 7A (Review fixes & architectural hardening) is built:** enforced strict admin/employee access checks (401 unauthenticated / 403 forbidden), inverted dependency direction (`lib/**` never imports from `features/**`, removed cross-feature imports), unified fixture constants (`MOCK_MONTH`, `MOCK_SYNC_TIME`, `MOCK_PASSWORD_CHANGED_FALLBACK`), extracted text into `messages/en.json`, removed dead code and unused exports, formatted files to <= 160 chars, added `.htaccess` for Apache/cPanel with `404.html` fallback, and aligned documentation. Phase 7B completed the final QA verification.
-- **Frontend Phase 7B (QA pass) is complete:** every product route was checked at 1440/1024/768/390 with no page-level horizontal overflow, text meets 4.5:1 on glass (muted token raised to `#BECBDE`), Escape closes dialogs, menus and pickers while focus returns to the opener, reduced motion removes animation entirely, and the loader click-block time was measured without changing its configuration. Evidence is in [the QA checklist](qa-checklist.md).
+- **Frontend Phase 7B (QA pass) is complete:** every product route was checked at 1440/1024/768/390 with no page-level horizontal overflow, text meets 4.5:1 on glass (muted token raised to `#BECBDE`), Escape closes dialogs, menus and pickers while focus returns to the opener, reduced motion removes animation entirely, and the loader click-block time was measured without changing its configuration. Evidence is in [the QA checklist](../qa/qa-checklist.md).
 - **Document-load Edge Sweep is built:** the root layout initially paints the stationary logo overlay on all routes, including sign-in. Client navigation does not restart it.
 - The frontend runs on mock data only. Sign-in is a mock: there is no real authentication and no network calls. Note that `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides the card, but the fake demo credentials stay in the mock bundle until the mock is removed.
-- **Backend code is in `backend/`:** Django models, migrations, services and API tests cover authentication, people, attendance/leave/sync, tasks, KPI/points and salary. See [backend/README.md](../backend/README.md) for commands and verification limits.
+- **Backend code is in `backend/`:** Django models, migrations, services and API tests cover authentication, people, attendance/leave/sync, tasks, KPI/points and salary. See [backend/README.md](../../backend/README.md) for commands and verification limits.
 - Root files present: `.gitignore`, `CHANGELOG.md`. The repository has no `README.md`, `CLAUDE.md` or `.github/` templates, although older docs link to them.
 - Branches: `main`, `dev`, the phase branches through `feature/frontend-phase-6`, and `feature/frontend-phase-7`.
-- The design PDF is kept locally at `docs/design-reference/Istiak Ads Management.pdf` and is ignored by Git (25 MB).
+- The design PDF is kept locally at `docs/design/reference/Istiak Ads Management.pdf` and is ignored by Git (25 MB).
 - Earlier versions of this file described a skeuomorphic frontend, an attendance-machines screen and a Laravel scaffold as implemented. None of that code is in this repository, so those sections were removed.
 - Production is planned for cPanel shared hosting: Next.js static export served as files via `.htaccess` with clean URLs and `404.html` error document.
 
@@ -83,16 +83,16 @@ Next.js static export generates static files in `frontend/out/` (with `trailingS
 
 ### Real backend plan and API contract - planned
 
-The new [backend plan](backend-plan.md) specifies architecture, tenant constraints/history, server-owned payroll/KPI/report/time/productivity rules, a provider-neutral Stellar RAMS sync design, bounded cPanel jobs, deployment/backup/security and B1-B19 done criteria. The [API contract](api-contract.md) maps all 71 current ApiClient methods and all command variants to 88 distinct compatibility endpoints, plus eight explicit live security/operations endpoints. It includes request/response JSON, copied DTO schemas, exact lowercase error codes, access, pagination and retry behavior. There are 67 planned tables, including audit and framework infrastructure.
+The new [backend plan](../backend/backend-plan.md) specifies architecture, tenant constraints/history, server-owned payroll/KPI/report/time/productivity rules, a provider-neutral Stellar RAMS sync design, bounded cPanel jobs, deployment/backup/security and B1-B19 done criteria. The [API contract](../backend/api-contract.md) maps all 71 current ApiClient methods and all command variants to 88 distinct compatibility endpoints, plus eight explicit live security/operations endpoints. It includes request/response JSON, copied DTO schemas, exact lowercase error codes, access, pagination and retry behavior. There are 67 planned tables, including audit and framework infrastructure.
 
 No API, migration, live adapter, dependency or frontend behavior was added in this documentation task. Report content/snapshots and metadata will be stored server-side; PDF bytes remain generated by browser jsPDF. Real TOTP/eight hashed one-use codes, secure temporary credentials and reauthentication replace the documented mock limitations at live cutover. Older security-question, office-PC sync and speculative integration claims are superseded; unknown RAMS details still require vendor confirmation. Source/spec disagreements and actual owner questions are listed explicitly in the plan.
 
 
 ### Browser QA - Phase 7B
 
-Final acceptance on 16 Nov 2026 repeats the requested Sadia, Rahim and Ayesha workflows at 1440px and 390px against the production export. All user workflows and guards passed; daily/weekly PDFs were downloaded and validated. Completed workflows have no runtime or console errors after the RSC filename correction. The custom 404 artifact is verified, while arbitrary-URL mapping remains an Apache host check because Python ignores `.htaccess`. See [Final acceptance](qa-checklist.md#final-acceptance--16-nov-2026) for exact coverage and the isolated sidebar evaluation. The final branch has 319 passing tests; the optional sidebar stays excluded.
+Final acceptance on 16 Nov 2026 repeats the requested Sadia, Rahim and Ayesha workflows at 1440px and 390px against the production export. All user workflows and guards passed; daily/weekly PDFs were downloaded and validated. Completed workflows have no runtime or console errors after the RSC filename correction. The custom 404 artifact is verified, while arbitrary-URL mapping remains an Apache host check because Python ignores `.htaccess`. See [Final acceptance](../qa/qa-checklist.md#final-acceptance--16-nov-2026) for exact coverage and the isolated sidebar evaluation. The final branch has 319 passing tests; the optional sidebar stays excluded.
 
-The production export was checked in local Chromium for 123 route/user cases, refreshes, metadata, guards, internal destinations and four widths. Detailed evidence and remaining follow-up are in [the QA checklist](qa-checklist.md). Individual pages now declare titles and descriptions. Both dashboards derive their greeting from the shared Dhaka clock; the admin subtitle uses its date. Shared dialogs restore focus after close, including autofocus forms. Password resets, roster login slips and preview-only controls clearly state their mock limitations; authentication behavior is unchanged.
+The production export was checked in local Chromium for 123 route/user cases, refreshes, metadata, guards, internal destinations and four widths. Detailed evidence and remaining follow-up are in [the QA checklist](../qa/qa-checklist.md). Individual pages now declare titles and descriptions. Both dashboards derive their greeting from the shared Dhaka clock; the admin subtitle uses its date. Shared dialogs restore focus after close, including autofocus forms. Password resets, roster login slips and preview-only controls clearly state their mock limitations; authentication behavior is unchanged.
 
 Stage 4 closed the remaining accessibility and responsive gaps: `--color-muted` is `#BECBDE`, neutral badges use white text and danger badges navy, the 390px design-system overflow is fixed, and reduced motion disables animation and transition instead of using near-zero durations. Stage 5 recorded loader timing without changing it (`minimumTime` 1200ms, 600ms fade): after `load` the overlay blocks clicks for 1,091ms on `/admin/dashboard/` and 1,136ms on `/login/`, then is removed 1,812–1,818ms after navigation start. A 320-check four-width sweep and a 6,879-node rendered-pixel contrast sweep found no failures.
 
@@ -309,7 +309,7 @@ still permitted by contract. Daily `manage.py queue_kpi` and Stellar sync produc
 late/overdue candidates only. `seed_demo` resets the demo payroll and reproduces the frontend
 increments and salary history. Run `python -m pytest` and ruff from `backend/` using its venv;
 six PostgreSQL-only writer race tests skip on the configured SQLite database. See
-[backend run instructions](../backend/README.md#salary-and-kpi-follow-ups-b7) for payloads and limits.
+[backend run instructions](../../backend/README.md#salary-and-kpi-follow-ups-b7) for payloads and limits.
 
 ### Django daily reports and Meeting Zone — implemented (B8a)
 
@@ -330,7 +330,7 @@ submission queues R6 in the same transaction; neither applies points. `seed_demo
 frontend's 93 reports, 11 meetings and break time sources, including embedded October history.
 Access, tenant isolation, date uniqueness, time unions, snapshot locks and KPI rollback are tested;
 PostgreSQL-only submission/edit races skip on local SQLite. Period reports, productivity and
-break action APIs remain outside B8a. See [run instructions](../backend/README.md#daily-reports-and-meeting-zone-b8a).
+break action APIs remain outside B8a. See [run instructions](../../backend/README.md#daily-reports-and-meeting-zone-b8a).
 
 ### Documentation and collaboration system — available
 
@@ -338,7 +338,7 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 | --- | --- |
 | Purpose | Shared source of truth, delivery history, and consistent contributor onboarding |
 | How it works | Root pointers lead to agent/rule docs; Branching defines Git flow; this file and the changelog are updated every task; GitHub templates structure PRs/issues |
-| Key files | [README](../README.md), [AGENTS](../AGENTS.md), [CLAUDE](../CLAUDE.md), [Branching](Branching.md), [rules](rules.md), [Agents](Agents.md), this file, [CHANGELOG](../CHANGELOG.md), [PR template](../.github/pull_request_template.md), [feature template](../.github/ISSUE_TEMPLATE/feature_request.md), [bug template](../.github/ISSUE_TEMPLATE/bug_report.md) |
+| Key files | [README](../../README.md), [AGENTS](../../AGENTS.md), [CLAUDE](../../CLAUDE.md), [Branching](../process/Branching.md), [rules](../process/rules.md), [Agents](../process/Agents.md), this file, [CHANGELOG](../../CHANGELOG.md), [PR template](../../.github/pull_request_template.md), [feature template](../../.github/ISSUE_TEMPLATE/feature_request.md), [bug template](../../.github/ISSUE_TEMPLATE/bug_report.md) |
 | API endpoints | None |
 | Database tables | None; Database.md describes future schema only |
 | Permissions | Repository access controls; no application permissions implemented |
@@ -350,8 +350,8 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 | Field | Planned description |
 | --- | --- |
 | Purpose | Secure company-bound login, forced first-login onboarding, security-question password recovery, and cross-company denial from day one |
-| How it works | Same-origin Sanctum session cookies; admin-issued temporary password with `must_change_password`; onboarding middleware blocks business endpoints until password change and three hashed security answers; three-step recovery with decoy questions, lockout, and single-use 15-minute tokens; team-aware Spatie permissions, policies, fail-closed scopes; see [backend](backend.md#authentication-and-permissions) |
-| Key files | No implementation; contracts in [backend](backend.md#authentication-and-permissions), [frontend](frontend.md#authentication-and-authorization), [Database](Database.md#tenant-integrity), [Server](Server.md) |
+| How it works | Same-origin Sanctum session cookies; admin-issued temporary password with `must_change_password`; onboarding middleware blocks business endpoints until password change and three hashed security answers; three-step recovery with decoy questions, lockout, and single-use 15-minute tokens; team-aware Spatie permissions, policies, fail-closed scopes; see [backend](../archive/laravel/backend.md#authentication-and-permissions) |
+| Key files | No implementation; contracts in [backend](../archive/laravel/backend.md#authentication-and-permissions), [frontend](../frontend/frontend.md#authentication-and-authorization), [Database](../archive/laravel/Database.md#tenant-integrity), [Server](../archive/laravel/Server.md) |
 | API endpoints | Planned `GET /api/v1/auth/csrf`; `/api/v1/auth/login`, `/auth/logout`, `/auth/me`, `/auth/password`, `/security-questions`, `/me/security-answers`, `/auth/recovery/start`, `/auth/recovery/verify`, `/auth/recovery/reset` |
 | Database tables | Planned `companies`, `users` (onboarding flags), `security_questions`, `user_security_answers`, `password_recovery_tokens`, Spatie role/permission tables, framework sessions/cache |
 | Permissions | Company Admin / Employee role grants and policy checks; password and security answers are self-service; no Super Admin bypass |
@@ -364,7 +364,7 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 | --- | --- |
 | Purpose | Admin creates and maintains company employee accounts, profiles, and office schedules |
 | How it works | Atomic user/profile/schedule/Employee-role creation with a temporary password shown once; temporary-password reissue; scoped lists and edits; deactivation retains history and revokes access |
-| Key files | No implementation; [Project](Project.md#phase-1-scope), [backend](backend.md#endpoint-inventory), [Database](Database.md#employees), [frontend](frontend.md#routes-and-layouts) |
+| Key files | No implementation; [Project](Project.md#phase-1-scope), [backend](../archive/laravel/backend.md#endpoint-inventory), [Database](../archive/laravel/Database.md#employees), [frontend](../frontend/frontend.md#routes-and-layouts) |
 | API endpoints | Planned `/api/v1/employees`, `/employees/{employee}`, `/employees/{employee}/temporary-password`, `/employees/{employee}/deactivate`, `/me/employee` |
 | Database tables | Planned `users`, `employees` (with `office_start_time`, `office_end_time`, `working_hours`), organization references, role pivots, `activity_logs` |
 | Permissions | `employees.view`, `.create`, `.update`, `.deactivate`, `.issue-temporary-password`; own profile via `profile.view-own` plus ownership |
@@ -377,7 +377,7 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 | --- | --- |
 | Purpose | Organize employees by company department and independent job designation (owner confirmed for Phase 1) |
 | How it works | Scoped create/list/edit, archive or safe unreferenced soft deletion, same-company assignments |
-| Key files | No implementation; [backend](backend.md#endpoint-inventory), [Database](Database.md#departments), [designations schema](Database.md#designations) |
+| Key files | No implementation; [backend](../archive/laravel/backend.md#endpoint-inventory), [Database](../archive/laravel/Database.md#departments), [designations schema](../archive/laravel/Database.md#designations) |
 | API endpoints | Planned `/api/v1/departments`, `/departments/{department}`, `/designations`, `/designations/{designation}` |
 | Database tables | Planned `departments`, `designations`, referencing `employees` |
 | Permissions | `departments.manage`, `designations.manage` |
@@ -390,7 +390,7 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 | --- | --- |
 | Purpose | Show basic company counts and retain accountable security and business-change records |
 | How it works | Authorized company aggregates (active employees, departments, onboarding pending) and transaction-bound append-only audit events; safe request-ID logging |
-| Key files | No implementation; [scope](Project.md#phase-1-scope), [events/logging](backend.md#events-queues-and-logging), [audit schema](Database.md#activity_logs) |
+| Key files | No implementation; [scope](Project.md#phase-1-scope), [events/logging](../archive/laravel/backend.md#events-queues-and-logging), [audit schema](../archive/laravel/Database.md#activity_logs) |
 | API endpoints | Planned `GET /api/v1/dashboard`; no public audit-browsing endpoint |
 | Database tables | Planned aggregates over `users`, `employees`, `departments`; audit in `activity_logs` |
 | Permissions | `dashboard.view` for Admin; audit writes restricted to application actions |
@@ -403,7 +403,7 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 | --- | --- |
 | Purpose | Record office check-in/check-out from the Stellar fingerprint device |
 | How it works | Office PC sync tool pushes punches with a device credential; Excel/CSV import fallback; device user IDs mapped to employees; daily records derived using office schedules; see [Project](Project.md#phase-2--fingerprint-attendance) |
-| Key files | No implementation; outline tables in [Database](Database.md#later-phase-tables), planned endpoints in [backend](backend.md#endpoint-inventory) |
+| Key files | No implementation; outline tables in [Database](../archive/laravel/Database.md#later-phase-tables), planned endpoints in [backend](../archive/laravel/backend.md#endpoint-inventory) |
 | API endpoints | Planned `/attendance/sync`, `/attendance/imports`, `/attendance`, `/attendance/devices`, `/employees/{employee}/device-ids`, `/attendance/unmapped`, `/me/attendance` |
 | Database tables | Planned `attendance_devices`, `employee_device_ids`, `attendance_punches`, `attendance_imports`, `attendance_records` |
 | Permissions | Planned `attendance.view`, `.import`, `.manage-devices`, `.view-own` |
@@ -416,7 +416,7 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 | --- | --- |
 | Purpose | Motivate productivity with positive/negative points (1 point = 100 BDT) and a leaderboard |
 | How it works | Append-only point entries with reason, giver, timestamp, and BDT snapshot; reversing entries for corrections; audit log; server-computed leaderboard; see [Project](Project.md#phase-3--points-and-leaderboard) |
-| Key files | No implementation; [Database](Database.md#later-phase-tables), [backend](backend.md#endpoint-inventory) |
+| Key files | No implementation; [Database](../archive/laravel/Database.md#later-phase-tables), [backend](../archive/laravel/backend.md#endpoint-inventory) |
 | API endpoints | Planned `/points`, `/points/{entry}/reverse`, `/leaderboard`, `/me/points` |
 | Database tables | Planned `point_entries`, `activity_logs` |
 | Permissions | Planned `points.view`, `.give`, `.view-own`, `leaderboard.view` |
@@ -429,7 +429,7 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 | --- | --- |
 | Purpose | Welcome message on login and an admin-editable daily 12:00 PM message |
 | How it works | WhatsApp Business Cloud API calls from queued jobs drained by cron; delivery status webhook; see [Project](Project.md#phase-4--whatsapp-messaging) |
-| Key files | No implementation; [Database](Database.md#later-phase-tables), [Server](Server.md#future-integrations) |
+| Key files | No implementation; [Database](../archive/laravel/Database.md#later-phase-tables), [Server](../archive/laravel/Server.md#future-integrations) |
 | API endpoints | Planned `/whatsapp/settings`, `/whatsapp/messages`, `/webhooks/whatsapp` |
 | Database tables | Planned `whatsapp_settings`, `whatsapp_messages` |
 | Permissions | Planned `whatsapp.manage` |
@@ -442,7 +442,7 @@ break action APIs remain outside B8a. See [run instructions](../backend/README.m
 | --- | --- |
 | Purpose | Measure active time (never keystroke content) and take an admin-set number of daily screenshots, with reports |
 | How it works | Separate desktop application with employee consent and a visible tray icon, uploading active-time samples and screenshots with a device credential; see [Project](Project.md#phase-5--desktop-activity-agent) |
-| Key files | No implementation; planned `desktop-agent/` directory, [Database](Database.md#later-phase-tables) |
+| Key files | No implementation; planned `desktop-agent/` directory, [Database](../archive/laravel/Database.md#later-phase-tables) |
 | API endpoints | Planned `/agent/register`, `/agent/activity`, `/agent/screenshots`, `/agent/reports`, `/me/agent/reports`, `/agent/settings` |
 | Database tables | Planned `agent_devices`, `activity_samples`, `screenshots`, `agent_settings` |
 | Permissions | Planned `agent.manage`, `agent.reports.view`, `agent.reports.view-own` |
@@ -461,6 +461,7 @@ Verification: 48 tests passed across test_ai, test_aggregates and test_reports; 
 
 ## Task log
 
+- 2026-11-21 - Docs folder reorganisation (`docs/organize-docs-folder`, Claude Code): moved all docs into purpose-based sub-folders (process, product, design, frontend, backend, qa, archive/laravel; screenshots under qa/, design-reference renamed design/reference/), added the docs/README.md index, rewrote relative links and `docs/` path mentions in docs, code comments, verify-*.mjs output paths and .gitignore; earlier task-log and CHANGELOG entries keep their original paths as history; link check found no new broken links (root README/AGENTS/CLAUDE and .github links were already missing); no commit made.
 - 2026-11-19 - B16-4 Iris admin headcount (feature/iris-headcount, PR #43, Claude Code): added companyCounts (totals only: employees by department/status, today present/late/absent/on leave, open tasks, pending leave/overtime) to admin Iris context and renamed open task samples to openTaskSamples; employee context unchanged; 52 affected backend tests passed, ruff clean.
 - 2026-11-19 - B17-3 live dates, mock gating, ConfirmDialog (fix/b17-dates-wording, PR #42, Claude Code): live-clock dates in HTTP/production with mock dates preserved in mock mode, HTTP-facing mock/demo wording gated/softened, /dev/design-system excluded from production builds, reusable ConfirmDialog and ESLint no-alert (Iris excluded); 48 frontend test files/481 tests, tsc, ESLint and build passed.
 - 2026-11-19 - B16-5 Iris UI and chat history (feature/iris-ui-v2, PR #41): redesigned Iris with searchable history, rename/pin/unpin/delete, full-screen chat (phone drawer, Markdown, copy/read-aloud, stop, growing composer, timed voice) and shared floating UI; added owner-only PATCH /api/v1/assistant/conversations/{id} with migration and API contract updates; 221 affected backend tests and 475 frontend tests with ruff/format/migration/tsc/ESLint checks passed.
@@ -643,7 +644,7 @@ Verification: 48 tests passed across test_ai, test_aggregates and test_reports; 
 
 - Branch: `feature/frontend-phase-8`; Agent: Codex. C-3 `e4c43d0`, C-4 `ed58d3e`, C-14 `d5798ac` pushed individually. No PR/merge/deployment.
 - Final changes: authorized report-ID dialogs; Unicode PDF line shaping; submitted-date meeting controls; deduplicated Upcoming text; immutable schedule/count regression coverage; reused productivity source snapshots to remove repeated reads. Preserved every unrelated sidebar file and its documentation hunks uncommitted.
-- Feature sections/current state, changelog and build-plan Phase 8 status now reflect all C-1 through C-14. Full handoff file inventory, commits, browser matrix, bundle sizes and spec differences are in [Phase 8 verification](phase-8-verification.md).
+- Feature sections/current state, changelog and build-plan Phase 8 status now reflect all C-1 through C-14. Full handoff file inventory, commits, browser matrix, bundle sizes and spec differences are in [Phase 8 verification](../qa/phase-8-verification.md).
 - Validation: build (42 static pages), typecheck, lint and 306 tests pass in the required order, up from 289 at handoff. UTF-8/BOM, changed TypeScript line-length and whitespace audits pass. No timeout increase; the one concurrent timeout was resolved by source reuse.
 - Browser: Rahim, Sadia and Ayesha complete the requested flows at 1440/390 with no runtime/console errors. Actual downloaded PDFs exist, are non-empty and have PDF headers; Unicode daily 357,237 bytes, weekly 273,197 bytes. Additional monthly draft/PDF and admin analytics checks pass. Artifacts remain in system temp; only our isolated browser/server processes are stopped.
 - API/database/dependencies: no backend/database changes; jsPDF 4.2.1 is the sole direct addition, interaction-loaded (main chunk about 409 KiB raw / 130 KiB gzip). Owner's submit-then-download sequence and filename override the original PDF proposal; Unicode lines are rasterized. Mock generation remains on demand; real QR/TOTP, scheduler and AI stay outside this phase.
@@ -823,19 +824,19 @@ Verification: 48 tests passed across test_ai, test_aggregates and test_reports; 
 - API changes: None (mock adapter only).
 - How to test: `npm run lint` (passed), `npm run typecheck` (passed), `npm test` (34 passed), `npm run build` (passed, 12 static routes). Browser: 44 scripted checks in Microsoft Edge (driven over the DevTools protocol against the static export) covering every step, validation, the `000000` error, the 15-minute lock, paste and auto-advance, backup-code sign-in, Back at each stage, both logout paths, mobile Back and bottom-nav logout: all passed, no console errors.
 - Docs updated: `docs/frontend-build-plan.md`, `docs/project-documentation.md`, `CHANGELOG.md`.
-- Follow-ups / open questions: see [frontend-build-plan](frontend-build-plan.md#i-open-questions) (QR placeholder, "keep me signed in" / "trust this device", forgot-password contract).
+- Follow-ups / open questions: see [frontend-build-plan](../frontend/frontend-build-plan.md#i-open-questions) (QR placeholder, "keep me signed in" / "trust this device", forgot-password contract).
 
 ### 2026-11-11 — Frontend Phase 1: foundation (design tokens, UI kit, app shells)
 
 - Branch / PR: `feature/frontend-phase-1`, created from a new local `dev` (from `main`). Not pushed; no PR.
 - Agent: Claude Code.
-- Summary: Scaffolded the Next.js static-export app in `frontend/` and built the foundation from the design PDF: tokens and global styles, all shared components, admin and employee shells with mobile bottom navigation, the typed mock data layer behind `ApiClient`, salary/points/late helpers, and `/dev/design-system`. Wrote [frontend-build-plan](frontend-build-plan.md) as the frontend source of truth and marked the superseded parts of older docs.
+- Summary: Scaffolded the Next.js static-export app in `frontend/` and built the foundation from the design PDF: tokens and global styles, all shared components, admin and employee shells with mobile bottom navigation, the typed mock data layer behind `ApiClient`, salary/points/late helpers, and `/dev/design-system`. Wrote [frontend-build-plan](../frontend/frontend-build-plan.md) as the frontend source of truth and marked the superseded parts of older docs.
 - Files added/changed: `frontend/` (app, components, features, lib, messages, types, config), `docs/frontend-build-plan.md`, `docs/project-documentation.md`, `docs/projectDesign.md`, `docs/frontend.md`, `docs/Project.md`, `docs/Structure.md`, `docs/Agents.md`, `CHANGELOG.md`, `.gitignore`.
 - Database changes (migrations): None.
 - API changes: None (mock adapter only).
 - How to test: `cd frontend; npm run lint` (passed), `npm run typecheck` (passed), `npm test` (15 passed), `npm run build` (static export, passed). Pages checked in headless Edge at 1440, 768 and 390 px.
 - Docs updated: listed above.
-- Follow-ups / open questions: see [frontend-build-plan](frontend-build-plan.md#i-open-questions) (unnamed employees, logo file size, backend docs still describing security questions).
+- Follow-ups / open questions: see [frontend-build-plan](../frontend/frontend-build-plan.md#i-open-questions) (unnamed employees, logo file size, backend docs still describing security questions).
 
 - 2026-10-21: Fixed the flaky onboarding security-questions e2e failure — a closing `<Select>` panel stayed exposed in the accessibility tree for its 160 ms close animation, so its options collided with the next open listbox; the collapsing panel is now hidden from assistive technology immediately and the e2e option locators are scoped to the field's own listbox.
 
