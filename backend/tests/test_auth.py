@@ -44,6 +44,7 @@ def test_admin_login_returns_session_user_at_verify_step():
         "avatarTone": "sky",
         "firstLogin": False,
         "authStep": "verify",
+        "twoFactorEnabled": True,
     }
     assert "sessionid" in response.cookies
 

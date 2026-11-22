@@ -163,6 +163,8 @@ urlpatterns = [
     path("api/v1/assistant/chat", assistant_views.ChatView.as_view()),
     path("api/v1/assistant/voice", assistant_views.VoiceView.as_view()),
     path("api/v1/assistant/transcribe", assistant_views.TranscribeView.as_view()),
+    path("api/v1/assistant/tasks/optimize", assistant_views.TaskOptimizeView.as_view()),
+    path("api/v1/assistant/meetings/optimize", assistant_views.MeetingOptimizeView.as_view()),
     path("api/v1/assistant/conversations", assistant_views.ConversationListView.as_view()),
     path(
         "api/v1/assistant/conversations/<str:conversation_id>",

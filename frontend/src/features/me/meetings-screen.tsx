@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Pencil, Presentation } from "lucide-react";
+import { Pencil, Presentation, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { PageHeader } from "@/components/shell/app-shell";
@@ -15,6 +15,7 @@ import { TimePicker } from "@/components/surface/time-picker";
 import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/input";
+import { optimizeMeetingWithIris } from "@/lib/api/assistant";
 import type { MeetingEntry } from "@/lib/api/phase8-types";
 import { nowInstant } from "@/lib/clock";
 import { formatDate, formatDuration, formatTime } from "@/lib/format";
@@ -47,6 +48,8 @@ function Meetings({ lockedDates }: { lockedDates: string[] }) {
   const today = dhakaDate(now);
   const [date, setDate] = useState(today);
   const [editing, setEditing] = useState<MeetingEntry | null>(null);
+  const [optimizing, setOptimizing] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
   const meetings = useMyMeetings({ from: date, to: date });
   const save = useSaveMeeting();
   const toast = useToast();
@@ -67,6 +70,30 @@ function Meetings({ lockedDates }: { lockedDates: string[] }) {
     values.date === date ? overlappingMeetings(dayMeetings, { ...values, id: editing?.id }) : [];
   const locked = lockedDates.includes(date);
   const totalMinutes = toMinutesRounded(meetingSeconds(dayMeetings));
+
+  async function handleOptimizeMeeting() {
+    const currentTitle = form.getValues("title");
+    const currentNote = form.getValues("note") ?? "";
+    if (!currentTitle.trim() && !currentNote.trim()) return;
+
+    setOptimizing(true);
+    try {
+      const result = await optimizeMeetingWithIris({
+        title: currentTitle,
+        note: currentNote,
+        date: form.getValues("date"),
+        startTime: form.getValues("startTime"),
+        endTime: form.getValues("endTime"),
+      });
+      form.setValue("title", result.title, { shouldValidate: true });
+      if (result.note) form.setValue("note", result.note);
+      setAiSuggestion(result.explanation);
+    } catch {
+      // Gracefully continue
+    } finally {
+      setOptimizing(false);
+    }
+  }
 
   function changeDate(next: string) {
     setDate(next);
@@ -112,6 +139,27 @@ function Meetings({ lockedDates }: { lockedDates: string[] }) {
         <GlassCard>
           <CardHeader title={t(editing ? "phase8.meetings.edit" : "phase8.meetings.log")} />
           <form noValidate className="flex flex-col gap-4" onSubmit={form.handleSubmit(submit)}>
+            <div className="flex items-center justify-between rounded-card border border-sky/30 bg-sky/10 px-3 py-2 text-xs">
+              <div className="flex items-center gap-2">
+                <Sparkles className="size-4 text-sky-400" />
+                <span className="font-medium text-sky-200">Iris Meeting Assistant</span>
+              </div>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-7 text-xs"
+                disabled={optimizing}
+                onClick={handleOptimizeMeeting}
+              >
+                {optimizing ? "Analyzing with Iris..." : "✨ Optimize with Iris"}
+              </Button>
+            </div>
+            {aiSuggestion && (
+              <p className="rounded-card border border-sky/40 bg-sky/5 p-2.5 text-xs text-sky-300">
+                💡 {aiSuggestion}
+              </p>
+            )}
             <Field htmlFor="meeting-date" label={t("phase8.meetings.date")} required>
               <DatePicker id="meeting-date" max={today} value={date} onChange={changeDate} />
             </Field>

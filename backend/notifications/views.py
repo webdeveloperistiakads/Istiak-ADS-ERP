@@ -73,6 +73,12 @@ class NotificationsView(APIView):
     permission_classes = [IsFullyAuthenticated]
 
     def get(self, request):
+        from tasks.reminders import check_user_reminders
+
+        try:
+            check_user_reminders(request.user)
+        except Exception:
+            pass
         return Response(page(request))
 
 
@@ -80,6 +86,12 @@ class UnreadCountView(APIView):
     permission_classes = [IsFullyAuthenticated]
 
     def get(self, request):
+        from tasks.reminders import check_user_reminders
+
+        try:
+            check_user_reminders(request.user)
+        except Exception:
+            pass
         return Response({"unread": receipts(request).filter(read_at__isnull=True).count()})
 
 

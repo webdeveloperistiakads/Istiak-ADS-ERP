@@ -7,7 +7,9 @@ DEBUG = False
 # Tests never call a real model; AI/voice tests install fakes.
 AI_BASE_URL = ""
 WHISPER_ENABLED = False
+TWO_FACTOR_ENABLED = True  # tests that need it off use override_settings
 WHISPER_MODEL = "small"
+WHISPER_PRELOAD = False
 # A high ceiling keeps the exhaustive route sweeps deterministic. Individual tests
 # override one scope to prove the 429 contract.
 REST_FRAMEWORK = {

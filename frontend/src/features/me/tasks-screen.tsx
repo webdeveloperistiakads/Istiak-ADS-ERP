@@ -3,6 +3,7 @@
 import { formatShortDate } from "@/lib/format";
 
 import { useState } from "react";
+import { Sparkles } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PageHeader } from "@/components/shell/app-shell";
@@ -20,6 +21,7 @@ import { useTaskAction } from "@/lib/hooks/use-tasks";
 import { todayDate } from "@/lib/clock";
 import { isMockMode } from "@/lib/api/mode";
 import { t } from "@/lib/i18n";
+import { optimizeTaskWithIris } from "@/lib/api/assistant";
 import type { TaskInput } from "@/lib/api/phase8-types";
 import type { WorkTask } from "@/lib/api/work-types";
 import type { TaskStatus } from "@/types";
@@ -126,6 +128,9 @@ function TaskEditor({ editor, close }: { editor: Editor; close: () => void }) {
   const action = useTaskAction();
   const task = "task" in editor ? editor.task : undefined;
   const [due, setDue] = useState(task?.due ?? "");
+  const [optimizing, setOptimizing] = useState(false);
+  const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
+
   const form = useForm<TaskInput>({
     resolver: zodResolver(ownTaskSchema),
     defaultValues: {
@@ -136,6 +141,37 @@ function TaskEditor({ editor, close }: { editor: Editor; close: () => void }) {
       bucket: "bucket" in editor ? editor.bucket : "today",
     },
   });
+
+  async function handleOptimize() {
+    const currentTitle = form.getValues("title");
+    const currentNote = form.getValues("note") ?? "";
+    if (!currentTitle.trim() && !currentNote.trim()) return;
+
+    setOptimizing(true);
+    try {
+      const result = await optimizeTaskWithIris({
+        title: currentTitle,
+        note: currentNote,
+        client: form.getValues("client"),
+        priority: form.getValues("priority"),
+        bucket: "bucket" in editor ? editor.bucket : "today",
+        due: form.getValues("due"),
+      });
+      form.setValue("title", result.title, { shouldValidate: true });
+      if (result.client) form.setValue("client", result.client);
+      if (result.note) form.setValue("note", result.note);
+      if (result.priority) form.setValue("priority", result.priority);
+      if ("bucket" in editor && editor.bucket === "upcoming" && result.recommendedDue) {
+        form.setValue("due", result.recommendedDue);
+      }
+      setAiSuggestion(result.explanation);
+    } catch {
+      // Gracefully continue
+    } finally {
+      setOptimizing(false);
+    }
+  }
+
   const title = task
     ? t("phase8.tasks.changeDate")
     : t(
@@ -180,6 +216,27 @@ function TaskEditor({ editor, close }: { editor: Editor; close: () => void }) {
             action.mutate({ kind: "create", input }, { onSuccess: close }),
           )}
         >
+          <div className="flex items-center justify-between rounded-card border border-sky/30 bg-sky/10 px-3 py-2 text-xs">
+            <div className="flex items-center gap-2">
+              <Sparkles className="size-4 text-sky-400" />
+              <span className="font-medium text-sky-200">Iris Task Assistant</span>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="h-7 text-xs"
+              disabled={optimizing}
+              onClick={handleOptimize}
+            >
+              {optimizing ? "Analyzing with Iris..." : "✨ Optimize with Iris"}
+            </Button>
+          </div>
+          {aiSuggestion && (
+            <p className="rounded-card border border-sky/40 bg-sky/5 p-2.5 text-xs text-sky-300">
+              💡 {aiSuggestion}
+            </p>
+          )}
           {(["title", "client"] as const).map((name) => (
             <Field
               key={name}

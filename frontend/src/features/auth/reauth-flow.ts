@@ -30,8 +30,12 @@ export function normalizeReauthCode(raw: string): string {
   return OTP_RE.test(digits) ? digits : normalizeBackupCode(raw);
 }
 
-/** Local check before any request, so a typo never costs one of the five attempts. */
-export function reauthInputError(password: string, rawCode: string): string | null {
+/**
+ * Local check before any request, so a typo never costs one of the five attempts.
+ * `withCode` is false when 2-step verification is turned off: the password is enough.
+ */
+export function reauthInputError(password: string, rawCode: string, withCode = true): string | null {
+  if (!withCode) return password ? null : t("auth.reauth.passwordRequired");
   if (!password || !rawCode.trim()) return t("auth.reauth.required");
   const code = normalizeReauthCode(rawCode);
   return OTP_RE.test(code) || BACKUP_RE.test(code) ? null : t("auth.reauth.codeShape");
@@ -43,15 +47,16 @@ export function reauthInputError(password: string, rawCode: string): string | nu
  */
 export async function confirmThenRun<T>(
   auth: Pick<ApiClient["auth"], "reauthenticate">,
-  input: { password: string; code: string; purpose: ReauthPurpose },
+  input: { password: string; code: string; purpose: ReauthPurpose; withCode?: boolean },
   action: () => Promise<T>,
 ): Promise<T> {
-  const problem = reauthInputError(input.password, input.code);
+  const withCode = input.withCode ?? true;
+  const problem = reauthInputError(input.password, input.code, withCode);
   if (problem) throw new ReauthFlowError("confirm", new ApiError(problem, 422, "validation"));
   try {
     await auth.reauthenticate({
       currentPassword: input.password,
-      code: normalizeReauthCode(input.code),
+      ...(withCode ? { code: normalizeReauthCode(input.code) } : {}),
       purpose: input.purpose,
     });
   } catch (error) {

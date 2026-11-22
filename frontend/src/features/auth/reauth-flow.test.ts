@@ -38,6 +38,27 @@ describe("Confirm it's you: input", () => {
   });
 });
 
+describe("Confirm it's you: 2-step verification turned off", () => {
+  it("needs only the password", () => {
+    expect(reauthInputError("", "", false)).toBe(t("auth.reauth.passwordRequired"));
+    expect(reauthInputError("Glass@Sky7", "", false)).toBeNull();
+  });
+
+  it("sends no code to the server", async () => {
+    const { auth, calls } = authStub();
+    const action = vi.fn(async () => "done");
+    await expect(
+      confirmThenRun(
+        auth,
+        { password: "Glass@Sky7", code: "", purpose: "credential_admin", withCode: false },
+        action,
+      ),
+    ).resolves.toBe("done");
+    expect(calls).toEqual([{ currentPassword: "Glass@Sky7", purpose: "credential_admin" }]);
+    expect(action).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("Confirm it's you: flow", () => {
   it("re-checks with the purpose, then runs the protected action once", async () => {
     const { auth, calls } = authStub();

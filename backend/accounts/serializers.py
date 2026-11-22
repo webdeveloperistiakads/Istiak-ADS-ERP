@@ -1,11 +1,14 @@
 from rest_framework import serializers
 
 from accounts.security import password_problems
-from accounts.twofactor import is_code_shape, normalize_code
+from accounts.twofactor import is_code_shape, normalize_code, two_factor_enabled
 
 
 def session_user(user, step: str) -> dict:
-    """SessionUser DTO (docs/backend/api-contract.md). Employees add employeeId and "Role · Department"."""
+    """SessionUser DTO (docs/backend/api-contract.md).
+
+    Employees add employeeId and "Role · Department".
+    """
     body = {
         "username": user.username,
         "role": user.role,
@@ -14,6 +17,7 @@ def session_user(user, step: str) -> dict:
         "avatarTone": user.avatar_tone,
         "firstLogin": user.must_change_password,
         "authStep": step,
+        "twoFactorEnabled": two_factor_enabled(),
     }
     employee = _employee_of(user)
     if employee is not None:
@@ -88,7 +92,7 @@ class CodeSerializer(serializers.Serializer):
 
 class ReauthSerializer(serializers.Serializer):
     currentPassword = serializers.CharField(max_length=256, trim_whitespace=False)  # noqa: N815
-    code = serializers.CharField(max_length=32)
+    code = serializers.CharField(max_length=32, required=False)  # required while 2FA is on
     purpose = serializers.ChoiceField(
         choices=["backup_codes", "authenticator_move", "credential_admin"]
     )

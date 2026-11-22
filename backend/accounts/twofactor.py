@@ -8,6 +8,7 @@ import uuid
 from datetime import timedelta
 
 import pyotp
+from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
 from django.db import transaction
 from django.utils import timezone
@@ -40,6 +41,11 @@ def is_code_shape(code: str, *, allow_backup: bool) -> bool:
 
 def credential_for(user) -> TotpCredential | None:
     return TotpCredential.all_companies.filter(user=user).first()
+
+
+def two_factor_enabled() -> bool:
+    """Company-wide switch (TWO_FACTOR_ENABLED). Off: password-only sign-in and step-up."""
+    return settings.TWO_FACTOR_ENABLED
 
 
 def has_confirmed_totp(user) -> bool:
@@ -241,11 +247,16 @@ def pop_display(session) -> list[str] | None:
 
 
 def step_after_password(user) -> str:
-    """Temporary password first; then 2FA setup if none is confirmed yet; otherwise verify."""
+    """Temporary password first; then 2FA setup if none is confirmed yet; otherwise verify.
+
+    With 2-step sign-in turned off, the password is enough.
+    """
     from accounts.models import AuthStep
 
     if user.must_change_password:
         return AuthStep.NEW_PASSWORD
+    if not two_factor_enabled():
+        return AuthStep.DONE
     if has_confirmed_totp(user):
         return AuthStep.VERIFY
     return AuthStep.TWO_FACTOR_SETUP

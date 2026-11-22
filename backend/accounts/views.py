@@ -116,9 +116,11 @@ class ChangePasswordView(APIView):
             user.set_password(data.validated_data["newPassword"])
             user.must_change_password = False
             user.password_changed_at = timezone.now()
+            step = step_after_password(user)
+            if step == AuthStep.DONE and user.onboarding_completed_at is None:
+                user.onboarding_completed_at = timezone.now()  # 2-step sign-in is off
             user.save()
             update_session_auth_hash(request._request, user)  # keep this session signed in
-            step = step_after_password(user)
             advance_challenge(request._request, request.auth, step)
         return Response(session_user(user, step))
 

@@ -25,6 +25,9 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+const twoFactor = vi.hoisted(() => ({ on: true }));
+vi.mock("@/lib/auth/session", () => ({ useTwoFactorEnabled: () => twoFactor.on }));
+
 const { SettingsShell } = await import("./settings-shell");
 const { SettingsReveal, SettingsSkeleton } = await import("./skeleton");
 
@@ -116,6 +119,17 @@ describe("unsaved-changes guard", () => {
     expect(save).toHaveBeenCalledTimes(1);
     // The extra Back entry is replaced, not left in history.
     expect(router.replace).toHaveBeenCalledWith("/admin/dashboard/");
+  });
+
+  it("hides the Employee 2FA page from the menu while 2-step verification is off", () => {
+    twoFactor.on = false;
+    try {
+      render(<SettingsShell>{null}</SettingsShell>);
+      expect(screen.queryByRole("link", { name: t("adminC.twoFactor") })).toBeNull();
+      expect(screen.getByRole("link", { name: t("adminC.stellar") })).toBeTruthy();
+    } finally {
+      twoFactor.on = true;
+    }
   });
 
   it("Discard leaves without saving; Stellar-style pages offer no Save and continue", async () => {

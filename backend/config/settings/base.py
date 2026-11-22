@@ -87,6 +87,7 @@ CSRF_COOKIE_HTTPONLY = False
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 CSRF_FAILURE_VIEW = "core.errors.csrf_failure"
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
@@ -110,6 +111,12 @@ AI_TEAM_TIMEOUT = env.float("AI_TEAM_TIMEOUT", default=600.0)
 # Iris voice: local faster-whisper only. No cloud speech service is used.
 WHISPER_ENABLED = env.bool("WHISPER_ENABLED", default=False)
 WHISPER_MODEL = env("WHISPER_MODEL", default="small")
+# Load the speech model in the background when an Iris page opens (first answer is faster).
+WHISPER_PRELOAD = env.bool("WHISPER_PRELOAD", default=True)
+
+# Google Authenticator 2-step sign-in. false = password only; saved authenticators and backup
+# codes are kept, so turning it back on restores them.
+TWO_FACTOR_ENABLED = env.bool("TWO_FACTOR_ENABLED", default=True)
 
 # Field encryption / HMAC keys are used from B2 on.
 FIELD_ENCRYPTION_KEYS = env.list("FIELD_ENCRYPTION_KEYS", default=[])

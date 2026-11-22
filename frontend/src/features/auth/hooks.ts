@@ -8,9 +8,9 @@ import { destinationFor } from "@/lib/auth/guard";
 import { t } from "@/lib/i18n";
 import type { SessionUser } from "@/types";
 
-import { sessionKey, useSession, useLogout } from "@/lib/auth/session";
+import { sessionKey, useSession, useLogout, useTwoFactorEnabled } from "@/lib/auth/session";
 
-export { sessionKey, useSession, useLogout };
+export { sessionKey, useSession, useLogout, useTwoFactorEnabled };
 
 /**
  * Wraps one sign-in step: on success the session is updated and the browser

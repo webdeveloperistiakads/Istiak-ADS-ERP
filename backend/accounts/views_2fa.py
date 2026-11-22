@@ -8,7 +8,7 @@ import segno
 from django.db import transaction
 from django.http import HttpResponse
 from django.utils import timezone
-from rest_framework.exceptions import Throttled
+from rest_framework.exceptions import Throttled, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -98,6 +98,12 @@ def _require_reauth(request, purpose: str) -> None:
     live = challenge.reauth_expires_at and challenge.reauth_expires_at > timezone.now()
     if challenge.reauth_purpose != purpose or not live:
         raise ContractError(403, "forbidden", message="Confirm your password and code to continue.")
+
+
+def _require_two_factor_on() -> None:
+    """Authenticator and backup-code actions are closed while 2-step sign-in is turned off."""
+    if not twofactor.two_factor_enabled():
+        raise ContractError(409, "conflict", message="2-step verification is turned off.")
 
 
 def _use_reauth(request) -> None:
@@ -240,19 +246,25 @@ class VerifyView(APIView):
 
 
 class ReauthenticateView(APIView):
-    """Password + TOTP/backup code gives a 5-minute, one-use grant for one purpose."""
+    """Password + TOTP/backup code gives a 5-minute, one-use grant for one purpose.
+
+    With 2-step sign-in turned off, the password alone is enough.
+    """
 
     def post(self, request):
         data = ReauthSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         user, values = request.user, data.validated_data
+        need_code = twofactor.two_factor_enabled()
+        if need_code and not values.get("code"):
+            raise ValidationError({"code": ["This field is required."]})
         failed = {"password": False}
 
         def check() -> bool:
             if not user.check_password(values["currentPassword"]):
                 failed["password"] = True
                 return False
-            return twofactor.verify_second_factor(user, values["code"])
+            return not need_code or twofactor.verify_second_factor(user, values["code"])
 
         _guarded(
             request,
@@ -277,6 +289,7 @@ class RegenerateBackupCodesView(APIView):
     permission_classes = [IsEmployee]
 
     def post(self, request):
+        _require_two_factor_on()
         _require_reauth(request, "backup_codes")
         with transaction.atomic():
             codes = twofactor.issue_backup_codes(request.user)
@@ -300,6 +313,7 @@ class AuthenticatorMoveView(APIView):
     permission_classes = [IsFullyAuthenticated]
 
     def post(self, request):
+        _require_two_factor_on()
         user = request.user
         by_backup = "code" in request.data
         if by_backup:

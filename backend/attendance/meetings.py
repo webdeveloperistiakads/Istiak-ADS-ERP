@@ -105,4 +105,15 @@ def save_meeting(request, employee, values, meeting_id=None):
         subject_type="meeting",
         subject_public_id=row.public_id,
     )
+    from notifications.services import notify
+
+    notify(
+        company_id=employee.company_id,
+        event_key=f"meeting-logged-congrats:{row.public_id}:{row.version}",
+        title="🎉 Meeting Logged!",
+        body=f"Great work wrapping up and logging '{row.title}'.",
+        audience="employee",
+        users=[employee.user],
+        related=("meeting", row.public_id),
+    )
     return row

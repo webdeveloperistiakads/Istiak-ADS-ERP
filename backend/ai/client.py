@@ -56,6 +56,55 @@ class ChatClient:
         except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
             raise AIUnavailable(type(e).__name__) from e
 
+    def stream_chat(self, messages: list[dict], tools: list[dict] | None = None):
+        """Stream one chat turn that may call tools.
+
+        Yields ("content", text) for answer text as it arrives and, at the end, at most one
+        ("tool_calls", [{"id", "name", "arguments"}]) when the model asked for tools.
+        """
+        if not self.base_url:
+            raise AIUnavailable("AI is not configured.")
+        body = {"model": self.model, "messages": messages, "temperature": 0.2, "stream": True}
+        if tools:
+            body["tools"] = tools
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        request = urllib.request.Request(
+            f"{self.base_url}/chat/completions",
+            data=json.dumps(body).encode(),
+            headers=headers,
+            method="POST",
+        )
+        calls: dict[int, dict] = {}
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:  # noqa: S310
+                for raw in response:
+                    line = raw.decode("utf-8").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    delta = json.loads(data)["choices"][0].get("delta", {})
+                    if delta.get("content"):
+                        yield ("content", delta["content"])
+                    for part in delta.get("tool_calls") or []:
+                        call = calls.setdefault(
+                            part.get("index", len(calls)), {"id": "", "name": "", "arguments": ""}
+                        )
+                        call["id"] = part.get("id") or call["id"]
+                        function = part.get("function") or {}
+                        call["name"] += function.get("name") or ""
+                        arguments = function.get("arguments")
+                        if isinstance(arguments, dict):
+                            arguments = json.dumps(arguments)
+                        call["arguments"] += arguments or ""
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
+            raise AIUnavailable(type(e).__name__) from e
+        if calls:
+            yield ("tool_calls", [calls[index] for index in sorted(calls)])
+
     def complete(self, system: str, user: str, *, json_output=False) -> str:
         if not self.base_url:
             raise AIUnavailable("AI is not configured.")

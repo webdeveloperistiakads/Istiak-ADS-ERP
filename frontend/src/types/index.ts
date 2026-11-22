@@ -72,6 +72,11 @@ export interface SessionUser {
   firstLogin: boolean;
   /** Sign-in step still to complete; "done" once fully signed in. */
   authStep: AuthStep;
+  /**
+   * Company-wide Google Authenticator switch (server TWO_FACTOR_ENABLED). false = password-only
+   * sign-in, and every authenticator screen is hidden. Missing (mock mode) means on.
+   */
+  twoFactorEnabled?: boolean;
 }
 
 /**

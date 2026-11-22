@@ -291,6 +291,21 @@ class MyTaskStatusView(APIView):
                     from kpi.services import queue_task_completion
 
                     queue_task_completion(task)  # candidate only, never applied here
+
+                from notifications.services import notify
+
+                notify(
+                    company_id=task.company_id,
+                    event_key=f"task-completed-congrats:{task.public_id}",
+                    title="🎉 Task Completed!",
+                    body=(
+                        f"Congratulations! You completed '{task.title}'. "
+                        "Great job keeping the workflow on track!"
+                    ),
+                    audience="employee",
+                    users=[task.employee.user],
+                    related=("task", task.public_id),
+                )
         return Response(task_dto(task))
 
 

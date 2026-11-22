@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { SpeechToText } from "./speech-to-text";
 import { joinResults } from "./live-recognition";
+import { SERVER_TIMEOUT_MS } from "./use-speech-to-text";
 
 const server = vi.hoisted(() => ({ available: vi.fn(), transcribe: vi.fn() }));
 vi.mock("./transcriber", () => ({
@@ -67,6 +68,7 @@ beforeEach(() => {
   vi.stubGlobal("MediaRecorder", FakeMediaRecorder);
 });
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.unstubAllGlobals();
 });
@@ -155,6 +157,55 @@ describe("SpeechToText", () => {
     expect(props.onTranscript).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Dismiss error" }));
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("stops waiting for a slow server and uses the live text", async () => {
+    useLive(true);
+    server.transcribe.mockImplementation(
+      (_audio: Blob, _language: string, signal: AbortSignal) =>
+        new Promise((_resolve, reject) =>
+          signal.addEventListener("abort", () => reject(new Error("aborted"))),
+        ),
+    );
+    const props = renderControl();
+
+    fireEvent.click(await mic());
+    await finish();
+    FakeRecognition.instances[0].say("live text wins");
+    const stopButton = await finish();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(stopButton);
+      await act(() => vi.advanceTimersByTimeAsync(SERVER_TIMEOUT_MS));
+    } finally {
+      vi.useRealTimers();
+    }
+
+    await waitFor(() => expect(props.onTranscript).toHaveBeenCalledWith("live text wins"));
+    expect((server.transcribe.mock.calls[0][2] as AbortSignal).aborted).toBe(true);
+  });
+
+  it("says it took too long when the server times out and there is no live text", async () => {
+    server.transcribe.mockImplementation(
+      (_audio: Blob, _language: string, signal: AbortSignal) =>
+        new Promise((_resolve, reject) =>
+          signal.addEventListener("abort", () => reject(new Error("aborted"))),
+        ),
+    );
+    renderControl();
+
+    fireEvent.click(await mic());
+    await finish();
+    const stopButton = await finish();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      fireEvent.click(stopButton);
+      await act(() => vi.advanceTimersByTimeAsync(SERVER_TIMEOUT_MS));
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect((await screen.findByRole("alert")).textContent).toContain("took too long");
   });
 
   it("reports silence when nothing was heard", async () => {

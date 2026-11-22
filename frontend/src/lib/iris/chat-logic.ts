@@ -61,6 +61,17 @@ export function applyIrisToken(messages: IrisMessage[], token: string): IrisMess
   return changed ? next : messages;
 }
 
+/** Shows what Iris is doing (looking up data) until the first answer word arrives. */
+export function applyIrisStatus(messages: IrisMessage[], status: string): IrisMessage[] {
+  let changed = false;
+  const next = messages.map((message) => {
+    if (message.id !== IRIS_STREAMING_ID || !message.streaming) return message;
+    changed = true;
+    return { ...message, status };
+  });
+  return changed ? next : messages;
+}
+
 /** Stops the thinking state and replaces the temporary id with the saved message id. */
 export function finishIrisReply(messages: IrisMessage[], result: IrisSendResult): IrisMessage[] {
   let changed = false;

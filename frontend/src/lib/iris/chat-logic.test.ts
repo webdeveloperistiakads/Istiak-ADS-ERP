@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   IRIS_MAX_MESSAGE_CHARS,
+  applyIrisStatus,
   applyIrisToken,
   beginIrisReply,
   failIrisReply,
@@ -44,6 +45,15 @@ describe("Iris chat logic", () => {
 
     messages = finishIrisReply(messages, { conversationId: "c1", text: "Iris knows.", messageId: 7 });
     expect(messages[1]).toMatchObject({ id: "assistant-7", content: "Iris knows.", streaming: false });
+  });
+
+  it("shows what Iris is looking up until the answer starts", () => {
+    let messages = beginIrisReply([], "Who was absent?");
+    messages = applyIrisStatus(messages, "Checking attendance for 2026-11-20…");
+    expect(messages[1]).toMatchObject({ streaming: true, status: "Checking attendance for 2026-11-20…" });
+    expect(applyIrisStatus(messages.map((row) => ({ ...row, streaming: false })), "x")[1].status).toBe(
+      "Checking attendance for 2026-11-20…",
+    );
   });
 
   it("turns a failed stream into an error bubble", () => {

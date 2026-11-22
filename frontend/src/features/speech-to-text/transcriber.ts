@@ -11,7 +11,7 @@ export type SpeechLanguage = "en" | "bn";
 export interface Transcriber {
   /** True when the server has WHISPER_ENABLED. Never throws. */
   available(): Promise<boolean>;
-  transcribe(audio: Blob, language: SpeechLanguage): Promise<string>;
+  transcribe(audio: Blob, language: SpeechLanguage, signal?: AbortSignal): Promise<string>;
 }
 
 const CSRF_COOKIE = "XSRF-TOKEN";
@@ -39,7 +39,7 @@ export class HttpTranscriber implements Transcriber {
     }
   }
 
-  async transcribe(audio: Blob, language: SpeechLanguage): Promise<string> {
+  async transcribe(audio: Blob, language: SpeechLanguage, signal?: AbortSignal): Promise<string> {
     if (!csrfToken()) await bootstrapCsrf();
     const send = () => {
       const form = new FormData();
@@ -51,6 +51,7 @@ export class HttpTranscriber implements Transcriber {
         headers: token ? { [CSRF_HEADER]: token } : {},
         credentials: "include",
         body: form,
+        signal,
       });
     };
     let response = await send();

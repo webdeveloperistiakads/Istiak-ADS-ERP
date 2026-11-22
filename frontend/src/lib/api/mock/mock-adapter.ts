@@ -604,7 +604,7 @@ export const mockAdapter: ApiClient = {
       const lock = currentLockState(session.lock, Date.now());
       if (isLocked(lock, Date.now())) return fail(lockedError(lock));
       const passwordOk = account.password === currentPassword;
-      if (!passwordOk || !isValidSecondFactor(account, code.trim().toUpperCase())) {
+      if (!passwordOk || !isValidSecondFactor(account, (code ?? "").trim().toUpperCase())) {
         const { next, error } = wrongAttempt(lock, passwordOk ? "invalid_code" : "invalid_credentials");
         writeSession({ ...session, lock: next });
         return fail(error);

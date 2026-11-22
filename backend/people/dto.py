@@ -1,4 +1,7 @@
-"""Wire JSON for Department, JobRole and Employee (docs/backend/api-contract.md). camelCase, string IDs."""
+"""Wire JSON for Department, JobRole and Employee (docs/backend/api-contract.md).
+
+camelCase, string IDs.
+"""
 
 from decimal import Decimal
 

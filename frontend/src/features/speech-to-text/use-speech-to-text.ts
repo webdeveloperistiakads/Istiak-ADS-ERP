@@ -6,6 +6,9 @@ import { liveRecognitionSupported, startLiveRecognition, type LiveSession } from
 import { serverTranscriptionAvailable, transcriber, type SpeechLanguage } from "./transcriber";
 import { useSpeechRecorder } from "./use-speech-recorder";
 
+/** Give up on the server after this long and use the live text instead. */
+export const SERVER_TIMEOUT_MS = 25_000;
+
 interface Options {
   language: SpeechLanguage;
   onTranscript: (text: string) => void;
@@ -79,17 +82,25 @@ export function useSpeechToText({ language, onTranscript, onPreview }: Options) 
 
     setTranscribing(true);
     const audio = result.audio;
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, SERVER_TIMEOUT_MS);
     try {
       const [liveText, serverText] = await Promise.all([
         session ? session.finish() : Promise.resolve(previewRef.current),
         server
-          ? transcriber.transcribe(audio, language).catch(() => null)
+          ? transcriber.transcribe(audio, language, controller.signal).catch(() => null)
           : Promise.resolve(""),
       ]);
       const finalText = (serverText || liveText).trim();
       if (finalText) handlers.current.onTranscript(finalText);
+      else if (timedOut) setError("speechToText.timeout");
       else setError(serverText === null ? "speechToText.transcribeError" : "speechToText.noSpeech");
     } finally {
+      clearTimeout(timer);
       setTranscribing(false);
       setPreview("");
     }

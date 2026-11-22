@@ -120,6 +120,7 @@ export class HttpIrisClient implements IrisClient {
     let done: IrisSendResult | undefined;
 
     const handle = (event: IrisStreamEvent) => {
+      if (typeof event.status === "string" && event.status) input.onStatus?.(event.status);
       if (typeof event.delta === "string" && event.delta) {
         joined += event.delta;
         input.onToken(event.delta);

@@ -120,7 +120,8 @@ export type ReauthPurpose = "backup_codes" | "authenticator_move" | "credential_
 
 export interface ReauthInput {
   currentPassword: string;
-  code: string;
+  /** Required while 2-step verification is on; left out when it is turned off. */
+  code?: string;
   purpose: ReauthPurpose;
 }
 

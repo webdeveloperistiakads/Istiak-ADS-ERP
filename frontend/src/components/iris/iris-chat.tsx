@@ -7,6 +7,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types";
 import {
+  applyIrisStatus,
   applyIrisToken,
   beginIrisReply,
   cleanIrisMessage,
@@ -180,6 +181,7 @@ export function IrisChat({
         message: question,
         ...(activeId ? { conversationId: activeId } : {}),
         onToken: (token) => setMessages((current) => applyIrisToken(current, token)),
+        onStatus: (status) => setMessages((current) => applyIrisStatus(current, status)),
       });
       setMessages((current) => finishIrisReply(current, result));
       if (result.conversationId) setActiveId(result.conversationId);

@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api/client";
 import type { ReauthPurpose } from "@/lib/api/types";
 import { t } from "@/lib/i18n";
+import { useTwoFactorEnabled } from "@/lib/auth/session";
 import { confirmThenRun, reauthErrorMessage } from "./reauth-flow";
 
 interface ReauthDialogProps {
@@ -25,7 +26,7 @@ interface ReauthDialogProps {
 
 /**
  * The one "Confirm it's you" dialog: password + authenticator code → /auth/reauthenticate →
- * the protected action. Nothing typed here is kept after the dialog closes.
+ * the protected action. With 2-step verification turned off it asks for the password only. Nothing typed here is kept after the dialog closes.
  */
 export function ReauthDialog({ open, onOpenChange, ...props }: ReauthDialogProps) {
   return (
@@ -46,6 +47,7 @@ function ReauthContent({
   const [code, setCode] = React.useState("");
   const [pending, setPending] = React.useState(false);
   const [error, setError] = React.useState<unknown>(null);
+  const withCode = useTwoFactorEnabled();
   const message = reauthErrorMessage(error);
 
   async function submit(event: React.FormEvent) {
@@ -54,7 +56,7 @@ function ReauthContent({
     setPending(true);
     setError(null);
     try {
-      await confirmThenRun(api.auth, { password, code, purpose }, onConfirmed);
+      await confirmThenRun(api.auth, { password, code, purpose, withCode }, onConfirmed);
       close();
     } catch (failure) {
       setError(failure);
@@ -80,19 +82,26 @@ function ReauthContent({
             onChange={(event) => setPassword(event.target.value)}
           />
         </Field>
-        <Field htmlFor="reauth-code" label={t("auth.reauth.code")} hint={t("auth.reauth.codeHint")} required>
-          <Input
-            id="reauth-code"
-            icon={<KeyRound />}
-            autoComplete="one-time-code"
-            autoCapitalize="characters"
-            spellCheck={false}
-            maxLength={12}
-            aria-describedby="reauth-code-note"
-            value={code}
-            onChange={(event) => setCode(event.target.value)}
-          />
-        </Field>
+        {withCode && (
+          <Field
+            htmlFor="reauth-code"
+            label={t("auth.reauth.code")}
+            hint={t("auth.reauth.codeHint")}
+            required
+          >
+            <Input
+              id="reauth-code"
+              icon={<KeyRound />}
+              autoComplete="one-time-code"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={12}
+              aria-describedby="reauth-code-note"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+            />
+          </Field>
+        )}
         <p className="type-label flex items-center gap-2 text-xs">
           <ShieldCheck className="size-4 shrink-0" />
           {t("auth.reauth.note")}

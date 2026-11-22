@@ -9,6 +9,8 @@ export interface IrisMessage {
   createdAt?: string;
   /** True while tokens are still arriving. */
   streaming?: boolean;
+  /** What Iris is doing before the answer starts, e.g. "Checking attendance…". */
+  status?: string;
 }
 
 export interface IrisConversationSummary {
@@ -29,6 +31,8 @@ export interface IrisConversation extends IrisConversationSummary {
 
 export interface IrisStreamEvent {
   delta?: string;
+  /** A progress line while Iris thinks or looks data up; not part of the answer. */
+  status?: string;
   done?: boolean;
   conversationId?: string;
   messageId?: number;
@@ -40,6 +44,7 @@ export interface IrisSendInput {
   message: string;
   conversationId?: string;
   onToken: (token: string) => void;
+  onStatus?: (status: string) => void;
   signal?: AbortSignal;
   onConversation?: (id: string) => void;
 }

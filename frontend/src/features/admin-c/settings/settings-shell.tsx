@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { PageHeader } from "@/components/shell/app-shell";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { useTwoFactorEnabled } from "@/lib/auth/session";
 import { useReducedMotion } from "@/lib/hooks/use-reduced-motion";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -226,6 +227,8 @@ function SettingsMenu({
 }) {
   const nav = useRef<HTMLElement>(null);
   const indicator = useRef<HTMLSpanElement>(null);
+  const twoFactorOn = useTwoFactorEnabled();
+  const pages = SETTINGS_PAGES.filter((page) => twoFactorOn || page.id !== "two-factor");
 
   useLayoutEffect(() => {
     const menu = nav.current;
@@ -273,7 +276,7 @@ function SettingsMenu({
         data-testid="settings-indicator"
         className="pointer-events-none absolute top-0 left-0 rounded-button border border-sky/40 bg-sky-soft opacity-0 data-[ready=true]:transition-[transform,width,height] data-[ready=true]:duration-[240ms] data-[ready=true]:ease-[cubic-bezier(0.2,0.7,0.2,1)]"
       />
-      {SETTINGS_PAGES.map(({ id, label }) => (
+      {pages.map(({ id, label }) => (
         <Link
           key={id}
           href={settingsHref(id)}

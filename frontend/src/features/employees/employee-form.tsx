@@ -21,6 +21,7 @@ import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api/client";
+import { useTwoFactorEnabled } from "@/lib/auth/session";
 import { generateTempPassword, generateUsername, nextEmployeeId } from "@/lib/employees";
 import { formatBdt, formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -161,6 +162,7 @@ function EmployeeForm({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const twoFactorOn = useTwoFactorEnabled();
   const save = useSaveEmployee();
   const [saveError, setSaveError] = useState("");
   const form = useForm<EmployeeValues>({
@@ -569,12 +571,16 @@ function EmployeeForm({
               <dd>{values.weeklyOff.map((day) => t(`employeeForm.${day}`)).join(", ") || "—"}</dd>
               <dt className="text-muted">{t("employeeForm.fingerprintShort")}</dt>
               <dd className="break-all">{values.fingerprintId || "—"}</dd>
-              <dt className="text-muted">{t("people.twoFactor")}</dt>
-              <dd className={cn(employee?.twoFactor === "on" && "text-success-text")}>
-                {employee
-                  ? t(employee.twoFactor === "on" ? "people.on" : "people.notSet")
-                  : t("employeeForm.firstLogin")}
-              </dd>
+              {twoFactorOn && (
+                <>
+                  <dt className="text-muted">{t("people.twoFactor")}</dt>
+                  <dd className={cn(employee?.twoFactor === "on" && "text-success-text")}>
+                    {employee
+                      ? t(employee.twoFactor === "on" ? "people.on" : "people.notSet")
+                      : t("employeeForm.firstLogin")}
+                  </dd>
+                </>
+              )}
             </dl>
           </GlassCard>
           {employee ? (

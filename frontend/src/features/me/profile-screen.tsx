@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import type { DateString } from "@/types";
 import { ChangeAuthenticatorButton } from "@/features/auth/change-authenticator";
 import { ReauthDialog } from "@/features/auth/reauth-dialog";
+import { useTwoFactorEnabled } from "@/lib/auth/session";
 import { useMyCommand } from "./hooks";
 import { daysBetween } from "./logic";
 import { passwordChangeSchema, type PasswordChangeValues } from "./schemas";
@@ -54,6 +55,7 @@ function timeAgo(date: DateString, today: DateString): string {
 
 function Profile({ data }: { data: MyData }) {
   const { employee } = data;
+  const twoFactorOn = useTwoFactorEnabled();
   const department = data.departments.find((item) => item.id === employee.departmentId)?.name ?? "";
   const weeklyOff = employee.weeklyOff.map((day) => t(`employeeForm.${day}`)).join(", ");
   const details = [
@@ -118,7 +120,7 @@ function Profile({ data }: { data: MyData }) {
 
         <div className="flex flex-col gap-6">
           <PasswordCard data={data} />
-          <TwoFactorCard data={data} />
+          {twoFactorOn && <TwoFactorCard data={data} />}
         </div>
       </div>
     </>

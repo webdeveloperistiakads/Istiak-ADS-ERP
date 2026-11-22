@@ -17,6 +17,7 @@ import { ChangeAuthenticatorButton } from "@/features/auth/change-authenticator"
 import { ReauthDialog } from "@/features/auth/reauth-dialog";
 import { ResetPasswordButton } from "@/features/employees/reset-password";
 import type { AdminData } from "@/lib/api/admin-c-types";
+import { useTwoFactorEnabled } from "@/lib/auth/session";
 import { t } from "@/lib/i18n";
 import type { Employee } from "@/types";
 import { useAdminCommand } from "../hooks";
@@ -24,6 +25,14 @@ import { resetSchema } from "../schemas";
 import { PeopleSettingsData } from "./skeleton";
 
 export function TwoFactorSettingsPage() {
+  const twoFactorOn = useTwoFactorEnabled();
+  if (!twoFactorOn) {
+    return (
+      <GlassCard className="min-w-0">
+        <CardHeader title={t("adminC.twoFactor")} subtitle={t("adminC.twoFactorOff")} />
+      </GlassCard>
+    );
+  }
   return (
     <PeopleSettingsData page="two-factor">
       {(admin, employees) => <TwoFactorSettings view={{ admin, employees }} />}

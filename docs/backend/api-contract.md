@@ -352,7 +352,7 @@ They are counted separately from the 88 compatibility endpoints.
 | --- | --- | --- | --- | --- | --- |
 | GET | `/api/v1/auth/csrf` | P | none | 204, cookies | First-party CSRF bootstrap. |
 | POST | `/api/v1/admin/employees/{id}/temporary-password` | A + recent reauth | `{"temporaryPassword":"Example@Pass8","reason":"In-person handoff"}` | 204 | Set hash/force change, revoke old sessions/challenges/TOTP setup as appropriate; never echo password. |
-| POST | `/api/v1/auth/reauthenticate` | S | `{"currentPassword":"Example@Pass8","code":"123456","purpose":"backup_codes"}` | 204 + short session grant | Verify password and TOTP/unused backup, grant purpose-bound step-up for 5 minutes. No bearer token. |
+| POST | `/api/v1/auth/reauthenticate` | S | `{"currentPassword":"Example@Pass8","code":"123456","purpose":"backup_codes"}` | 204 + short session grant | Verify password and TOTP/unused backup, grant purpose-bound step-up for 5 minutes. No bearer token. With `TWO_FACTOR_ENABLED=false`, `code` is omitted and the password alone grants the step-up. |
 | GET | `/api/v1/auth/two-factor/qr` | O:two_factor_setup | none | private `image/svg+xml` | Real scannable QR generated locally from the setup URI; no third-party QR service. |
 | POST | `/api/v1/auth/backup-codes/reissue` | O:backup_codes | `{"code":"123456"}` | 204 | Explicit confirmed replacement after lost one-time display; TOTP proof, invalidate all old codes. |
 | PUT | `/api/v1/admin/integrations/stellar` | A + recent reauth | `{"account":"provider-account","credential":"write-only-secret"}` | `{"configured":true}` | Settings → Stellar API "Save credential" (after "Confirm it's you"). Fernet-encrypted, never read back; `sync_stellar` and queued syncs prefer the saved account/credential over `.env`. The RAMS client itself is still unimplemented (vendor API unconfirmed). |
@@ -460,12 +460,25 @@ as the assistant reply.
 `X-Accel-Buffering: no`). Each SSE frame is one JSON object on a `data:` line:
 
 ```
+data: {"status":"Thinking…"}
+
+data: {"status":"Checking attendance for 2026-11-20…"}
+
 data: {"delta":"Iris "}
 
 data: {"delta":"helps "}
 
 data: {"done":true,"conversationId":"<uuid>","messageId":42,"text":"Iris helps you."}
 ```
+
+`status` frames are progress lines shown until the first `delta`; they are not part of the answer
+and are not stored. Before answering, Iris may call read-only tools (at most 4 rounds; the last
+round must answer): admins get `attendance_on_date`, `attendance_summary`, `leave_requests`,
+`tasks`, `find_employee` and `payroll_overview`; employees get `my_attendance`, `my_tasks` and
+`my_leave_requests`. Tools read through the tenant context only. Admin tools may return
+employee names (owner decision, 21 Nov 2026) but never individual salaries or leave reasons;
+department salary totals for fewer than 2 people are hidden. Ranges are capped at 62 days and
+40 rows. The prompt includes a 14-day calendar so the model never computes weekdays.
 
 `IrisConversation`: `{"id":"<uuid>","title":"New chat","createdAt":"...Z","updatedAt":"...Z",
 "pinned":false,"pinnedAt":null,"preview":"short preview","messageCount":2,"lastMessage":"…"}`; detail adds `messages: [{id,role,content,createdAt}]` where `role` is
@@ -477,7 +490,11 @@ Voice uses local `faster-whisper` only: `WHISPER_ENABLED=false` (default) hides 
 multipart `audio` file up to 10 MB and 60 seconds, keeps the bytes in memory, writes no audio to disk,
 and returns `{"text":"..."}`. The optional multipart `language` field is `en`, `bn` or `auto`
 (missing/empty/`auto` lets Whisper detect the language); any other value returns `422 validation`
-with an `errors.language` entry. Empty/missing/oversized/too-long audio returns `422 validation`;
+with an `errors.language` entry. Decoding is bounded (no cross-window conditioning, one
+temperature fallback, output capped by audio length) and output that is mostly neither Latin nor
+Bangla script is treated as a hallucination and returned as `{"text":""}`. When `WHISPER_PRELOAD`
+is true (default), `GET /api/v1/assistant/voice` also starts loading the model in the background.
+Empty/missing/oversized/too-long audio returns `422 validation`;
 disabled voice returns `503 voice_disabled` and model failures return `503 voice_unavailable` with a
 generic message. Browser text-to-speech is local speech synthesis. The frontend speech-to-text
 control may also show a live preview through the browser's Web Speech API (Chrome/Edge send that
@@ -1918,6 +1935,9 @@ export interface SessionUser {
   firstLogin: boolean;
   /** Sign-in step still to complete; "done" once fully signed in. */
   authStep: AuthStep;
+  /** Server switch TWO_FACTOR_ENABLED. false: login/new-password go straight to "done", reauth is
+   *  password-only, and authenticator move / backup-code regenerate return 409 conflict. */
+  twoFactorEnabled: boolean;
 }
 
 export type AuthStep = "new_password" | "two_factor_setup" | "backup_codes" | "verify" | "done";

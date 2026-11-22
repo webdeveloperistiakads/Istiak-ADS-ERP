@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { authRoutes } from "@/lib/auth/guard";
 import { t } from "@/lib/i18n";
 import { AuthScreen, IconTile } from "./auth-screen";
-import { useSession } from "./hooks";
+import { useSession, useTwoFactorEnabled } from "./hooks";
 
 const steps = ["auth.welcome.step1", "auth.welcome.step2", "auth.welcome.step3"] as const;
 
@@ -22,6 +22,8 @@ export function StepNumber({ children }: { children: React.ReactNode }) {
 export function WelcomeNotice() {
   const { data: user } = useSession();
   const firstName = user?.fullName.split(" ")[0] ?? "";
+  // Without 2-step verification the new password is the only step.
+  const shown = useTwoFactorEnabled() ? steps : steps.slice(0, 1);
 
   return (
     <AuthScreen
@@ -42,7 +44,7 @@ export function WelcomeNotice() {
       <div className="rounded-xl border border-line bg-white/10 px-[18px] py-4">
         <p className="type-eyebrow">{t("auth.welcome.nextTitle")}</p>
         <ol className="mt-3 flex flex-col gap-3">
-          {steps.map((key, index) => (
+          {shown.map((key, index) => (
             <li key={key} className="flex items-center gap-3 text-sm text-body">
               <StepNumber>{index + 1}</StepNumber>
               {t(key)}

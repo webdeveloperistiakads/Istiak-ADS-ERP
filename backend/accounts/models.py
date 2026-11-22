@@ -1,4 +1,7 @@
-"""Accounts: users, sign-in challenges, lockouts, 2FA and recovery (docs/backend/backend-plan.md B2)."""
+"""Accounts: users, sign-in challenges, lockouts, 2FA and recovery.
+
+See docs/backend/backend-plan.md, B2.
+"""
 
 import uuid
 
@@ -27,7 +30,10 @@ class AvatarTone(models.TextChoices):
 
 
 class UserManager(BaseUserManager):
-    """Unscoped manager. Only the username login lookup may use it (docs/backend/backend-plan.md)."""
+    """Unscoped manager. Only the username login lookup may use it.
+
+    See docs/backend/backend-plan.md.
+    """
 
     def get_by_natural_key(self, username):
         return self.get(username=self.normalize_username(username))

@@ -23,6 +23,7 @@ def start_challenge(request, user, step: str) -> AuthChallenge:
         purpose="onboarding" if step == AuthStep.NEW_PASSWORD else "login",
         step=step,
         expires_at=timezone.now() + timedelta(minutes=CHALLENGE_MINUTES),
+        completed_at=timezone.now() if step == AuthStep.DONE else None,
     )
     request.session[CHALLENGE_KEY] = challenge.pk
     return challenge

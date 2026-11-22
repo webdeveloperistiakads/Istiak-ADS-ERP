@@ -13,6 +13,11 @@ export function useSession() {
   return useQuery({ queryKey: sessionKey, queryFn: api.auth.me, staleTime: Infinity });
 }
 
+/** False when the server has Google Authenticator turned off (TWO_FACTOR_ENABLED=false). */
+export function useTwoFactorEnabled(): boolean {
+  return useSession().data?.twoFactorEnabled !== false;
+}
+
 export function useLogout() {
   const queryClient = useQueryClient();
   const router = useRouter();

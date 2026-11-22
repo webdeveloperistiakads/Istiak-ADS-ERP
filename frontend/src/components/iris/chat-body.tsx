@@ -79,7 +79,7 @@ export function MessageBubble({ message }: { message: IrisMessage }) {
                   style={{ animationDelay: `${index * 140}ms` }}
                 />
               ))}
-              <span className="ml-2 text-xs text-muted">Thinking</span>
+              <span className="ml-2 text-xs text-muted">{message.status ?? "Thinking…"}</span>
             </span>
           ) : user ? (
             <p className="whitespace-pre-wrap">{message.content}</p>

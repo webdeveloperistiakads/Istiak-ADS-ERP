@@ -1,5 +1,6 @@
 """Iris: streaming answers, private chats, allow-listed context and graceful AI failure."""
 
+import datetime as dt
 import json
 
 import pytest
@@ -33,6 +34,13 @@ class FakeClient:
         if self.error:
             raise AIUnavailable("offline")
         yield from self.chunks
+
+    def stream_chat(self, messages, tools=None):
+        self.calls.append((messages[0]["content"], messages[-1]["content"]))
+        if self.error:
+            raise AIUnavailable("offline")
+        for chunk in self.chunks:
+            yield ("content", chunk)
 
 
 @pytest.fixture
@@ -78,7 +86,8 @@ def test_chat_streams_words_and_stores_both_messages(company_a, fake_ai):
     assert response.status_code == 200
     assert response["Content-Type"].startswith("text/event-stream")
     events = stream_events(response)
-    assert [event["delta"] for event in events[:-1]] == ["Hello ", "there."]
+    assert events[0] == {"status": "Thinking…"}
+    assert [event["delta"] for event in events if "delta" in event] == ["Hello ", "there."]
     done = events[-1]
     assert done["done"] is True
     assert done["text"] == "Hello there."
@@ -317,7 +326,9 @@ def test_message_bumps_date_and_auto_title_is_clean(company_a, fake_ai):
     chat = Conversation.objects.get(user=owner)
     assert len(chat.title) <= 40
     assert "  " not in chat.title
-    before = chat.updated_at
+    # Step the stored time back so equal clock ticks on Windows cannot hide the bump.
+    before = chat.updated_at - dt.timedelta(seconds=1)
+    Conversation.objects.filter(pk=chat.pk).update(updated_at=before)
     Message.objects.create(conversation=chat, role="user", content="new")
     chat.refresh_from_db()
     assert chat.updated_at > before
@@ -347,11 +358,13 @@ def test_patch_uses_write_throttle(company_a):
 def test_disconnect_closes_model_and_preserves_partial_answer(company_a, monkeypatch):
     closed = []
 
+    long_start = "First " + "word " * (services.FLUSH_AFTER_CHARS // 5)
+
     class SlowClient:
-        def stream(self, system, user):
+        def stream_chat(self, messages, tools=None):
             try:
-                yield "First "
-                yield "second "
+                yield ("content", long_start)
+                yield ("content", "second ")
             finally:
                 closed.append(True)
 
@@ -359,6 +372,7 @@ def test_disconnect_closes_model_and_preserves_partial_answer(company_a, monkeyp
     owner = make_user(company_a, "iris.cancel")
     response = post(signed_in(owner), CHAT, {"message": "Hello"})
     iterator = iter(response.streaming_content)
+    assert b"Thinking" in next(iterator)
     assert b"First " in next(iterator)
     response.close()
     assert closed == [True]

@@ -16,13 +16,14 @@ from rest_framework.views import APIView
 
 from assistant.models import Conversation, Message
 from assistant.renderers import EventStreamRenderer
-from assistant.services import answer_words
+from assistant.services import answer_events
 from assistant.voice import (
     AudioInvalid,
     VoiceDisabled,
     normalize_language,
     transcribe_audio,
     voice_status,
+    warm_model_async,
 )
 from attendance.leave import iso_utc
 from core.access import IsFullyAuthenticated
@@ -102,10 +103,13 @@ class ChatView(APIView):
             with tenant_context(company_id):
                 chunks: list[str] = []
                 try:
-                    with closing(answer_words(user, conversation, message)) as words:
-                        for word in words:
-                            chunks.append(word)
-                            yield _event({"delta": word})
+                    with closing(answer_events(user, conversation, message)) as steps:
+                        for kind, value in steps:
+                            if kind == "status":
+                                yield _event({"status": value})
+                                continue
+                            chunks.append(value)
+                            yield _event({"delta": value})
                 finally:
                     # GeneratorExit on a disconnected client closes the upstream HTTP
                     # response and persists only the answer already delivered.
@@ -199,6 +203,7 @@ class VoiceView(APIView):
     permission_classes = [IsFullyAuthenticated]
 
     def get(self, request):
+        warm_model_async()
         return Response(voice_status())
 
 
@@ -229,3 +234,57 @@ class TranscribeView(APIView):
                 503, "voice_unavailable", message="Iris voice is unavailable right now."
             ) from exc
         return Response({"text": text})
+
+
+class TaskOptimizeView(APIView):
+    """Analyzes raw task text/voice input, structuring title, note, client, priority, deadline."""
+
+    permission_classes = [IsFullyAuthenticated]
+
+    def post(self, request):
+        data = request.data if isinstance(request.data, dict) else {}
+        title = str(data.get("title") or "").strip()
+        note = str(data.get("note") or "").strip()
+        client = str(data.get("client") or "").strip()
+        priority = str(data.get("priority") or "medium").strip()
+        bucket = str(data.get("bucket") or "today").strip()
+        due = data.get("due")
+        if not title and not note:
+            raise DRFValidationError({"title": ["Provide a task title or note to optimize."]})
+        from assistant.intelligence import optimize_task
+
+        result = optimize_task(
+            title=title or note[:50],
+            note=note,
+            client=client,
+            priority=priority if priority in ("low", "medium", "high") else "medium",
+            bucket=bucket if bucket in ("today", "upcoming") else "today",
+            due=due,
+        )
+        return Response(result)
+
+
+class MeetingOptimizeView(APIView):
+    """Analyzes raw meeting title and agenda/note, structuring title, agenda, and duration."""
+
+    permission_classes = [IsFullyAuthenticated]
+
+    def post(self, request):
+        data = request.data if isinstance(request.data, dict) else {}
+        title = str(data.get("title") or "").strip()
+        note = str(data.get("note") or "").strip()
+        date = data.get("date")
+        start_time = data.get("startTime")
+        end_time = data.get("endTime")
+        if not title and not note:
+            raise DRFValidationError({"title": ["Provide a meeting title or agenda to optimize."]})
+        from assistant.intelligence import optimize_meeting
+
+        result = optimize_meeting(
+            title=title or note[:50],
+            note=note,
+            date=date,
+            start_time=start_time,
+            end_time=end_time,
+        )
+        return Response(result)

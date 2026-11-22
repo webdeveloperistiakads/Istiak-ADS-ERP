@@ -150,3 +150,96 @@ def test_transcribe_rejects_unknown_language(company_a, monkeypatch):
     assert_error(response, 422, "validation")
     assert "language" in response.json()["errors"]
     assert fake.calls == []
+
+
+def test_decoding_is_bounded_against_repetition_loops():
+    short = voice.decode_options(2.0, "bn")
+    assert short["language"] == "bn"
+    assert short["condition_on_previous_text"] is False
+    assert short["temperature"] == (0.0, 0.4)
+    assert short["max_new_tokens"] == voice.MIN_NEW_TOKENS + 2 * voice.TOKENS_PER_SECOND
+    assert voice.decode_options(60.0, None)["max_new_tokens"] == voice.MAX_NEW_TOKENS
+    assert "language" not in voice.decode_options(5.0, None)
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("  How many   employees?  ", "How many employees?"),
+        ("আজ কতজন উপস্থিত?", "আজ কতজন উপস্থিত?"),
+        ("Rahim আজ office এ আছে", "Rahim আজ office এ আছে"),
+        (" ្ ។ ៕្៍។៕ ០័៌ ៅះ ៜ់៓ៀ", ""),
+        (" अ आँ मवहनग आप ढ़़ई हैं नहीrolled", ""),
+        ("...", ""),
+    ],
+)
+def test_clean_transcript_drops_hallucinated_scripts(raw, expected):
+    assert voice.clean_transcript(raw) == expected
+
+
+def test_hallucinated_output_returns_empty_text(company_a, monkeypatch):
+    monkeypatch.setattr(voice, "get_model", lambda: FakeModel(" ្ ។ ៕្៍។៕ ០័៌ ៅះ"))
+    client = signed_in(make_user(company_a, "iris.voice.soup", role="admin"))
+    with override_settings(WHISPER_ENABLED=True):
+        response = post_audio(client, audio_file(), language="bn")
+    assert response.status_code == 200
+    assert response.json() == {"text": ""}
+
+
+def test_voice_status_warms_the_model_only_when_preload_is_on(company_a, monkeypatch):
+    loads = []
+    monkeypatch.setattr(voice, "get_model", lambda: loads.append(1))
+    monkeypatch.setattr(voice, "_model", None)
+
+    class InlineThread:
+        def __init__(self, target, **_kwargs):
+            self.target = target
+
+        def start(self):
+            self.target()
+
+    monkeypatch.setattr(voice.threading, "Thread", InlineThread)
+    client = signed_in(make_user(company_a, "iris.voice.warm", role="employee"))
+
+    with override_settings(WHISPER_ENABLED=True, WHISPER_PRELOAD=False):
+        client.get(VOICE)
+    assert loads == []
+    with override_settings(WHISPER_ENABLED=False, WHISPER_PRELOAD=True):
+        client.get(VOICE)
+    assert loads == []
+    with override_settings(WHISPER_ENABLED=True, WHISPER_PRELOAD=True):
+        client.get(VOICE)
+    assert loads == [1]
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ("how many employees do we have", "How many employees do we have?"),
+        ("which tasks need attention tell me", "Which tasks need attention tell me?"),
+        ("can you explain this month payroll", "Can you explain this month payroll?"),
+        (
+            "hello iris summarize today attendance and also check who is late",
+            "Hello Iris, summarize today attendance, and also check who is late.",
+        ),
+        ("আজকে কতজন উপস্থিত আছে", "আজকে কতজন উপস্থিত আছে?"),
+        ("আজকে কে কে অফিসে আসে নাই", "আজকে কে কে অফিসে আসে নাই?"),
+        ("সবাই আজকে উপস্থিত", "সবাই আজকে উপস্থিত।"),
+        ("I want to apply for leave", "I want to apply for leave."),
+    ],
+)
+def test_heuristic_refine_voice_transcript(raw, expected):
+    assert voice.heuristic_refine_transcript(raw) == expected
+
+
+def test_refine_voice_transcript_uses_ai_when_available(monkeypatch):
+    class FakeAIClient:
+        def complete(self, system, user):
+            return "How many employees do we have, and who is on leave today?"
+
+    monkeypatch.setattr("ai.client.get_client", lambda **_kwargs: FakeAIClient())
+    with override_settings(AI_BASE_URL="http://localhost:11434/v1"):
+        result = voice.refine_voice_transcript(
+            "how many employees do we have and who is on leave today"
+        )
+    assert result == "How many employees do we have, and who is on leave today?"
