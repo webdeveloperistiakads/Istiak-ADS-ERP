@@ -9,7 +9,7 @@ import { PageHeader } from "@/components/shell/app-shell";
 import { DataTable } from "@/components/surface/data-table";
 import { Field } from "@/components/surface/field";
 import { GlassCard } from "@/components/surface/glass-card";
-import { Select } from "@/components/surface/select";
+import { CatalogPicker } from "./catalog-picker";
 import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
@@ -191,12 +191,13 @@ function CatalogForm({
               control={form.control}
               name="departmentId"
               render={({ field }) => (
-                <Select
+                <CatalogPicker
+                  kind="department"
+                  items={departments}
                   id="catalog-department"
                   value={field.value}
                   onChange={field.onChange}
                   invalid={Boolean(form.formState.errors.departmentId)}
-                  options={departments.map((d) => ({ value: d.id, label: d.name }))}
                 />
               )}
             />
