@@ -1,37 +1,62 @@
 ﻿"use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { ArrowDown, ArrowUp, Check, Copy, Square, Volume2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
 import { IRIS_MAX_MESSAGE_CHARS } from "@/lib/iris/chat-logic";
 import { nearChatBottom, sendsOnEnter } from "@/lib/iris/history";
-import type { IrisMessage } from "@/lib/iris/types";
+import type { IrisMessage, IrisTaskDraftBatchPayload } from "@/lib/iris/types";
 import type { UserRole } from "@/types";
 import { SpeechToText } from "@/features/speech-to-text";
+import { DraftCards } from "./draft-cards";
 import { IrisAvatar } from "./iris-avatar";
 
 const EXAMPLES = {
   admin: [
-    "How many employees do we have?",
+    "Rahim: fix the login bug today, 4 hours",
+    "Assign a task to Karim: Redesign banners, 2 days",
     "Summarize today's attendance",
     "Which tasks need attention?",
+    "Schedule a meeting with Sadia tomorrow at 3 PM",
     "Explain this month's payroll",
   ],
   employee: [
+    "Create a task: Redesign landing page banner, 3 hours",
+    "Task: Write monthly client report by tomorrow",
     "What are my open tasks?",
     "Summarize my attendance",
     "How many leave days do I have?",
-    "Explain my salary and points",
   ],
 };
 const MARKDOWN_PLUGINS = [remarkGfm];
 
-export function MessageBubble({ message }: { message: IrisMessage }) {
+function parseTaskDrafts(content: string): IrisTaskDraftBatchPayload | null {
+  if (!content || !content.startsWith("{") || !content.includes('"task_drafts"')) return null;
+  try {
+    const data = JSON.parse(content);
+    if (data && data.type === "task_drafts" && Array.isArray(data.drafts)) {
+      return data as IrisTaskDraftBatchPayload;
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+export function MessageBubble({
+  message,
+  role = "employee",
+}: {
+  message: IrisMessage;
+  role?: UserRole;
+}) {
   const [copied, setCopied] = React.useState(false);
   const [copyError, setCopyError] = React.useState(false);
   const user = message.role === "user";
+  const draftBatch = !user && message.content ? parseTaskDrafts(message.content) : null;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(message.content);
@@ -83,6 +108,8 @@ export function MessageBubble({ message }: { message: IrisMessage }) {
             </span>
           ) : user ? (
             <p className="whitespace-pre-wrap">{message.content}</p>
+          ) : draftBatch ? (
+            <DraftCards payload={draftBatch} role={role} />
           ) : (
             <div className="space-y-3 [&_p]:whitespace-pre-wrap [&_strong]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-navy/70 [&_pre]:p-3 [&_code]:font-mono [&_code]:text-xs [&_table]:w-full [&_th]:border [&_th]:border-white/15 [&_th]:px-3 [&_th]:py-1 [&_td]:border [&_td]:border-white/15 [&_td]:px-3 [&_td]:py-1 [&_a]:text-sky-text">
               <ReactMarkdown
@@ -94,6 +121,29 @@ export function MessageBubble({ message }: { message: IrisMessage }) {
                       <table>{children}</table>
                     </div>
                   ),
+                  a: ({ href, children }) => {
+                    const isInternal = href && (href.startsWith("/") || href.startsWith("#"));
+                    if (isInternal) {
+                      return (
+                        <Link
+                          href={href}
+                          className="inline-flex items-center gap-1 font-medium text-sky-text underline hover:text-white"
+                        >
+                          {children}
+                        </Link>
+                      );
+                    }
+                    return (
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-medium text-sky-text underline hover:text-white"
+                      >
+                        {children}
+                      </a>
+                    );
+                  },
                 }}
               >
                 {message.content}
@@ -102,7 +152,7 @@ export function MessageBubble({ message }: { message: IrisMessage }) {
           )}
         </div>
         <div className="mt-1.5 flex min-h-5 flex-wrap items-center gap-3 text-[10px] text-muted">
-          {!user && message.content && !message.streaming && (
+          {!user && message.content && !message.streaming && !draftBatch && (
             <>
               <button
                 type="button"
@@ -257,7 +307,7 @@ export function ChatBody({
               aria-relevant="additions text"
             >
               {messages.map((message) => (
-                <MessageBubble key={message.id} message={message} />
+                <MessageBubble key={message.id} message={message} role={role} />
               ))}
             </div>
           )}

@@ -83,6 +83,12 @@ export const tasks: ApiClient["tasks"] = {
   create: (input) => request<WorkTask>("POST", "/me/tasks", { body: input, headers: keyed(newKey()) }),
   reschedule: (taskId, due) => http.patch<WorkTask>(`/me/tasks/${id(taskId)}/date`, { due }),
   setStatus: (taskId, status) => http.patch<WorkTask>(`/me/tasks/${id(taskId)}/status`, { status }),
+  start: (taskId) => http.post<WorkTask>(`/tasks/${id(taskId)}/start`, {}),
+  decline: (taskId, input) =>
+    http.post<WorkTask>(`/tasks/${id(taskId)}/decline`, {
+      reason: input.reason,
+      face_to_face_confirmed: input.faceToFaceConfirmed,
+    }),
 };
 
 export const leave: ApiClient["leave"] = {

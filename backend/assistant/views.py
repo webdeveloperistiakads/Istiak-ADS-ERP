@@ -103,13 +103,42 @@ class ChatView(APIView):
             with tenant_context(company_id):
                 chunks: list[str] = []
                 try:
-                    with closing(answer_events(user, conversation, message)) as steps:
-                        for kind, value in steps:
-                            if kind == "status":
-                                yield _event({"status": value})
-                                continue
-                            chunks.append(value)
-                            yield _event({"delta": value})
+                    from assistant.intent import detect_intent
+
+                    intent = detect_intent(message)
+                    if intent == "task_create":
+                        yield _event({"status": "Analyzing tasks…"})
+                        from assistant.extraction import (
+                            extract_raw_tasks,
+                            resolve_tasks_and_create_drafts,
+                        )
+
+                        raw_tasks = extract_raw_tasks(message)
+                        if raw_tasks:
+                            result_payload = resolve_tasks_and_create_drafts(user, raw_tasks)
+                            payload_str = json.dumps(result_payload, ensure_ascii=False)
+                            chunks.append(payload_str)
+                            yield _event({"delta": payload_str})
+                        else:
+                            fallback_msg = (
+                                "I couldn't understand those tasks. "
+                                "Please rephrase or list them one per line."
+                            )
+                            chunks.append(fallback_msg)
+                            yield _event({"delta": fallback_msg})
+                    else:
+                        with closing(answer_events(user, conversation, message)) as steps:
+                            for kind, value in steps:
+                                if kind == "status":
+                                    yield _event({"status": value})
+                                    continue
+                                chunks.append(value)
+                                yield _event({"delta": value})
+                except Exception:
+                    if not chunks:
+                        fallback_msg = "Iris is unavailable right now. Please try again shortly."
+                        chunks.append(fallback_msg)
+                        yield _event({"delta": fallback_msg})
                 finally:
                     # GeneratorExit on a disconnected client closes the upstream HTTP
                     # response and persists only the answer already delivered.
@@ -152,18 +181,35 @@ class ConversationDetailView(APIView):
 
     def get(self, request, conversation_id):
         conversation = own_conversation(request, conversation_id)
+        from tasks.models import IrisTaskDraft
+
+        message_items = []
+        for row in conversation.messages.order_by("created_at"):
+            content = row.content
+            if row.role == Message.Role.ASSISTANT and content.startswith('{"type": "task_drafts"'):
+                try:
+                    data = json.loads(content)
+                    batch_id = data.get("draft_batch_id")
+                    if batch_id:
+                        batch = IrisTaskDraft.objects.filter(id=batch_id, user=request.user).first()
+                        if batch:
+                            data["drafts"] = batch.payload
+                            content = json.dumps(data, ensure_ascii=False)
+                except Exception:
+                    pass
+            message_items.append(
+                {
+                    "id": row.pk,
+                    "role": row.role,
+                    "content": content,
+                    "createdAt": iso_utc(row.created_at),
+                }
+            )
+
         return Response(
             {
                 **conversation_dto(conversation),
-                "messages": [
-                    {
-                        "id": row.pk,
-                        "role": row.role,
-                        "content": row.content,
-                        "createdAt": iso_utc(row.created_at),
-                    }
-                    for row in conversation.messages.order_by("created_at")
-                ],
+                "messages": message_items,
             }
         )
 

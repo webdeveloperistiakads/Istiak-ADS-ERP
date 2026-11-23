@@ -389,9 +389,7 @@ def optimize_meeting(
             raw_reply = re.sub(r"\s*```$", "", raw_reply)
         data = json.loads(raw_reply)
         if isinstance(data, dict) and data.get("title"):
-            dur = data.get(
-                "suggestedDurationMinutes", heuristic_result["suggestedDurationMinutes"]
-            )
+            dur = data.get("suggestedDurationMinutes", heuristic_result["suggestedDurationMinutes"])
             try:
                 dur = int(dur)
             except (ValueError, TypeError):

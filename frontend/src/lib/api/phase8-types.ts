@@ -16,6 +16,8 @@ export interface TasksApi {
   create(input: TaskInput): Promise<WorkTask>;
   reschedule(id: string, due: string): Promise<WorkTask>;
   setStatus(id: string, status: TaskStatus): Promise<WorkTask>;
+  start(id: string): Promise<WorkTask>;
+  decline(id: string, input: { reason: string; faceToFaceConfirmed: boolean }): Promise<WorkTask>;
 }
 
 export type Decision = "pending" | "approved" | "rejected";

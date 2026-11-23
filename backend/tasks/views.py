@@ -17,10 +17,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from attendance.leave import iso_utc
-from attendance.policy import business_today
-from core.access import IsAdmin, IsEmployee, get_scoped_or_404
+from attendance.policy import business_today, business_tz
+from core.access import IsAdmin, IsEmployee, IsFullyAuthenticated, get_scoped_or_404
 from core.errors import ContractError
+from notifications.services import notify
 from people.models import Employee
+from tasks.due import compute_due_at, format_duration
 from tasks.models import PRIORITIES, STATUSES, Task, TaskEvent
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -30,18 +32,39 @@ DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def task_dto(task: Task) -> dict:
+    emp = task.employee
+    created_by_user = task.created_by
     body = {
         "id": task.public_id,
-        "employeeId": task.employee.employee_code,
+        "employeeId": emp.employee_code,
+        "employeeName": emp.user.full_name if hasattr(emp, "user") else "",
         "title": task.title,
         "client": task.client,
         "priority": task.priority,
         "status": task.status,
-        "due": task.due_date.isoformat(),
-        "originalDue": task.original_due.isoformat(),
+        "due": task.due_date.isoformat() if task.due_date else "",
+        "originalDue": task.original_due.isoformat() if task.original_due else "",
         "createdBy": _created_by(task),
+        "createdByName": created_by_user.full_name or created_by_user.username,
         "createdAt": iso_utc(task.created_at),
         "updatedAt": iso_utc(task.updated_at),
+        # Additive Iris fields
+        "estimatedMinutes": task.estimated_minutes,
+        "estimatedLabel": format_duration(task.estimated_minutes, emp.working_hours)
+        if task.estimated_minutes
+        else None,
+        "estimateReason": task.estimate_reason,
+        "startedAt": iso_utc(task.started_at) if task.started_at else None,
+        "dueAt": iso_utc(task.due_at) if task.due_at else None,
+        "source": task.source or "manual",
+        "originalText": task.original_text,
+        "declinedAt": iso_utc(task.declined_at) if task.declined_at else None,
+        "declinedBy": (task.declined_by.full_name or task.declined_by.username)
+        if task.declined_by
+        else None,
+        "declineReason": task.decline_reason,
+        "faceToFaceConfirmed": task.face_to_face_confirmed,
+        "isSelfCreated": task.created_by_id == emp.user_id,
     }
     if task.completed_date:
         body["completed"] = task.completed_date.isoformat()
@@ -113,7 +136,9 @@ def _event(request, task, event_type, before, after, *, key=None):
 def _state(task: Task) -> dict:
     return {
         "status": task.status,
-        "due": task.due_date.isoformat(),
+        "due": task.due_date.isoformat() if task.due_date else None,
+        "due_at": iso_utc(task.due_at) if task.due_at else None,
+        "started_at": iso_utc(task.started_at) if task.started_at else None,
         "completed": task.completed_date.isoformat() if task.completed_date else None,
     }
 
@@ -313,21 +338,25 @@ class MyTaskStatusView(APIView):
 
 
 class AdminTasksView(APIView):
-    """Everyone's tasks, read-only. Filters: employeeId, departmentId, status, priority,
-    from/to (due date), search (title/client), overdue=true."""
+    """Everyone's tasks. Admin can read all tasks with filters, or assign tasks to employees (D4).
+
+    Filters: employeeId, departmentId, status, priority, from/to (due date), search, overdue=true.
+    """
 
     permission_classes = [IsAdmin]
 
     def get(self, request):
         params, errors = request.query_params, {}
-        rows = Task.objects.filter(deleted_at__isnull=True).select_related("employee", "created_by")
+        rows = Task.objects.filter(deleted_at__isnull=True).select_related(
+            "employee__user", "created_by", "declined_by"
+        )
         if params.get("employeeId"):
             rows = rows.filter(employee__employee_code=params["employeeId"])
         if params.get("departmentId"):
             rows = rows.filter(employee__department__public_id=params["departmentId"])
         if params.get("status"):
             if params["status"] not in STATUSES:
-                errors["status"] = ["Must be pending, in_progress, done or blocked."]
+                errors["status"] = [f"Must be one of: {', '.join(STATUSES)}."]
             rows = rows.filter(status=params["status"])
         if params.get("priority"):
             if params["priority"] not in PRIORITIES:
@@ -342,7 +371,15 @@ class AdminTasksView(APIView):
             term = params["search"].strip()
             rows = rows.filter(Q(title__icontains=term) | Q(client__icontains=term))
         if params.get("overdue") == "true":
-            rows = rows.filter(due_date__lt=business_today()).exclude(status="done")
+            now = timezone.now()
+            today = business_today()
+            rows = rows.filter(
+                (
+                    Q(due_at__isnull=False, due_at__lt=now)
+                    | Q(due_at__isnull=True, due_date__lt=today, started_at__isnull=False)
+                )
+                & Q(status="in_progress")
+            )
         if errors:
             raise ValidationError(errors)
         return Response([task_dto(t) for t in rows.order_by("due_date", "public_id")])
@@ -360,7 +397,9 @@ class AdminTaskView(APIView):
 
     def get(self, request, task_id):
         task = get_scoped_or_404(
-            Task.objects.select_related("employee", "created_by").filter(deleted_at__isnull=True),
+            Task.objects.select_related("employee__user", "created_by", "declined_by").filter(
+                deleted_at__isnull=True
+            ),
             public_id=task_id,
         )
         return Response(task_dto(task))
@@ -369,3 +408,152 @@ class AdminTaskView(APIView):
         raise ContractError(403, "forbidden", message="Admins can view tasks but not change them.")
 
     post = put = patch = delete = _read_only
+
+
+class StartWorkingView(APIView):
+    """POST /api/tasks/{id}/start (and /api/v1/tasks/{id}/start)
+
+    Assignee starts working on an assigned or self task.
+    Sets status=in_progress, started_at=now, due_at=compute_due_at(...).
+    """
+
+    permission_classes = [IsFullyAuthenticated]
+
+    def post(self, request, task_id):
+        with transaction.atomic():
+            task = get_scoped_or_404(
+                Task.objects.select_for_update()
+                .select_related("employee__user", "created_by", "declined_by")
+                .filter(deleted_at__isnull=True),
+                public_id=task_id,
+            )
+            # Only the assignee can call it (otherwise 403)
+            if task.employee.user_id != request.user.id:
+                raise ContractError(
+                    403, "forbidden", message="Only the assignee can start working on this task."
+                )
+
+            # Allowed from pending_activation or not_started (otherwise 409)
+            if task.status not in ("pending_activation", "not_started"):
+                raise ContractError(
+                    409, "conflict", message=f"Task cannot be started from status '{task.status}'."
+                )
+
+            before = _state(task)
+            now = timezone.now()
+            due_at = compute_due_at(task.employee, now, task.estimated_minutes or 240)
+
+            task.status = "in_progress"
+            task.started_at = now
+            task.due_at = due_at
+            task.due_date = due_at.astimezone(business_tz()).date()
+            task.original_due = task.due_date
+            task.due_time = due_at.astimezone(business_tz()).time().replace(second=0, microsecond=0)
+            task.save()
+
+            _event(request, task, "started", before, _state(task))
+
+            # If creator is not assignee, notify creator
+            if task.created_by_id != request.user.id:
+                creator_role = task.created_by.role
+                notify(
+                    company_id=task.company_id,
+                    event_key=f"task-started:{task.public_id}",
+                    title="Task Started",
+                    body=f"{request.user.full_name} started {task.title}",
+                    audience="admin" if creator_role == "admin" else "employee",
+                    users=[task.created_by],
+                    related=("task", task.public_id),
+                )
+
+            return Response(task_dto(task))
+
+
+class DeclineTaskView(APIView):
+    """POST /api/tasks/{id}/decline (and /api/v1/tasks/{id}/decline)
+
+    Declines an assigned task. Requires reason (min 10 chars) and face_to_face_confirmed=true.
+    Only for assigned tasks (created_by != assigned_to).
+    Allowed from pending_activation or in_progress.
+    """
+
+    permission_classes = [IsFullyAuthenticated]
+
+    def post(self, request, task_id):
+        with transaction.atomic():
+            task = get_scoped_or_404(
+                Task.objects.select_for_update()
+                .select_related("employee__user", "created_by", "declined_by")
+                .filter(deleted_at__isnull=True),
+                public_id=task_id,
+            )
+
+            # Caller must be assignee OR admin
+            is_assignee = task.employee.user_id == request.user.id
+            is_admin = request.user.role == "admin"
+            if not (is_assignee or is_admin):
+                raise ContractError(
+                    403, "forbidden", message="You do not have permission to decline this task."
+                )
+
+            # Self tasks cannot be declined
+            if task.created_by_id == task.employee.user_id:
+                raise ContractError(
+                    409, "conflict", message="Self-created tasks can't be declined."
+                )
+
+            # Status must be pending_activation or in_progress
+            if task.status not in ("pending_activation", "in_progress"):
+                raise ContractError(
+                    409, "conflict", message=f"Cannot decline a task in '{task.status}' status."
+                )
+
+            data = request.data if isinstance(request.data, dict) else {}
+            reason = data.get("reason")
+            face_to_face_confirmed = data.get("face_to_face_confirmed")
+
+            errors = {}
+            if not isinstance(reason, str) or len(reason.strip()) < 10:
+                errors["reason"] = ["Reason is required and must be at least 10 characters."]
+            if face_to_face_confirmed is not True:
+                errors["face_to_face_confirmed"] = ["Face-to-face confirmation is required."]
+            if errors:
+                raise ValidationError(errors)
+
+            before = _state(task)
+            task.status = "declined"
+            task.declined_at = timezone.now()
+            task.declined_by = request.user
+            task.decline_reason = reason.strip()
+            task.face_to_face_confirmed = True
+            task.save()
+
+            _event(request, task, "declined", before, _state(task))
+
+            # Notify the other party
+            if is_assignee:
+                creator_role = task.created_by.role
+                notify(
+                    company_id=task.company_id,
+                    event_key=f"task-declined:{task.public_id}",
+                    title="Task Declined",
+                    body=f"{request.user.full_name} declined {task.title}: {task.decline_reason}",
+                    audience="admin" if creator_role == "admin" else "employee",
+                    users=[task.created_by],
+                    related=("task", task.public_id),
+                )
+            else:
+                notify(
+                    company_id=task.company_id,
+                    event_key=f"task-declined:{task.public_id}",
+                    title="Task Declined",
+                    body=(
+                        f"{request.user.full_name} marked {task.title} as declined: "
+                        f"{task.decline_reason}"
+                    ),
+                    audience="employee",
+                    users=[task.employee.user],
+                    related=("task", task.public_id),
+                )
+
+            return Response(task_dto(task))

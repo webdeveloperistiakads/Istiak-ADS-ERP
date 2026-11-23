@@ -34,13 +34,18 @@ def when(instant, now):
 
 def notice_dto(receipt, now):
     notice = receipt.notification
-    return {
+    dto = {
         "id": notice.public_id,
         "title": notice.title,
         "body": notice.body,
         "when": when(notice.occurred_at, now),
         "read": receipt.read_at is not None,
     }
+    if notice.related_type:
+        dto["relatedType"] = notice.related_type
+    if notice.related_public_id:
+        dto["relatedId"] = notice.related_public_id
+    return dto
 
 
 def receipts(request):

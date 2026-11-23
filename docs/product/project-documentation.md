@@ -2,7 +2,7 @@
 
 This file records what Istiak Ads Management actually contains, how implemented features work, and what changed in each task. Update it at the end of **every task**, including documentation, maintenance, tests, and fixes: refresh the current state where necessary, update each affected feature subsection, and prepend a task-log entry. Architecture documents remain the design contracts; this file distinguishes implemented behavior from planned behavior.
 
-Last updated: 2026-11-21
+Last updated: 2026-11-23
 
 ## Table of contents
 
@@ -477,7 +477,35 @@ Verification: 14 frontend tests for the control plus the full frontend suite, ts
 
 The Iris system prompt (`backend/assistant/services.py`) now answers two kinds of questions: company ERP questions strictly from CONTEXT (never estimating or reusing numbers for another date, person or period), and any other question from the model's own knowledge, with a note when it may be out of date. It reasons step by step, shows key steps for calculations, sizes the answer to the question with Markdown, and uses the last 12 messages (was 8). Live check with local `qwen2.5:7b`: general Excel and Bangla questions answered; "absent last Friday" now says the data is missing instead of inventing 3; "present today" answered from CONTEXT. Speed is limited by CPU-only inference: ~25 s first token after a cold load, then roughly 10 characters per second in English and slower in Bangla.
 
+### Iris Task Creation — implemented
+
+Allows employees and administrators to create tasks seamlessly via text or voice commands in Iris chat (`/me/iris` and `/admin/iris`).
+
+#### Architecture & Rules
+- **Intent Detection & Task Extraction:**
+  - Hybrid classification in `backend/assistant/intent.py`: Fast regex checks handle common English and Bangla phrasing, with an LLM fallback for ambiguous conversational inputs. Existing summary and lookup queries continue unaffected.
+  - LLM extraction in `backend/assistant/extraction.py`: Formulates clean, professional titles and descriptions while preserving technical specifics and clients. Automatically estimates task duration in minutes with reasoning. Assignees are validated against active company employees (with disambiguation candidates for ambiguous mentions). Extraction includes JSON validation and automatic retry with feedback on malformed outputs.
+- **Draft Cards & Interactive Confirmation:**
+  - Chat SSE stream sends `task_drafts` payloads rendered by `frontend/src/components/iris/draft-cards.tsx`.
+  - Supports toggling between Improved and Original wording, inline editing of title, description, priority, duration (hours & minutes), assignee chips, and single or "Confirm all" actions.
+  - Confirmation (`POST /api/v1/iris/task-drafts/<id>/confirm` and `/api/iris/...` alias) transactionally creates tasks with status `pending_activation` (for assigned tasks) or `not_started` (for self-created tasks). Discarding (`POST /api/v1/iris/task-drafts/<id>/discard`) marks drafts discarded. Confirmed and discarded cards collapse to compact success badges with links to task lists.
+- **Timer Start & Working-Time Calculation (D1, D2, D3):**
+  - Unstarted tasks show only estimated duration (e.g. "Estimated: 4h") with no premature due date or countdown.
+  - Clicking "Start Working" (`POST /api/v1/tasks/<id>/start`) sets `started_at` to current time, advances status to `in_progress`, and computes `due_at` via `backend/tasks/due.py`.
+  - Duration is added strictly through the assignee's office working hours (`office_start` to `office_end`), skipping non-working off-hours, weekly off days, and approved leave days (`LeaveRequest`).
+  - Active in-progress tasks display a live countdown to `due_at`. Overdue status triggers only when now > due_at while the task is incomplete; unstarted tasks are never overdue.
+- **Face-to-Face Task Decline (D5):**
+  - Only assigned tasks (created by another user) can be declined while in `pending_activation` or `in_progress` status. Self-created tasks cannot be declined.
+  - Declining (`POST /api/v1/tasks/<id>/decline`) requires a detailed reason (minimum 10 characters) and mandatory confirmation checkbox: "I have discussed this face-to-face with {assigner/employee name}" (`face_to_face_confirmed = true`).
+  - Both employee panel (`/me/tasks`) and admin task list (`/admin/tasks`) provide a Decline dialog with validation.
+  - Records `declined_at`, `declined_by`, `decline_reason`, `face_to_face_confirmed`, dispatches reciprocal in-app notifications, and moves the task to the "Declined" section without penalizing overdue or KPI counts.
+- **Notifications & Direct Navigation:**
+  - Dispatches targeted notifications for task assignment, activation/start, and decline, enriched with `relatedType: "task"` and `relatedId: task.public_id`.
+  - Topbar notifications dropdown links task notices directly to `/me/tasks` (for employees) or `/admin/tasks` (for admins).
+
 ## Task log
+
+- 2026-11-23 - Iris AI Task Creation (Text + Voice) (`feature/iris-task-creation`, Antigravity): implemented full end-to-end task creation via text and voice in Iris assistant for employees and administrators. Added `IrisTaskDraft` model, task table extensions (estimated duration, started_at, due_at, estimate_reason, source, original_text, decline audit fields), `0002_iris_task_creation` migration, working-time math (`tasks/due.py`), hybrid intent classifier (`assistant/intent.py`), LLM task extractor with retry (`assistant/extraction.py`), draft management endpoints (`/api/iris/task-drafts/...`), start timer (`/api/tasks/{id}/start`), and face-to-face decline (`/api/tasks/{id}/decline`). Frontend includes interactive `DraftCards` in chat, live countdown timers, "Waiting for activation", "Not started", and "Declined" sections on `/me/tasks` and `/admin/tasks`, reusable `DeclineDialog`, and deep links in the notification dropdown. All 55 frontend test files (545 tests) pass, typecheck/lint clean; 9/9 Iris backend tests, 42 tasks tests, 207 access sweep tests, and 13 notifications tests pass, ruff clean.
 
 - 2026-11-22 - Google Authenticator on/off switch (`feature/speech-to-text` working tree, uncommitted, Claude Code): owner asked to disable Google Authenticator for now and be able to turn it back on for a client later. Added `TWO_FACTOR_ENABLED` (default true; local `.env` set to false), password-only login/reauth when off, 409 for authenticator move/backup regenerate, `SessionUser.twoFactorEnabled`, and UI hiding of every 2FA surface; stored TOTP/backup codes untouched. Backend full suite 850 passed/8 skipped (8 new switch tests), ruff clean; frontend 545 tests, tsc, ESLint and Prettier (changed files) clean. Not checked in a browser yet.
 - 2026-11-21 - Iris thinks and looks data up (`feature/speech-to-text`, Claude Code): Iris now runs a think-act-answer loop with read-only, role-scoped tools (`backend/assistant/tools.py`; admin: attendance on a date, attendance summary, leave, tasks, employee lookup, payroll totals; employee: own attendance, tasks, leave). `ai/client.ChatClient.stream_chat` streams OpenAI-compatible tool calls; `assistant/services.answer_events` runs up to 4 tool rounds (last must answer), holds early plan text until 200 characters, and streams `status` SSE frames that the chat bubble shows instead of "Thinking". The prompt adds a 14-day calendar (the model miscounted "last Friday" without it). Owner decision: admin tools may show names, never individual salaries; one-person department totals are hidden. Fixed the flaky `test_message_bumps_date_and_auto_title_is_clean` (Windows clock ticks). Tests: 72 Iris backend tests (15 new) and frontend Iris tests, ruff/tsc/ESLint clean. Live with local `qwen2.5:7b`: "who was absent or late yesterday" called attendance for 2026-11-20 (61 s), overdue tasks called the task tool (22 s), a general question used no tool (first words 21 s).

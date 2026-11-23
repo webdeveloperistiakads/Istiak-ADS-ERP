@@ -84,6 +84,8 @@ const probes: Probes = {
     create: () => api.tasks.create({ title: "Task", priority: "low", bucket: "today" }),
     reschedule: () => api.tasks.reschedule("task-1", "2026-11-17"),
     setStatus: () => api.tasks.setStatus("task-1", "done"),
+    start: () => api.tasks.start("task-1"),
+    decline: () => api.tasks.decline("task-1", { reason: "Need discussion", faceToFaceConfirmed: true }),
   },
   leave: {
     mine: () => api.leave.mine(),

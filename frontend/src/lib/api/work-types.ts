@@ -12,6 +12,7 @@ export interface WorkTask {
   completed?: string;
   /** Full name of the person who assigned the task. */
   assignedBy?: string;
+  isSelfCreated?: boolean;
   /** Short progress note shown to the assignee. */
   note?: string;
   /** Deadline time on the due date (`HH:mm`); end of day when missing. */
@@ -21,6 +22,18 @@ export interface WorkTask {
   updatedAt?: string;
   originalDue?: string;
   legacyAssignedBy?: string;
+  source?: "manual" | "iris";
+  originalText?: string;
+  estimatedMinutes?: number;
+  estimatedLabel?: string;
+  estimateReason?: string;
+  startedAt?: string | null;
+  dueAt?: string | null;
+  declinedAt?: string | null;
+  declinedBy?: string | null;
+  declineReason?: string | null;
+  faceToFaceConfirmed?: boolean;
+  overdue?: boolean;
 }
 
 /** The parts of an employee record that colleagues may see. */

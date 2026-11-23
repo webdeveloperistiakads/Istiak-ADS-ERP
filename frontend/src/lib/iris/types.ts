@@ -55,6 +55,63 @@ export interface IrisSendResult {
   messageId?: number;
 }
 
+export interface IrisDraftAssignee {
+  id: string | number;
+  name: string;
+  code?: string;
+  department?: string;
+  avatarTone?: string;
+}
+
+export interface IrisUnresolvedMention {
+  text: string;
+  candidates: IrisDraftAssignee[];
+}
+
+export interface IrisTaskDraftItem {
+  index: number;
+  originalText?: string;
+  improvedTitle: string;
+  improvedDescription: string;
+  estimatedMinutes: number;
+  estimateReason?: string;
+  priority: "low" | "medium" | "high";
+  assignees: IrisDraftAssignee[];
+  unresolvedMentions?: IrisUnresolvedMention[];
+  status?: "open" | "confirmed" | "discarded";
+  createdTaskId?: string;
+}
+
+export interface IrisRefusedItem {
+  text: string;
+  reason: string;
+}
+
+export interface IrisTaskDraftBatchPayload {
+  type: "task_drafts";
+  message: string;
+  draftBatchId: string;
+  drafts: IrisTaskDraftItem[];
+  refused: IrisRefusedItem[];
+}
+
+export interface ConfirmTaskDraftsInput {
+  batchId: string;
+  drafts: Array<{
+    index: number;
+    title: string;
+    description: string;
+    estimatedMinutes: number;
+    priority: "low" | "medium" | "high";
+    assigneeIds: Array<string | number>;
+  }>;
+}
+
+export interface DiscardTaskDraftsInput {
+  batchId: string;
+  index?: number;
+}
+
 export interface IrisClient {
   listConversations(): Promise<IrisConversationSummary[]>;
   getConversation(id: string): Promise<IrisConversation | null>;
@@ -64,4 +121,7 @@ export interface IrisClient {
     patch: { title?: string; pinned?: boolean },
   ): Promise<IrisConversationSummary>;
   sendMessage(input: IrisSendInput): Promise<IrisSendResult>;
+  getTaskDraftBatch?(id: string): Promise<IrisTaskDraftBatchPayload | null>;
+  confirmTaskDrafts?(input: ConfirmTaskDraftsInput): Promise<{ createdTasks: unknown[] }>;
+  discardTaskDrafts?(input: DiscardTaskDraftsInput): Promise<{ ok: boolean }>;
 }

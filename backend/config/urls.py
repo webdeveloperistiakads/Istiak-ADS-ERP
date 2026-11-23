@@ -3,6 +3,7 @@ from django.urls import path, re_path
 from accounts import views as account_views
 from accounts import views_2fa as v2fa
 from ai import views as ai_views
+from assistant import draft_views
 from assistant import views as assistant_views
 from attendance import break_views, meeting_views
 from attendance import views as attendance_views
@@ -144,6 +145,34 @@ urlpatterns = [
     path("api/v1/me/tasks/<str:task_id>/status", task_views.MyTaskStatusView.as_view()),
     path("api/v1/admin/tasks", task_views.AdminTasksView.as_view()),
     path("api/v1/admin/tasks/<str:task_id>", task_views.AdminTaskView.as_view()),
+    path("api/v1/tasks/<str:task_id>/start", task_views.StartWorkingView.as_view()),
+    path("api/tasks/<str:task_id>/start", task_views.StartWorkingView.as_view()),
+    path("api/v1/tasks/<str:task_id>/decline", task_views.DeclineTaskView.as_view()),
+    path("api/tasks/<str:task_id>/decline", task_views.DeclineTaskView.as_view()),
+    path(
+        "api/v1/iris/task-drafts/<str:draft_batch_id>",
+        draft_views.TaskDraftBatchDetailView.as_view(),
+    ),
+    path(
+        "api/iris/task-drafts/<str:draft_batch_id>",
+        draft_views.TaskDraftBatchDetailView.as_view(),
+    ),
+    path(
+        "api/v1/iris/task-drafts/<str:draft_batch_id>/confirm",
+        draft_views.ConfirmTaskDraftsView.as_view(),
+    ),
+    path(
+        "api/iris/task-drafts/<str:draft_batch_id>/confirm",
+        draft_views.ConfirmTaskDraftsView.as_view(),
+    ),
+    path(
+        "api/v1/iris/task-drafts/<str:draft_batch_id>/discard",
+        draft_views.DiscardTaskDraftsView.as_view(),
+    ),
+    path(
+        "api/iris/task-drafts/<str:draft_batch_id>/discard",
+        draft_views.DiscardTaskDraftsView.as_view(),
+    ),
     path("api/v1/me/overtime", attendance_views.MyOvertimeView.as_view()),
     path("api/v1/admin/overtime", attendance_views.AdminOvertimeListView.as_view()),
     path("api/v1/admin/overtime/decision", attendance_views.AdminOvertimeDecisionView.as_view()),

@@ -3,12 +3,15 @@ import { API_PREFIX, bootstrapCsrf, toApiError } from "@/lib/api/http/fetcher";
 import { validateIrisMessage } from "./chat-logic";
 import { flushIrisSse, parseIrisSseChunk } from "./sse";
 import type {
+  ConfirmTaskDraftsInput,
+  DiscardTaskDraftsInput,
   IrisClient,
   IrisConversation,
   IrisConversationSummary,
   IrisSendInput,
   IrisSendResult,
   IrisStreamEvent,
+  IrisTaskDraftBatchPayload,
 } from "./types";
 
 const CSRF_COOKIE = "XSRF-TOKEN";
@@ -148,5 +151,51 @@ export class HttpIrisClient implements IrisClient {
     flushIrisSse(rest).forEach(handle);
     if (done) return done;
     return { conversationId: input.conversationId ?? "", text: joined };
+  }
+
+  async getTaskDraftBatch(id: string): Promise<IrisTaskDraftBatchPayload | null> {
+    const response = await fetch(`${API_PREFIX}/iris/task-drafts/${encodeURIComponent(id)}`, {
+      headers: { Accept: "application/json" },
+      credentials: "include",
+    });
+    if (response.status === 404) return null;
+    if (!response.ok) throw await toApiError(response);
+    return (await response.json()) as IrisTaskDraftBatchPayload;
+  }
+
+  async confirmTaskDrafts(input: ConfirmTaskDraftsInput): Promise<{ createdTasks: unknown[] }> {
+    if (!csrfToken()) await bootstrapCsrf();
+    const send = () =>
+      fetch(`${API_PREFIX}/iris/task-drafts/${encodeURIComponent(input.batchId)}/confirm`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", [CSRF_HEADER]: csrfToken() ?? "" },
+        credentials: "include",
+        body: JSON.stringify({ drafts: input.drafts }),
+      });
+    let response = await send();
+    if (response.status === 419) {
+      await bootstrapCsrf();
+      response = await send();
+    }
+    if (!response.ok) throw await toApiError(response);
+    return (await response.json()) as { createdTasks: unknown[] };
+  }
+
+  async discardTaskDrafts(input: DiscardTaskDraftsInput): Promise<{ ok: boolean }> {
+    if (!csrfToken()) await bootstrapCsrf();
+    const send = () =>
+      fetch(`${API_PREFIX}/iris/task-drafts/${encodeURIComponent(input.batchId)}/discard`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", [CSRF_HEADER]: csrfToken() ?? "" },
+        credentials: "include",
+        body: JSON.stringify(input.index !== undefined ? { index: input.index } : {}),
+      });
+    let response = await send();
+    if (response.status === 419) {
+      await bootstrapCsrf();
+      response = await send();
+    }
+    if (!response.ok) throw await toApiError(response);
+    return (await response.json()) as { ok: boolean };
   }
 }

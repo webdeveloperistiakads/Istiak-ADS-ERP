@@ -54,10 +54,12 @@ function useSlashShortcut(ref: React.RefObject<HTMLInputElement | null>) {
 }
 
 function NotificationsButton({
+  panel,
   notifications = [],
   onMarkAllRead,
-}: Pick<TopbarProps, "notifications" | "onMarkAllRead">) {
+}: Pick<TopbarProps, "panel" | "notifications" | "onMarkAllRead">) {
   const unread = unreadCount(notifications);
+  const taskHref = panel === "admin" ? "/admin/tasks" : "/me/tasks";
   return (
     <Popover>
       <PopoverTrigger
@@ -96,24 +98,39 @@ function NotificationsButton({
           />
         ) : (
           <ul className="max-h-[360px] overflow-y-auto p-1.5">
-            {notifications.map((item) => (
-              <li key={item.id} className="flex gap-3 rounded-lg px-3 py-2.5">
-                <span
-                  aria-hidden
-                  className={cn(
-                    "mt-2 size-2 shrink-0 rounded-full",
-                    item.read ? "bg-white/15" : "bg-sky shadow-[0_0_8px_var(--color-sky)]",
-                  )}
-                />
-                <div className="min-w-0 flex-1">
-                  <p className={cn("text-sm font-semibold", item.read ? "text-body" : "text-white")}>
-                    {item.title}
-                  </p>
-                  <p className="type-label">{item.body}</p>
+            {notifications.map((item) => {
+              const isTask = item.relatedType === "task";
+              const content = (
+                <div className="flex gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-white/5">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "mt-2 size-2 shrink-0 rounded-full",
+                      item.read ? "bg-white/15" : "bg-sky shadow-[0_0_8px_var(--color-sky)]",
+                    )}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <p className={cn("text-sm font-semibold", item.read ? "text-body" : "text-white")}>
+                      {item.title}
+                    </p>
+                    <p className="type-label">{item.body}</p>
+                  </div>
+                  <span className="type-label shrink-0 text-xs">{item.when}</span>
                 </div>
-                <span className="type-label shrink-0 text-xs">{item.when}</span>
-              </li>
-            ))}
+              );
+
+              return (
+                <li key={item.id}>
+                  {isTask ? (
+                    <Link href={taskHref} className="block">
+                      {content}
+                    </Link>
+                  ) : (
+                    content
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </PopoverContent>
@@ -204,7 +221,7 @@ export function Topbar({ panel, user, notifications, onMarkAllRead, onLogout }: 
           <CalendarDays className="size-4 text-muted" />
           {formatDate(today())}
         </p>
-        <NotificationsButton notifications={notifications} onMarkAllRead={onMarkAllRead} />
+        <NotificationsButton panel={panel} notifications={notifications} onMarkAllRead={onMarkAllRead} />
         <UserMenu panel={panel} user={user} onLogout={onLogout} />
       </div>
     </header>

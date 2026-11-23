@@ -59,6 +59,9 @@ export const taskBarTone: Record<TaskStatus, string> = {
   in_progress: "bg-warning",
   done: "bg-success",
   blocked: "bg-danger",
+  pending_activation: "bg-violet/60",
+  not_started: "bg-muted/60",
+  declined: "bg-danger/40",
 };
 
 const leftTones = {

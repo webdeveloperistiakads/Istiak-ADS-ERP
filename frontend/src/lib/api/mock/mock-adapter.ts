@@ -432,6 +432,23 @@ export const mockAdapter: ApiClient = {
     create: (input) => employeeData((id) => createOwnTask(id, input)),
     reschedule: (taskId, due) => employeeData((id) => rescheduleOwnTask(id, taskId, due)),
     setStatus: (taskId, status) => employeeData((id) => setOwnTaskStatus(id, taskId, status)),
+    start: (taskId) =>
+      employeeData(() => {
+        const found = readWork().tasks.find((t) => t.id === taskId);
+        if (!found) throw new Error("Task not found");
+        found.status = "in_progress";
+        found.startedAt = new Date().toISOString();
+        return found;
+      }),
+    decline: (taskId, input) =>
+      employeeData(() => {
+        const found = readWork().tasks.find((t) => t.id === taskId);
+        if (!found) throw new Error("Task not found");
+        found.status = "declined";
+        found.declineReason = input.reason;
+        found.faceToFaceConfirmed = input.faceToFaceConfirmed;
+        return found;
+      }),
   },
   admin: {
     get: () => adminData(() => delay(withBackupCounts(readAdmin()))),

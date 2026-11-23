@@ -20,7 +20,7 @@ from kpi.models import AutomaticEvent, KpiCandidate, KpiRule
 from notifications.models import Notification, NotificationReceipt
 from people.models import Department, Employee, JobRole
 from reports.models import DailyReport, PeriodReport
-from tasks.models import Task
+from tasks.models import IrisTaskDraft, Task
 from tests.conftest import csrf_client, csrf_headers, make_user, signed_in
 from tests.test_endpoints import assert_error
 
@@ -178,6 +178,28 @@ ROUTES: dict[str, RouteSpec] = {
     "api/v1/admin/tasks/<str:task_id>": route(
         "GET|POST|PUT|PATCH|DELETE", "/api/v1/admin/tasks/missing"
     ),
+    "api/v1/tasks/<str:task_id>/start": route("POST", "/api/v1/tasks/missing/start"),
+    "api/tasks/<str:task_id>/start": route("POST", "/api/tasks/missing/start"),
+    "api/v1/tasks/<str:task_id>/decline": route("POST", "/api/v1/tasks/missing/decline"),
+    "api/tasks/<str:task_id>/decline": route("POST", "/api/tasks/missing/decline"),
+    "api/v1/iris/task-drafts/<str:draft_batch_id>": route(
+        "GET", "/api/v1/iris/task-drafts/00000000-0000-0000-0000-000000000000"
+    ),
+    "api/iris/task-drafts/<str:draft_batch_id>": route(
+        "GET", "/api/iris/task-drafts/00000000-0000-0000-0000-000000000000"
+    ),
+    "api/v1/iris/task-drafts/<str:draft_batch_id>/confirm": route(
+        "POST", "/api/v1/iris/task-drafts/00000000-0000-0000-0000-000000000000/confirm"
+    ),
+    "api/iris/task-drafts/<str:draft_batch_id>/confirm": route(
+        "POST", "/api/iris/task-drafts/00000000-0000-0000-0000-000000000000/confirm"
+    ),
+    "api/v1/iris/task-drafts/<str:draft_batch_id>/discard": route(
+        "POST", "/api/v1/iris/task-drafts/00000000-0000-0000-0000-000000000000/discard"
+    ),
+    "api/iris/task-drafts/<str:draft_batch_id>/discard": route(
+        "POST", "/api/iris/task-drafts/00000000-0000-0000-0000-000000000000/discard"
+    ),
     "api/v1/me/overtime": route("GET|POST", "/api/v1/me/overtime"),
     "api/v1/admin/overtime": route("GET", "/api/v1/admin/overtime"),
     "api/v1/admin/overtime/decision": route("POST", "/api/v1/admin/overtime/decision"),
@@ -195,6 +217,8 @@ ROUTES: dict[str, RouteSpec] = {
     "api/v1/assistant/chat": route("POST", "/api/v1/assistant/chat"),
     "api/v1/assistant/voice": route("GET", "/api/v1/assistant/voice"),
     "api/v1/assistant/transcribe": route("POST", "/api/v1/assistant/transcribe"),
+    "api/v1/assistant/tasks/optimize": route("POST", "/api/v1/assistant/tasks/optimize"),
+    "api/v1/assistant/meetings/optimize": route("POST", "/api/v1/assistant/meetings/optimize"),
     "api/v1/assistant/conversations": route("GET", "/api/v1/assistant/conversations"),
     "api/v1/assistant/conversations/<str:conversation_id>": route(
         "GET|PATCH|DELETE", "/api/v1/assistant/conversations/missing"
@@ -432,6 +456,64 @@ FOREIGN_ROUTES = (
         None,
     ),
     ("api/v1/admin/tasks/<str:task_id>", "admin", "GET", "/api/v1/admin/tasks/{task}", None),
+    ("api/v1/tasks/<str:task_id>/start", "employee", "POST", "/api/v1/tasks/{task}/start", None),
+    ("api/tasks/<str:task_id>/start", "employee", "POST", "/api/tasks/{task}/start", None),
+    (
+        "api/v1/tasks/<str:task_id>/decline",
+        "employee",
+        "POST",
+        "/api/v1/tasks/{task}/decline",
+        None,
+    ),
+    (
+        "api/tasks/<str:task_id>/decline",
+        "employee",
+        "POST",
+        "/api/tasks/{task}/decline",
+        None,
+    ),
+    (
+        "api/v1/iris/task-drafts/<str:draft_batch_id>",
+        "employee",
+        "GET",
+        "/api/v1/iris/task-drafts/{draft}",
+        None,
+    ),
+    (
+        "api/iris/task-drafts/<str:draft_batch_id>",
+        "employee",
+        "GET",
+        "/api/iris/task-drafts/{draft}",
+        None,
+    ),
+    (
+        "api/v1/iris/task-drafts/<str:draft_batch_id>/confirm",
+        "employee",
+        "POST",
+        "/api/v1/iris/task-drafts/{draft}/confirm",
+        None,
+    ),
+    (
+        "api/iris/task-drafts/<str:draft_batch_id>/confirm",
+        "employee",
+        "POST",
+        "/api/iris/task-drafts/{draft}/confirm",
+        None,
+    ),
+    (
+        "api/v1/iris/task-drafts/<str:draft_batch_id>/discard",
+        "employee",
+        "POST",
+        "/api/v1/iris/task-drafts/{draft}/discard",
+        None,
+    ),
+    (
+        "api/iris/task-drafts/<str:draft_batch_id>/discard",
+        "employee",
+        "POST",
+        "/api/iris/task-drafts/{draft}/discard",
+        None,
+    ),
     (
         "api/v1/admin/kpi/rules/<str:rule_id>",
         "admin",
@@ -672,6 +754,12 @@ def foreign_sweep(company_a, company_b):
     conversation = Conversation.all_companies.create(
         company=company_b, user=b_user, title="Foreign Iris chat"
     )
+    draft = IrisTaskDraft.all_companies.create(
+        company=company_b,
+        user=b_user,
+        expires_at=timezone.now() + dt.timedelta(minutes=30),
+        payload=[{"index": 0, "improvedTitle": "Foreign task", "durationMinutes": 60}],
+    )
 
     return {
         "employee_client": signed_in(a_employee.user),
@@ -690,6 +778,7 @@ def foreign_sweep(company_a, company_b):
             "role": b_job_role.public_id,
             "leave": leave.public_id,
             "task": task.public_id,
+            "draft": str(draft.id),
             "rule": rule.public_id,
             "candidate": candidate.public_id,
             "sync": sync_run.public_id,

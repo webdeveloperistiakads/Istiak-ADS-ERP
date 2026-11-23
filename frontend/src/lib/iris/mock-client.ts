@@ -6,6 +6,7 @@ import type {
   IrisConversationSummary,
   IrisSendInput,
   IrisSendResult,
+  IrisTaskDraftBatchPayload,
 } from "./types";
 
 const BANGLA = /[\u0980-\u09FF]/;
@@ -144,5 +145,17 @@ export class MockIrisClient implements IrisClient {
     conversation.updatedAt = new Date().toISOString();
 
     return { conversationId: conversation.id, text, messageId };
+  }
+
+  async getTaskDraftBatch(): Promise<IrisTaskDraftBatchPayload | null> {
+    return null;
+  }
+
+  async confirmTaskDrafts(): Promise<{ createdTasks: unknown[] }> {
+    return { createdTasks: [] };
+  }
+
+  async discardTaskDrafts(): Promise<{ ok: boolean }> {
+    return { ok: true };
   }
 }

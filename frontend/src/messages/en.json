@@ -572,7 +572,10 @@
       "pending": "Pending",
       "in_progress": "In Progress",
       "done": "Done",
-      "blocked": "Blocked"
+      "blocked": "Blocked",
+      "pending_activation": "Waiting for activation",
+      "not_started": "Not started",
+      "declined": "Declined"
     },
     "complaint": {
       "review": "Review",

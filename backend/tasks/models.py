@@ -1,12 +1,22 @@
 """Employee-owned tasks and their append-only history (B5)."""
 
+import uuid
+
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
 from core.models import AppendOnlyTenantModel, PublicIdMixin, TenantModel
 
-STATUSES = ["pending", "in_progress", "done", "blocked"]
+STATUSES = [
+    "pending",
+    "in_progress",
+    "done",
+    "blocked",
+    "pending_activation",
+    "not_started",
+    "declined",
+]
 PRIORITIES = ["low", "medium", "high"]
 
 
@@ -21,13 +31,30 @@ class Task(TenantModel, PublicIdMixin):
     client = models.CharField(max_length=80, blank=True, default="")
     note = models.CharField(max_length=1000, blank=True, default="")
     priority = models.CharField(max_length=8, default="medium")
-    status = models.CharField(max_length=16, default="pending")
-    due_date = models.DateField()
-    original_due = models.DateField()
+    status = models.CharField(max_length=24, default="pending")
+    due_date = models.DateField(null=True, blank=True)
+    original_due = models.DateField(null=True, blank=True)
     due_time = models.TimeField(null=True, blank=True)
     completed_date = models.DateField(null=True, blank=True)
     legacy_assigned_by = models.CharField(max_length=80, blank=True, default="")
     deleted_at = models.DateTimeField(null=True, blank=True)
+
+    # Iris task creation fields (additive)
+    estimated_minutes = models.IntegerField(null=True, blank=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    due_at = models.DateTimeField(null=True, blank=True)
+    estimate_reason = models.TextField(blank=True, default="")
+    source = models.CharField(max_length=16, default="manual")
+    original_text = models.TextField(blank=True, default="")
+    assigned_to = models.ForeignKey(
+        "people.Employee", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    declined_at = models.DateTimeField(null=True, blank=True)
+    declined_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    decline_reason = models.TextField(blank=True, default="")
+    face_to_face_confirmed = models.BooleanField(default=False)
 
     class Meta:
         db_table = "tasks"
@@ -43,8 +70,41 @@ class Task(TenantModel, PublicIdMixin):
             models.Index(fields=["company", "due_date", "status"]),
         ]
 
+    def save(self, *args, **kwargs):
+        if not self.assigned_to_id and self.employee_id:
+            self.assigned_to_id = self.employee_id
+        elif not self.employee_id and self.assigned_to_id:
+            self.employee_id = self.assigned_to_id
+        super().save(*args, **kwargs)
+
     def __str__(self) -> str:
         return self.public_id
+
+
+class IrisTaskDraft(TenantModel):
+    """Temporary drafts created by Iris from text or voice (expires in 24h)."""
+
+    class Status(models.TextChoices):
+        OPEN = "open", "Open"
+        CONFIRMED = "confirmed", "Confirmed"
+        DISCARDED = "discarded", "Discarded"
+        EXPIRED = "expired", "Expired"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    payload = models.JSONField(default=list)
+    status = models.CharField(max_length=16, choices=Status.choices, default=Status.OPEN)
+    expires_at = models.DateTimeField()
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "iris_task_drafts"
+        indexes = [
+            models.Index(fields=["company", "user", "status"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"draft-{self.id}"
 
 
 class TaskEvent(AppendOnlyTenantModel, PublicIdMixin):

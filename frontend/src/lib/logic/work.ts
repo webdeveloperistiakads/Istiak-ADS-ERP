@@ -15,11 +15,26 @@ import { apiMode } from "@/lib/api/mode";
 
 export const statuses = ["pending", "in_progress", "done", "blocked"] as const;
 
+export const adminKanbanStatuses = [
+  "pending_activation",
+  "not_started",
+  "in_progress",
+  "done",
+  "declined",
+  "blocked",
+] as const;
+
 export function taskCounts(tasks: WorkTask[]) {
   return Object.fromEntries(statuses.map((s) => [s, tasks.filter((t) => t.status === s).length])) as Record<
     (typeof statuses)[number],
     number
   >;
+}
+
+export function adminTaskCounts(tasks: WorkTask[]) {
+  return Object.fromEntries(
+    adminKanbanStatuses.map((s) => [s, tasks.filter((t) => t.status === s).length]),
+  ) as Record<(typeof adminKanbanStatuses)[number], number>;
 }
 
 function startOfWeek(date: string) {

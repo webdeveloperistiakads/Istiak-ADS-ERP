@@ -3,7 +3,14 @@
 export type UserRole = "admin" | "employee";
 export type Weekday = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
 
-export type TaskStatus = "pending" | "in_progress" | "done" | "blocked";
+export type TaskStatus =
+  | "pending"
+  | "in_progress"
+  | "done"
+  | "blocked"
+  | "pending_activation"
+  | "not_started"
+  | "declined";
 /** Progress of a complaint. Only the admin changes it. */
 export type ComplaintResolution = "review" | "resolved" | "unsolved";
 /** Whether the admin found the complaint valid. Independent of its progress. */
@@ -167,6 +174,8 @@ export interface AppNotification {
   /** Short relative label, e.g. "35 min ago". */
   when: string;
   read: boolean;
+  relatedType?: string;
+  relatedId?: string;
 }
 
 /** Small live facts the app shell shows on every page. */
