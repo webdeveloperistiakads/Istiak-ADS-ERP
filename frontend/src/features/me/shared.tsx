@@ -20,7 +20,7 @@ export function MyBoundary({ children }: { children: (data: MyData) => React.Rea
   return children(query.data);
 }
 
-/** Today and the current time, from the mock clock in mock mode. */
+/** Today and the current time, from the app clock. */
 export function currentMoment() {
   const date = toDateString(today());
   return { date, month: date.slice(0, 7), time: nowTime() };
@@ -59,6 +59,9 @@ export const taskBarTone: Record<TaskStatus, string> = {
   in_progress: "bg-warning",
   done: "bg-success",
   blocked: "bg-danger",
+  pending_activation: "bg-violet/60",
+  not_started: "bg-muted/60",
+  declined: "bg-danger/40",
 };
 
 const leftTones = {

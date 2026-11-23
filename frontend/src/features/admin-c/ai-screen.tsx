@@ -10,6 +10,7 @@ import { QueryState } from "@/components/surface/query-state";
 import { SegmentedControl } from "@/components/surface/segmented-control";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api/client";
+import type { AiReport } from "@/lib/api/admin-c-types";
 import { useSession } from "@/lib/auth/session";
 import { formatDuration } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -35,12 +36,37 @@ export function AiScreen() {
       />
       <CompanyFacts period={period} />
       <AdminBoundary>
-        {({ departments }) => <ProductivityBoard period={period} departments={departments} admin />}
+        {({ departments, admin }) => (
+          <>
+            <StoredTeamReport reports={admin.aiReports} period={period} />
+            <ProductivityBoard period={period} departments={departments} admin />
+          </>
+        )}
       </AdminBoundary>
       <Button asChild variant="secondary">
         <Link href="/admin/daily-reports/">{t("phase8.productivity.submissions")}</Link>
       </Button>
     </>
+  );
+}
+
+export function StoredTeamReport({ reports, period }: { reports: AiReport[]; period: "weekly" | "monthly" }) {
+  const report = reports.filter((r) => r.period === period).sort((a, b) => b.from.localeCompare(a.from))[0];
+  return (
+    <GlassCard>
+      <CardHeader title={t("nav.aiReports")} subtitle={report?.label} />
+      <p className="type-body whitespace-pre-wrap">{report?.summary ?? "No team report is available yet."}</p>
+      {report && (
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          {[...report.highlights, ...report.attention].map((item, index) => (
+            <div key={index}>
+              <h3 className="font-semibold text-white">{item.title}</h3>
+              <p className="type-body mt-1">{item.body}</p>
+            </div>
+          ))}
+        </div>
+      )}
+    </GlassCard>
   );
 }
 

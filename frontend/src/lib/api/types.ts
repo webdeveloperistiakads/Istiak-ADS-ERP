@@ -12,10 +12,10 @@ import type {
   ShellStatus,
   TwoFactorSetup,
 } from "@/types";
-import type { EmployeeInput } from "@/lib/schemas/people";
+import type { EmployeeSaveInput } from "@/lib/schemas/people";
 import type { DashboardData } from "./admin-types";
 import type { WorkData, WorkCommand } from "./work-types";
-import type { AdminData, AdminCommand } from "./admin-c-types";
+import type { AdminData, AdminCommand, Branding, StellarInput } from "./admin-c-types";
 import type { MyCommand, MyCommandResult, MyData } from "./me-types";
 import type {
   BreaksApi,
@@ -64,8 +64,31 @@ export interface ApiClient {
     verifyCode(code: string, trustDevice?: boolean): Promise<SessionUser>;
     /** Asks the admin for a new temporary password. Never reveals whether the username exists. */
     requestPasswordReset(username: string): Promise<void>;
+    /**
+     * Signed-in admin or employee: spend one unused backup code to start changing the
+     * authenticator. The session then runs twoFactorSetup → confirmTwoFactor → backupCodes →
+     * finishOnboarding; the old authenticator keeps working until the new one is confirmed.
+     */
+    startAuthenticatorChange(backupCode: string): Promise<void>;
+    /**
+     * "Confirm it's you": password + authenticator (or one backup) code. The server grants one
+     * protected action of this purpose within 5 minutes; the action spends the grant.
+     */
+    reauthenticate(input: ReauthInput): Promise<void>;
   };
-  settings: { get(): Promise<CompanySettings> };
+  settings: {
+    get(): Promise<CompanySettings>;
+    /** Write-only Stellar account + credential. Needs a "credential_admin" re-check first. */
+    saveStellar(input: StellarInput): Promise<void>;
+  };
+  branding: {
+    /** Any signed-in user. */
+    get(): Promise<Branding>;
+    /** Admin: PNG/JPG/WEBP, square, 256-4096 px, at most 1 MB (the server checks again). */
+    uploadLogo(file: File): Promise<Branding>;
+    /** Admin: back to the built-in logo. */
+    removeLogo(): Promise<Branding>;
+  };
   shell: {
     status(): Promise<ShellStatus>;
     notifications(): Promise<AppNotification[]>;
@@ -80,14 +103,31 @@ export interface ApiClient {
   employees: {
     list(): Promise<Employee[]>;
     get(id: string): Promise<Employee | null>;
-    save(value: EmployeeInput, editingId?: string): Promise<Employee>;
+    save(value: EmployeeSaveInput, editingId?: string): Promise<Employee>;
     usernameAvailable(username: string, excludeId?: string): Promise<boolean>;
+    /** Admin, after a "credential_admin" re-check: new temporary password, user signed out. */
+    setTemporaryPassword(employeeId: string, input: TemporaryPasswordInput): Promise<void>;
   };
   points: { listForEmployee(employeeId: string, month: MonthString): Promise<PointEntry[]> };
   attendance: {
     listForEmployee(employeeId: string, month: MonthString): Promise<AttendanceRecord[]>;
   };
   salary: { breakdown(employeeId: string, month: MonthString): Promise<SalaryBreakdown | null> };
+}
+
+/** Which protected action a re-check grant unlocks (backend ReauthSerializer choices). */
+export type ReauthPurpose = "backup_codes" | "authenticator_move" | "credential_admin";
+
+export interface ReauthInput {
+  currentPassword: string;
+  /** Required while 2-step verification is on; left out when it is turned off. */
+  code?: string;
+  purpose: ReauthPurpose;
+}
+
+export interface TemporaryPasswordInput {
+  temporaryPassword: string;
+  reason: string;
 }
 
 export interface ApiErrorDetails {

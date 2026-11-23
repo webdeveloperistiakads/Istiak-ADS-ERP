@@ -25,7 +25,7 @@ interface SelectProps {
 }
 
 /**
- * The only dropdown in the app (native <select> is banned by ESLint, docs/rules.md).
+ * The only dropdown in the app (native <select> is banned by ESLint, docs/process/rules.md).
  * Works with plain state and with React Hook Form's <Controller>.
  *
  *   <Select aria-label="Department" value={id} onChange={setId}

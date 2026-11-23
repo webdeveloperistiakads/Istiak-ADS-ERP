@@ -1,0 +1,30 @@
+[
+  {
+    "personId": "STL-0428",
+    "punchedAt": "2026-11-11T09:57:00+06:00",
+    "eventId": "rams-1001",
+    "deviceId": "office-1",
+    "direction": "in"
+  },
+  {
+    "personId": "STL-0428",
+    "punchedAt": "2026-11-11T19:03:00+06:00",
+    "eventId": "rams-1002",
+    "deviceId": "office-1",
+    "direction": "out"
+  },
+  {
+    "personId": "STL-0428",
+    "punchedAt": "2026-11-12T10:16:00+06:00",
+    "eventId": "rams-1003",
+    "deviceId": "office-1",
+    "direction": "in"
+  },
+  {
+    "personId": "STL-9999",
+    "punchedAt": "2026-11-12T10:01:00+06:00",
+    "eventId": "rams-1004",
+    "deviceId": "office-1",
+    "direction": "in"
+  }
+]

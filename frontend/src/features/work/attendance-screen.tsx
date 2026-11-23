@@ -16,7 +16,8 @@ import { SegmentedControl } from "@/components/surface/segmented-control";
 import { Button } from "@/components/ui/button";
 import { addDays, formatDuration, formatTime } from "@/lib/format";
 import { lateDeductionDays, latesTowardNextCut } from "@/lib/payroll";
-import { MOCK_MONTH, todayDate } from "@/lib/clock";
+import { todayDate } from "@/lib/clock";
+import { isMockMode } from "@/lib/api/mode";
 import { t } from "@/lib/i18n";
 import { WorkBoundary } from "./boundary";
 import { useWorkCommand } from "./hooks";
@@ -53,7 +54,8 @@ export function AttendanceScreen() {
         const inPeriod = (recordDate: string) => {
           if (period === "custom") return dateInRange(recordDate, from, to);
           if (period === "week") return recordDate >= addDays(today, -3) && recordDate <= today;
-          if (period === "month") return recordDate.startsWith(MOCK_MONTH);
+          if (period === "month")
+            return recordDate.startsWith(isMockMode ? "2026-11" : todayDate().slice(0, 7));
           return recordDate === date;
         };
         const rows = enriched.filter(

@@ -3,7 +3,14 @@
 export type UserRole = "admin" | "employee";
 export type Weekday = "sun" | "mon" | "tue" | "wed" | "thu" | "fri" | "sat";
 
-export type TaskStatus = "pending" | "in_progress" | "done" | "blocked";
+export type TaskStatus =
+  | "pending"
+  | "in_progress"
+  | "done"
+  | "blocked"
+  | "pending_activation"
+  | "not_started"
+  | "declined";
 /** Progress of a complaint. Only the admin changes it. */
 export type ComplaintResolution = "review" | "resolved" | "unsolved";
 /** Whether the admin found the complaint valid. Independent of its progress. */
@@ -72,6 +79,11 @@ export interface SessionUser {
   firstLogin: boolean;
   /** Sign-in step still to complete; "done" once fully signed in. */
   authStep: AuthStep;
+  /**
+   * Company-wide Google Authenticator switch (server TWO_FACTOR_ENABLED). false = password-only
+   * sign-in, and every authenticator screen is hidden. Missing (mock mode) means on.
+   */
+  twoFactorEnabled?: boolean;
 }
 
 /**
@@ -162,6 +174,8 @@ export interface AppNotification {
   /** Short relative label, e.g. "35 min ago". */
   when: string;
   read: boolean;
+  relatedType?: string;
+  relatedId?: string;
 }
 
 /** Small live facts the app shell shows on every page. */

@@ -1,0 +1,343 @@
+"""Iris API: own conversations only, SSE answers, no data changes beyond chat history."""
+
+import json
+import textwrap
+from contextlib import closing
+
+from django.core.exceptions import ValidationError
+from django.http import StreamingHttpResponse
+from django.utils import timezone
+from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import ValidationError as DRFValidationError
+from rest_framework.parsers import JSONParser, MultiPartParser
+from rest_framework.renderers import JSONRenderer
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from assistant.models import Conversation, Message
+from assistant.renderers import EventStreamRenderer
+from assistant.services import answer_events
+from assistant.voice import (
+    AudioInvalid,
+    VoiceDisabled,
+    normalize_language,
+    transcribe_audio,
+    voice_status,
+    warm_model_async,
+)
+from attendance.leave import iso_utc
+from core.access import IsFullyAuthenticated
+from core.errors import ContractError
+from core.tenancy import tenant_context
+
+MAX_MESSAGE_CHARS = 2000
+LIST_LIMIT = 50
+
+
+def _event(payload: dict) -> str:
+    return "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
+
+
+def own_conversation(request, conversation_id) -> Conversation:
+    """A chat is private to its login, including for admins. Missing/foreign/invalid = 404."""
+    try:
+        return Conversation.objects.get(public_id=conversation_id, user=request.user)
+    except (Conversation.DoesNotExist, ValidationError, ValueError) as exc:
+        raise NotFound() from exc
+
+
+def conversation_dto(conversation: Conversation) -> dict:
+    last = conversation.messages.order_by("-created_at").first()
+    return {
+        "id": str(conversation.public_id),
+        "title": conversation.title,
+        "pinned": conversation.pinned,
+        "pinnedAt": iso_utc(conversation.pinned_at) if conversation.pinned_at else None,
+        "preview": last.content[:160] if last else "",
+        "createdAt": iso_utc(conversation.created_at),
+        "updatedAt": iso_utc(conversation.updated_at),
+        "messageCount": conversation.messages.count(),
+        "lastMessage": last.content[:160] if last else "",
+    }
+
+
+class ChatView(APIView):
+    """POST a question; receive an event stream of answer words and a final done event.
+
+    Accepts `text/event-stream` (the browser), `application/json` and `*/*`. Errors raised
+    before the stream starts (401/422/429...) are always the normal JSON error body.
+    """
+
+    permission_classes = [IsFullyAuthenticated]
+    renderer_classes = [JSONRenderer, EventStreamRenderer]
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        if isinstance(response, Response):
+            # Negotiation may have chosen the event-stream renderer; error bodies stay JSON.
+            request.accepted_renderer = JSONRenderer()
+            request.accepted_media_type = JSONRenderer.media_type
+        return super().finalize_response(request, response, *args, **kwargs)
+
+    def post(self, request):
+        message = request.data.get("message")
+        if not isinstance(message, str) or not message.strip():
+            raise DRFValidationError({"message": ["Write a message first."]})
+        message = message.strip()
+        if len(message) > MAX_MESSAGE_CHARS:
+            raise DRFValidationError({"message": ["Use at most 2000 characters."]})
+
+        conversation_id = request.data.get("conversationId")
+        if conversation_id in (None, ""):
+            conversation = Conversation.objects.create(
+                user=request.user,
+                title=textwrap.shorten(" ".join(message.split()), width=40, placeholder="..."),
+            )
+        else:
+            conversation = own_conversation(request, conversation_id)
+        Message.objects.create(conversation=conversation, role=Message.Role.USER, content=message)
+        user = request.user
+        company_id = user.company_id
+
+        def events():
+            # Streaming content is consumed after middleware closes the tenant context.
+            with tenant_context(company_id):
+                chunks: list[str] = []
+                try:
+                    from assistant.intent import detect_intent
+
+                    intent = detect_intent(message)
+                    if intent == "task_create":
+                        yield _event({"status": "Analyzing tasks…"})
+                        from assistant.extraction import (
+                            extract_raw_tasks,
+                            resolve_tasks_and_create_drafts,
+                        )
+
+                        raw_tasks = extract_raw_tasks(message)
+                        if raw_tasks:
+                            result_payload = resolve_tasks_and_create_drafts(user, raw_tasks)
+                            payload_str = json.dumps(result_payload, ensure_ascii=False)
+                            chunks.append(payload_str)
+                            yield _event({"delta": payload_str})
+                        else:
+                            fallback_msg = (
+                                "I couldn't understand those tasks. "
+                                "Please rephrase or list them one per line."
+                            )
+                            chunks.append(fallback_msg)
+                            yield _event({"delta": fallback_msg})
+                    else:
+                        channel = (
+                            request.data.get("channel", "app")
+                            if isinstance(request.data, dict)
+                            else "app"
+                        )
+                        with closing(
+                            answer_events(user, conversation, message, channel=channel)
+                        ) as steps:
+                            for kind, value in steps:
+                                if kind == "status":
+                                    yield _event({"status": value})
+                                    continue
+                                chunks.append(value)
+                                yield _event({"delta": value})
+                except Exception:
+                    if not chunks:
+                        fallback_msg = "Iris is unavailable right now. Please try again shortly."
+                        chunks.append(fallback_msg)
+                        yield _event({"delta": fallback_msg})
+                finally:
+                    # GeneratorExit on a disconnected client closes the upstream HTTP
+                    # response and persists only the answer already delivered.
+                    answer = "".join(chunks).strip()
+                    assistant_message = None
+                    if answer:
+                        assistant_message = Message.objects.create(
+                            conversation=conversation, role=Message.Role.ASSISTANT, content=answer
+                        )
+                yield _event(
+                    {
+                        "done": True,
+                        "conversationId": str(conversation.public_id),
+                        "messageId": assistant_message.pk if assistant_message else None,
+                        "text": answer,
+                    }
+                )
+
+        response = StreamingHttpResponse(events(), content_type="text/event-stream")
+        response["X-Conversation-ID"] = str(conversation.public_id)
+        response["Cache-Control"] = "no-cache"
+        response["X-Accel-Buffering"] = "no"
+        return response
+
+
+class ConversationListView(APIView):
+    permission_classes = [IsFullyAuthenticated]
+
+    def get(self, request):
+        rows = Conversation.objects.filter(user=request.user).order_by(
+            "-pinned", "-pinned_at", "-updated_at", "-id"
+        )[:LIST_LIMIT]
+        return Response([conversation_dto(row) for row in rows])
+
+
+class ConversationDetailView(APIView):
+    """Read or delete one of the signed-in user's own chats."""
+
+    permission_classes = [IsFullyAuthenticated]
+
+    def get(self, request, conversation_id):
+        conversation = own_conversation(request, conversation_id)
+        from tasks.models import IrisTaskDraft
+
+        message_items = []
+        for row in conversation.messages.order_by("created_at"):
+            content = row.content
+            if row.role == Message.Role.ASSISTANT and content.startswith('{"type": "task_drafts"'):
+                try:
+                    data = json.loads(content)
+                    batch_id = data.get("draft_batch_id")
+                    if batch_id:
+                        batch = IrisTaskDraft.objects.filter(id=batch_id, user=request.user).first()
+                        if batch:
+                            data["drafts"] = batch.payload
+                            content = json.dumps(data, ensure_ascii=False)
+                except Exception:
+                    pass
+            message_items.append(
+                {
+                    "id": row.pk,
+                    "role": row.role,
+                    "content": content,
+                    "createdAt": iso_utc(row.created_at),
+                }
+            )
+
+        return Response(
+            {
+                **conversation_dto(conversation),
+                "messages": message_items,
+            }
+        )
+
+    def patch(self, request, conversation_id):
+        conversation = own_conversation(request, conversation_id)
+        if (
+            not isinstance(request.data, dict)
+            or not request.data
+            or set(request.data) - {"title", "pinned"}
+        ):
+            raise DRFValidationError({"conversation": ["Use title and/or pinned."]})
+        if "title" in request.data:
+            title = request.data["title"]
+            if not isinstance(title, str) or not 1 <= len(title.strip()) <= 80:
+                raise DRFValidationError({"title": ["Use 1-80 characters."]})
+            conversation.title = title.strip()
+        if "pinned" in request.data:
+            pinned = request.data["pinned"]
+            if not isinstance(pinned, bool):
+                raise DRFValidationError({"pinned": ["Use true or false."]})
+            if pinned != conversation.pinned:
+                conversation.pinned_at = timezone.now() if pinned else None
+            conversation.pinned = pinned
+        # Renaming/pinning must not change the last-message date group.
+        conversation.save(update_fields=["title", "pinned", "pinned_at"])
+        return Response(conversation_dto(conversation))
+
+    def delete(self, request, conversation_id):
+        conversation = own_conversation(request, conversation_id)
+        conversation.delete()
+        return Response(status=204)
+
+
+class VoiceView(APIView):
+    """Tells the UI whether local speech-to-text is enabled."""
+
+    permission_classes = [IsFullyAuthenticated]
+
+    def get(self, request):
+        warm_model_async()
+        return Response(voice_status())
+
+
+class TranscribeView(APIView):
+    """Transcribes one short recording in memory with faster-whisper on CPU."""
+
+    permission_classes = [IsFullyAuthenticated]
+    # JSON is accepted so signed-out callers reach the auth check (401) before parsing.
+    parser_classes = [MultiPartParser, JSONParser]
+
+    def post(self, request):
+        upload = request.FILES.get("audio")
+        if upload is None:
+            raise DRFValidationError({"audio": ["Choose an audio recording first."]})
+        try:
+            language = normalize_language(request.data.get("language"))
+        except AudioInvalid as exc:
+            raise DRFValidationError({"language": [str(exc)]}) from exc
+        try:
+            text = transcribe_audio(upload.read(), language=language)
+        except VoiceDisabled as exc:
+            raise ContractError(503, "voice_disabled", message=str(exc)) from exc
+        except AudioInvalid as exc:
+            raise DRFValidationError({"audio": [str(exc)]}) from exc
+        except Exception as exc:
+            # Model load/decode failures stay generic: no paths, model names or stack traces.
+            raise ContractError(
+                503, "voice_unavailable", message="Iris voice is unavailable right now."
+            ) from exc
+        return Response({"text": text})
+
+
+class TaskOptimizeView(APIView):
+    """Analyzes raw task text/voice input, structuring title, note, client, priority, deadline."""
+
+    permission_classes = [IsFullyAuthenticated]
+
+    def post(self, request):
+        data = request.data if isinstance(request.data, dict) else {}
+        title = str(data.get("title") or "").strip()
+        note = str(data.get("note") or "").strip()
+        client = str(data.get("client") or "").strip()
+        priority = str(data.get("priority") or "medium").strip()
+        bucket = str(data.get("bucket") or "today").strip()
+        due = data.get("due")
+        if not title and not note:
+            raise DRFValidationError({"title": ["Provide a task title or note to optimize."]})
+        from assistant.intelligence import optimize_task
+
+        result = optimize_task(
+            title=title or note[:50],
+            note=note,
+            client=client,
+            priority=priority if priority in ("low", "medium", "high") else "medium",
+            bucket=bucket if bucket in ("today", "upcoming") else "today",
+            due=due,
+        )
+        return Response(result)
+
+
+class MeetingOptimizeView(APIView):
+    """Analyzes raw meeting title and agenda/note, structuring title, agenda, and duration."""
+
+    permission_classes = [IsFullyAuthenticated]
+
+    def post(self, request):
+        data = request.data if isinstance(request.data, dict) else {}
+        title = str(data.get("title") or "").strip()
+        note = str(data.get("note") or "").strip()
+        date = data.get("date")
+        start_time = data.get("startTime")
+        end_time = data.get("endTime")
+        if not title and not note:
+            raise DRFValidationError({"title": ["Provide a meeting title or agenda to optimize."]})
+        from assistant.intelligence import optimize_meeting
+
+        result = optimize_meeting(
+            title=title or note[:50],
+            note=note,
+            date=date,
+            start_time=start_time,
+            end_time=end_time,
+        )
+        return Response(result)

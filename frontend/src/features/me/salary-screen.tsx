@@ -1,13 +1,12 @@
 "use client";
 
-import { Clock, FileDown } from "lucide-react";
+import { Clock } from "lucide-react";
 import { useState } from "react";
 import { PageHeader } from "@/components/shell/app-shell";
 import { PointsBadge } from "@/components/surface/badge";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { Select } from "@/components/surface/select";
-import { useToast } from "@/components/surface/toast";
-import { Button } from "@/components/ui/button";
+import { PayslipButton } from "@/components/surface/payslip-button";
 import { isMonthClosed, lateGroups, lateRecords, monthLabel } from "@/lib/logic/admin-c";
 import type { SalaryIncrement } from "@/lib/api/admin-c-types";
 import type { MyData, MyPayrollMonth } from "@/lib/api/me-types";
@@ -48,7 +47,6 @@ function incrementSteps(increments: SalaryIncrement[], currentBase: number, toda
 
 function Salary({ data }: { data: MyData }) {
   const now = currentMoment();
-  const toast = useToast();
   const [month, setMonth] = useState(now.month);
   const { employee } = data;
   const row = data.payroll.find((item) => item.month === month);
@@ -80,15 +78,7 @@ function Salary({ data }: { data: MyData }) {
                 .reverse()
                 .map((item) => ({ value: item.month, label: monthLabel(item.month) }))}
             />
-            <Button
-              variant="secondary"
-              disabled={!closed}
-              title={closed ? undefined : t("me.salary.payslipOpenMonth")}
-              onClick={() => toast({ title: t("me.salary.payslipMock"), description: t("adminC.mockOnly") })}
-            >
-              <FileDown />
-              {t("me.salary.payslip")}
-            </Button>
+            <PayslipButton month={month} disabled={!row} />
           </>
         }
       />

@@ -20,6 +20,9 @@ import { formatDayMonth, formatTime, parseDate } from "@/lib/format";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { DateString } from "@/types";
+import { ChangeAuthenticatorButton } from "@/features/auth/change-authenticator";
+import { ReauthDialog } from "@/features/auth/reauth-dialog";
+import { useTwoFactorEnabled } from "@/lib/auth/session";
 import { useMyCommand } from "./hooks";
 import { daysBetween } from "./logic";
 import { passwordChangeSchema, type PasswordChangeValues } from "./schemas";
@@ -52,6 +55,7 @@ function timeAgo(date: DateString, today: DateString): string {
 
 function Profile({ data }: { data: MyData }) {
   const { employee } = data;
+  const twoFactorOn = useTwoFactorEnabled();
   const department = data.departments.find((item) => item.id === employee.departmentId)?.name ?? "";
   const weeklyOff = employee.weeklyOff.map((day) => t(`employeeForm.${day}`)).join(", ");
   const details = [
@@ -116,7 +120,7 @@ function Profile({ data }: { data: MyData }) {
 
         <div className="flex flex-col gap-6">
           <PasswordCard data={data} />
-          <TwoFactorCard data={data} />
+          {twoFactorOn && <TwoFactorCard data={data} />}
         </div>
       </div>
     </>
@@ -250,13 +254,10 @@ function PasswordCard({ data }: { data: MyData }) {
   );
 }
 
-type Confirm = "move" | "regenerate" | null;
-
 function TwoFactorCard({ data }: { data: MyData }) {
   const now = currentMoment();
-  const toast = useToast();
   const command = useMyCommand();
-  const [confirm, setConfirm] = React.useState<Confirm>(null);
+  const [confirming, setConfirming] = React.useState(false);
   const [newCodes, setNewCodes] = React.useState<string[] | null>(null);
   const { security, employee } = data;
   const isOn = employee.twoFactor === "on";
@@ -270,29 +271,10 @@ function TwoFactorCard({ data }: { data: MyData }) {
       })
     : t("adminC.never");
 
-  function close() {
-    setConfirm(null);
-    setNewCodes(null);
-  }
-
-  function run() {
-    if (confirm === "move") {
-      command.mutate(
-        { kind: "moveAuthenticator" },
-        {
-          onSuccess: () => {
-            close();
-            toast({ title: t("me.profile.moveDone"), description: t("adminC.mockOnly") });
-          },
-        },
-      );
-    }
-    if (confirm === "regenerate") {
-      command.mutate(
-        { kind: "regenerateBackupCodes" },
-        { onSuccess: (result) => setNewCodes(result.backupCodes ?? []) },
-      );
-    }
+  // Regenerate needs the "backup_codes" re-check; the codes are shown once, then dropped.
+  async function regenerate() {
+    const result = await command.mutateAsync({ kind: "regenerateBackupCodes" });
+    setNewCodes(result.backupCodes ?? []);
   }
 
   return (
@@ -321,9 +303,7 @@ function TwoFactorCard({ data }: { data: MyData }) {
             {security.authenticatorDevice} · {lastUsed}
           </p>
         </div>
-        <Button variant="secondary" size="sm" disabled={!isOn} onClick={() => setConfirm("move")}>
-          {t("me.profile.moveToNewPhone")}
-        </Button>
+        <ChangeAuthenticatorButton disabled={!isOn} />
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -336,7 +316,7 @@ function TwoFactorCard({ data }: { data: MyData }) {
             · {t("me.profile.codesOnce")}
           </p>
         </div>
-        <Button variant="secondary" size="sm" disabled={!isOn} onClick={() => setConfirm("regenerate")}>
+        <Button variant="secondary" size="sm" disabled={!isOn} onClick={() => setConfirming(true)}>
           <RefreshCw />
           {t("me.profile.regenerate")}
         </Button>
@@ -346,42 +326,28 @@ function TwoFactorCard({ data }: { data: MyData }) {
         {t("me.profile.codesNote")}
       </p>
 
-      <Dialog open={confirm !== null} onOpenChange={(open) => !open && close()}>
-        {confirm && (
+      <ReauthDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        purpose="backup_codes"
+        description={t("me.profile.regenerateBody")}
+        confirmLabel={t("me.profile.regenerateConfirm")}
+        onConfirmed={regenerate}
+      />
+      <Dialog open={newCodes !== null} onOpenChange={(open) => !open && setNewCodes(null)}>
+        {newCodes && (
           <DialogContent
             eyebrow={t("me.profile.twoStep")}
-            title={t(confirm === "move" ? "me.profile.moveTitle" : "me.profile.regenerateTitle")}
-            description={
-              newCodes
-                ? t("me.profile.newCodesBody")
-                : t(confirm === "move" ? "me.profile.moveBody" : "me.profile.regenerateBody")
-            }
+            title={t("me.profile.regenerateTitle")}
+            description={t("me.profile.newCodesBody")}
           >
-            {newCodes && (
-              <ul className="well tabular grid grid-cols-2 gap-x-6 gap-y-2 p-4 font-mono text-sm text-white">
-                {newCodes.map((code) => (
-                  <li key={code}>{code}</li>
-                ))}
-              </ul>
-            )}
-            {command.error && (
-              <p role="alert" className="text-sm text-danger-text">
-                {command.error.message}
-              </p>
-            )}
+            <ul className="well tabular grid grid-cols-2 gap-x-6 gap-y-2 p-4 font-mono text-sm text-white">
+              {newCodes.map((code) => (
+                <li key={code}>{code}</li>
+              ))}
+            </ul>
             <DialogFooter>
-              {newCodes ? (
-                <Button onClick={close}>{t("me.profile.savedCodes")}</Button>
-              ) : (
-                <>
-                  <Button variant="secondary" onClick={close}>
-                    {t("common.cancel")}
-                  </Button>
-                  <Button disabled={command.isPending} onClick={run}>
-                    {t(confirm === "move" ? "me.profile.moveConfirm" : "me.profile.regenerateConfirm")}
-                  </Button>
-                </>
-              )}
+              <Button onClick={() => setNewCodes(null)}>{t("me.profile.savedCodes")}</Button>
             </DialogFooter>
           </DialogContent>
         )}

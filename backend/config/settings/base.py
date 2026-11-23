@@ -20,15 +20,26 @@ INSTALLED_APPS = [
     "rest_framework",
     "core",
     "accounts",
+    "people",
+    "attendance",
+    "notifications",
+    "tasks",
+    "kpi",
+    "payroll",
+    "reports",
+    "complaints",
+    "ai",
+    "assistant",
 ]
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "core.middleware.RequestIdMiddleware",
-    "django.contrib.sessions.middleware.SessionMiddleware",
+    "core.middleware.ApiSessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "core.middleware.TenantContextMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 
@@ -37,9 +48,14 @@ WSGI_APPLICATION = "config.wsgi.application"
 APPEND_SLASH = False
 
 DATABASES = {"default": env.db("DATABASE_URL")}
+if DATABASES["default"]["ENGINE"] == "django.db.backends.sqlite3":
+    # Reserve the writer before an atomic read-then-write to avoid lock-upgrade races.
+    DATABASES["default"].setdefault("OPTIONS", {})["transaction_mode"] = "IMMEDIATE"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 AUTH_USER_MODEL = "accounts.User"
+# Resolve disabled users too, so the API can answer 403 (not a silent sign-out).
+AUTHENTICATION_BACKENDS = ["django.contrib.auth.backends.AllowAllUsersModelBackend"]
 PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.Argon2PasswordHasher",
     "django.contrib.auth.hashers.PBKDF2PasswordHasher",
@@ -58,7 +74,7 @@ BUSINESS_TIME_ZONE = env("BUSINESS_TIME_ZONE", default="Asia/Dhaka")
 LANGUAGE_CODE = "en"
 USE_I18N = False
 
-# Session cookie: 120-minute sliding inactivity timeout (docs/backend-plan.md).
+# Session cookie: 120-minute sliding inactivity timeout (docs/backend/backend-plan.md).
 SESSION_COOKIE_AGE = 7200
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_COOKIE_HTTPONLY = True
@@ -71,10 +87,36 @@ CSRF_COOKIE_HTTPONLY = False
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 CSRF_FAILURE_VIEW = "core.errors.csrf_failure"
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
+
+# Stellar RAMS attendance sync (attendance/stellar.py). The real client is not implemented yet.
+STELLAR_CLIENT = env("STELLAR_CLIENT", default="disabled")  # disabled | fake | rams
+STELLAR_FAKE_FILE = env("STELLAR_FAKE_FILE", default="")
+STELLAR_BASE_URL = env("STELLAR_BASE_URL", default="")
+STELLAR_ACCOUNT = env("STELLAR_ACCOUNT", default="")
+STELLAR_API_KEY = env("STELLAR_API_KEY", default="")
+STELLAR_TIMEOUT_SECONDS = env.float("STELLAR_TIMEOUT_SECONDS", default=15.0)
+
+# AI (ai/client.py): any OpenAI-compatible API; defaults to a local Ollama. Empty base URL = off.
+AI_BASE_URL = env("AI_BASE_URL", default="http://localhost:11434/v1")
+AI_MODEL = env("AI_MODEL", default="qwen2.5:7b")
+AI_API_KEY = env("AI_API_KEY", default="")
+AI_TIMEOUT = env.float("AI_TIMEOUT", default=120.0)
+AI_TEAM_TIMEOUT = env.float("AI_TEAM_TIMEOUT", default=600.0)
+
+# Iris voice: local faster-whisper only. No cloud speech service is used.
+WHISPER_ENABLED = env.bool("WHISPER_ENABLED", default=False)
+WHISPER_MODEL = env("WHISPER_MODEL", default="small")
+# Load the speech model in the background when an Iris page opens (first answer is faster).
+WHISPER_PRELOAD = env.bool("WHISPER_PRELOAD", default=True)
+
+# Google Authenticator 2-step sign-in. false = password only; saved authenticators and backup
+# codes are kept, so turning it back on restores them.
+TWO_FACTOR_ENABLED = env.bool("TWO_FACTOR_ENABLED", default=True)
 
 # Field encryption / HMAC keys are used from B2 on.
 FIELD_ENCRYPTION_KEYS = env.list("FIELD_ENCRYPTION_KEYS", default=[])
@@ -83,8 +125,20 @@ IDENTIFIER_HMAC_KEY = env("IDENTIFIER_HMAC_KEY", default="")
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
-    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.SessionAuthentication"],
-    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_AUTHENTICATION_CLASSES": ["accounts.authentication.StepSessionAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["core.access.IsFullyAuthenticated"],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "core.throttles.UserReadThrottle",
+        "core.throttles.UserWriteThrottle",
+        "core.throttles.SyncUserThrottle",
+        "core.throttles.AssistantChatThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "user_read": "120/min",
+        "user_write": "30/min",
+        "user_sync": "1/min",
+        "assistant_chat": "20/min",
+    },
     "DEFAULT_PAGINATION_CLASS": None,
     "EXCEPTION_HANDLER": "core.errors.api_exception_handler",
     "UNAUTHENTICATED_USER": None,

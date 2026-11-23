@@ -6,19 +6,20 @@ import { formatShortDate } from "@/lib/format";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Download, Plus, Users } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { PageHeader } from "@/components/shell/app-shell";
 import { Badge, PointsBadge } from "@/components/surface/badge";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { DataTable } from "@/components/surface/data-table";
 import { EmptyState } from "@/components/surface/empty-state";
-import { useToast } from "@/components/surface/toast";
+import { PayslipButton } from "@/components/surface/payslip-button";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { ManualPointsForm } from "@/components/surface/manual-points-modal";
 import { formatBdt, formatNumber, formatSigned, formatTime } from "@/lib/format";
 import { pointsToBdt, latesTowardNextCut } from "@/lib/payroll";
-import { MOCK_MONTH } from "@/lib/clock";
+import { MOCK_MONTH, todayDate } from "@/lib/clock";
+import { isMockMode } from "@/lib/api/mode";
 import { t } from "@/lib/i18n";
 import { AdminBoundary } from "./boundary";
 import { lateGroups, lateRecords, monthLabel, payrollRows } from "./logic";
@@ -26,10 +27,10 @@ import { lateGroups, lateRecords, monthLabel, payrollRows } from "./logic";
 export function SalaryBreakdown() {
   const params = useSearchParams();
   const id = params.get("id");
-  const value = params.get("month") ?? MOCK_MONTH;
-  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : MOCK_MONTH;
+  const liveMonth = isMockMode ? MOCK_MONTH : todayDate().slice(0, 7);
+  const value = params.get("month") ?? liveMonth;
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(value) ? value : liveMonth;
   const [adjusting, setAdjusting] = useState(false);
-  const toast = useToast();
   return (
     <AdminBoundary>
       {({ admin, data, employees, departments }) => {
@@ -105,19 +106,11 @@ export function SalaryBreakdown() {
               }
               actions={
                 <>
+                  <PayslipButton employeeId={employee.id} month={month} />
                   <Button
-                    variant="secondary"
-                    onClick={() =>
-                      toast({
-                        title: t("adminC.mockDownload"),
-                      })
+                    disabled={
+                      month !== (isMockMode ? MOCK_MONTH : todayDate().slice(0, 7)) || Boolean(finalized)
                     }
-                  >
-                    <Download />
-                    {t("adminC.payslip")}
-                  </Button>
-                  <Button
-                    disabled={month !== MOCK_MONTH || Boolean(finalized)}
                     onClick={() => setAdjusting(true)}
                   >
                     <Plus />

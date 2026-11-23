@@ -9,7 +9,7 @@ import { checkPassword, passwordRules, passwordStrength } from "@/lib/auth/passw
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { AuthScreen, FormError } from "./auth-screen";
-import { authErrorMessage, useChangePassword } from "./hooks";
+import { authErrorMessage, useChangePassword, useTwoFactorEnabled } from "./hooks";
 import { newPasswordSchema, type NewPasswordValues } from "./schemas";
 
 const ruleLabels = {
@@ -37,6 +37,7 @@ const strengthTone = (score: number) =>
 
 export function NewPasswordForm() {
   const changePassword = useChangePassword();
+  const twoFactorOn = useTwoFactorEnabled(); // off: no step bar, the password is the only step
   const {
     register,
     control,
@@ -54,7 +55,7 @@ export function NewPasswordForm() {
 
   return (
     <AuthScreen
-      step={1}
+      step={twoFactorOn ? 1 : undefined}
       showStepLabel
       title={t("auth.newPassword.title")}
       description={t("auth.newPassword.subtitle")}

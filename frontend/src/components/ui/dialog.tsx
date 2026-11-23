@@ -122,3 +122,118 @@ function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 }
 
 export { Dialog, DialogClose, DialogContent, DialogFooter, DialogTrigger };
+
+interface ConfirmDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: React.ReactNode;
+  message: React.ReactNode;
+  confirmLabel: React.ReactNode;
+  cancelLabel?: React.ReactNode;
+  onConfirm: () => void | Promise<void>;
+  destructive?: boolean;
+}
+
+export function ConfirmDialog({
+  open,
+  onOpenChange,
+  title,
+  message,
+  confirmLabel,
+  cancelLabel,
+  onConfirm,
+  destructive = false,
+}: ConfirmDialogProps) {
+  const [busy, setBusy] = React.useState(false);
+
+  async function handleConfirm() {
+    try {
+      setBusy(true);
+      await onConfirm();
+      onOpenChange(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const onKeyDown = (event: React.KeyboardEvent) => {
+    if (event.key === "Escape" && !busy) onOpenChange(false);
+  };
+
+  if (typeof document === "undefined") {
+    if (!open) return null;
+    return (
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={typeof title === "string" ? title : undefined}
+        className="glass-strong fixed z-50 w-[calc(100vw-32px)] max-w-[504px] p-6"
+        onKeyDown={onKeyDown}
+      >
+        <h2 className="type-section">{title}</h2>
+        <p className="type-label mt-2">{message}</p>
+        <div className="mt-6 flex flex-wrap justify-end gap-2.5">
+          <Button
+            type="button"
+            variant="secondary"
+            data-cancel-confirm="true"
+            onClick={() => onOpenChange(false)}
+            disabled={busy}
+            autoFocus={destructive}
+          >
+            {cancelLabel ?? t("common.cancel")}
+          </Button>
+          <Button
+            type="button"
+            variant={destructive ? "danger" : "primary"}
+            data-destructive={destructive || undefined}
+            onClick={() => void handleConfirm()}
+            disabled={busy}
+          >
+            {confirmLabel}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={busy ? undefined : onOpenChange}>
+      <DialogContent
+        title={title}
+        description={typeof message === "string" ? message : undefined}
+        onOpenAutoFocus={(event) => {
+          if (destructive) {
+            event.preventDefault();
+            const root = event.currentTarget as HTMLElement | null;
+            root?.querySelector<HTMLButtonElement>("[data-cancel-confirm]")?.focus();
+          }
+        }}
+        onKeyDown={onKeyDown}
+      >
+        {typeof message !== "string" ? <div className="type-label">{message}</div> : null}
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="secondary"
+            data-cancel-confirm="true"
+            onClick={() => onOpenChange(false)}
+            disabled={busy}
+            autoFocus={destructive}
+          >
+            {cancelLabel ?? t("common.cancel")}
+          </Button>
+          <Button
+            type="button"
+            variant={destructive ? "danger" : "primary"}
+            data-destructive={destructive || undefined}
+            onClick={() => void handleConfirm()}
+            disabled={busy}
+          >
+            {confirmLabel}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

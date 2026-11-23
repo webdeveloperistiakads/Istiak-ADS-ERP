@@ -43,6 +43,17 @@ export const createEmployeeSchema = employeeSchema.safeExtend({
 export const editEmployeeSchema = employeeSchema.safeExtend({ tempPassword: z.string() });
 export type EmployeeValues = z.infer<typeof createEmployeeSchema>;
 export type EmployeeInput = z.infer<typeof employeeSchema>;
+/**
+ * Create sends the slip's temporary password once (the server stores only its hash and forces
+ * a new password at first sign-in). Edits never carry a password.
+ */
+export type EmployeeSaveInput = EmployeeInput & { tempPassword?: string };
+
+/** What the Add/Edit Employee form sends: the slip password on create only, never on edit. */
+export function employeeSavePayload(values: EmployeeValues, editing: boolean): EmployeeSaveInput {
+  const { tempPassword, ...value } = values;
+  return editing || !tempPassword ? value : { ...value, tempPassword };
+}
 
 export const departmentSchema = z.object({
   name: z.string().trim().min(1, t("employeeForm.required")).max(80),

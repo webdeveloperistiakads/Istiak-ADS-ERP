@@ -1,0 +1,403 @@
+"use client";
+
+import { Maximize2, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import * as React from "react";
+import { t } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import type { UserRole } from "@/types";
+import {
+  applyIrisStatus,
+  applyIrisToken,
+  beginIrisReply,
+  cleanIrisMessage,
+  failIrisReply,
+  finishIrisReply,
+  validateIrisMessage,
+} from "@/lib/iris/chat-logic";
+import { irisClient } from "@/lib/iris/client";
+import type { IrisConversationSummary, IrisMessage } from "@/lib/iris/types";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { useSession } from "@/lib/auth/session";
+import { irisTitle } from "@/lib/iris/chat-logic";
+import { ChatBody } from "./chat-body";
+import { ConversationList, RenameInput } from "./conversation-list";
+import { IrisAvatar } from "./iris-avatar";
+
+export function IrisChat({
+  role,
+  compact = false,
+  onClose,
+  className,
+}: {
+  role: UserRole;
+  compact?: boolean;
+  onClose?: () => void;
+  className?: string;
+}) {
+  const inputId = React.useId();
+  const { data: user } = useSession();
+  const abortRef = React.useRef<AbortController | null>(null);
+  const [renamingHeader, setRenamingHeader] = React.useState(false);
+  const [drawer, setDrawer] = React.useState(false);
+  const [deleteId, setDeleteId] = React.useState<string | null>(null);
+  const [pending, setPending] = React.useState<Set<string>>(new Set());
+  const [rows, setRows] = React.useState<IrisConversationSummary[]>([]);
+  const [activeId, setActiveId] = React.useState<string | null>(null);
+  const [messages, setMessages] = React.useState<IrisMessage[]>([]);
+  const [draft, setDraft] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [listening, setListening] = React.useState(false);
+  const fullHref = role === "admin" ? "/admin/iris/" : "/me/iris/";
+
+  React.useEffect(() => {
+    void irisClient
+      .listConversations()
+      .then(setRows)
+      .catch(() => setRows([]));
+  }, []);
+
+  React.useEffect(() => () => abortRef.current?.abort(), []);
+
+  const loadConversation = async (id: string) => {
+    if (busy) return;
+    setDrawer(false);
+    setError(null);
+    try {
+      const detail = await irisClient.getConversation(id);
+      if (!detail) {
+        setRows((current) => current.filter((row) => row.id !== id));
+        return;
+      }
+      setActiveId(detail.id);
+      setMessages(detail.messages);
+    } catch {
+      setError(t("iris.error"));
+    }
+  };
+
+  const newChat = () => {
+    setRenamingHeader(false);
+    if (busy) return;
+    setDrawer(false);
+    setActiveId(null);
+    setMessages([]);
+    setDraft("");
+    setError(null);
+  };
+
+  const updateChat = async (id: string, patch: { title?: string; pinned?: boolean }) => {
+    if (pending.has(id)) return;
+    const original = rows.find((row) => row.id === id);
+    if (!original) return;
+    const optimistic = {
+      ...original,
+      ...patch,
+      ...(patch.pinned !== undefined ? { pinnedAt: patch.pinned ? new Date().toISOString() : null } : {}),
+    };
+    setRows((current) => current.map((row) => (row.id === id ? optimistic : row)));
+    setPending((current) => new Set(current).add(id));
+    try {
+      const saved = await irisClient.updateConversation(id, patch);
+      setRows((current) => current.map((row) => (row.id === id ? saved : row)));
+    } catch {
+      setRows((current) => current.map((row) => (row.id === id ? original : row)));
+      setError("Could not update this chat. Please try again.");
+    } finally {
+      setPending((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+    }
+  };
+
+  const deleteChat = async (id: string) => {
+    const original = rows.find((row) => row.id === id);
+    const previousMessages = messages;
+    const previousDraft = draft;
+    const wasActive = activeId === id;
+    setDeleteId(null);
+    setRows((current) => current.filter((row) => row.id !== id));
+    if (wasActive) newChat();
+    setPending((current) => new Set(current).add(id));
+    try {
+      await irisClient.deleteConversation(id);
+    } catch {
+      if (original) setRows((current) => [...current, original]);
+      if (wasActive) {
+        setActiveId(id);
+        setMessages(previousMessages);
+        setDraft(previousDraft);
+      }
+      setError("Could not delete this chat. Please try again.");
+    } finally {
+      setPending((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+    }
+  };
+
+  const send = async (text: string) => {
+    if (busy) return;
+    const issue = validateIrisMessage(text);
+    if (issue) {
+      setError(t(issue === "empty" ? "iris.emptyError" : "iris.longError"));
+      return;
+    }
+    const question = cleanIrisMessage(text);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setMessages((current) => beginIrisReply(current, question));
+    setDraft("");
+    setError(null);
+    setBusy(true);
+    try {
+      const result = await irisClient.sendMessage({
+        role,
+        signal: controller.signal,
+        onConversation: (id) => {
+          setActiveId(id);
+          setRows((current) =>
+            current.some((row) => row.id === id)
+              ? current
+              : [
+                  {
+                    id,
+                    title: irisTitle(question),
+                    pinned: false,
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString(),
+                    messageCount: 1,
+                    lastMessage: question,
+                  },
+                  ...current,
+                ],
+          );
+        },
+        message: question,
+        ...(activeId ? { conversationId: activeId } : {}),
+        onToken: (token) => setMessages((current) => applyIrisToken(current, token)),
+        onStatus: (status) => setMessages((current) => applyIrisStatus(current, status)),
+      });
+      setMessages((current) => finishIrisReply(current, result));
+      if (result.conversationId) setActiveId(result.conversationId);
+      setRows(await irisClient.listConversations());
+    } catch (cause) {
+      if (controller.signal.aborted) {
+        setMessages((current) =>
+          current
+            .filter((row) => !row.streaming || row.content)
+            .map((row) =>
+              row.streaming
+                ? { ...row, id: `stopped-${row.createdAt ?? Date.now()}`, streaming: false }
+                : row,
+            ),
+        );
+        try {
+          setRows(await irisClient.listConversations());
+        } catch {
+          /* Existing history remains visible. */
+        }
+        return;
+      }
+      const message = cause instanceof Error ? cause.message : "";
+      setError(message === "empty" || message === "tooLong" ? t("iris.error") : message || t("iris.error"));
+      setMessages((current) => failIrisReply(current, t("iris.error")));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleTranscript = React.useCallback((text: string) => {
+    setDraft((current) => (current.trim() ? `${current.trim()} ${text}` : text));
+  }, []);
+
+  const sidebar = (
+    <ConversationList
+      rows={rows}
+      activeId={activeId}
+      busy={busy || pending.size > 0}
+      pending={pending}
+      onSelect={(id) => void loadConversation(id)}
+      onDelete={setDeleteId}
+      onUpdate={(id, patch) => void updateChat(id, patch)}
+      onNew={newChat}
+    />
+  );
+  const confirmation = (
+    <Dialog
+      open={Boolean(deleteId)}
+      onOpenChange={(open) => {
+        if (!open) setDeleteId(null);
+      }}
+    >
+      <DialogContent title="Delete this chat?" description="This can't be undone.">
+        <div className="flex justify-end gap-3">
+          <button
+            type="button"
+            onClick={() => setDeleteId(null)}
+            className="rounded-button border border-white/15 px-4 py-2 text-sm text-white"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (deleteId) void deleteChat(deleteId);
+            }}
+            className="rounded-button border border-danger/40 bg-danger/20 px-4 py-2 text-sm text-danger-text"
+          >
+            Delete chat
+          </button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+
+  const active = rows.find((row) => row.id === activeId);
+  const locked = busy || pending.size > 0;
+  const body = (
+    <ChatBody
+      key={activeId ?? "new"}
+      role={role}
+      firstName={user?.fullName.split(/\s+/)[0] ?? "there"}
+      messages={messages}
+      busy={busy}
+      locked={locked}
+      listening={listening}
+      draft={draft}
+      inputId={inputId}
+      onDraftChange={setDraft}
+      onSend={send}
+      onTranscript={handleTranscript}
+      onListeningChange={setListening}
+      onStop={() => abortRef.current?.abort()}
+    />
+  );
+  return (
+    <div
+      className={cn(
+        compact
+          ? "glass-strong relative flex h-[min(600px,calc(100dvh-140px))] w-[min(420px,calc(100vw-24px))] flex-col overflow-hidden rounded-[20px] border border-white/20 shadow-2xl"
+          : "relative flex h-full min-h-0 gap-4",
+        className,
+      )}
+    >
+      {confirmation}
+      {error && (
+        <div
+          role="alert"
+          className="absolute inset-x-3 top-3 z-50 flex items-center justify-between gap-3 rounded-xl border border-danger/40 bg-navy p-3 text-sm text-danger-text shadow-xl"
+        >
+          {error}
+          <button type="button" aria-label="Dismiss error" onClick={() => setError(null)}>
+            <X className="size-4" />
+          </button>
+        </div>
+      )}
+      {!compact && (
+        <>
+          <div className="hidden w-64 shrink-0 md:block">{sidebar}</div>
+          <Dialog open={drawer} onOpenChange={setDrawer}>
+            <DialogContent
+              title="Chats"
+              onEscapeKeyDown={(event) => {
+                if (
+                  event.target instanceof HTMLInputElement &&
+                  event.target.getAttribute("aria-label") === "Chat title"
+                )
+                  event.preventDefault();
+              }}
+              className="inset-y-0 left-0 top-0 h-dvh w-[min(320px,90vw)] max-h-dvh translate-x-0 translate-y-0 rounded-l-none p-3 animate-[iris-drawer_180ms_ease-out]"
+            >
+              {sidebar}
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
+      <section
+        aria-label="Iris chat"
+        className={cn(
+          "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
+          !compact && "glass-strong rounded-[18px] border border-line-soft",
+        )}
+      >
+        <header className="flex min-h-16 shrink-0 items-center gap-3 border-b border-line-soft px-3 py-3 sm:px-5">
+          {!compact && (
+            <button
+              type="button"
+              onClick={() => setDrawer(true)}
+              className="rounded-lg border border-white/15 px-2.5 py-2 text-xs text-white md:hidden"
+            >
+              Chats
+            </button>
+          )}
+          <IrisAvatar size="sm" />
+          <div className="min-w-0 flex-1">
+            {renamingHeader && active ? (
+              <RenameInput
+                key={active.id}
+                title={active.title}
+                onCancel={() => setRenamingHeader(false)}
+                onSave={(title) => {
+                  setRenamingHeader(false);
+                  void updateChat(active.id, { title });
+                }}
+              />
+            ) : (
+              <>
+                <button
+                  type="button"
+                  disabled={!active || locked}
+                  onClick={() => setRenamingHeader(true)}
+                  title={active ? "Rename chat" : undefined}
+                  className="block max-w-full truncate text-left text-sm font-semibold text-white"
+                >
+                  {active?.title ?? "New chat"}
+                </button>
+                <p className="mt-0.5 text-[10px] text-muted">Iris - Your workspace assistant</p>
+              </>
+            )}
+          </div>
+          {active && !compact && (
+            <button
+              type="button"
+              disabled={locked}
+              onClick={() => setDeleteId(active.id)}
+              aria-label="Delete chat"
+              className="rounded-lg p-2 text-muted hover:bg-danger/20 hover:text-danger-text disabled:opacity-40"
+            >
+              <Trash2 className="size-4" />
+            </button>
+          )}
+          {compact && (
+            <Link
+              href={fullHref}
+              onClick={onClose}
+              className="flex items-center gap-1.5 rounded-lg p-2 text-xs text-sky-text"
+              aria-label="Open full page"
+            >
+              <Maximize2 className="size-3.5" />
+              <span>Open full page</span>
+            </Link>
+          )}
+          {compact && onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close Iris"
+              className="rounded-lg p-2 text-muted"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </header>
+        {body}
+      </section>
+    </div>
+  );
+}

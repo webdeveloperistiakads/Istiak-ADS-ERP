@@ -14,8 +14,10 @@ import { sumPoints } from "@/lib/payroll";
 import { MOCK_MONTH, todayDate } from "@/lib/clock";
 import type { AppNotification, AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
+import type { Branding } from "../admin-c-types";
+import { logoFileProblem } from "@/lib/branding/logo-rules";
 import { backupCodes, twoFactorSetup } from "./data/auth";
-import { issueSetupCodes, spendBackupCode } from "./backup-code-store";
+import { issueSetupCodes, regenerateCodes, spendBackupCode } from "./backup-code-store";
 import { demoOtp, findDemoAccount, type DemoAccount } from "./data/demo-accounts";
 import { notifications, shellStatus } from "./data/shell";
 import { readPeople, writePeople } from "./store";
@@ -27,6 +29,7 @@ import { readWork, executeWork, writeWork } from "./work-store";
 import { operationalEvents, queueAutomaticEvent } from "@/lib/logic/kpi";
 import {
   readAdmin,
+  writeAdmin,
   executeAdmin,
   workWithHistory,
   withBackupCounts,
@@ -80,6 +83,8 @@ interface MockSession {
   step: AuthStep;
   /** Wrong 2FA codes for this sign-in. */
   lock: LockState;
+  /** Set while "Change authenticator" runs: the new codes shown once at the end. */
+  changeCodes?: string[];
 }
 
 // Wrong passwords are counted before a session exists, so they live in memory.
@@ -272,6 +277,38 @@ function isValidSecondFactor(account: DemoAccount, code: string): boolean {
   return mockCheckOtp(code, demoOtp) || spendBackupCode(accountKey(account), code);
 }
 
+const LOGO_KEY = "istiak-mock-logo";
+
+/** Mock branding: the logo lives in this tab's sessionStorage, like the rest of the mock data. */
+function readMockBranding(): Branding {
+  let logoUrl: string | null = null;
+  try {
+    logoUrl = typeof window === "undefined" ? null : window.sessionStorage.getItem(LOGO_KEY);
+  } catch {
+    logoUrl = null;
+  }
+  return { companyName: readAdmin().settings.name, logoUrl };
+}
+
+function writeMockLogo(dataUrl: string | null): Branding {
+  try {
+    if (dataUrl) window.sessionStorage.setItem(LOGO_KEY, dataUrl);
+    else window.sessionStorage.removeItem(LOGO_KEY);
+  } catch {
+    throw new ApiError(t("people.storageError"), 422, "storage");
+  }
+  return readMockBranding();
+}
+
+function fileDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
 export const mockAdapter: ApiClient = {
   leave: {
     mine: () => employeeData((id) => listLeave({ employeeId: id })),
@@ -395,6 +432,23 @@ export const mockAdapter: ApiClient = {
     create: (input) => employeeData((id) => createOwnTask(id, input)),
     reschedule: (taskId, due) => employeeData((id) => rescheduleOwnTask(id, taskId, due)),
     setStatus: (taskId, status) => employeeData((id) => setOwnTaskStatus(id, taskId, status)),
+    start: (taskId) =>
+      employeeData(() => {
+        const found = readWork().tasks.find((t) => t.id === taskId);
+        if (!found) throw new Error("Task not found");
+        found.status = "in_progress";
+        found.startedAt = new Date().toISOString();
+        return found;
+      }),
+    decline: (taskId, input) =>
+      employeeData(() => {
+        const found = readWork().tasks.find((t) => t.id === taskId);
+        if (!found) throw new Error("Task not found");
+        found.status = "declined";
+        found.declineReason = input.reason;
+        found.faceToFaceConfirmed = input.faceToFaceConfirmed;
+        return found;
+      }),
   },
   admin: {
     get: () => adminData(() => delay(withBackupCounts(readAdmin()))),
@@ -493,16 +547,51 @@ export const mockAdapter: ApiClient = {
       const session = readSession();
       const account = session ? findDemoAccount(session.username) : undefined;
       if (session?.step !== "two_factor_setup" || !account) return fail(unauthenticated());
+      if (session.changeCodes) {
+        // Change authenticator: eight new random codes; the old set stops working now.
+        const codes = regenerateCodes(accountKey(account));
+        writeSession({ ...session, step: "backup_codes", lock: initialLockState, changeCodes: codes });
+        return delay(toUser(account, "backup_codes"));
+      }
       if (account.employeeId) finishTwoFactorReset(account.employeeId);
       // A fresh set of eight codes replaces whatever the account had before.
       issueSetupCodes(accountKey(account));
       return advance("two_factor_setup", "backup_codes");
     },
 
-    backupCodes: () =>
-      readSession()?.step === "backup_codes" ? delay(backupCodes) : fail(unauthenticated()),
+    backupCodes: () => {
+      const session = readSession();
+      if (session?.step !== "backup_codes") return fail(unauthenticated());
+      return delay(session.changeCodes?.length ? [...session.changeCodes] : backupCodes);
+    },
 
-    finishOnboarding: () => advance("backup_codes", "done"),
+    finishOnboarding: () => {
+      const session = readSession();
+      if (session?.step === "backup_codes" && session.changeCodes) {
+        writeSession({ ...session, changeCodes: undefined });
+      }
+      return advance("backup_codes", "done");
+    },
+
+    startAuthenticatorChange: (rawCode) => {
+      const session = readSession();
+      const account = session ? findDemoAccount(session.username) : undefined;
+      if (session?.step !== "done" || !account) return fail(unauthenticated());
+      const code = rawCode.trim().toUpperCase();
+      if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) {
+        return fail(new ApiError(t("auth.change.codeShape"), 422, "validation"));
+      }
+      const lock = currentLockState(session.lock, Date.now());
+      if (isLocked(lock, Date.now())) return fail(lockedError(lock));
+      // Same as the server: the backup code is spent; the old authenticator stays live.
+      if (!spendBackupCode(accountKey(account), code)) {
+        const { next, error } = wrongAttempt(lock, "invalid_code");
+        writeSession({ ...session, lock: next });
+        return fail(error);
+      }
+      writeSession({ ...session, step: "two_factor_setup", lock: initialLockState, changeCodes: [] });
+      return delay(undefined);
+    },
 
     verifyCode: (code) => {
       const session = readSession();
@@ -523,6 +612,23 @@ export const mockAdapter: ApiClient = {
       username.trim()
         ? delay(undefined, 400)
         : fail(new ApiError(t("api.usernameRequired"), 422, "validation")),
+
+    reauthenticate: ({ currentPassword, code }) => {
+      // Same checks as the server: the signed-in password, then the demo OTP or a backup code.
+      const session = readSession();
+      const account = session ? findDemoAccount(session.username) : undefined;
+      if (session?.step !== "done" || !account) return fail(unauthenticated());
+      const lock = currentLockState(session.lock, Date.now());
+      if (isLocked(lock, Date.now())) return fail(lockedError(lock));
+      const passwordOk = account.password === currentPassword;
+      if (!passwordOk || !isValidSecondFactor(account, (code ?? "").trim().toUpperCase())) {
+        const { next, error } = wrongAttempt(lock, passwordOk ? "invalid_code" : "invalid_credentials");
+        writeSession({ ...session, lock: next });
+        return fail(error);
+      }
+      writeSession({ ...session, lock: initialLockState });
+      return delay(undefined);
+    },
   },
   settings: {
     get: () =>
@@ -550,6 +656,26 @@ export const mockAdapter: ApiClient = {
           graceMinutes,
         });
       }),
+    saveStellar: ({ account, credential }) =>
+      adminData(async () => {
+        if (!account.trim() || !credential) {
+          throw new ApiError(t("adminC.stellarRequired"), 422, "validation");
+        }
+        const data = readAdmin();
+        data.stellar = { ...data.stellar, account: account.trim(), credentialSet: true };
+        writeAdmin(data); // the credential itself is never stored, as on the server
+        return delay(undefined);
+      }),
+  },
+  branding: {
+    get: () => delay(readMockBranding()),
+    uploadLogo: (file) =>
+      adminData(async () => {
+        const problem = await logoFileProblem(file);
+        if (problem) throw new ApiError(problem, 422, "validation");
+        return delay(writeMockLogo(await fileDataUrl(file)));
+      }),
+    removeLogo: () => adminData(async () => delay(writeMockLogo(null))),
   },
   shell: {
     status: () =>
@@ -693,6 +819,17 @@ export const mockAdapter: ApiClient = {
           : [...store.employees, saved];
         writePeople(store);
         return delay(saved);
+      }),
+    // Mock roster only: demo logins are fixed, so the new password is validated, never stored.
+    setTemporaryPassword: (employeeId, { temporaryPassword, reason }) =>
+      adminData(async () => {
+        if (!readPeople().employees.some((e) => e.id === employeeId)) {
+          throw new ApiError(t("people.missing"), 404, "not_found");
+        }
+        if (!isPasswordValid(temporaryPassword) || !reason.trim()) {
+          throw new ApiError(t("api.passwordRules"), 422, "validation");
+        }
+        return delay(undefined);
       }),
   },
   points: {

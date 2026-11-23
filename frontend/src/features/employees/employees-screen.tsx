@@ -14,6 +14,7 @@ import { Select } from "@/components/surface/select";
 import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useTwoFactorEnabled } from "@/lib/auth/session";
 import { employeeCounts, employeeTotals, filterEmployees, type EmployeeFilters } from "@/lib/employees";
 import { t } from "@/lib/i18n";
 import type { Employee } from "@/types";
@@ -23,6 +24,7 @@ import { QueryState } from "./query-state";
 import { exportEmployees } from "./export";
 
 export function EmployeesScreen() {
+  const twoFactorOn = useTwoFactorEnabled();
   const people = usePeople();
   const dashboard = useDashboard();
   const toast = useToast();
@@ -56,7 +58,7 @@ export function EmployeesScreen() {
   const update = <K extends keyof EmployeeFilters>(key: K, value: EmployeeFilters[K]) =>
     setFilters((previous) => ({ ...previous, [key]: value }));
 
-  const columns: Column<Employee>[] = [
+  const allColumns: Column<Employee>[] = [
     {
       key: "name",
       header: t("people.employee"),
@@ -232,7 +234,7 @@ export function EmployeesScreen() {
         </div>
         <DataTable
           key={JSON.stringify(filters)}
-          columns={columns}
+          columns={twoFactorOn ? allColumns : allColumns.filter((column) => column.key !== "twoFactor")}
           rows={rows}
           rowKey={(e) => e.id}
           caption={t("nav.employees")}

@@ -21,6 +21,7 @@ import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api/client";
+import { useTwoFactorEnabled } from "@/lib/auth/session";
 import { generateTempPassword, generateUsername, nextEmployeeId } from "@/lib/employees";
 import { formatBdt, formatTime } from "@/lib/format";
 import { t } from "@/lib/i18n";
@@ -29,9 +30,15 @@ import type { CompanySettings, Department, Employee, JobRole, Weekday } from "@/
 import { toMinutes } from "@/lib/payroll";
 import { useCompanySettings } from "@/lib/hooks/use-company-settings";
 import { usePeople, useSaveEmployee } from "./hooks";
-import { createEmployeeSchema, editEmployeeSchema, type EmployeeValues } from "./schemas";
+import {
+  createEmployeeSchema,
+  editEmployeeSchema,
+  employeeSavePayload,
+  type EmployeeValues,
+} from "./schemas";
 import { QueryState } from "./query-state";
 import { LoginSlip } from "./login-slip";
+import { ResetPasswordCard } from "./reset-password";
 
 function initialValues(
   employees: Employee[],
@@ -155,6 +162,7 @@ function EmployeeForm({
 }) {
   const router = useRouter();
   const toast = useToast();
+  const twoFactorOn = useTwoFactorEnabled();
   const save = useSaveEmployee();
   const [saveError, setSaveError] = useState("");
   const form = useForm<EmployeeValues>({
@@ -196,8 +204,8 @@ function EmployeeForm({
       form.setError("username", { message: t("employeeForm.unavailable") });
       return;
     }
-    const { tempPassword: discarded, ...value } = input;
-    void discarded;
+    // The slip password goes to the server once on create (stored only as a hash there).
+    const value = employeeSavePayload(input, Boolean(employee));
     try {
       const saved = await save.mutateAsync({ value, editingId: employee?.id });
       toast({ title: t(employee ? "people.saved" : "employeeForm.created"), tone: "success" });
@@ -563,18 +571,20 @@ function EmployeeForm({
               <dd>{values.weeklyOff.map((day) => t(`employeeForm.${day}`)).join(", ") || "—"}</dd>
               <dt className="text-muted">{t("employeeForm.fingerprintShort")}</dt>
               <dd className="break-all">{values.fingerprintId || "—"}</dd>
-              <dt className="text-muted">{t("people.twoFactor")}</dt>
-              <dd className={cn(employee?.twoFactor === "on" && "text-success-text")}>
-                {employee
-                  ? t(employee.twoFactor === "on" ? "people.on" : "people.notSet")
-                  : t("employeeForm.firstLogin")}
-              </dd>
+              {twoFactorOn && (
+                <>
+                  <dt className="text-muted">{t("people.twoFactor")}</dt>
+                  <dd className={cn(employee?.twoFactor === "on" && "text-success-text")}>
+                    {employee
+                      ? t(employee.twoFactor === "on" ? "people.on" : "people.notSet")
+                      : t("employeeForm.firstLogin")}
+                  </dd>
+                </>
+              )}
             </dl>
           </GlassCard>
           {employee ? (
-            <GlassCard>
-              <p className="type-label">{t("employeeForm.existingSlip")}</p>
-            </GlassCard>
+            <ResetPasswordCard employee={employee} />
           ) : (
             <LoginSlip username={values.username} password={values.tempPassword} />
           )}

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatDisplayDate, formatShortDate, formatDayMonth } from "./format";
+import { formatDisplayDate, formatShortDate, formatDayMonth, formatTime } from "./format";
+
+it("shows unavailable sync time without undefined clock fields", () => {
+  expect(formatTime("")).toBe("\u2014");
+  expect(formatTime("bad")).toBe("\u2014");
+  expect(formatTime("19:05")).toBe("7:05 PM");
+});
 
 describe("compact Dhaka date labels", () => {
   it("formats PDF-style day and weekday labels", () => {

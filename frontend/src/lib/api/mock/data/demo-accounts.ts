@@ -40,7 +40,4 @@ export function findDemoAccount(username: string): DemoAccount | undefined {
  * The demo box is mock-only. `NEXT_PUBLIC_SHOW_DEMO_LOGINS=false` hides it
  * even in mock mode; any other value (or leaving it unset) shows it.
  */
-export function demoLoginsVisible(apiMode: string | undefined, showFlag: string | undefined): boolean {
-  const mode = (apiMode ?? "mock").trim().toLowerCase();
-  return mode === "mock" && (showFlag ?? "").trim().toLowerCase() !== "false";
-}
+export { demoLoginsVisible } from "../../mode";

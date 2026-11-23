@@ -1,4 +1,4 @@
-"""Company root table and the tenant base models (docs/backend-plan.md, notation T/A/P)."""
+"""Company root table and the tenant base models (docs/backend/backend-plan.md, notation T/A/P)."""
 
 import uuid
 
@@ -102,6 +102,15 @@ class CompanySettings(TenantModel):
     notify_points = models.BooleanField(default=True)
     notify_complaints = models.BooleanField(default=True)
     notify_overtime = models.BooleanField(default=True)
+    # Stellar RAMS: account is not secret; the credential is Fernet-encrypted and never read back.
+    stellar_account = models.CharField(max_length=120, blank=True, default="")
+    stellar_credential_encrypted = models.TextField(blank=True, default="")
+    # Company logo (PNG/JPEG/WEBP, square, 256-4096 px, <= 1 MB), checked by core.branding.
+    # `logo_sha` doubles as the cache-busting version in /company/logo?v=<sha>.
+    logo = models.BinaryField(blank=True, default=b"")
+    logo_content_type = models.CharField(max_length=20, blank=True, default="")
+    logo_sha = models.CharField(max_length=16, blank=True, default="")
+    logo_updated_at = models.DateTimeField(null=True, blank=True)
     version = models.IntegerField(default=1)
 
     class Meta:

@@ -1,4 +1,4 @@
-"""Contract error format (docs/api-contract.md, "Access and errors").
+"""Contract error format (docs/backend/api-contract.md, "Access and errors").
 
 Every error body is {"message", "code", "details", "errors", "requestId"} and X-Request-ID
 repeats requestId. Messages are safe English; no SQL, stack traces or model names.
@@ -22,8 +22,25 @@ MESSAGES = {
     "csrf_token_mismatch": "Your session security token expired. Please try again.",
     "rate_limited": "Too many requests. Please wait and try again.",
     "method_not_allowed": "This action is not supported here.",
+    "not_acceptable": "This response format is not available here.",
     "internal_error": "Something went wrong. Please try again.",
+    "invalid_credentials": "The username or password is incorrect.",
+    "locked": "Too many failed attempts. Try again later.",
+    "invalid_code": "That code is not valid. Check your authenticator or backup code.",
+    "conflict": "This action conflicts with the current state.",
 }
+
+
+class ContractError(exceptions.APIException):
+    """An error with an exact contract code, optional details and extra headers."""
+
+    def __init__(self, status: int, code: str, *, message=None, details=None, headers=None):
+        super().__init__(message or MESSAGES[code])
+        self.status_code = status
+        self.contract_code = code
+        self.contract_message = message
+        self.details = details or {}
+        self.extra_headers = headers or {}
 
 
 def _request_id(request) -> str:
@@ -76,7 +93,11 @@ def api_exception_handler(exc, context):
     request = context.get("request")
     headers = {}
 
-    if isinstance(exc, Http404 | exceptions.NotFound):
+    if isinstance(exc, ContractError):
+        status, code = exc.status_code, exc.contract_code
+        body = error_body(request, code, exc.contract_message, details=exc.details)
+        headers.update(exc.extra_headers)
+    elif isinstance(exc, Http404 | exceptions.NotFound):
         status, code = 404, "not_found"
         body = error_body(request, code)
     elif isinstance(exc, exceptions.NotAuthenticated | exceptions.AuthenticationFailed):
@@ -103,6 +124,10 @@ def api_exception_handler(exc, context):
             headers["Retry-After"] = str(int(exc.wait + 0.999))
     elif isinstance(exc, exceptions.MethodNotAllowed):
         status, code = 405, "method_not_allowed"
+        body = error_body(request, code)
+    elif isinstance(exc, exceptions.NotAcceptable):
+        # Unsupported Accept header: a clean 406, never a 500. DRF renders it as JSON.
+        status, code = 406, "not_acceptable"
         body = error_body(request, code)
     else:
         logger.exception("Unhandled API error", extra={"request_id": _request_id(request)})

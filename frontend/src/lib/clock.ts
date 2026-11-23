@@ -1,13 +1,16 @@
 import { parseDate } from "@/lib/format";
+import { apiMode } from "@/lib/api/mode";
 
 /**
  * "Today" for the UI. In mock mode the whole dataset is frozen at the design's
  * date (Tue 10 Nov 2026) so screens match the PDF; live mode uses the real clock.
  */
-export const MOCK_TODAY = "2026-11-10";
+// Legacy screen aliases must also follow the live clock when using HTTP.
+export const MOCK_TODAY = apiMode === "mock" ? "2026-11-10"
+  : new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date());
 
 /** The current month for mock payroll and records. */
-export const MOCK_MONTH = "2026-11";
+export const MOCK_MONTH = MOCK_TODAY.slice(0, 7);
 
 /** The standard sync time for scanner and system events in mock mode. */
 export const MOCK_SYNC_TIME = "11:20";
@@ -15,7 +18,7 @@ export const MOCK_SYNC_TIME = "11:20";
 /** Default fallback date for employee password change history in mock mode. */
 export const MOCK_PASSWORD_CHANGED_FALLBACK = "2026-08-10";
 
-const isMockMode = (process.env.NEXT_PUBLIC_API_MODE ?? "mock") === "mock";
+const isMockMode = apiMode === "mock";
 
 /**
  * Mock time of day for the employee screens. The design's employee pages were

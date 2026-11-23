@@ -27,7 +27,7 @@ interface DatePickerProps {
 }
 
 /**
- * The only date input in the app (native date inputs are banned, docs/rules.md).
+ * The only date input in the app (native date inputs are banned, docs/process/rules.md).
  * The pick is a draft until "Apply"; "Today" jumps to the current day.
  */
 export function DatePicker({

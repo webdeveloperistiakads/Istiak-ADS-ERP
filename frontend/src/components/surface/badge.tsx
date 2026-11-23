@@ -42,6 +42,9 @@ const taskTones: Record<TaskStatus, BadgeTone> = {
   in_progress: "warning",
   done: "success",
   blocked: "danger",
+  pending_activation: "violet",
+  not_started: "neutral",
+  declined: "danger",
 };
 const complaintTones: Record<ComplaintStatus, BadgeTone> = {
   review: "warning",

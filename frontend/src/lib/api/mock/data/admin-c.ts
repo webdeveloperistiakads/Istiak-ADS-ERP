@@ -473,21 +473,21 @@ export function initialAdmin(): AdminData {
       backupCodesLeft: employee.twoFactor === "not_set" ? 0 : employee.id === "IA-1016" ? 1 : 8,
       lastLogin: employee.twoFactor === "not_set" ? undefined : "2026-11-10T09:53",
     })),
-    devices: [
-      {
-        id: "D1",
-        name: "Gate 1",
-        serial: "STL-F22-00418",
-        location: "Main entrance",
-        lastPunch: "17:18",
-      },
-      {
-        id: "D2",
-        name: "Gate 2",
-        serial: "STL-F22-00512",
-        location: "3rd floor studio",
-        lastPunch: "17:11",
-      },
-    ],
+    devices: mockDevices,
+    stellar: mockStellar,
   };
 }
+
+/** Scanner devices as the server derives them from imported test punches. */
+export const mockDevices: AdminData["devices"] = [
+  { id: "GATE-1", punches: 412, lastPunch: "2026-11-10T11:18:00.000Z" },
+  { id: "GATE-2", punches: 198, lastPunch: "2026-11-10T11:11:00.000Z" },
+];
+
+export const mockStellar: AdminData["stellar"] = {
+  provider: "test_data",
+  account: "",
+  credentialSet: false,
+  baseUrl: "",
+  lastSync: { status: "succeeded", at: "2026-11-10T05:20:00.000Z", inserted: 12 },
+};

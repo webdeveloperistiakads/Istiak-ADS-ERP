@@ -1,6 +1,6 @@
 import type { CompanySettings, Department, Employee, JobRole, MonthlySummary } from "@/types";
 
-// Mock data copied from the design PDF (docs/design-reference). "Today" is Tue 10 Nov 2026.
+// Mock data copied from the design PDF (docs/design/reference). "Today" is Tue 10 Nov 2026.
 // The original 11 PDF records are preserved; 16 fictional colleagues complete the roster.
 
 export const settings: CompanySettings = {

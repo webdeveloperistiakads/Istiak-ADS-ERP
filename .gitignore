@@ -5,11 +5,23 @@ node_modules/
 
 # Next.js and build outputs
 .next/
+.next-final-check/
+.next-https/
+
+# Local HTTPS dev certificates and CA private key (frontend/scripts/dev-https.mjs)
+frontend/certificates/
 out/
 build/
 dist/
 next-env.d.ts
 *.tsbuildinfo
+
+# SQLite databases and pytest cache
+db.sqlite3
+*.sqlite3
+.pytest_tmp/
+freellmapi/
+opencode.json
 
 # Testing, coverage, and test reports
 coverage/
@@ -49,4 +61,4 @@ desktop.ini
 .cursor/
 
 # Design reference (25 MB, kept locally only)
-docs/design-reference/*.pdf
+docs/design/reference/*.pdf

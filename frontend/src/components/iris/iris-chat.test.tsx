@@ -1,0 +1,264 @@
+﻿// @vitest-environment jsdom
+import * as React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { IrisChat } from "./iris-chat";
+import { ChatBody, MessageBubble } from "./chat-body";
+import type { IrisConversationSummary, IrisMessage } from "@/lib/iris/types";
+
+const client = vi.hoisted(() => ({
+  listConversations: vi.fn(),
+  getConversation: vi.fn(),
+  updateConversation: vi.fn(),
+  deleteConversation: vi.fn(),
+  sendMessage: vi.fn(),
+}));
+vi.mock("@/lib/iris/client", () => ({ irisClient: client }));
+vi.mock("@/lib/auth/session", () => ({ useSession: () => ({ data: { fullName: "Test Admin" } }) }));
+const rows: IrisConversationSummary[] = ["Alpha", "Beta", "Gamma"].map((title, i) => ({
+  id: String(i),
+  title,
+  pinned: false,
+  createdAt: new Date().toISOString(),
+  updatedAt: new Date().toISOString(),
+  messageCount: 2,
+  lastMessage: "Preview",
+}));
+beforeEach(() => {
+  vi.resetAllMocks();
+  client.listConversations.mockResolvedValue(rows);
+  client.getConversation.mockImplementation(async (id) => ({
+    ...rows.find((row) => row.id === id),
+    messages: [{ id: "m", role: "assistant", content: "A saved answer" }],
+  }));
+  client.updateConversation.mockImplementation(async (id, patch) => ({
+    ...rows.find((row) => row.id === id),
+    ...patch,
+  }));
+  client.deleteConversation.mockResolvedValue(undefined);
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
+    setTimeout(() => callback(0), 0),
+  );
+  vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
+  Element.prototype.scrollIntoView = vi.fn();
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.setPointerCapture = vi.fn();
+  Element.prototype.releasePointerCapture = vi.fn();
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+async function openMenu(title = "Alpha") {
+  const user = userEvent.setup();
+  await screen.findByRole("button", { name: `Chat options: ${title}` });
+  await user.click(screen.getByRole("button", { name: `Chat options: ${title}` }));
+  return user;
+}
+
+describe("history flows", () => {
+  it("filters chats instantly by title", async () => {
+    render(<IrisChat role="admin" />);
+    await screen.findByRole("button", { name: "Alpha" });
+    fireEvent.change(screen.getByRole("textbox", { name: "Search chats" }), { target: { value: "bEt" } });
+    expect(screen.queryByRole("button", { name: "Alpha" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Beta" })).toBeTruthy();
+  });
+  it("renames in place, prevents empty save and supports Escape", async () => {
+    render(<IrisChat role="admin" />);
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const input = screen.getByRole("textbox", { name: "Chat title" });
+    await user.clear(input);
+    await user.keyboard("{Enter}");
+    expect(client.updateConversation).not.toHaveBeenCalled();
+    await user.type(input, "New title{Enter}");
+    await screen.findByRole("button", { name: "New title" });
+    expect(client.updateConversation).toHaveBeenCalledWith("0", { title: "New title" });
+    await user.click(screen.getByRole("button", { name: "Chat options: New title" }));
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("textbox", { name: "Chat title" })).toBeNull();
+  });
+  it("rolls back an optimistic rename on server error", async () => {
+    let refuse!: (error: Error) => void;
+    client.updateConversation.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          refuse = reject;
+        }),
+    );
+    render(<IrisChat role="admin" />);
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const input = screen.getByRole("textbox", { name: "Chat title" });
+    await user.clear(input);
+    await user.type(input, "Optimistic{Enter}");
+    expect(screen.getByRole("button", { name: "Optimistic" })).toBeTruthy();
+    refuse(new Error("Refused"));
+    await screen.findByRole("alert");
+    expect(screen.getByRole("button", { name: "Alpha" })).toBeTruthy();
+  });
+  it("pins and unpins immediately", async () => {
+    render(<IrisChat role="admin" />);
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Pin chat" }));
+    await waitFor(() =>
+      expect(within(screen.getByRole("region", { name: "Pinned" })).getByText("Alpha")).toBeTruthy(),
+    );
+    await user.click(screen.getByRole("button", { name: "Chat options: Alpha" }));
+    await user.click(screen.getByRole("menuitem", { name: "Unpin chat" }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: "Pinned" })).toBeNull());
+  });
+  it("rolls back a refused pin", async () => {
+    client.updateConversation.mockRejectedValue(new Error("Refused"));
+    render(<IrisChat role="admin" />);
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Pin chat" }));
+    await screen.findByRole("alert");
+    expect(screen.queryByRole("region", { name: "Pinned" })).toBeNull();
+  });
+  it("confirms delete and resets the open conversation", async () => {
+    render(<IrisChat role="admin" />);
+    await screen.findByRole("button", { name: "Alpha" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Alpha" }));
+    await screen.findByText("A saved answer");
+    await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(client.deleteConversation).not.toHaveBeenCalled();
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete chat" }));
+    await screen.findByRole("heading", { name: "Hi Test, what would you like to know?" });
+    expect(screen.queryByRole("button", { name: "Alpha" })).toBeNull();
+    expect(client.deleteConversation).toHaveBeenCalledWith("0");
+  });
+  it("restores the row and open messages after refused deletion", async () => {
+    client.deleteConversation.mockRejectedValue(new Error("Refused"));
+    render(<IrisChat role="admin" />);
+    await screen.findByRole("button", { name: "Alpha" });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Alpha" }));
+    await screen.findByText("A saved answer");
+    await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete chat" }));
+    await screen.findByRole("alert");
+    expect(screen.getAllByRole("button", { name: "Alpha" }).length).toBeGreaterThan(0);
+    expect(screen.getByText("A saved answer")).toBeTruthy();
+  });
+  it("closes menus with Escape and outside click", async () => {
+    render(<IrisChat role="admin" />);
+    const user = await openMenu();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await openMenu();
+    await user.click(document.body);
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  });
+});
+
+const answer: IrisMessage = {
+  id: "a",
+  role: "assistant",
+  content: "Hello",
+  createdAt: new Date().toISOString(),
+};
+function bodyProps() {
+  return {
+    role: "admin" as const,
+    firstName: "Test",
+    messages: [answer],
+    busy: false,
+    locked: false,
+    listening: false,
+    draft: "Question",
+    inputId: "test-input",
+    onDraftChange: vi.fn(),
+    onSend: vi.fn(),
+    onTranscript: vi.fn(),
+    onListeningChange: vi.fn(),
+    onStop: vi.fn(),
+  };
+}
+it("Enter sends, Shift+Enter and IME composition do not", () => {
+  const props = bodyProps();
+  render(<ChatBody {...props} />);
+  const input = screen.getByRole("textbox");
+  fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+  expect(props.onSend).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+  expect(props.onSend).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(props.onSend).toHaveBeenCalledWith("Question");
+});
+it("follows messages only near the bottom and offers a jump button when scrolled up", async () => {
+  const props = bodyProps();
+  const view = render(<ChatBody {...props} />);
+  const node = screen.getByTestId("message-scroll");
+  Object.defineProperties(node, {
+    scrollHeight: { configurable: true, value: 1200 },
+    clientHeight: { value: 300 },
+  });
+  await waitFor(() => expect(node.scrollTop).toBe(1200));
+  node.scrollTop = 100;
+  fireEvent.scroll(node);
+  view.rerender(<ChatBody {...props} messages={[{ ...answer, content: "New words" }]} />);
+  await screen.findByRole("button", { name: "New messages" });
+  expect(node.scrollTop).toBe(100);
+  fireEvent.click(screen.getByRole("button", { name: "New messages" }));
+  expect(node.scrollTop).toBe(1200);
+});
+it("renders Markdown and Bangla safely without raw HTML", () => {
+  const { container } = render(
+    <MessageBubble
+      message={{
+        ...answer,
+        content:
+          "**বাংলা**\n\n- Item\n\n1. First\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n```js\ncode()\n```\n<script>alert('x')</script>",
+      }}
+    />,
+  );
+  expect(container.querySelector("strong")?.textContent).toBe("বাংলা");
+  expect(container.querySelector("ul")).toBeTruthy();
+  expect(container.querySelector("ol")).toBeTruthy();
+  expect(container.querySelector("table")).toBeTruthy();
+  expect(container.querySelector("pre code")).toBeTruthy();
+  expect(container.querySelector("script")).toBeNull();
+});
+it("Stop aborts the stream and a follow-up preserves the partial answer", async () => {
+  client.sendMessage
+    .mockImplementationOnce((input) => {
+      input.onConversation("0");
+      input.onToken("Partial answer");
+      return new Promise((_, reject) =>
+        input.signal.addEventListener("abort", () => reject(new DOMException("Stopped", "AbortError"))),
+      );
+    })
+    .mockImplementationOnce(async (input) => {
+      input.onToken("Second answer");
+      return { conversationId: "0", text: "Second answer", messageId: 99 };
+    });
+  render(<IrisChat role="admin" />);
+  await screen.findByRole("button", { name: "Alpha" });
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("textbox", { name: "Message Iris" }), "Question{Enter}");
+  await screen.findByText("Partial answer");
+  await user.click(screen.getByRole("button", { name: "Stop" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Stop" })).toBeNull());
+  await user.type(screen.getByRole("textbox", { name: "Message Iris" }), "Follow up{Enter}");
+  await screen.findByText("Second answer");
+  expect(screen.getByText("Partial answer")).toBeTruthy();
+});
+it("Escape cancels a mobile rename without closing the Chats drawer", async () => {
+  render(<IrisChat role="admin" />);
+  await screen.findByRole("button", { name: "Alpha" });
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Chats" }));
+  const drawer = screen.getByRole("dialog", { name: "Chats" });
+  await user.click(within(drawer).getByRole("button", { name: "Chat options: Alpha" }));
+  await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+  await user.keyboard("{Escape}");
+  expect(screen.getByRole("dialog", { name: "Chats" })).toBeTruthy();
+  expect(within(drawer).queryByRole("textbox", { name: "Chat title" })).toBeNull();
+});
