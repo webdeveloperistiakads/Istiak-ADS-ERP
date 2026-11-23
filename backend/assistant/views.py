@@ -127,7 +127,14 @@ class ChatView(APIView):
                             chunks.append(fallback_msg)
                             yield _event({"delta": fallback_msg})
                     else:
-                        with closing(answer_events(user, conversation, message)) as steps:
+                        channel = (
+                            request.data.get("channel", "app")
+                            if isinstance(request.data, dict)
+                            else "app"
+                        )
+                        with closing(
+                            answer_events(user, conversation, message, channel=channel)
+                        ) as steps:
                             for kind, value in steps:
                                 if kind == "status":
                                     yield _event({"status": value})
