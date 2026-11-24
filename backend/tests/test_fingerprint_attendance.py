@@ -784,3 +784,65 @@ def test_sync_first_run_capped_at_seven_days(company):
     assert recorded_kwargs["start_date"] == expected_start
 
 
+def test_unmatched_punch_mapping_grouping_and_fuzzy_suggestion(company, admin_user):
+    """Unmatched punches are grouped with machine info, fuzzy suggested, and derived on assign."""
+    admin_client = signed_in(admin_user)
+
+    with tenant_context(company):
+        emp = make_employee(company, "IA-9001", "creative.user")
+        emp.user.full_name = "Test User A"
+        emp.user.save(update_fields=["full_name"])
+
+        # 2 unmatched punches on 2026-11-23 for registration_id "9001"
+        t_in = dt.datetime(2026, 11, 23, 9, 15, 0, tzinfo=DHAKA_TZ)
+        t_out = dt.datetime(2026, 11, 23, 18, 30, 0, tzinfo=DHAKA_TZ)
+        AttendancePunch.objects.create(
+            company=company,
+            provider_person_id="9001",
+            provider_device_id="DS206855386",
+            punched_at=t_in,
+            raw_payload={"user_name": "Test User A", "department": "Creative"},
+        )
+        AttendancePunch.objects.create(
+            company=company,
+            provider_person_id="9001",
+            provider_device_id="DS206855386",
+            punched_at=t_out,
+            raw_payload={"user_name": "Test User A", "department": "Creative"},
+        )
+
+    # 1. Check unmatched API
+    res = admin_client.get("/api/v1/admin/fingerprint/unmatched")
+    assert res.status_code == 200
+    unmatched = res.json()
+    group = next((u for u in unmatched if u["registration_id"] == "9001"), None)
+    assert group is not None
+    assert group["user_name"] == "Test User A"
+    assert group["department"] == "Creative"
+    assert group["punch_count"] == 2
+    assert group["suggested_employee"] is not None
+    assert group["suggested_employee"]["id"] == emp.employee_code
+    assert group["suggested_employee"]["name"] == "Test User A"
+
+    # 2. Assign to employee
+    link_res = post_json(
+        admin_client,
+        "/api/v1/admin/fingerprint/link",
+        {"employee_id": emp.employee_code, "rams_username": "9001"},
+    )
+    assert link_res.status_code == 200
+    assert link_res.json()["linked_punches"] == 2
+
+    # 3. Attendance was rederived for 2026-11-23
+    with tenant_context(company):
+        rec = AttendanceRecord.objects.filter(employee=emp, work_date=dt.date(2026, 11, 23)).first()
+        assert rec is not None
+        assert rec.check_in_at == t_in
+        assert rec.check_out_at == t_out
+
+    # 4. Unmatched list is now empty for 9001
+    res_after = admin_client.get("/api/v1/admin/fingerprint/unmatched")
+    assert res_after.status_code == 200
+    assert not any(u["registration_id"] == "9001" for u in res_after.json())
+
+

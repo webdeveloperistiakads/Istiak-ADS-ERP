@@ -200,11 +200,24 @@ export interface FingerprintEmployee {
   last_punch?: string | null;
 }
 
+export interface SuggestedEmployee {
+  id: string;
+  name: string;
+  department: string;
+  score?: number;
+}
+
 export interface UnmatchedPunch {
   id: number;
+  registration_id: string;
   rams_username: string;
+  user_name?: string;
+  department?: string;
+  punch_count?: number;
+  last_punch?: string;
   punched_at: string;
   device_id: string;
+  suggested_employee?: SuggestedEmployee | null;
 }
 
 export interface StellarDevice {

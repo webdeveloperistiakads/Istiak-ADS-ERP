@@ -730,27 +730,92 @@ class AdminFingerprintRemoveFromMachineView(APIView):
         )
 
 
+def find_best_employee_match(name_on_machine: str, employees: list) -> dict | None:
+    """Find closest employee by name using exact, substring, or Levenshtein/difflib ratio."""
+    import difflib
+
+    if not name_on_machine or not name_on_machine.strip():
+        return None
+    cleaned = name_on_machine.strip().lower()
+    best_emp = None
+    best_score = 0.0
+
+    for emp in employees:
+        full_name = (emp.user.full_name or "").strip().lower()
+        if not full_name:
+            continue
+        if cleaned == full_name:
+            score = 1.0
+        elif cleaned in full_name or full_name in cleaned:
+            score = 0.85
+        else:
+            score = difflib.SequenceMatcher(None, cleaned, full_name).ratio()
+
+        if score > best_score:
+            best_score = score
+            best_emp = emp
+
+    if best_emp and best_score >= 0.55:
+        return {
+            "id": best_emp.employee_code,
+            "name": best_emp.user.full_name,
+            "department": best_emp.department.name if best_emp.department else "",
+            "score": round(best_score, 2),
+        }
+    return None
+
+
 class AdminFingerprintUnmatchedView(APIView):
-    """GET /api/v1/admin/fingerprint/unmatched: punches with unknown RAMS username."""
+    """GET /api/v1/admin/fingerprint/unmatched: grouped unmatched punches with suggestions."""
 
     permission_classes = [IsAdmin]
 
     def get(self, request):
+        company = request.user.company
+        unmatched_punches = AttendancePunch.objects.filter(
+            company=company, employee__isnull=True
+        ).order_by("-punched_at")[:500]
 
-        unmatched = AttendancePunch.objects.filter(employee__isnull=True).order_by("-punched_at")[
-            :200
-        ]
-        return Response(
-            [
-                {
+        employees = list(
+            Employee.objects.filter(company=company)
+            .select_related("user", "department")
+            .order_by("employee_code")
+        )
+
+        groups: dict[str, dict] = {}
+        for p in unmatched_punches:
+            reg_id = p.provider_person_id
+            if reg_id not in groups:
+                raw = p.raw_payload if isinstance(p.raw_payload, dict) else {}
+                user_name = str(raw.get("user_name") or raw.get("name") or "").strip()
+                dept = str(raw.get("department") or raw.get("dept_name") or "").strip()
+                groups[reg_id] = {
                     "id": p.pk,
-                    "rams_username": p.provider_person_id,
+                    "registration_id": reg_id,
+                    "rams_username": reg_id,
+                    "user_name": user_name,
+                    "department": dept,
+                    "punch_count": 0,
+                    "last_punch": p.punched_at.isoformat(),
                     "punched_at": p.punched_at.isoformat(),
                     "device_id": p.provider_device_id,
                 }
-                for p in unmatched
-            ]
-        )
+            groups[reg_id]["punch_count"] += 1
+            if not groups[reg_id]["user_name"]:
+                raw = p.raw_payload if isinstance(p.raw_payload, dict) else {}
+                val = raw.get("user_name") or raw.get("name") or ""
+                groups[reg_id]["user_name"] = str(val).strip()
+            if not groups[reg_id]["department"]:
+                raw = p.raw_payload if isinstance(p.raw_payload, dict) else {}
+                val = raw.get("department") or raw.get("dept_name") or ""
+                groups[reg_id]["department"] = str(val).strip()
+
+        result = []
+        for group in groups.values():
+            group["suggested_employee"] = find_best_employee_match(group["user_name"], employees)
+            result.append(group)
+
+        return Response(result)
 
 
 class AdminFingerprintSyncNowView(APIView):

@@ -87,6 +87,7 @@ export default function FingerprintPage() {
 
   const [assignPunch, setAssignPunch] = useState<UnmatchedPunch | null>(null);
   const [selectedAssignee, setSelectedAssignee] = useState("");
+  const [selectedAssignees, setSelectedAssignees] = useState<Record<string, string>>({});
 
   const status = statusQuery.data;
   const employees = employeesQuery.data ?? [];
@@ -306,7 +307,7 @@ export default function FingerprintPage() {
           title="Unmatched Punches"
           action={
             <span className="type-label">
-              {unmatched.length} unmatched
+              {unmatched.length} {unmatched.length === 1 ? "group" : "groups"} unmatched
             </span>
           }
         />
@@ -322,41 +323,106 @@ export default function FingerprintPage() {
           <DataTable
             caption="Unmatched Punches"
             rows={unmatched}
-            rowKey={(r) => String(r.id)}
+            rowKey={(r) => String(r.id || r.registration_id || r.rams_username)}
             pageSize={10}
             columns={[
               {
-                key: "rams_username",
-                header: "RAMS Username",
-                cell: (r) => <span className="tabular font-bold text-warning-text">{r.rams_username}</span>,
-              },
-              {
-                key: "punched_at",
-                header: "Punch Time",
-                cell: (r) => <span className="tabular text-xs text-white">{formatTime(r.punched_at)}</span>,
-              },
-              {
-                key: "device_id",
-                header: "Terminal Device",
-                cell: (r) => <span className="text-xs text-muted">{r.device_id || "Default"}</span>,
-              },
-              {
-                key: "assign",
-                header: "Action",
-                align: "right",
+                key: "registration_id",
+                header: "Registration ID",
+                sortValue: (r) => r.registration_id || r.rams_username,
                 cell: (r) => (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => {
-                      setAssignPunch(r);
-                      setSelectedAssignee("");
-                    }}
-                  >
-                    <UserCheck className="size-4" />
-                    Assign to Employee
-                  </Button>
+                  <span className="tabular font-bold text-warning-text">
+                    {r.registration_id || r.rams_username}
+                  </span>
                 ),
+              },
+              {
+                key: "user_name",
+                header: "Name on Machine",
+                sortValue: (r) => r.user_name || "",
+                cell: (r) => (
+                  <span className="font-semibold text-white">
+                    {r.user_name || <span className="text-muted">—</span>}
+                  </span>
+                ),
+              },
+              {
+                key: "department",
+                header: "Department",
+                sortValue: (r) => r.department || "",
+                cell: (r) => (
+                  <span className="text-xs text-body">
+                    {r.department || <span className="text-muted">—</span>}
+                  </span>
+                ),
+              },
+              {
+                key: "punch_count",
+                header: "Punches",
+                sortValue: (r) => r.punch_count ?? 1,
+                cell: (r) => (
+                  <Badge tone="neutral">
+                    {r.punch_count ?? 1} {(r.punch_count ?? 1) === 1 ? "punch" : "punches"}
+                  </Badge>
+                ),
+              },
+              {
+                key: "last_punch",
+                header: "Last Punch",
+                cell: (r) => (
+                  <span className="tabular text-xs text-body">
+                    {formatTime(r.last_punch || r.punched_at)}
+                  </span>
+                ),
+              },
+              {
+                key: "match_action",
+                header: "Match & Assign",
+                align: "right",
+                cell: (r) => {
+                  const regId = r.registration_id || r.rams_username;
+                  const currentSelection =
+                    selectedAssignees[regId] ?? r.suggested_employee?.id ?? "";
+                  return (
+                    <div className="flex items-center justify-end gap-2">
+                      <select
+                        aria-label={`Match employee for registration ID ${regId}`}
+                        className="h-8 min-w-[190px] rounded-button border border-line-soft bg-navy/80 px-2.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-sky"
+                        value={currentSelection}
+                        onChange={(e) =>
+                          setSelectedAssignees((prev) => ({
+                            ...prev,
+                            [regId]: e.target.value,
+                          }))
+                        }
+                      >
+                        <option value="">-- Choose employee --</option>
+                        {employees.map((emp) => {
+                          const isSuggested = r.suggested_employee?.id === emp.id;
+                          return (
+                            <option key={emp.id} value={emp.id}>
+                              {isSuggested ? `(Suggested) ${emp.name}` : emp.name} ({emp.id})
+                            </option>
+                          );
+                        })}
+                      </select>
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={!currentSelection || linkMutation.isPending}
+                        onClick={() => {
+                          linkMutation.mutate({
+                            employee_id: currentSelection,
+                            rams_username: regId,
+                          });
+                        }}
+                      >
+                        <UserCheck className="size-4" />
+                        Assign
+                      </Button>
+                    </div>
+                  );
+                },
               },
             ]}
           />
