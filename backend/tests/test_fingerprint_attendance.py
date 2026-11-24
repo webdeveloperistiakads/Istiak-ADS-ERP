@@ -18,6 +18,7 @@ import json
 import urllib.error
 import urllib.request
 import zoneinfo
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -615,3 +616,34 @@ def test_multi_tenancy_cross_company_isolation(company, other_company, admin_use
         {"employee_id": employee.employee_code, "rams_username": "CROSS-123"},
     )
     assert res.status_code == 404
+
+
+def test_stellar_client_real_rams_fixture_parsing(monkeypatch):
+    """Client correctly parses real Stellar RAMS response format (unit_id as device_id, etc.)."""
+    monkeypatch.setenv("STELLAR_AUTH_USER", "test_user")
+    monkeypatch.setenv("STELLAR_AUTH_CODE", "test_secret_code_12345")
+    monkeypatch.setenv("STELLAR_DEVICE_IDS", "DS206855386")
+
+    fixtures_dir = Path(__file__).resolve().parent.parent / "attendance" / "fixtures"
+    fixture_path = fixtures_dir / "stellar_rams_real_sample.json"
+    raw_fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+    mock_resp = MockHttpResponse(raw_fixture)
+
+    with patch("urllib.request.urlopen", return_value=mock_resp):
+        client = StellarClient()
+        result = client.fetch_log()
+
+        assert result["status"] == "success"
+        punches = result["punches"]
+        assert len(punches) == 3
+        # Punch 1: unit_id correctly mapped to device_id, time padded
+        p1 = punches[0]
+        assert p1["access_id"] == "9000101"
+        assert p1["rams_username"] == "9001"
+        assert p1["device_id"] == "DS206855386"
+        assert p1["unit_name"] == "Test Terminal"
+        assert p1["punched_at"].strftime("%H:%M:%S") == "08:52:36"
+
+        # Cursor matches highest access_id
+        assert result["next_cursor"] == "9000103"
+

@@ -68,20 +68,28 @@ export function useRequestPasswordReset() {
 /** Turns an API failure into the sentence shown under the field. */
 export function authErrorMessage(error: unknown, kind: "login" | "verify" | "setup"): string | null {
   if (!error) return null;
-  if (!(error instanceof ApiError)) return t("auth.genericError");
-  if (error.code === "locked") {
-    const minutes = error.details.lockedMinutes ?? 15;
+  const isApiErr = error instanceof ApiError || (typeof error === "object" && error !== null && "code" in error);
+  if (!isApiErr) return t("auth.genericError");
+
+  const errCode = (error as ApiError).code;
+  const details = (error as ApiError).details || {};
+
+  if (errCode === "locked") {
+    const minutes = details.lockedMinutes ?? 15;
     return minutes === 1 ? t("auth.lockedOne") : t("auth.locked", { minutes });
   }
-  const left = error.details.attemptsLeft;
-  if (error.code === "invalid_credentials" && left !== undefined) {
-    return left === 1 ? t("auth.login.invalidOne") : t("auth.login.invalid", { count: left });
+  const left = details.attemptsLeft;
+  if (errCode === "invalid_credentials") {
+    if (left !== undefined) {
+      return left === 1 ? t("auth.login.invalidOne") : t("auth.login.invalid", { count: left });
+    }
+    return (error as ApiError).message || t("auth.login.invalidOne");
   }
-  if (error.code === "invalid_code") {
+  if (errCode === "invalid_code") {
     if (kind === "setup" || left === undefined) return t("auth.setup.invalid");
     return left === 1 ? t("auth.verify.invalidOne") : t("auth.verify.invalid", { count: left });
   }
-  return t("auth.genericError");
+  return (error as ApiError).message || t("auth.genericError");
 }
 
 export const isLockedError = (error: unknown) => error instanceof ApiError && error.code === "locked";
