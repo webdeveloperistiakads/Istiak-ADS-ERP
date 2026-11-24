@@ -100,6 +100,20 @@ def test_login_without_csrf_token_is_419():
     assert_error(response, 419, "csrf_token_mismatch")
 
 
+def test_login_with_localhost_3001_origin_is_accepted_by_csrf():
+    client = csrf_client()
+    client.get("/api/v1/auth/csrf")
+    response = client.post(
+        "/api/v1/auth/login",
+        {"username": SADIA[0], "password": SADIA[1]},
+        content_type="application/json",
+        HTTP_ORIGIN="http://localhost:3001",
+        HTTP_REFERER="http://localhost:3001/login/",
+        HTTP_X_XSRF_TOKEN=client.cookies["XSRF-TOKEN"].value,
+    )
+    assert response.status_code == 200
+
+
 def test_login_rotates_session_key():
     client = csrf_client()
     client.get("/api/v1/auth/csrf")
