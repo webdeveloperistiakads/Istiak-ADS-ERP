@@ -846,3 +846,24 @@ def test_unmatched_punch_mapping_grouping_and_fuzzy_suggestion(company, admin_us
     assert not any(u["registration_id"] == "9001" for u in res_after.json())
 
 
+def test_sync_stellar_command_concurrency_lock():
+    """If another sync is currently running, sync_stellar exits gracefully with skip message."""
+    import io
+    import tempfile
+
+    from django.core.management import call_command
+    from filelock import FileLock
+
+    lock_path = Path(tempfile.gettempdir()) / "stellar_sync.lock"
+    held_lock = FileLock(lock_path, timeout=0)
+    held_lock.acquire()
+    try:
+        out = io.StringIO()
+        call_command("sync_stellar", stdout=out)
+        output = out.getvalue()
+        assert "Stellar sync is already running; skipping." in output
+    finally:
+        held_lock.release()
+
+
+
