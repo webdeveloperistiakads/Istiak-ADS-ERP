@@ -28,6 +28,7 @@ from attendance.models import (
     AttendanceCorrection,
     AttendancePunch,
     AttendanceRecord,
+    MachineUser,
     OvertimeEntry,
     StellarSyncState,
 )
@@ -864,6 +865,127 @@ def test_sync_stellar_command_concurrency_lock():
         assert "Stellar sync is already running; skipping." in output
     finally:
         held_lock.release()
+
+
+def test_admin_fingerprint_machine_users_view(company, admin_user, employee_user, employee):
+    """Machine users endpoint lists enrolled terminal users and suggests matches."""
+    with tenant_context(company):
+        MachineUser.objects.create(
+            company=company,
+            registration_id="1024",
+            name_on_machine="John Doe",
+            department="Engineering",
+            device_id="DS206855386",
+        )
+        MachineUser.objects.create(
+            company=company,
+            registration_id="9999",
+            name_on_machine="Unknown Person",
+            department="Design",
+            device_id="DS206855386",
+        )
+
+    # 1. Non-admin gets 403
+    emp_client = signed_in(employee_user)
+    res = emp_client.get("/api/v1/admin/fingerprint/machine-users")
+    assert res.status_code == 403
+
+    # 2. Admin gets 200 with enrolled users
+    admin_client = signed_in(admin_user)
+    res = admin_client.get("/api/v1/admin/fingerprint/machine-users")
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data) == 2
+    u1 = next(u for u in data if u["registration_id"] == "1024")
+    assert u1["name_on_machine"] == "John Doe"
+    assert u1["department"] == "Engineering"
+    assert u1["suggested_employee"] is not None
+    assert u1["suggested_employee"]["id"] == employee.employee_code
+
+
+def test_admin_fingerprint_today_view(company, admin_user, employee_user, employee):
+    """Today attendance view returns summary chips and breakdown lists."""
+    now_dhaka = timezone.now().astimezone(DHAKA_TZ)
+    today = now_dhaka.date()
+    cutoff_time = dt.time(4, 0)
+    if now_dhaka.time() < cutoff_time:
+        today = today - dt.timedelta(days=1)
+
+    t_in = dt.datetime.combine(today, dt.time(10, 25), tzinfo=DHAKA_TZ)
+
+    with tenant_context(company):
+        employee.rams_username = "1001"
+        employee.save()
+        AttendancePunch.objects.create(
+            company=company,
+            employee=employee,
+            provider_person_id="1001",
+            provider_device_id="DS206855386",
+            punched_at=t_in,
+            raw_payload={"user_name": "John Doe", "department": "Tech"},
+        )
+        # Rederive so attendance record exists
+        rederive_attendance_for_day(company, employee, today)
+
+    # Non-admin gets 403
+    emp_client = signed_in(employee_user)
+    res = emp_client.get("/api/v1/admin/fingerprint/today")
+    assert res.status_code == 403
+
+    # Admin gets 200
+    admin_client = signed_in(admin_user)
+    res = admin_client.get("/api/v1/admin/fingerprint/today")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["summary"]["present"] >= 1
+    punched_in = data["punched_in"]
+    p_emp = next((p for p in punched_in if p["registration_id"] == "1001"), None)
+    assert p_emp is not None
+    assert p_emp["is_late"] is True
+    assert p_emp["is_logged_out"] is False
+
+
+def test_admin_fingerprint_last_punch_shown_in_employees_view(company, admin_user, employee):
+    """Employee list view shows latest punch time in last_punch field."""
+    punch_time = dt.datetime(2026, 11, 24, 10, 7, tzinfo=DHAKA_TZ)
+    with tenant_context(company):
+        employee.rams_username = "1024"
+        employee.save()
+        AttendancePunch.objects.create(
+            company=company,
+            employee=employee,
+            provider_person_id="1024",
+            provider_device_id="DS206855386",
+            punched_at=punch_time,
+            raw_payload={"user_name": "John Doe"},
+        )
+
+    admin_client = signed_in(admin_user)
+    res = admin_client.get("/api/v1/admin/fingerprint/employees")
+    assert res.status_code == 200
+    emps = res.json()
+    emp_data = next(e for e in emps if e["id"] == employee.employee_code)
+    assert emp_data["last_punch"] is not None
+    assert "2026-11-24" in emp_data["last_punch"]
+
+
+def test_admin_fingerprint_import_history_view(company, admin_user, employee_user):
+    """Import history endpoint triggers historical sync."""
+    emp_client = signed_in(employee_user)
+    res = post_json(emp_client, "/api/v1/admin/fingerprint/import-history", {"days": 7})
+    assert res.status_code == 403
+
+    admin_client = signed_in(admin_user)
+    with patch(
+        "attendance.sync.sync_fingerprints_for_company",
+        return_value={"status": "ok", "inserted_count": 42},
+    ):
+        res = post_json(admin_client, "/api/v1/admin/fingerprint/import-history", {"days": 15})
+        assert res.status_code == 200
+        data = res.json()
+        assert data["success"] is True
+        assert data["imported_count"] == 42
+
 
 
 

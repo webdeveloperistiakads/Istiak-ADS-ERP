@@ -322,6 +322,53 @@ class StellarClient:
             "devices": normalized,
         }
 
+    def fetch_user_list(self) -> dict[str, Any]:
+        """Fetch all enrolled users from the device / cloud account."""
+        if not self.is_configured():
+            self._warn_if_not_configured()
+            return {
+                "status": "error",
+                "error": "credentials_not_configured",
+                "message": "Stellar RAMS credentials not configured or set to REPLACE_ME.",
+            }
+        payload = {
+            "operation": "fetch_user_list",
+            "auth_user": self.auth_user,
+            "auth_code": self.auth_code,
+        }
+        raw = self._post(payload)
+        if raw.get("status") == "error":
+            return raw
+
+        user_list = raw.get("user_list") or raw.get("data") or []
+        if isinstance(user_list, dict):
+            user_list = list(user_list.values())
+
+        normalized = []
+        for u in user_list:
+            if not isinstance(u, dict):
+                continue
+            reg_id = str(u.get("registration_id") or u.get("registraton_id") or "").strip()
+            if not reg_id:
+                continue
+            name = str(u.get("username") or u.get("name") or "").strip()
+            phone = str(u.get("phone") or "").strip()
+            dept = str(u.get("department") or "").strip()
+            normalized.append(
+                {
+                    "registration_id": reg_id,
+                    "name_on_machine": name,
+                    "phone": phone,
+                    "department": dept,
+                }
+            )
+
+        return {
+            "status": "success",
+            "users": normalized,
+            "count": len(normalized),
+        }
+
     def add_user(self, username: str, device_ids: list[str] | None = None) -> dict[str, Any]:
         """Enroll/push an employee registration signature to the terminal(s)."""
         target_devices = device_ids or self.device_ids

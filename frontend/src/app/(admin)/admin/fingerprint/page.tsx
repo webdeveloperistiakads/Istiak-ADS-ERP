@@ -1,24 +1,31 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  Calendar,
   CheckCircle2,
   Clock,
+  Download,
   Fingerprint,
   HardDrive,
   Link2,
+  Palmtree,
   RefreshCw,
+  Search,
   Trash2,
   UserCheck,
+  UserMinus,
   UserPlus,
+  Users,
 } from "lucide-react";
 
 import { PageHeader } from "@/components/shell/app-shell";
 import { Badge } from "@/components/surface/badge";
 import { DataTable } from "@/components/surface/data-table";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
+import { SegmentedControl } from "@/components/surface/segmented-control";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -27,9 +34,16 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api/client";
-import { formatTime } from "@/lib/format";
-import { t } from "@/lib/i18n";
-import type { FingerprintEmployee, UnmatchedPunch } from "@/types";
+import { formatPunchTime, formatTime } from "@/lib/format";
+import type {
+  FingerprintEmployee,
+  MachineUser,
+  TodayAttendanceOffDay,
+  TodayAttendanceOnLeave,
+  TodayAttendanceNotPunched,
+  TodayAttendancePunchedIn,
+  UnmatchedPunch,
+} from "@/types";
 
 export default function FingerprintPage() {
   const queryClient = useQueryClient();
@@ -49,8 +63,25 @@ export default function FingerprintPage() {
     queryFn: api.fingerprint.unmatched,
   });
 
+  const machineUsersQuery = useQuery({
+    queryKey: ["fingerprint", "machine-users"],
+    queryFn: api.fingerprint.machineUsers,
+  });
+
+  const todayQuery = useQuery({
+    queryKey: ["fingerprint", "today"],
+    queryFn: api.fingerprint.today,
+  });
+
   const syncMutation = useMutation({
     mutationFn: api.fingerprint.syncNow,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["fingerprint"] });
+    },
+  });
+
+  const importMutation = useMutation({
+    mutationFn: () => api.fingerprint.importHistory(30),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["fingerprint"] });
     },
@@ -78,6 +109,12 @@ export default function FingerprintPage() {
     },
   });
 
+  // State
+  const [todayTab, setTodayTab] = useState<"punched" | "not_punched" | "on_leave">("punched");
+  const [machineUserFilter, setMachineUserFilter] = useState<"all" | "linked" | "unlinked">("all");
+  const [machineUserSearch, setMachineUserSearch] = useState("");
+  const [machineAssignees, setMachineAssignees] = useState<Record<string, string>>({});
+
   // Modals state
   const [linkModal, setLinkModal] = useState<{
     employeeId: string;
@@ -92,22 +129,64 @@ export default function FingerprintPage() {
   const status = statusQuery.data;
   const employees = employeesQuery.data ?? [];
   const unmatched = unmatchedQuery.data ?? [];
+  const machineUsers = machineUsersQuery.data ?? [];
+  const todayData = todayQuery.data;
+  const todaySummary = todayData?.summary;
+
+  const filteredMachineUsers = useMemo(() => {
+    let list = machineUsers;
+    if (machineUserFilter === "linked") {
+      list = list.filter((u) => u.is_linked);
+    } else if (machineUserFilter === "unlinked") {
+      list = list.filter((u) => !u.is_linked);
+    }
+    const q = machineUserSearch.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((u) =>
+      u.registration_id.toLowerCase().includes(q) ||
+      u.name_on_machine.toLowerCase().includes(q) ||
+      (u.department && u.department.toLowerCase().includes(q)) ||
+      (u.employee?.name && u.employee.name.toLowerCase().includes(q)) ||
+      (u.employee?.id && u.employee.id.toLowerCase().includes(q))
+    );
+  }, [machineUsers, machineUserFilter, machineUserSearch]);
+
+  const combinedLeaveList = useMemo(() => {
+    const list: Array<TodayAttendanceOnLeave | TodayAttendanceOffDay> = [];
+    if (todayData?.on_leave) {
+      list.push(...todayData.on_leave);
+    }
+    if (todayData?.off_day) {
+      list.push(...todayData.off_day);
+    }
+    return list;
+  }, [todayData]);
 
   return (
     <>
       <PageHeader
         breadcrumb="Management · Admin"
         title="Fingerprint Devices"
-        subtitle="Stellar RAMS biometric terminal integration, employee mapping, and raw punch inspection"
+        subtitle="Stellar RAMS biometric terminal integration, employee mapping, machine users, and real-time attendance"
         actions={
-          <Button
-            variant="secondary"
-            disabled={syncMutation.isPending}
-            onClick={() => syncMutation.mutate()}
-          >
-            <RefreshCw className={syncMutation.isPending ? "animate-spin" : ""} />
-            {syncMutation.isPending ? "Syncing..." : "Sync Now"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              disabled={importMutation.isPending || syncMutation.isPending}
+              onClick={() => importMutation.mutate()}
+            >
+              <HardDrive className={importMutation.isPending ? "animate-spin" : ""} />
+              {importMutation.isPending ? "Importing..." : "Import Past 30 Days"}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={syncMutation.isPending || importMutation.isPending}
+              onClick={() => syncMutation.mutate()}
+            >
+              <RefreshCw className={syncMutation.isPending ? "animate-spin" : ""} />
+              {syncMutation.isPending ? "Syncing..." : "Sync Now"}
+            </Button>
+          </div>
         }
       />
 
@@ -148,7 +227,7 @@ export default function FingerprintPage() {
           <div>
             <p className="type-label">Last Sync</p>
             <p className="tabular mt-0.5 text-sm font-semibold text-white">
-              {status?.last_sync ? formatTime(status.last_sync) : "Never"}
+              {status?.last_sync ? formatPunchTime(status.last_sync) : "Never"}
             </p>
           </div>
           <div>
@@ -158,6 +237,263 @@ export default function FingerprintPage() {
             </p>
           </div>
         </div>
+      </GlassCard>
+
+      {/* Today's Attendance Section */}
+      <GlassCard padding="none">
+        <CardHeader
+          className="p-5"
+          title="Today's Attendance"
+          subtitle={
+            todayData?.as_of
+              ? `As of ${formatPunchTime(todayData.as_of)} (Asia/Dhaka)`
+              : "Live Terminal Data"
+          }
+          action={
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="success">
+                Present {todaySummary?.present ?? 0}
+              </Badge>
+              <Badge tone="warning">
+                Not punched yet {todaySummary?.not_punched ?? 0}
+              </Badge>
+              <Badge tone="info">
+                On leave {todaySummary?.on_leave ?? 0}
+              </Badge>
+              {(todaySummary?.off_day ?? 0) > 0 && (
+                <Badge tone="neutral">
+                  Off day {todaySummary?.off_day ?? 0}
+                </Badge>
+              )}
+              <Badge tone="neutral">
+                Total {todaySummary?.total ?? 0}
+              </Badge>
+            </div>
+          }
+        />
+
+        <div className="border-b border-line-soft px-5 pb-4">
+          <SegmentedControl<"punched" | "not_punched" | "on_leave">
+            aria-label="Attendance filter tabs"
+            value={todayTab}
+            onChange={setTodayTab}
+            options={[
+              {
+                value: "punched",
+                label: `Punched in (${todayData?.punched_in?.length ?? 0})`,
+              },
+              {
+                value: "not_punched",
+                label: `Not punched yet (${todayData?.not_punched?.length ?? 0})`,
+              },
+              {
+                value: "on_leave",
+                label: `On leave / Off (${combinedLeaveList.length})`,
+              },
+            ]}
+          />
+        </div>
+
+        {todayTab === "punched" && (
+          <DataTable<TodayAttendancePunchedIn>
+            caption="Today's Punched In Employees"
+            rows={todayData?.punched_in ?? []}
+            rowKey={(r) => `${r.registration_id}-${r.first_punch}`}
+            pageSize={15}
+            empty={
+              <div className="p-8 text-center">
+                <Clock className="mx-auto size-8 text-muted" />
+                <p className="mt-2 text-sm font-semibold text-white">No punches recorded today yet</p>
+                <p className="type-label mt-1 text-xs">
+                  Punches from the Stellar biometric terminal will appear here in real time.
+                </p>
+              </div>
+            }
+            columns={[
+              {
+                key: "name",
+                header: "Employee / User",
+                sortValue: (r) => r.name,
+                cell: (r) => (
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-white">{r.name}</span>
+                      {!r.is_linked && (
+                        <Badge tone="warning" className="text-[10px]">
+                          Not Linked
+                        </Badge>
+                      )}
+                      {r.is_late && (
+                        <Badge tone="danger" className="text-[10px]">
+                          Late
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="type-label text-xs">
+                      ID: {r.registration_id} · {r.department}
+                    </p>
+                  </div>
+                ),
+              },
+              {
+                key: "first_punch",
+                header: "Login (First Punch)",
+                sortValue: (r) => r.first_punch,
+                cell: (r) => (
+                  <span className="tabular font-medium text-white">
+                    {formatPunchTime(r.first_punch)}
+                  </span>
+                ),
+              },
+              {
+                key: "last_punch",
+                header: "Logout (Last Punch)",
+                sortValue: (r) => r.last_punch || "",
+                cell: (r) => (
+                  <span className="tabular text-xs">
+                    {r.is_logged_out && r.last_punch ? (
+                      <span className="font-medium text-white">{formatPunchTime(r.last_punch)}</span>
+                    ) : (
+                      <Badge tone="info" className="text-[11px]">
+                        Still in office
+                      </Badge>
+                    )}
+                  </span>
+                ),
+              },
+              {
+                key: "department",
+                header: "Department",
+                sortValue: (r) => r.department,
+                cell: (r) => (
+                  <span className="text-xs text-body">{r.department || "—"}</span>
+                ),
+              },
+            ]}
+          />
+        )}
+
+        {todayTab === "not_punched" && (
+          <DataTable<TodayAttendanceNotPunched>
+            caption="Employees not punched yet today"
+            rows={todayData?.not_punched ?? []}
+            rowKey={(r) => `${r.registration_id}-${r.employee_id || r.name}`}
+            pageSize={15}
+            empty={
+              <div className="p-8 text-center">
+                <CheckCircle2 className="mx-auto size-8 text-success" />
+                <p className="mt-2 text-sm font-semibold text-white">Everyone is accounted for!</p>
+                <p className="type-label mt-1 text-xs">
+                  All active employees and machine users have punched in or are on leave.
+                </p>
+              </div>
+            }
+            columns={[
+              {
+                key: "name",
+                header: "Employee / User",
+                sortValue: (r) => r.employee_name || r.name,
+                cell: (r) => (
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-white">
+                        {r.employee_name || r.name}
+                      </span>
+                      {!r.is_linked && (
+                        <Badge tone="warning" className="text-[10px]">
+                          Not Linked
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="type-label text-xs">
+                      ID: {r.registration_id} · {r.department}
+                    </p>
+                  </div>
+                ),
+              },
+              {
+                key: "department",
+                header: "Department",
+                sortValue: (r) => r.department,
+                cell: (r) => (
+                  <span className="text-xs text-body">{r.department || "—"}</span>
+                ),
+              },
+              {
+                key: "office_start",
+                header: "Office Start",
+                cell: (r) => (
+                  <span className="tabular text-xs text-body">
+                    {formatTime(r.office_start.slice(0, 5))}
+                  </span>
+                ),
+              },
+              {
+                key: "status",
+                header: "Status",
+                align: "right",
+                cell: () => (
+                  <Badge tone="warning">Not Punched</Badge>
+                ),
+              },
+            ]}
+          />
+        )}
+
+        {todayTab === "on_leave" && (
+          <DataTable<TodayAttendanceOnLeave | TodayAttendanceOffDay>
+            caption="Employees on leave or weekly off today"
+            rows={combinedLeaveList}
+            rowKey={(r) => r.employee_id}
+            pageSize={15}
+            empty={
+              <div className="p-8 text-center">
+                <Calendar className="mx-auto size-8 text-muted" />
+                <p className="mt-2 text-sm font-semibold text-white">No one on leave or off day today</p>
+              </div>
+            }
+            columns={[
+              {
+                key: "name",
+                header: "Employee",
+                sortValue: (r) => r.name,
+                cell: (r) => (
+                  <div>
+                    <span className="font-semibold text-white">{r.name}</span>
+                    <p className="type-label text-xs">ID: {r.employee_id}</p>
+                  </div>
+                ),
+              },
+              {
+                key: "department",
+                header: "Department",
+                sortValue: (r) => r.department,
+                cell: (r) => (
+                  <span className="text-xs text-body">{r.department || "—"}</span>
+                ),
+              },
+              {
+                key: "type",
+                header: "Details",
+                cell: (r) => (
+                  <span className="text-xs text-body">
+                    {"leave_type" in r ? r.leave_type : "Weekly Off Day"}
+                  </span>
+                ),
+              },
+              {
+                key: "status",
+                header: "Status",
+                align: "right",
+                cell: (r) => (
+                  <Badge tone={r.status === "on_leave" ? "info" : "neutral"}>
+                    {r.status === "on_leave" ? "On Leave" : "Off Day"}
+                  </Badge>
+                ),
+              },
+            ]}
+          />
+        )}
       </GlassCard>
 
       {/* Terminal Devices List */}
@@ -186,7 +522,160 @@ export default function FingerprintPage() {
         </GlassCard>
       )}
 
-      {/* Employee Mapping Table */}
+      {/* Machine Users Section */}
+      <GlassCard padding="none">
+        <CardHeader
+          className="p-5"
+          title="Machine Users"
+          subtitle="All users currently enrolled on the biometric terminal"
+          action={
+            <span className="type-label">
+              {machineUsers.filter((u) => u.is_linked).length} of {machineUsers.length} Linked
+            </span>
+          }
+        />
+
+        <div className="flex flex-col gap-3 border-b border-line-soft px-5 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <SegmentedControl<"all" | "linked" | "unlinked">
+            aria-label="Filter machine users"
+            value={machineUserFilter}
+            onChange={setMachineUserFilter}
+            options={[
+              { value: "all", label: `All (${machineUsers.length})` },
+              {
+                value: "linked",
+                label: `Linked (${machineUsers.filter((u) => u.is_linked).length})`,
+              },
+              {
+                value: "unlinked",
+                label: `Not Linked (${machineUsers.filter((u) => !u.is_linked).length})`,
+              },
+            ]}
+          />
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+            <Input
+              type="search"
+              placeholder="Search machine users..."
+              className="pl-9 text-xs"
+              value={machineUserSearch}
+              onChange={(e) => setMachineUserSearch(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <DataTable<MachineUser>
+          caption="Machine Users List"
+          rows={filteredMachineUsers}
+          rowKey={(r) => `${r.registration_id}-${r.id}`}
+          pageSize={15}
+          empty={
+            <div className="p-8 text-center">
+              <Users className="mx-auto size-8 text-muted" />
+              <p className="mt-2 text-sm font-semibold text-white">No machine users found</p>
+              <p className="type-label mt-1 text-xs">
+                Click &quot;Sync Now&quot; above to pull enrolled biometric users from the terminal.
+              </p>
+            </div>
+          }
+          columns={[
+            {
+              key: "registration_id",
+              header: "Registration ID",
+              sortValue: (r) => r.registration_id,
+              cell: (r) => (
+                <span className="tabular font-bold text-sky">{r.registration_id}</span>
+              ),
+            },
+            {
+              key: "name_on_machine",
+              header: "Name on Machine",
+              sortValue: (r) => r.name_on_machine,
+              cell: (r) => (
+                <span className="font-semibold text-white">
+                  {r.name_on_machine || <span className="text-muted">—</span>}
+                </span>
+              ),
+            },
+            {
+              key: "department",
+              header: "Department",
+              sortValue: (r) => r.department || "",
+              cell: (r) => (
+                <span className="text-xs text-body">{r.department || "—"}</span>
+              ),
+            },
+            {
+              key: "employee",
+              header: "Linked Employee",
+              cell: (r) => {
+                if (r.is_linked && r.employee) {
+                  return (
+                    <div className="flex items-center gap-1.5">
+                      <CheckCircle2 className="size-3.5 text-success" />
+                      <span className="font-semibold text-white">{r.employee.name}</span>
+                      <span className="type-label text-xs">({r.employee.id})</span>
+                    </div>
+                  );
+                }
+                const currentSelection =
+                  machineAssignees[r.registration_id] ?? r.suggested_employee?.id ?? "";
+                return (
+                  <div className="flex items-center gap-2">
+                    <select
+                      aria-label={`Match employee for machine user ${r.registration_id}`}
+                      className="h-8 min-w-[180px] rounded-button border border-line-soft bg-navy/80 px-2.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-sky"
+                      value={currentSelection}
+                      onChange={(e) =>
+                        setMachineAssignees((prev) => ({
+                          ...prev,
+                          [r.registration_id]: e.target.value,
+                        }))
+                      }
+                    >
+                      <option value="">-- Choose employee --</option>
+                      {employees.map((emp) => {
+                        const isSuggested = r.suggested_employee?.id === emp.id;
+                        return (
+                          <option key={emp.id} value={emp.id}>
+                            {isSuggested ? `(Suggested) ${emp.name}` : emp.name} ({emp.id})
+                          </option>
+                        );
+                      })}
+                    </select>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={!currentSelection || linkMutation.isPending}
+                      onClick={() => {
+                        linkMutation.mutate({
+                          employee_id: currentSelection,
+                          rams_username: r.registration_id,
+                        });
+                      }}
+                    >
+                      <UserCheck className="size-4" />
+                      Assign
+                    </Button>
+                  </div>
+                );
+              },
+            },
+            {
+              key: "last_punch",
+              header: "Last Punch",
+              align: "right",
+              cell: (r) => (
+                <span className="tabular text-xs text-body">
+                  {r.last_punch ? formatPunchTime(r.last_punch) : "—"}
+                </span>
+              ),
+            },
+          ]}
+        />
+      </GlassCard>
+
+      {/* Employee Biometric Mapping Table */}
       <GlassCard padding="none">
         <CardHeader
           className="p-5"
@@ -197,7 +686,7 @@ export default function FingerprintPage() {
             </span>
           }
         />
-        <DataTable
+        <DataTable<FingerprintEmployee>
           caption="Employee Biometric Mapping"
           rows={employees}
           rowKey={(r) => r.id}
@@ -250,7 +739,7 @@ export default function FingerprintPage() {
               header: "Last Punch",
               cell: (r) => (
                 <span className="tabular text-xs text-body">
-                  {r.last_punch ? formatTime(r.last_punch) : "—"}
+                  {r.last_punch ? formatPunchTime(r.last_punch) : "—"}
                 </span>
               ),
             },
@@ -320,7 +809,7 @@ export default function FingerprintPage() {
             </p>
           </div>
         ) : (
-          <DataTable
+          <DataTable<UnmatchedPunch>
             caption="Unmatched Punches"
             rows={unmatched}
             rowKey={(r) => String(r.id || r.registration_id || r.rams_username)}
@@ -371,7 +860,7 @@ export default function FingerprintPage() {
                 header: "Last Punch",
                 cell: (r) => (
                   <span className="tabular text-xs text-body">
-                    {formatTime(r.last_punch || r.punched_at)}
+                    {formatPunchTime(r.last_punch || r.punched_at)}
                   </span>
                 ),
               },

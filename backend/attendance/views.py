@@ -11,6 +11,7 @@ import math
 import re
 import uuid
 from collections import defaultdict
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import transaction
@@ -27,6 +28,7 @@ from attendance.models import (
     AttendancePunch,
     AttendanceRecord,
     LeaveRequest,
+    MachineUser,
     OvertimeEntry,
     StellarSyncState,
     SyncRun,
@@ -41,6 +43,7 @@ from attendance.policy import (
     overtime_points,
     policy_for,
 )
+from attendance.sync import get_work_date_for_instant
 from attendance.sync_queue import enqueue_sync
 from core.access import (
     IsAdmin,
@@ -581,17 +584,26 @@ class AdminFingerprintEmployeesView(APIView):
             .order_by("employee_code")
         )
 
-        # Latest punch per employee
-        punches = AttendancePunch.objects.filter(employee__isnull=False).order_by(
-            "employee_id", "-punched_at"
-        )
-        latest_punch_map = {}
+        # Latest punch per employee (by employee_id OR provider_person_id)
+        punches = AttendancePunch.objects.filter(
+            company=request.user.company
+        ).order_by("-punched_at")
+        punch_by_emp_id = {}
+        punch_by_reg_id = {}
         for p in punches:
-            if p.employee_id not in latest_punch_map:
-                latest_punch_map[p.employee_id] = p.punched_at.isoformat()
+            if p.employee_id and p.employee_id not in punch_by_emp_id:
+                punch_by_emp_id[p.employee_id] = p.punched_at.isoformat()
+            reg = (p.provider_person_id or "").strip().lower()
+            if reg and reg not in punch_by_reg_id:
+                punch_by_reg_id[reg] = p.punched_at.isoformat()
 
         result = []
         for emp in employees:
+            last_punch = punch_by_emp_id.get(emp.pk)
+            if not last_punch and emp.rams_username:
+                last_punch = punch_by_reg_id.get(emp.rams_username.strip().lower())
+            if not last_punch and emp.fingerprint_id:
+                last_punch = punch_by_reg_id.get(emp.fingerprint_id.strip().lower())
             result.append(
                 {
                     "id": emp.employee_code,
@@ -600,7 +612,7 @@ class AdminFingerprintEmployeesView(APIView):
                     "role": emp.job_role.name if emp.job_role else "",
                     "rams_username": emp.rams_username,
                     "fingerprint_status": emp.fingerprint_status,
-                    "last_punch": latest_punch_map.get(emp.pk),
+                    "last_punch": last_punch,
                 }
             )
         return Response(result)
@@ -824,9 +836,10 @@ class AdminFingerprintSyncNowView(APIView):
     permission_classes = [IsAdmin]
 
     def post(self, request):
-        from attendance.sync import sync_fingerprints_for_company
+        from attendance.sync import sync_fingerprints_for_company, sync_machine_users_for_company
 
         res = sync_fingerprints_for_company(request.user.company)
+        sync_machine_users_for_company(request.user.company, force=True)
         return Response(res)
 
 
@@ -858,6 +871,351 @@ class AdminFingerprintStatusView(APIView):
                 "device_ids": client.device_ids,
             }
         )
+
+
+class AdminFingerprintMachineUsersView(APIView):
+    """GET /api/v1/admin/fingerprint/machine-users: enrolled users on the Stellar machine."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        company = request.user.company
+        machine_users = (
+            MachineUser.objects.filter(company=company)
+            .select_related("employee__user", "employee__department")
+            .order_by("registration_id")
+        )
+
+        employees = list(
+            Employee.objects.filter(company=company)
+            .select_related("user", "department")
+            .order_by("employee_code")
+        )
+
+        # Get latest punch time per registration_id
+        punches = AttendancePunch.objects.filter(company=company).order_by("-punched_at")
+        latest_punch_map = {}
+        for p in punches:
+            reg = p.provider_person_id.strip().lower()
+            if reg and reg not in latest_punch_map:
+                latest_punch_map[reg] = p.punched_at.isoformat()
+
+        result = []
+        for mu in machine_users:
+            reg_clean = mu.registration_id.strip()
+            last_p = latest_punch_map.get(reg_clean.lower()) or (
+                mu.last_seen_at.isoformat() if mu.last_seen_at else None
+            )
+
+            linked_emp = None
+            if mu.employee:
+                linked_emp = {
+                    "id": mu.employee.employee_code,
+                    "name": mu.employee.user.full_name,
+                    "department": mu.employee.department.name
+                    if mu.employee.department
+                    else "",
+                }
+
+            suggested = None
+            if not linked_emp and mu.name_on_machine:
+                suggested = find_best_employee_match(mu.name_on_machine, employees)
+
+            result.append(
+                {
+                    "id": mu.pk,
+                    "registration_id": mu.registration_id,
+                    "name_on_machine": mu.name_on_machine,
+                    "department": mu.department,
+                    "device_id": mu.device_id,
+                    "last_punch": last_p,
+                    "is_linked": bool(mu.employee_id),
+                    "employee": linked_emp,
+                    "linked_employee": linked_emp,
+                    "suggested_employee": suggested,
+                }
+            )
+
+        return Response(result)
+
+
+class AdminFingerprintTodayView(APIView):
+    """GET /api/v1/admin/fingerprint/today: today's punch status and real-time attendance."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        company = request.user.company
+        tz = ZoneInfo(getattr(settings, "BUSINESS_TIME_ZONE", "Asia/Dhaka"))
+        now_dhaka = timezone.now().astimezone(tz)
+        today_date = now_dhaka.date()
+        today_weekday = now_dhaka.strftime("%a").lower()[:3]
+
+        state = StellarSyncState.all_companies.filter(company=company).first()
+        as_of = (
+            state.last_success_at.isoformat()
+            if state and state.last_success_at
+            else None
+        )
+
+        # 1. Fetch today's punches in Dhaka work day window
+        start_instant = dt.datetime.combine(today_date, dt.time(4, 0), tzinfo=tz)
+        end_instant = start_instant + dt.timedelta(days=1)
+        punches = list(
+            AttendancePunch.objects.filter(
+                company=company,
+                punched_at__gte=start_instant,
+                punched_at__lt=end_instant,
+            ).order_by("punched_at")
+        )
+        today_punches = [
+            p for p in punches if get_work_date_for_instant(p.punched_at) == today_date
+        ]
+
+        # Group today's punches by identifier
+        punches_by_emp: dict[int, list[AttendancePunch]] = defaultdict(list)
+        punches_by_reg: dict[str, list[AttendancePunch]] = defaultdict(list)
+        punched_emp_ids: set[int] = set()
+
+        for p in today_punches:
+            reg = p.provider_person_id.strip()
+            punches_by_reg[reg.lower()].append(p)
+            if p.employee_id:
+                punches_by_emp[p.employee_id].append(p)
+                punched_emp_ids.add(p.employee_id)
+
+        # 2. Active employees
+        employees = list(
+            Employee.objects.filter(company=company, status="active")
+            .select_related("user", "department", "job_role")
+            .order_by("employee_code")
+        )
+
+        # 3. Machine users
+        machine_users = list(
+            MachineUser.objects.filter(company=company)
+            .select_related("employee__user", "employee__department")
+            .order_by("registration_id")
+        )
+        mu_by_reg = {mu.registration_id.strip().lower(): mu for mu in machine_users}
+
+        # Match employee rams_username to punches if employee_id was not set
+        for emp in employees:
+            if emp.pk not in punched_emp_ids and emp.rams_username:
+                reg_clean = emp.rams_username.strip().lower()
+                if reg_clean in punches_by_reg:
+                    punches_by_emp[emp.pk].extend(punches_by_reg[reg_clean])
+                    punched_emp_ids.add(emp.pk)
+
+        # 4. Approved leaves for today
+        leave_emp_ids = set(
+            LeaveRequest.objects.filter(
+                company=company,
+                status="approved",
+                from_date__lte=today_date,
+                to_date__gte=today_date,
+            ).values_list("employee_id", flat=True)
+        )
+
+        def fmt_time_12h(dt_val: dt.datetime | None) -> str:
+            if not dt_val:
+                return "—"
+            local_dt = dt_val.astimezone(tz)
+            hr = local_dt.hour % 12 or 12
+            period = "PM" if local_dt.hour >= 12 else "AM"
+            return f"{hr}:{local_dt.minute:02d} {period}"
+
+        def fmt_time_obj(t_val: dt.time | None) -> str:
+            if not t_val:
+                return "—"
+            hr = t_val.hour % 12 or 12
+            period = "PM" if t_val.hour >= 12 else "AM"
+            return f"{hr}:{t_val.minute:02d} {period}"
+
+        # 5. Build "Punched in" list
+        punched_in_list = []
+        handled_regs = set()
+
+        for emp in employees:
+            if emp.pk in punched_emp_ids:
+                p_list = punches_by_emp[emp.pk]
+                first_p = p_list[0].punched_at
+                last_p = p_list[-1].punched_at if len(p_list) > 1 else None
+
+                is_late = False
+                if emp.office_start:
+                    grace = getattr(emp, "grace_minutes", 10) or 10
+                    start_min = emp.office_start.hour * 60 + emp.office_start.minute + grace
+                    first_local = first_p.astimezone(tz)
+                    punch_min = first_local.hour * 60 + first_local.minute
+                    is_late = punch_min > start_min
+
+                punched_in_list.append(
+                    {
+                        "name": emp.user.full_name,
+                        "department": emp.department.name if emp.department else "",
+                        "is_linked": True,
+                        "employee_id": emp.employee_code,
+                        "registration_id": emp.rams_username or "",
+                        "first_punch": first_p.isoformat(),
+                        "last_punch": last_p.isoformat() if last_p else None,
+                        "first_punch_display": fmt_time_12h(first_p),
+                        "last_punch_display": fmt_time_12h(last_p) if last_p else "Still in office",
+                        "is_logged_out": bool(last_p),
+                        "is_late": is_late,
+                    }
+                )
+                if emp.rams_username:
+                    handled_regs.add(emp.rams_username.strip().lower())
+
+        for reg_lower, p_list in punches_by_reg.items():
+            if reg_lower in handled_regs:
+                continue
+            first_p = p_list[0].punched_at
+            last_p = p_list[-1].punched_at if len(p_list) > 1 else None
+            mu = mu_by_reg.get(reg_lower)
+            raw = p_list[0].raw_payload if isinstance(p_list[0].raw_payload, dict) else {}
+            name = (
+                (mu.name_on_machine if mu else "")
+                or str(raw.get("user_name") or raw.get("name") or "").strip()
+                or f"Machine User #{p_list[0].provider_person_id}"
+            )
+            dept = (
+                (mu.department if mu else "")
+                or str(raw.get("department") or raw.get("dept_name") or "").strip()
+            )
+
+            punched_in_list.append(
+                {
+                    "name": name,
+                    "department": dept,
+                    "is_linked": False,
+                    "employee_id": None,
+                    "registration_id": p_list[0].provider_person_id,
+                    "first_punch": first_p.isoformat(),
+                    "last_punch": last_p.isoformat() if last_p else None,
+                    "first_punch_display": fmt_time_12h(first_p),
+                    "last_punch_display": fmt_time_12h(last_p) if last_p else "Still in office",
+                    "is_logged_out": bool(last_p),
+                    "is_late": False,
+                }
+            )
+            handled_regs.add(reg_lower)
+
+        # 6. Build "Not punched yet", "On leave", and "Off day" lists
+        not_punched_list = []
+        on_leave_list = []
+        off_day_list = []
+
+        for emp in employees:
+            if emp.pk in punched_emp_ids:
+                continue
+
+            dept_name = emp.department.name if emp.department else ""
+            start_str = fmt_time_obj(emp.office_start)
+
+            if emp.pk in leave_emp_ids:
+                on_leave_list.append(
+                    {
+                        "name": emp.user.full_name,
+                        "employee_id": emp.employee_code,
+                        "department": dept_name,
+                        "status_label": "On leave",
+                        "office_start": start_str,
+                    }
+                )
+            elif emp.weekly_off and today_weekday in [w.lower() for w in emp.weekly_off]:
+                off_day_list.append(
+                    {
+                        "name": emp.user.full_name,
+                        "employee_id": emp.employee_code,
+                        "department": dept_name,
+                        "status_label": "Off day",
+                        "office_start": start_str,
+                    }
+                )
+            else:
+                not_punched_list.append(
+                    {
+                        "name": emp.user.full_name,
+                        "employee_id": emp.employee_code,
+                        "department": dept_name,
+                        "status_label": "Not punched yet",
+                        "office_start": start_str,
+                    }
+                )
+
+        # Unlinked machine users who haven't punched
+        for reg_lower, mu in mu_by_reg.items():
+            if reg_lower in handled_regs:
+                continue
+            if mu.employee_id and mu.employee_id in punched_emp_ids:
+                continue
+            if not mu.employee:
+                not_punched_list.append(
+                    {
+                        "name": mu.name_on_machine or f"Machine User #{mu.registration_id}",
+                        "employee_id": None,
+                        "registration_id": mu.registration_id,
+                        "department": mu.department,
+                        "status_label": "Not punched yet (Not linked)",
+                        "office_start": "—",
+                    }
+                )
+
+        total_count = (
+            len(punched_in_list)
+            + len(not_punched_list)
+            + len(on_leave_list)
+            + len(off_day_list)
+        )
+        summary = {
+            "present": len(punched_in_list),
+            "not_punched": len(not_punched_list),
+            "on_leave": len(on_leave_list),
+            "off_day": len(off_day_list),
+            "total": total_count,
+        }
+
+        return Response(
+            {
+                "as_of": as_of,
+                "summary": summary,
+                "punched_in": punched_in_list,
+                "not_punched": not_punched_list,
+                "on_leave": on_leave_list,
+                "off_day": off_day_list,
+            }
+        )
+
+
+class AdminFingerprintImportHistoryView(APIView):
+    """POST /api/v1/admin/fingerprint/import-history: backfill past 30 days of punches."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        from attendance.sync import sync_fingerprints_for_company
+
+        tz = ZoneInfo(getattr(settings, "BUSINESS_TIME_ZONE", "Asia/Dhaka"))
+        today = timezone.now().astimezone(tz).date()
+        try:
+            days = max(1, min(90, int(request.data.get("days", 30))))
+        except (TypeError, ValueError):
+            days = 30
+        start = today - dt.timedelta(days=days)
+        res = sync_fingerprints_for_company(
+            request.user.company, start_date=start, end_date=today
+        )
+        inserted = res.get("inserted_count", 0)
+        return Response(
+            {
+                "success": res.get("status") != "error",
+                "imported_count": inserted,
+                "message": f"Imported {inserted} punches across the last {days} days.",
+            }
+        )
+
 
 
 class AdminAttendanceEditView(APIView):

@@ -12,6 +12,7 @@
 
 import datetime as dt
 import hashlib
+import logging
 import uuid
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -39,6 +40,8 @@ from attendance.stellar import AttendanceProvider, Punch, StellarClient
 from core.models import Company
 from core.tenancy import tenant_context
 from people.models import Employee
+
+logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 500
 DHAKA_TZ = ZoneInfo(getattr(settings, "BUSINESS_TIME_ZONE", "Asia/Dhaka"))
@@ -327,6 +330,12 @@ def sync_fingerprints_for_company(
     state.last_error = ""
     state.save()
 
+    # Refresh machine users at most once per hour during punch sync
+    try:
+        sync_machine_users_for_company(company, client=client, force=False)
+    except Exception as exc:
+        logger.warning("Failed to background sync machine users: %s", exc)
+
     return {
         "status": "succeeded",
         "inserted_count": inserted_count,
@@ -336,10 +345,124 @@ def sync_fingerprints_for_company(
     }
 
 
+def sync_machine_users_for_company(
+    company: Company, client: StellarClient | None = None, force: bool = False
+) -> dict[str, Any]:
+    """Sync enrolled machine users from Stellar RAMS to the MachineUser table."""
+    from attendance.models import MachineUser
+
+    if client is None:
+        client = StellarClient()
+
+    if not client.is_configured():
+        return {
+            "status": "error",
+            "error": "credentials_not_configured",
+            "message": "Stellar RAMS credentials not configured or set to REPLACE_ME.",
+        }
+
+    state, _ = StellarSyncState.all_companies.get_or_create(company=company)
+    now = timezone.now()
+    if not force and state.last_user_sync_at:
+        if now - state.last_user_sync_at < dt.timedelta(hours=1):
+            return {"status": "skipped", "message": "Machine users synced recently (< 1h ago)."}
+
+    res = client.fetch_user_list()
+    if res.get("status") == "error":
+        return res
+
+    users_data = res.get("users", [])
+    employees = list(Employee.all_companies.filter(company_id=company.company_id))
+    emp_by_rams: dict[str, Employee] = {}
+    for emp in employees:
+        if emp.rams_username:
+            emp_by_rams[emp.rams_username.strip().lower()] = emp
+        if emp.fingerprint_id:
+            emp_by_rams[emp.fingerprint_id.strip().lower()] = emp
+
+    # Pre-fetch recent punch department and last_seen for each reg_id
+    punches = AttendancePunch.all_companies.filter(
+        company_id=company.company_id
+    ).order_by("-punched_at")
+    punch_meta: dict[str, dict[str, Any]] = {}
+    for p in punches:
+        reg = p.provider_person_id.strip().lower()
+        if reg not in punch_meta:
+            raw = p.raw_payload if isinstance(p.raw_payload, dict) else {}
+            punch_meta[reg] = {
+                "department": str(raw.get("department") or raw.get("dept_name") or "").strip(),
+                "device_id": p.provider_device_id,
+                "last_seen_at": p.punched_at,
+            }
+
+    synced_count = 0
+    with transaction.atomic():
+        for item in users_data:
+            reg_id = item["registration_id"]
+            meta = punch_meta.get(reg_id.lower(), {})
+            name = item["name_on_machine"]
+            dept = item["department"] or meta.get("department", "")
+            device_id = meta.get("device_id", "")
+            last_seen = meta.get("last_seen_at")
+            linked_emp = emp_by_rams.get(reg_id.lower())
+
+            MachineUser.all_companies.update_or_create(
+                company_id=company.company_id,
+                registration_id=reg_id,
+                defaults={
+                    "name_on_machine": name,
+                    "department": dept,
+                    "phone": item.get("phone", ""),
+                    "device_id": device_id,
+                    "last_seen_at": last_seen,
+                    "employee": linked_emp,
+                },
+            )
+            synced_count += 1
+
+        # Ensure any registration ID seen in punches is also represented
+        existing_regs = {
+            r.lower()
+            for r in MachineUser.all_companies.filter(
+                company_id=company.company_id
+            ).values_list("registration_id", flat=True)
+        }
+        for reg_lower, meta in punch_meta.items():
+            if reg_lower not in existing_regs:
+                punch = (
+                    AttendancePunch.all_companies.filter(
+                        company_id=company.company_id, provider_person_id__iexact=reg_lower
+                    )
+                    .order_by("-punched_at")
+                    .first()
+                )
+                raw = punch.raw_payload if punch and isinstance(punch.raw_payload, dict) else {}
+                name = str(raw.get("user_name") or raw.get("name") or "").strip()
+                linked_emp = emp_by_rams.get(reg_lower)
+                reg_orig = punch.provider_person_id if punch else reg_lower
+                MachineUser.all_companies.create(
+                    company_id=company.company_id,
+                    registration_id=reg_orig,
+                    name_on_machine=name,
+                    department=meta.get("department", ""),
+                    device_id=meta.get("device_id", ""),
+                    last_seen_at=meta.get("last_seen_at"),
+                    employee=linked_emp,
+                )
+                synced_count += 1
+
+        state.last_user_sync_at = now
+        state.save(update_fields=["last_user_sync_at"])
+
+    return {"status": "success", "count": synced_count}
+
+
 def link_employee_rams_username(
     company: Company, employee: Employee, rams_username: str
 ) -> Employee:
     """Link an employee to a RAMS username and retroactively associate past unmatched punches."""
+    from attendance.models import MachineUser
+
     cleaned = str(rams_username).strip()
     employee.rams_username = cleaned
     employee.fingerprint_id = cleaned
@@ -357,6 +480,11 @@ def link_employee_rams_username(
 
     employee.save()
     employee.linked_punches = linked_count
+
+    # Also link MachineUser record if exists
+    MachineUser.all_companies.filter(
+        company_id=company.company_id, registration_id__iexact=cleaned
+    ).update(employee=employee)
 
     # Rederive all work dates for newly linked punches
     if linked_count > 0:

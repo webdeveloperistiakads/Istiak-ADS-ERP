@@ -500,6 +500,7 @@ class StellarSyncState(TenantModel):
     last_success_at = models.DateTimeField(null=True, blank=True)
     last_error = models.TextField(blank=True, default="")
     last_error_at = models.DateTimeField(null=True, blank=True)
+    last_user_sync_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         db_table = "stellar_sync_state"
@@ -509,3 +510,38 @@ class StellarSyncState(TenantModel):
 
     def __str__(self) -> str:
         return f"stellar_sync:{self.company_id}"
+
+
+class MachineUser(TenantModel):
+    """Enrolled biometric machine user profile."""
+
+    registration_id = models.CharField(max_length=64)
+    name_on_machine = models.CharField(max_length=200, blank=True, default="")
+    department = models.CharField(max_length=200, blank=True, default="")
+    phone = models.CharField(max_length=50, blank=True, default="")
+    device_id = models.CharField(max_length=100, blank=True, default="")
+    last_seen_at = models.DateTimeField(null=True, blank=True)
+    employee = models.ForeignKey(
+        "people.Employee",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="machine_users",
+    )
+
+    class Meta:
+        db_table = "machine_users"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "registration_id"],
+                name="machine_users_company_reg_uq",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["company", "registration_id"]),
+            models.Index(fields=["company", "employee"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.registration_id}:{self.name_on_machine}"
+
