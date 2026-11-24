@@ -218,7 +218,10 @@ def rederive_attendance_for_day(
 
 
 def sync_fingerprints_for_company(
-    company: Company, client: StellarClient | None = None
+    company: Company,
+    client: StellarClient | None = None,
+    start_date: dt.date | str | None = None,
+    end_date: dt.date | str | None = None,
 ) -> dict[str, Any]:
     """Execute a pull sync from Stellar RAMS for a single company."""
     if client is None:
@@ -236,8 +239,28 @@ def sync_fingerprints_for_company(
             "message": "Stellar RAMS credentials not configured or set to REPLACE_ME",
         }
 
-    # Fetch logs starting from last cursor
-    res = client.fetch_log(cursor=state.last_cursor)
+    tz = ZoneInfo(getattr(settings, "BUSINESS_TIME_ZONE", "Asia/Dhaka"))
+    now_dhaka = timezone.now().astimezone(tz).date()
+    if start_date is None:
+        if state.last_success_at:
+            last_date = state.last_success_at.astimezone(tz).date()
+            start_date = max(last_date - dt.timedelta(days=1), now_dhaka - dt.timedelta(days=7))
+        else:
+            start_date = now_dhaka - dt.timedelta(days=7)
+    elif isinstance(start_date, str):
+        start_date = dt.date.fromisoformat(start_date)
+
+    if end_date is None:
+        end_date = now_dhaka
+    elif isinstance(end_date, str):
+        end_date = dt.date.fromisoformat(end_date)
+
+    # Fetch logs starting from last cursor with rolling multi-day window
+    res = client.fetch_log(
+        cursor=state.last_cursor,
+        start_date=start_date.isoformat(),
+        end_date=end_date.isoformat(),
+    )
     if res.get("status") == "error":
         state.last_error = res.get("error", "sync_failed")
         state.last_error_at = timezone.now()

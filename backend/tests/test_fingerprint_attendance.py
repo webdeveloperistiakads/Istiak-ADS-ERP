@@ -29,6 +29,7 @@ from attendance.models import (
     AttendancePunch,
     AttendanceRecord,
     OvertimeEntry,
+    StellarSyncState,
 )
 from attendance.stellar import StellarClient
 from attendance.sync import (
@@ -36,6 +37,7 @@ from attendance.sync import (
     get_work_date_for_instant,
     link_employee_rams_username,
     rederive_attendance_for_day,
+    sync_fingerprints_for_company,
 )
 from core.models import AuditEvent, Company
 from core.tenancy import tenant_context
@@ -646,4 +648,139 @@ def test_stellar_client_real_rams_fixture_parsing(monkeypatch):
 
         # Cursor matches highest access_id
         assert result["next_cursor"] == "9000103"
+
+
+# ============================================================================
+# D7: Multi-day Rolling Sync Window Tests (Task 3)
+# ============================================================================
+
+
+def test_sync_server_down_overnight_fetches_yesterday(company, employee):
+    """When server was down overnight, sync calculates start_date from last_success_at - 1 day."""
+    with tenant_context(company):
+        employee.rams_username = "8001"
+        employee.save(update_fields=["rams_username"])
+
+        # Simulate last successful sync was yesterday at 15:00 Dhaka
+        yesterday_dhaka = (timezone.now().astimezone(DHAKA_TZ) - dt.timedelta(days=1)).date()
+        state, _ = StellarSyncState.objects.get_or_create(company=company)
+        state.last_success_at = dt.datetime.combine(
+            yesterday_dhaka, dt.time(15, 0), tzinfo=DHAKA_TZ
+        )
+        state.save()
+
+    recorded_kwargs = {}
+
+    class MockRangeClient:
+        def is_configured(self):
+            return True
+
+        def fetch_log(self, cursor="", start_date=None, end_date=None):
+            recorded_kwargs["cursor"] = cursor
+            recorded_kwargs["start_date"] = start_date
+            recorded_kwargs["end_date"] = end_date
+            # Return a punch from yesterday
+            punch_dt = dt.datetime.combine(yesterday_dhaka, dt.time(9, 30), tzinfo=DHAKA_TZ)
+            return {
+                "status": "success",
+                "punches": [
+                    {
+                        "access_id": "80001",
+                        "rams_username": "8001",
+                        "punched_at": punch_dt,
+                        "device_id": "DS206855386",
+                        "raw_payload": {},
+                    }
+                ],
+                "next_cursor": "80001",
+            }
+
+    res = sync_fingerprints_for_company(company, client=MockRangeClient())
+    assert res["status"] == "succeeded"
+    assert res["inserted_count"] == 1
+
+    expected_start = (yesterday_dhaka - dt.timedelta(days=1)).isoformat()
+    today_dhaka = timezone.now().astimezone(DHAKA_TZ).date().isoformat()
+    assert recorded_kwargs["start_date"] == expected_start
+    assert recorded_kwargs["end_date"] == today_dhaka
+
+    with tenant_context(company):
+        rec = AttendanceRecord.objects.filter(employee=employee, work_date=yesterday_dhaka).first()
+        assert rec is not None
+        assert rec.check_in_at is not None
+
+
+def test_sync_late_night_punch_1158pm_lands_on_correct_work_date(company, employee):
+    """A punch at 23:58 on Day 1 synced at 00:05 on Day 2 belongs to Day 1's work date."""
+    with tenant_context(company):
+        employee.rams_username = "8002"
+        employee.save(update_fields=["rams_username"])
+
+    day1 = dt.date(2026, 11, 23)
+    late_punch_dt = dt.datetime(2026, 11, 23, 23, 58, 0, tzinfo=DHAKA_TZ)
+
+    class MockLateNightClient:
+        def is_configured(self):
+            return True
+
+        def fetch_log(self, cursor="", start_date=None, end_date=None):
+            return {
+                "status": "success",
+                "punches": [
+                    {
+                        "access_id": "80002",
+                        "rams_username": "8002",
+                        "punched_at": late_punch_dt,
+                        "device_id": "DS206855386",
+                        "raw_payload": {},
+                    }
+                ],
+                "next_cursor": "80002",
+            }
+
+    res = sync_fingerprints_for_company(company, client=MockLateNightClient())
+    assert res["status"] == "succeeded"
+    assert res["inserted_count"] == 1
+
+    with tenant_context(company):
+        punch = AttendancePunch.objects.get(provider_person_id="8002")
+        assert punch.work_date == day1
+
+        rec = AttendanceRecord.objects.get(employee=employee, work_date=day1)
+        # Should record check_in_at or check_out_at on day1
+        assert rec.work_date == day1
+
+
+def test_sync_first_run_capped_at_seven_days(company):
+    """First run (no last_success_at) or very stale sync is capped at 7 days."""
+    with tenant_context(company):
+        state, _ = StellarSyncState.objects.get_or_create(company=company)
+        state.last_success_at = None
+        state.save()
+
+    recorded_kwargs = {}
+
+    class MockFirstRunClient:
+        def is_configured(self):
+            return True
+
+        def fetch_log(self, cursor="", start_date=None, end_date=None):
+            recorded_kwargs["start_date"] = start_date
+            recorded_kwargs["end_date"] = end_date
+            return {"status": "success", "punches": [], "next_cursor": ""}
+
+    sync_fingerprints_for_company(company, client=MockFirstRunClient())
+    today_dhaka = timezone.now().astimezone(DHAKA_TZ).date()
+    expected_start = (today_dhaka - dt.timedelta(days=7)).isoformat()
+    assert recorded_kwargs["start_date"] == expected_start
+    assert recorded_kwargs["end_date"] == today_dhaka.isoformat()
+
+    # Also test that a stale sync (e.g. 30 days ago) is capped at 7 days
+    with tenant_context(company):
+        state.last_success_at = timezone.now() - dt.timedelta(days=30)
+        state.save()
+
+    sync_fingerprints_for_company(company, client=MockFirstRunClient())
+    assert recorded_kwargs["start_date"] == expected_start
+
 
