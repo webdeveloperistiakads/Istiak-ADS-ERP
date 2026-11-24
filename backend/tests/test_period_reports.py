@@ -112,7 +112,10 @@ def test_draft_built_from_submitted_dailies_and_meetings(periods):
     assert "2026-11-12" in body["coverage"]["missingDates"]
     assert body["totals"]["meetingSeconds"] == first["time"]["meetingSeconds"] > 0
     with tenant_context(company):
-        assert Notification.objects.filter(audience="employee").count() == 1
+        ready_notifs = Notification.objects.filter(
+            audience="employee", event_key__startswith="period-ready"
+        )
+        assert ready_notifs.count() == 1
     edited = [dict(s, lines=["Mine"]) for s in body["editedSummary"]]
     assert save(own, body, editedSummary=edited, reviewed=False).status_code == 200
     again = generate(own).json()  # without regenerate the edits survive

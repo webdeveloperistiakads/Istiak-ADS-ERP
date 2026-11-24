@@ -29,7 +29,11 @@ class AttendanceRecord(TenantModel):
     check_in_at = models.DateTimeField(null=True, blank=True)
     check_out_at = models.DateTimeField(null=True, blank=True)
     status = models.CharField(max_length=16, choices=DayStatus.choices)
-    source = models.CharField(max_length=16, default="provider")
+    source = models.CharField(max_length=32, default="provider")
+    edited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    edit_reason = models.TextField(blank=True, default="")
 
     class Meta:
         db_table = "attendance_records"
@@ -48,6 +52,11 @@ class AttendanceRecord(TenantModel):
             ),
         ]
         indexes = [models.Index(fields=["company", "work_date", "status"])]
+
+    def __init__(self, *args, **kwargs):
+        if not args and "status" not in kwargs:
+            kwargs["status"] = DayStatus.ON_TIME
+        super().__init__(*args, **kwargs)
 
     def __str__(self) -> str:
         return f"{self.employee_id}@{self.work_date}"
@@ -104,6 +113,16 @@ class OvertimeEntry(TenantModel, PublicIdMixin):
 
     def __str__(self) -> str:
         return self.public_id
+
+    @property
+    def minutes(self) -> int:
+        from attendance.policy import overtime_minutes
+
+        return overtime_minutes(self.office_end, self.check_out)
+
+    @property
+    def source(self) -> str:
+        return self.attendance_record.source if self.attendance_record_id else "fingerprint"
 
 
 class LeaveStatus(models.TextChoices):
@@ -230,9 +249,11 @@ class AttendancePunch(AppendOnlyTenantModel):
     Unmapped persons stay stored with employee NULL; nobody is guessed by name.
     """
 
-    sync_run = models.ForeignKey(SyncRun, on_delete=models.PROTECT, related_name="+")
+    sync_run = models.ForeignKey(
+        SyncRun, on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+    )
     employee = models.ForeignKey(
-        "people.Employee", on_delete=models.PROTECT, null=True, blank=True, related_name="+"
+        "people.Employee", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
     provider_person_id = models.CharField(max_length=150)
     provider_event_id = models.CharField(max_length=200, blank=True, default="")
@@ -240,6 +261,7 @@ class AttendancePunch(AppendOnlyTenantModel):
     direction = models.CharField(max_length=20, blank=True, default="")
     dedupe_key = models.CharField(max_length=64)
     punched_at = models.DateTimeField()
+    raw_payload = models.JSONField(default=dict, blank=True)
 
     class Meta:
         db_table = "attendance_punches"
@@ -252,6 +274,46 @@ class AttendancePunch(AppendOnlyTenantModel):
             models.Index(fields=["company", "employee", "punched_at"]),
             models.Index(fields=["company", "provider_person_id", "punched_at"]),
         ]
+
+    def __init__(self, *args, **kwargs):
+        if not args:
+            if "punch_time" in kwargs and "punched_at" not in kwargs:
+                kwargs["punched_at"] = kwargs.pop("punch_time")
+            kwargs.pop("work_date", None)
+            kwargs.pop("is_matched", None)
+            if "rams_username" in kwargs and "provider_person_id" not in kwargs:
+                kwargs["provider_person_id"] = kwargs.pop("rams_username")
+            if "dedupe_key" not in kwargs:
+                import uuid
+
+                kwargs["dedupe_key"] = uuid.uuid4().hex
+        super().__init__(*args, **kwargs)
+
+    @property
+    def punch_time(self):
+        return self.punched_at
+
+    @punch_time.setter
+    def punch_time(self, val):
+        self.punched_at = val
+
+    @property
+    def rams_username(self):
+        return self.provider_person_id
+
+    @rams_username.setter
+    def rams_username(self, val):
+        self.provider_person_id = val
+
+    @property
+    def is_matched(self):
+        return self.employee_id is not None
+
+    @property
+    def work_date(self):
+        from attendance.sync import get_work_date_for_instant
+
+        return get_work_date_for_instant(self.punched_at)
 
     def __str__(self) -> str:
         return self.dedupe_key
@@ -372,3 +434,78 @@ class BreakEntry(TenantModel, PublicIdMixin):
 
     def __str__(self):
         return self.public_id
+
+
+class AttendanceCorrection(TenantModel, PublicIdMixin):
+    """Employee or admin attendance correction request / audit log."""
+
+    employee = models.ForeignKey("people.Employee", on_delete=models.PROTECT, related_name="+")
+    work_date = models.DateField()
+    field = models.CharField(max_length=16, choices=[("login", "Login"), ("logout", "Logout")])
+    old_time = models.TimeField(null=True, blank=True)
+    new_time = models.TimeField()
+    reason = models.TextField()
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="requested_corrections"
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=[
+            ("pending", "Pending"),
+            ("approved", "Approved"),
+            ("rejected", "Rejected"),
+            ("admin_edit", "Admin Edit"),
+        ],
+        default="pending",
+    )
+    decided_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="decided_corrections",
+    )
+    decided_at = models.DateTimeField(null=True, blank=True)
+    decision_reason = models.CharField(max_length=500, blank=True, default="")
+
+    class Meta:
+        db_table = "attendance_corrections"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["company", "public_id"], name="attendance_corrections_public_id_uq"
+            ),
+            models.CheckConstraint(
+                condition=Q(field__in=["login", "logout"]),
+                name="attendance_corrections_field_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(status__in=["pending", "approved", "rejected", "admin_edit"]),
+                name="attendance_corrections_status_valid",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["company", "employee", "work_date"]),
+            models.Index(fields=["company", "status", "created_at"]),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.employee_id}@{self.work_date}:{self.field}"
+
+
+class StellarSyncState(TenantModel):
+    """Health and status of the Stellar RAMS pull sync for a company."""
+
+    last_cursor = models.CharField(max_length=128, blank=True, default="")
+    last_punch_time = models.DateTimeField(null=True, blank=True)
+    last_success_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.TextField(blank=True, default="")
+    last_error_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "stellar_sync_state"
+        constraints = [
+            models.UniqueConstraint(fields=["company"], name="stellar_sync_state_company_uq"),
+        ]
+
+    def __str__(self) -> str:
+        return f"stellar_sync:{self.company_id}"

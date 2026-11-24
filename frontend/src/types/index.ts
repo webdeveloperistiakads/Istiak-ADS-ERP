@@ -126,6 +126,9 @@ export interface AttendanceRecord {
   overtimeMinutes?: number;
   /** Set when an approved Paid Leave request covers the day. */
   leaveRequestId?: string;
+  source?: string;
+  editReason?: string;
+  editedBy?: string;
 }
 
 /** Month-to-date inputs for payroll. */
@@ -183,4 +186,56 @@ export interface ShellStatus {
   scannerOnline: boolean;
   lastSync: TimeString;
   openComplaints: number;
+  linked?: boolean;
+  syncError?: boolean;
 }
+
+export interface FingerprintEmployee {
+  id: string;
+  name: string;
+  department: string;
+  role: string;
+  rams_username: string;
+  fingerprint_status: "not_linked" | "added_to_machine" | "active";
+  last_punch?: string | null;
+}
+
+export interface UnmatchedPunch {
+  id: number;
+  rams_username: string;
+  punched_at: string;
+  device_id: string;
+}
+
+export interface StellarDevice {
+  device_id: string;
+  unit_name: string;
+  last_activity: string;
+  status: "online" | "offline";
+}
+
+export interface FingerprintStatus {
+  configured: boolean;
+  last_sync?: string | null;
+  last_error: string;
+  devices: StellarDevice[];
+  device_ids: string[];
+}
+
+export interface AttendanceCorrection {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
+  workDate: string;
+  field: "login" | "logout";
+  oldTime?: string | null;
+  newTime: string;
+  reason: string;
+  status: "pending" | "approved" | "rejected" | "admin_edit";
+  requestedAt: string;
+  decidedBy?: string | null;
+  decidedAt?: string | null;
+  decisionReason?: string;
+}
+
