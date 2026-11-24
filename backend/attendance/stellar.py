@@ -12,12 +12,329 @@ Settings (.env):
 
 import datetime as dt
 import json
+import logging
+import os
+import time
+import urllib.error
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+
+logger = logging.getLogger("attendance.stellar")
+
+ENDPOINT = "https://rumytechnologies.com/rams/json_api"
+DEFAULT_TIMEOUT = 10.0
+MAX_RETRIES = 3
+DHAKA_TZ = ZoneInfo(getattr(settings, "BUSINESS_TIME_ZONE", "Asia/Dhaka"))
+
+_WARNED_CREDENTIALS = False
+
+
+def redact_payload(data: dict) -> dict:
+    """Return a copy of data with secret fields redacted."""
+    copy = dict(data)
+    if "auth_code" in copy:
+        copy["auth_code"] = "[REDACTED]"
+    return copy
+
+
+def normalize_time_str(time_str: str) -> str:
+    """Pad unpadded time strings like '8:5:9' to '08:05:09'."""
+    parts = str(time_str).strip().split(":")
+    if len(parts) >= 2:
+        hours = parts[0].zfill(2)
+        minutes = parts[1].zfill(2)
+        seconds = parts[2].zfill(2) if len(parts) > 2 else "00"
+        return f"{hours}:{minutes}:{seconds}"
+    return time_str.strip()
+
+
+def parse_dhaka_datetime(date_str: str, time_str: str) -> dt.datetime:
+    """Parse access_date ('YYYY-MM-DD') and access_time ('HH:MM:SS') into Dhaka aware datetime."""
+    norm_time = normalize_time_str(time_str)
+    date_part = dt.date.fromisoformat(str(date_str).strip())
+    t_parts = norm_time.split(":")
+    time_part = dt.time(
+        int(t_parts[0]), int(t_parts[1]), int(t_parts[2]) if len(t_parts) > 2 else 0
+    )
+    naive = dt.datetime.combine(date_part, time_part)
+    return naive.replace(tzinfo=DHAKA_TZ)
+
+
+class StellarClient:
+    """Client for the Stellar RAMS cloud attendance API."""
+
+    def __init__(
+        self,
+        auth_user: str | None = None,
+        auth_code: str | None = None,
+        device_ids: list[str] | str | None = None,
+        endpoint: str = ENDPOINT,
+        timeout: float = DEFAULT_TIMEOUT,
+    ):
+        self.auth_user = (
+            auth_user if auth_user is not None else os.environ.get("STELLAR_AUTH_USER", "")
+        ).strip()
+        self.auth_code = (
+            auth_code if auth_code is not None else os.environ.get("STELLAR_AUTH_CODE", "")
+        ).strip()
+
+        raw_devices = (
+            device_ids if device_ids is not None else os.environ.get("STELLAR_DEVICE_IDS", "")
+        )
+        if isinstance(raw_devices, list):
+            self.device_ids = [str(d).strip() for d in raw_devices if str(d).strip()]
+        else:
+            self.device_ids = [d.strip() for d in str(raw_devices).split(",") if d.strip()]
+
+        self.endpoint = endpoint
+        self.timeout = timeout
+
+    def is_configured(self) -> bool:
+        """Check if real credentials are provided (not empty and not placeholder)."""
+        if not self.auth_user or self.auth_user == "REPLACE_ME":
+            return False
+        if not self.auth_code or self.auth_code == "REPLACE_ME":
+            return False
+        if not self.device_ids or any(d == "REPLACE_ME" for d in self.device_ids):
+            return False
+        return True
+
+    def _warn_if_not_configured(self) -> None:
+        global _WARNED_CREDENTIALS
+        if not self.is_configured() and not _WARNED_CREDENTIALS:
+            logger.warning(
+                "Stellar RAMS credentials not configured or set to REPLACE_ME. "
+                "Fingerprint sync and terminal actions will be disabled until configured."
+            )
+            _WARNED_CREDENTIALS = True
+
+    def _post(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Send POST request to Stellar JSON API with retries and timeout."""
+        if not self.is_configured():
+            self._warn_if_not_configured()
+            return {
+                "status": "error",
+                "error": "credentials_not_configured",
+                "message": "Stellar RAMS credentials not configured or set to REPLACE_ME.",
+            }
+
+        req_data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            self.endpoint,
+            data=req_data,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+
+        last_exc: Exception | None = None
+        for attempt in range(1, MAX_RETRIES + 1):
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as response:  # noqa: S310
+                    body = response.read().decode("utf-8")
+                    return json.loads(body)
+            except urllib.error.HTTPError as exc:
+                last_exc = exc
+                if exc.code >= 500:
+                    logger.warning(
+                        "Stellar RAMS returned HTTP %d on attempt %d/%d (op=%s)",
+                        exc.code,
+                        attempt,
+                        MAX_RETRIES,
+                        payload.get("operation"),
+                    )
+                    if attempt < MAX_RETRIES:
+                        time.sleep(0.5 * (2 ** (attempt - 1)))
+                        continue
+                try:
+                    err_body = exc.read().decode("utf-8")
+                    return json.loads(err_body)
+                except Exception:
+                    pass
+                return {
+                    "status": "error",
+                    "error": f"http_{exc.code}",
+                    "message": str(exc),
+                }
+            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                last_exc = exc
+                logger.warning(
+                    "Stellar RAMS request failed on attempt %d/%d (op=%s): %s",
+                    attempt,
+                    MAX_RETRIES,
+                    payload.get("operation"),
+                    str(exc),
+                )
+                if attempt < MAX_RETRIES:
+                    time.sleep(0.5 * (2 ** (attempt - 1)))
+
+        exc_name = type(last_exc).__name__
+        return {
+            "status": "error",
+            "error": "network_error",
+            "message": f"Stellar RAMS request failed after {MAX_RETRIES} attempts: {exc_name}",
+        }
+
+    def fetch_log(
+        self,
+        cursor: str | int = "",
+        start_date: str = "",
+        end_date: str = "",
+    ) -> dict[str, Any]:
+        """Fetch punch logs from the machine.
+
+        Supports incremental pagination using access_id or date filtering.
+        """
+        payload: dict[str, Any] = {
+            "operation": "fetch_log",
+            "auth_user": self.auth_user,
+            "auth_code": self.auth_code,
+        }
+        if cursor:
+            payload["access_id"] = str(cursor)
+        if start_date:
+            payload["start_date"] = str(start_date)
+        if end_date:
+            payload["end_date"] = str(end_date)
+
+        raw = self._post(payload)
+        if raw.get("status") == "error":
+            return raw
+
+        items = raw.get("log") or raw.get("data") or []
+        if isinstance(items, dict):
+            items = list(items.values())
+
+        normalized_punches = []
+        max_access_id = str(cursor) if cursor else ""
+
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+
+            access_id = str(item.get("access_id", "")).strip()
+            if access_id:
+                try:
+                    if not max_access_id or int(access_id) > int(max_access_id):
+                        max_access_id = access_id
+                except ValueError:
+                    max_access_id = access_id
+
+            rams_username = (
+                item.get("registration_id")
+                or item.get("registraton_id")
+                or item.get("username")
+                or item.get("person_id")
+                or ""
+            )
+            rams_username = str(rams_username).strip()
+
+            date_str = item.get("access_date") or item.get("date") or ""
+            time_str = item.get("access_time") or item.get("time") or ""
+
+            if not (rams_username and date_str and time_str):
+                continue
+
+            try:
+                punched_at = parse_dhaka_datetime(str(date_str), str(time_str))
+            except Exception:
+                continue
+
+            device_id = str(item.get("device_id") or "").strip()
+            unit_name = str(item.get("unit_name") or "").strip()
+
+            normalized_punches.append(
+                {
+                    "access_id": access_id,
+                    "rams_username": rams_username,
+                    "punched_at": punched_at,
+                    "device_id": device_id,
+                    "unit_name": unit_name,
+                    "raw_payload": item,
+                }
+            )
+
+        return {
+            "status": "success",
+            "punches": normalized_punches,
+            "next_cursor": max_access_id,
+            "raw_count": len(normalized_punches),
+        }
+
+    def fetch_device_detail(self) -> dict[str, Any]:
+        """Fetch registered terminals and connection status."""
+        payload = {
+            "operation": "fetch_device_detail",
+            "auth_user": self.auth_user,
+            "auth_code": self.auth_code,
+        }
+        raw = self._post(payload)
+        if raw.get("status") == "error":
+            return raw
+
+        raw_devices = raw.get("devices") or raw.get("data") or {}
+        if isinstance(raw_devices, dict):
+            device_list = list(raw_devices.values())
+        elif isinstance(raw_devices, list):
+            device_list = raw_devices
+        else:
+            device_list = []
+
+        normalized = []
+        for dev in device_list:
+            if not isinstance(dev, dict):
+                continue
+            normalized.append(
+                {
+                    "device_id": str(dev.get("device_id") or dev.get("terminal_id") or "").strip(),
+                    "unit_name": str(dev.get("unit_name") or dev.get("device_name") or "").strip(),
+                    "last_activity": str(
+                        dev.get("last_activity") or dev.get("last_connected") or ""
+                    ).strip(),
+                    "status": str(dev.get("status") or "online").strip().lower(),
+                }
+            )
+
+        return {
+            "status": "success",
+            "devices": normalized,
+        }
+
+    def add_user(self, username: str, device_ids: list[str] | None = None) -> dict[str, Any]:
+        """Enroll/push an employee registration signature to the terminal(s)."""
+        target_devices = device_ids or self.device_ids
+        payload = {
+            "operation": "add_user",
+            "auth_user": self.auth_user,
+            "auth_code": self.auth_code,
+            "username": str(username).strip(),
+            "signature_type": "card",
+            "signature": str(username).strip(),
+            "device_id": target_devices,
+        }
+        res = self._post(payload)
+        return res
+
+    def remove_user_from_device(
+        self, username: str, device_id: str | None = None
+    ) -> dict[str, Any]:
+        """Remove an employee profile from a machine upon offboarding."""
+        target_device = device_id or (self.device_ids[0] if self.device_ids else "")
+        payload = {
+            "operation": "remove_user_from_device",
+            "auth_user": self.auth_user,
+            "auth_code": self.auth_code,
+            "username": str(username).strip(),
+            "device_id": target_device,
+        }
+        res = self._post(payload)
+        return res
+
 
 DEFAULT_FAKE_FILE = Path(__file__).resolve().parent / "fixtures" / "stellar_fake.json"
 

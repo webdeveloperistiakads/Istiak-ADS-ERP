@@ -1,13 +1,17 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Download, PlusCircle, XCircle } from "lucide-react";
 import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/shell/app-shell";
 import { Badge, type BadgeTone } from "@/components/surface/badge";
 import { DataTable } from "@/components/surface/data-table";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { ProgressBar } from "@/components/surface/progress-bar";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { api } from "@/lib/api/client";
 import { monthLabel } from "@/lib/logic/admin-c";
 import type { MyData } from "@/lib/api/me-types";
 import {
@@ -21,7 +25,7 @@ import {
 import { t } from "@/lib/i18n";
 import { toMinutes } from "@/lib/payroll";
 import { cn } from "@/lib/utils";
-import type { AttendanceRecord } from "@/types";
+import type { AttendanceCorrection, AttendanceRecord } from "@/types";
 import { downloadCsv } from "./export";
 import {
   attendanceSummary,
@@ -77,9 +81,32 @@ function ordinal(value: number): string {
 }
 
 function Attendance({ data }: { data: MyData }) {
+  const queryClient = useQueryClient();
   const now = currentMoment();
   const [month, setMonth] = useState(now.month);
   const { employee, settings } = data;
+
+  const correctionsQuery = useQuery({
+    queryKey: ["me", "corrections"],
+    queryFn: () => api.attendance.myCorrections(),
+  });
+  const myCorrections = correctionsQuery.data ?? [];
+
+  const [reqModal, setReqModal] = useState<{
+    date: string;
+    field: "login" | "logout";
+    time: string;
+    reason: string;
+  } | null>(null);
+
+  const reqMutation = useMutation({
+    mutationFn: (input: { date: string; field: "login" | "logout"; new_time: string; reason: string }) =>
+      api.attendance.requestCorrection(input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["me", "corrections"] });
+      setReqModal(null);
+    },
+  });
 
   const summary = attendanceSummary(data.attendance, employee, settings, month, now.date);
   const warning = lateWarning(summary.lateDates.length, settings);
@@ -340,7 +367,18 @@ function Attendance({ data }: { data: MyData }) {
               {
                 key: "out",
                 header: t("me.attendance.out"),
-                cell: (record) => (record.checkOut ? formatTime(record.checkOut) : DASH),
+                cell: (record) => {
+                  if (record.checkOut) return formatTime(record.checkOut);
+                  if (record.checkIn && record.date === now.date) {
+                    return (
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
+                        <span className="size-2 rounded-full bg-emerald-400 animate-pulse" />
+                        Still in office
+                      </span>
+                    );
+                  }
+                  return DASH;
+                },
               },
               {
                 key: "worked",
@@ -369,10 +407,200 @@ function Attendance({ data }: { data: MyData }) {
                   </Badge>
                 ),
               },
+              {
+                key: "action",
+                header: "Correction",
+                align: "right",
+                cell: (record) => (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      setReqModal({
+                        date: record.date,
+                        field: record.checkIn ? "logout" : "login",
+                        time: record.checkIn ? "19:00" : "10:00",
+                        reason: "",
+                      })
+                    }
+                  >
+                    Request
+                  </Button>
+                ),
+              },
             ]}
           />
         </GlassCard>
       </div>
+
+      {/* Submitted Correction Requests */}
+      <GlassCard padding="none" className="mt-6">
+        <CardHeader
+          className="p-5"
+          title="My Correction Requests"
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                setReqModal({
+                  date: now.date,
+                  field: "login",
+                  time: "10:00",
+                  reason: "",
+                })
+              }
+            >
+              <PlusCircle className="size-4" />
+              New Correction Request
+            </Button>
+          }
+        />
+        {myCorrections.length === 0 ? (
+          <div className="p-6 text-center text-xs text-muted">
+            You have not submitted any attendance correction requests.
+          </div>
+        ) : (
+          <DataTable
+            caption="My Correction Requests"
+            rows={myCorrections}
+            rowKey={(c) => c.id}
+            pageSize={5}
+            columns={[
+              {
+                key: "date",
+                header: "Date",
+                cell: (c) => <span className="font-semibold text-white">{formatShortDate(c.workDate)}</span>,
+              },
+              {
+                key: "field",
+                header: "Field",
+                cell: (c) => (
+                  <Badge tone="info">
+                    {c.field.toUpperCase()}
+                  </Badge>
+                ),
+              },
+              {
+                key: "time",
+                header: "Requested Time",
+                cell: (c) => (
+                  <span className="tabular font-medium text-white">
+                    {c.oldTime ? `${c.oldTime} → ` : ""}{c.newTime}
+                  </span>
+                ),
+              },
+              {
+                key: "reason",
+                header: "Reason",
+                cell: (c) => <span className="text-xs text-body">{c.reason}</span>,
+              },
+              {
+                key: "status",
+                header: "Status",
+                cell: (c) => (
+                  <Badge
+                    tone={
+                      c.status === "approved"
+                        ? "success"
+                        : c.status === "rejected"
+                        ? "danger"
+                        : "warning"
+                    }
+                  >
+                    {c.status}
+                  </Badge>
+                ),
+              },
+              {
+                key: "decision",
+                header: "Review Details",
+                cell: (c) => (
+                  <span className="text-xs text-muted">
+                    {c.decisionReason ? c.decisionReason : c.status === "pending" ? "Awaiting admin review" : "Decided"}
+                  </span>
+                ),
+              },
+            ]}
+          />
+        )}
+      </GlassCard>
+
+      {/* Request Correction Modal */}
+      {reqModal && (
+        <Dialog open onOpenChange={() => setReqModal(null)}>
+          <DialogContent
+            title="Request Attendance Correction"
+            description="Submit a correction if a fingerprint punch was missed or recorded incorrectly."
+          >
+            <div className="flex flex-col gap-4 py-2">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="type-label mb-1.5 block">Date (YYYY-MM-DD)</label>
+                  <Input
+                    type="date"
+                    value={reqModal.date}
+                    onChange={(e) => setReqModal({ ...reqModal, date: e.target.value })}
+                  />
+                </div>
+                <div>
+                  <label className="type-label mb-1.5 block">Punch Field</label>
+                  <select
+                    className="flex h-11 w-full rounded-button border border-line-soft bg-navy/80 px-3.5 text-sm text-white focus:outline-none focus:ring-1 focus:ring-sky"
+                    value={reqModal.field}
+                    onChange={(e) =>
+                      setReqModal({
+                        ...reqModal,
+                        field: e.target.value as "login" | "logout",
+                      })
+                    }
+                  >
+                    <option value="login">Login</option>
+                    <option value="logout">Logout</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="type-label mb-1.5 block">Correct Time (HH:MM)</label>
+                <Input
+                  type="time"
+                  value={reqModal.time}
+                  onChange={(e) => setReqModal({ ...reqModal, time: e.target.value })}
+                />
+              </div>
+              <div>
+                <label className="type-label mb-1.5 block">
+                  Reason for Request <span className="text-danger-text">* (Mandatory)</span>
+                </label>
+                <Input
+                  required
+                  placeholder="e.g. Fingerprint scanner failed to scan at 10:05 AM"
+                  value={reqModal.reason}
+                  onChange={(e) => setReqModal({ ...reqModal, reason: e.target.value })}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="secondary" onClick={() => setReqModal(null)}>
+                Cancel
+              </Button>
+              <Button
+                disabled={!reqModal.reason.trim() || !reqModal.time || reqMutation.isPending}
+                onClick={() =>
+                  reqMutation.mutate({
+                    date: reqModal.date,
+                    field: reqModal.field,
+                    new_time: reqModal.time,
+                    reason: reqModal.reason.trim(),
+                  })
+                }
+              >
+                Submit Request
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </>
   );
 }

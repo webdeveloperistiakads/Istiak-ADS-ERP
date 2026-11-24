@@ -851,6 +851,21 @@ export const mockAdapter: ApiClient = {
           ),
         ),
       ),
+    edit: async () => delay({ employeeId: "IA-1024", date: "2026-11-23", status: "on_time", source: "admin_edit" }),
+    corrections: async () => delay([]),
+    approveCorrection: async () => delay({} as any),
+    rejectCorrection: async () => delay({} as any),
+    myCorrections: async () => delay([]),
+    requestCorrection: async () => delay({} as any),
+  },
+  fingerprint: {
+    employees: async () => delay([]),
+    link: async () => delay({ status: "ok" }),
+    addToMachine: async () => delay({ status: "ok" }),
+    removeFromMachine: async () => delay({ status: "ok" }),
+    unmatched: async () => delay([]),
+    syncNow: async () => delay({ status: "ok" }),
+    status: async () => delay({ configured: false, last_error: "", devices: [], device_ids: [] }),
   },
   salary: {
     breakdown: (employeeId, month) =>

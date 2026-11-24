@@ -5,11 +5,38 @@ import { api } from "@/lib/api/client";
 import type { UserRole } from "@/types";
 
 export function useShellStatus(panel?: UserRole) {
-  return useQuery({
+  const adminQuery = useQuery({
     queryKey: ["shell", "status"],
     queryFn: api.shell.status,
     enabled: panel !== "employee",
   });
+
+  const employeeQuery = useQuery({
+    queryKey: ["my-data"],
+    queryFn: api.me.get,
+    enabled: panel === "employee",
+  });
+
+  if (panel === "employee") {
+    const myData = employeeQuery.data;
+    const emp = myData?.employee;
+    const isLinked = Boolean(
+      emp?.fingerprintId || (emp as any)?.ramsUsername || (emp as any)?.fingerprintStatus === "active"
+    );
+    const syncStatus = {
+      scannerOnline: true,
+      lastSync: (myData as any)?.lastSync || "10:00",
+      openComplaints: 0,
+      linked: isLinked,
+      syncError: false,
+    };
+    return {
+      ...employeeQuery,
+      data: myData ? syncStatus : undefined,
+    } as any;
+  }
+
+  return adminQuery;
 }
 
 export function useNotifications(panel: UserRole, enabled: boolean) {

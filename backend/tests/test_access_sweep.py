@@ -165,6 +165,28 @@ ROUTES: dict[str, RouteSpec] = {
     "api/v1/admin/attendance/sync-status": route(
         "GET", "/api/v1/admin/attendance/sync-status?id=sync-missing"
     ),
+    "api/v1/admin/attendance/<str:employee_id>/<str:work_date>": route(
+        "PATCH", "/api/v1/admin/attendance/IA-0000/2026-11-23"
+    ),
+    "api/v1/admin/attendance/corrections": route("GET", "/api/v1/admin/attendance/corrections"),
+    "api/v1/admin/attendance/corrections/<str:correction_id>/approve": route(
+        "POST", "/api/v1/admin/attendance/corrections/missing/approve"
+    ),
+    "api/v1/admin/attendance/corrections/<str:correction_id>/reject": route(
+        "POST", "/api/v1/admin/attendance/corrections/missing/reject"
+    ),
+    "api/v1/admin/fingerprint/employees": route("GET", "/api/v1/admin/fingerprint/employees"),
+    "api/v1/admin/fingerprint/link": route("POST", "/api/v1/admin/fingerprint/link"),
+    "api/v1/admin/fingerprint/add-to-machine": route(
+        "POST", "/api/v1/admin/fingerprint/add-to-machine"
+    ),
+    "api/v1/admin/fingerprint/remove-from-machine": route(
+        "POST", "/api/v1/admin/fingerprint/remove-from-machine"
+    ),
+    "api/v1/admin/fingerprint/unmatched": route("GET", "/api/v1/admin/fingerprint/unmatched"),
+    "api/v1/admin/fingerprint/sync-now": route("POST", "/api/v1/admin/fingerprint/sync-now"),
+    "api/v1/admin/fingerprint/status": route("GET", "/api/v1/admin/fingerprint/status"),
+    "api/v1/me/attendance/corrections": route("GET|POST", "/api/v1/me/attendance/corrections"),
     "api/v1/me/leave": route("GET|POST", "/api/v1/me/leave"),
     "api/v1/admin/leave": route("GET", "/api/v1/admin/leave"),
     "api/v1/admin/leave/<str:leave_id>/decision": route(
@@ -288,6 +310,9 @@ def test_employee_is_forbidden_on_every_admin_route(employee_client, route_spec:
 NON_RESOURCE_PARAMS = {
     "api/v1/me/reports/daily/<str:date>/draft",
     "api/v1/admin/payroll/<str:month>/finalize",
+    "api/v1/admin/attendance/<str:employee_id>/<str:work_date>",
+    "api/v1/admin/attendance/corrections/<str:correction_id>/approve",
+    "api/v1/admin/attendance/corrections/<str:correction_id>/reject",
 }
 
 # pattern, actor, method, path template, body

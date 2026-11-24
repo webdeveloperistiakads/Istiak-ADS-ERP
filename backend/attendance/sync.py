@@ -13,27 +13,340 @@
 import datetime as dt
 import hashlib
 import uuid
+from typing import Any
+from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from attendance.models import AttendancePunch, AttendanceRecord, SyncRun
-from attendance.policy import business_tz
-from attendance.stellar import AttendanceProvider, Punch
+from attendance.models import (
+    AttendancePunch,
+    AttendanceRecord,
+    OvertimeEntry,
+    SourceCorrectionFlag,
+    StellarSyncState,
+    SyncRun,
+)
+from attendance.policy import (
+    business_tz,
+    is_late,
+    local_time,
+    overtime_minutes,
+    policy_for,
+)
+from attendance.stellar import AttendanceProvider, Punch, StellarClient
 from core.models import Company
 from core.tenancy import tenant_context
 from people.models import Employee
 
 PAGE_SIZE = 500
+DHAKA_TZ = ZoneInfo(getattr(settings, "BUSINESS_TIME_ZONE", "Asia/Dhaka"))
 
 
-def dedupe_key(punch: Punch) -> str:
-    if punch.event_id:
-        raw = f"event|{punch.event_id}"
-    else:
-        instant = punch.punched_at.astimezone(dt.UTC).isoformat()
-        raw = f"hash|{punch.person_id}|{instant}|{punch.direction}|{punch.device_id}"
+def get_work_date_for_instant(instant: dt.datetime) -> dt.date:
+    """Return the logical work date for a punch according to the 4:00 AM rule.
+
+    Punches strictly before 4:00 AM (00:00:00 to 03:59:59) in Dhaka time belong
+    to the PREVIOUS calendar day's work session.
+    Punches at or after 4:00 AM belong to the current calendar day.
+    """
+    dhaka_dt = instant.astimezone(DHAKA_TZ)
+    if dhaka_dt.hour < 4:
+        return dhaka_dt.date() - dt.timedelta(days=1)
+    return dhaka_dt.date()
+
+
+def dedupe_key(
+    first: Punch | str, punched_at: dt.datetime | None = None, device_id: str = ""
+) -> str:
+    if isinstance(first, Punch):
+        punch = first
+        if punch.event_id:
+            raw = f"event|{punch.event_id}"
+        else:
+            instant = punch.punched_at.astimezone(dt.UTC).isoformat()
+            raw = f"hash|{punch.person_id}|{instant}|{punch.direction}|{punch.device_id}"
+        return hashlib.sha256(raw.encode()).hexdigest()
+    rams_username = str(first).strip()
+    instant_iso = punched_at.astimezone(dt.UTC).isoformat() if punched_at else ""
+    raw = f"rams|{rams_username}|{instant_iso}|{str(device_id).strip()}"
     return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def dedupe_punches_for_day(punches: list[AttendancePunch]) -> list[AttendancePunch]:
+    """Filter out rapid duplicate punches within 2 minutes (120s) of previous punch."""
+    sorted_punches = sorted(punches, key=lambda p: p.punched_at)
+    valid: list[AttendancePunch] = []
+    for punch in sorted_punches:
+        if not valid:
+            valid.append(punch)
+        else:
+            diff_seconds = (punch.punched_at - valid[-1].punched_at).total_seconds()
+            if diff_seconds >= 120:
+                valid.append(punch)
+    return valid
+
+
+def rederive_attendance_for_day(
+    company: Company, employee: Employee, work_date: dt.date
+) -> AttendanceRecord | None:
+    """Compute Login and Logout for an employee-day from all stored punches.
+
+    - First punch = Login
+    - Last punch = Logout (if >1 punch)
+    - If 1 punch = Login only, Logout = None ('Still in office')
+    - Admin edits (source = 'admin_edit') are NEVER overwritten.
+    - Status is evaluated against office_start + grace_minutes.
+    - Overtime entry created/updated if checkout past office_end.
+    - Locked payroll months and submitted daily reports trigger SourceCorrectionFlag.
+    """
+    candidate_punches = list(
+        AttendancePunch.all_companies.filter(company_id=company.company_id, employee_id=employee.pk)
+    )
+    day_punches = [
+        p for p in candidate_punches if get_work_date_for_instant(p.punched_at) == work_date
+    ]
+
+    valid_punches = dedupe_punches_for_day(day_punches)
+    if not valid_punches:
+        return None
+
+    check_in_punch = valid_punches[0]
+    check_out_punch = valid_punches[-1] if len(valid_punches) > 1 else None
+
+    check_in_at = check_in_punch.punched_at
+    check_out_at = check_out_punch.punched_at if check_out_punch else None
+
+    record = AttendanceRecord.all_companies.filter(
+        company_id=company.company_id, employee_id=employee.pk, work_date=work_date
+    ).first()
+
+    # Rule: Never overwrite admin manual edits
+    if record is not None and record.source == "admin_edit":
+        return record
+
+    from payroll.services import lock_months
+
+    with tenant_context(company):
+        month = lock_months(work_date, work_date, allow_finalized=True)[0]
+        from reports.models import DailyReport
+
+        report = DailyReport.objects.filter(
+            employee_id=employee.pk, report_date=work_date, status="submitted"
+        ).first()
+        if month.status == "finalized" or report:
+            before = (record.check_in_at, record.check_out_at) if record else (None, None)
+            after = (check_in_at, check_out_at)
+            if before != after:
+                identity = f"{employee.pk}:{work_date}"
+                scope = hashlib.sha256(
+                    f"attendance:{identity}:{month.pk}:{report.pk if report else None}".encode()
+                ).hexdigest()
+                SourceCorrectionFlag.objects.get_or_create(
+                    scope_key=scope,
+                    new_hash=hashlib.sha256(str(after).encode()).hexdigest(),
+                    defaults={
+                        "company_id": company.pk,
+                        "source_public_id": identity,
+                        "payroll_month": month,
+                        "report": report,
+                        "old_hash": hashlib.sha256(str(before).encode()).hexdigest(),
+                    },
+                )
+            return record
+
+    policy = policy_for(company.company_id)
+    check_in_time = local_time(check_in_at)
+    late = is_late(check_in_time, employee.office_start, policy.grace_minutes)
+    status = "late" if late else "on_time"
+
+    # Leave or weekly off days keep their special status
+    if record is not None and record.status in ("leave", "weekly_off"):
+        record.check_in_at = check_in_at
+        record.check_out_at = check_out_at
+        record.save()
+        return record
+
+    if record is None:
+        record = AttendanceRecord.all_companies.create(
+            company_id=company.company_id,
+            employee=employee,
+            work_date=work_date,
+            check_in_at=check_in_at,
+            check_out_at=check_out_at,
+            status=status,
+            source="fingerprint",
+        )
+    else:
+        record.check_in_at = check_in_at
+        record.check_out_at = check_out_at
+        record.status = status
+        record.source = "fingerprint"
+        record.save()
+
+    with tenant_context(company):
+        from kpi.services import queue_late_checkin
+
+        queue_late_checkin(record)
+
+    # Automatic overtime detection
+    if check_out_at is not None:
+        check_out_time = local_time(check_out_at)
+        ot_mins = overtime_minutes(employee.office_end, check_out_time)
+        if ot_mins > 0:
+            ot_entry = OvertimeEntry.all_companies.filter(
+                company_id=company.company_id, attendance_record=record
+            ).first()
+            if ot_entry is None:
+                OvertimeEntry.all_companies.create(
+                    company_id=company.company_id,
+                    public_id=f"ot-{uuid.uuid4().hex[:12]}",
+                    employee=employee,
+                    attendance_record=record,
+                    work_date=work_date,
+                    office_end=employee.office_end,
+                    check_out=check_out_time,
+                    reason="Fingerprint checkout after office hours",
+                    status="pending",
+                )
+            elif ot_entry.status == "pending":
+                ot_entry.check_out = check_out_time
+                ot_entry.save(update_fields=["check_out"])
+
+    return record
+
+
+def sync_fingerprints_for_company(
+    company: Company, client: StellarClient | None = None
+) -> dict[str, Any]:
+    """Execute a pull sync from Stellar RAMS for a single company."""
+    if client is None:
+        client = StellarClient()
+
+    state, _ = StellarSyncState.all_companies.get_or_create(company_id=company.company_id)
+
+    if not client.is_configured():
+        state.last_error = "credentials_not_configured"
+        state.last_error_at = timezone.now()
+        state.save()
+        return {
+            "status": "error",
+            "error": "credentials_not_configured",
+            "message": "Stellar RAMS credentials not configured or set to REPLACE_ME",
+        }
+
+    # Fetch logs starting from last cursor
+    res = client.fetch_log(cursor=state.last_cursor)
+    if res.get("status") == "error":
+        state.last_error = res.get("error", "sync_failed")
+        state.last_error_at = timezone.now()
+        state.save()
+        return res
+
+    punches = res.get("punches", [])
+    next_cursor = res.get("next_cursor", state.last_cursor)
+
+    employees = list(Employee.all_companies.filter(company_id=company.company_id))
+    by_rams: dict[str, Employee] = {}
+    for e in employees:
+        if e.rams_username:
+            by_rams[e.rams_username.strip().lower()] = e
+        if e.fingerprint_id:
+            by_rams[e.fingerprint_id.strip().lower()] = e
+
+    inserted_count = 0
+    duplicate_count = 0
+    unmapped_count = 0
+    touched_days: set[tuple[int, dt.date]] = set()
+
+    for item in punches:
+        rams_username = item["rams_username"].strip()
+        punched_at = item["punched_at"]
+        device_id = item.get("device_id", "")
+        key = dedupe_key(rams_username, punched_at, device_id)
+
+        emp = by_rams.get(rams_username.lower())
+        employee_id = emp.pk if emp else None
+
+        try:
+            with transaction.atomic():
+                AttendancePunch.all_companies.create(
+                    company_id=company.company_id,
+                    employee_id=employee_id,
+                    provider_person_id=rams_username,
+                    provider_device_id=device_id,
+                    dedupe_key=key,
+                    punched_at=punched_at,
+                    raw_payload=item.get("raw_payload", {}),
+                )
+            inserted_count += 1
+            if emp is not None:
+                if emp.fingerprint_status != "active":
+                    emp.fingerprint_status = "active"
+                    emp.save(update_fields=["fingerprint_status"])
+                w_date = get_work_date_for_instant(punched_at)
+                touched_days.add((emp.pk, w_date))
+            else:
+                unmapped_count += 1
+        except IntegrityError:
+            duplicate_count += 1
+            continue
+
+    emp_map = {e.pk: e for e in employees}
+    for emp_id, w_date in touched_days:
+        rederive_attendance_for_day(company, emp_map[emp_id], w_date)
+
+    state.last_cursor = next_cursor or state.last_cursor
+    if punches:
+        state.last_punch_time = max(p["punched_at"] for p in punches)
+    state.last_success_at = timezone.now()
+    state.last_error = ""
+    state.save()
+
+    return {
+        "status": "succeeded",
+        "inserted_count": inserted_count,
+        "duplicate_count": duplicate_count,
+        "unmapped_count": unmapped_count,
+        "cursor": state.last_cursor,
+    }
+
+
+def link_employee_rams_username(
+    company: Company, employee: Employee, rams_username: str
+) -> Employee:
+    """Link an employee to a RAMS username and retroactively associate past unmatched punches."""
+    cleaned = str(rams_username).strip()
+    employee.rams_username = cleaned
+    employee.fingerprint_id = cleaned
+    employee.fingerprint_status = "active"
+
+    # Retroactively link unassigned punches
+    unmatched = AttendancePunch.all_companies.filter(
+        company_id=company.company_id,
+        employee__isnull=True,
+        provider_person_id__iexact=cleaned,
+    )
+    linked_count = unmatched.count()
+    if linked_count > 0:
+        unmatched.update(employee=employee)
+
+    employee.save()
+    employee.linked_punches = linked_count
+
+    # Rederive all work dates for newly linked punches
+    if linked_count > 0:
+        dates = {
+            get_work_date_for_instant(p.punched_at)
+            for p in AttendancePunch.all_companies.filter(
+                company_id=company.company_id, employee_id=employee.pk
+            )
+        }
+        for d in dates:
+            rederive_attendance_for_day(company, employee, d)
+
+    return employee
 
 
 def _last_cursor(company: Company, provider: str) -> str:

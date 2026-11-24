@@ -97,31 +97,43 @@ export function SidebarNav({ panel, status, onLogout, onNavigate, activeHref, cl
       </nav>
 
       <div className="mt-4 border-t border-line-soft pt-4">
-        <div
-          className={cn(
-            "flex items-start gap-2.5 rounded-button border px-3.5 py-2.5",
-            online ? "border-success/30 bg-success/10" : "border-danger/30 bg-danger/10",
-          )}
-        >
-          <span
-            aria-hidden
-            className={cn(
-              "mt-1.5 size-2 shrink-0 rounded-full",
-              online ? "bg-success shadow-[0_0_8px_var(--color-success)]" : "bg-danger",
-            )}
-          />
-          <div className="min-w-0">
-            <p className="text-xs font-semibold leading-[18px] text-white">
-              {panel === "employee"
-                ? t("shell.fingerprintSynced")
-                : t(online ? "shell.scannerOnline" : "shell.scannerOffline")}
-            </p>
-            {/* Always rendered so the block keeps its height while the status loads. */}
-            <p className="tabular text-xs leading-[18px] text-muted">
-              {status ? t("shell.lastSync", { time: formatTime(status.lastSync) }) : " "}
-            </p>
-          </div>
-        </div>
+        {(() => {
+          let dotColor = "bg-success";
+          let borderColor = "border-success/30 bg-success/10";
+          let label = t("shell.fingerprintSynced");
+
+          if (panel === "employee") {
+            if (status?.linked === false) {
+              dotColor = "bg-warning";
+              borderColor = "border-warning/30 bg-warning/10";
+              label = "Not linked";
+            } else if (!online || status?.syncError) {
+              dotColor = "bg-danger";
+              borderColor = "border-danger/30 bg-danger/10";
+              label = "Sync error";
+            } else {
+              dotColor = "bg-success shadow-[0_0_8px_var(--color-success)]";
+              borderColor = "border-success/30 bg-success/10";
+              label = t("shell.fingerprintSynced");
+            }
+          } else {
+            dotColor = online ? "bg-success shadow-[0_0_8px_var(--color-success)]" : "bg-danger";
+            borderColor = online ? "border-success/30 bg-success/10" : "border-danger/30 bg-danger/10";
+            label = t(online ? "shell.scannerOnline" : "shell.scannerOffline");
+          }
+
+          return (
+            <div className={cn("flex items-start gap-2.5 rounded-button border px-3.5 py-2.5", borderColor)}>
+              <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", dotColor)} />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold leading-[18px] text-white">{label}</p>
+                <p className="tabular text-xs leading-[18px] text-muted">
+                  {status ? t("shell.lastSync", { time: formatTime(status.lastSync) }) : " "}
+                </p>
+              </div>
+            </div>
+          );
+        })()}
         <button
           type="button"
           onClick={onLogout}

@@ -186,6 +186,10 @@ class AuditEvent(AppendOnlyTenantModel):
     def delete(self, *args, **kwargs):
         raise AppendOnlyError("audit_events rows cannot be deleted.")
 
+    @property
+    def target_id(self):
+        return self.subject_public_id
+
 
 class OutboxEvent(TenantModel):
     """Transactional outbox (table `outbox_events`): written in the business transaction."""

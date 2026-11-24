@@ -113,4 +113,26 @@ export const points: ApiClient["points"] = {
 export const attendance: ApiClient["attendance"] = {
   listForEmployee: (employeeId, month) =>
     http.get<AttendanceRecord[]>(withQuery(`/employees/${id(employeeId)}/attendance`, { month })),
+  edit: (employeeId, workDate, input) =>
+    http.patch<AttendanceRecord>(`/admin/attendance/${id(employeeId)}/${id(workDate)}`, input),
+  corrections: (status) =>
+    http.get<import("@/types").AttendanceCorrection[]>(withQuery("/admin/attendance/corrections", { status })),
+  approveCorrection: (correctionId) =>
+    http.post<import("@/types").AttendanceCorrection>(`/admin/attendance/corrections/${id(correctionId)}/approve`, {}),
+  rejectCorrection: (correctionId, reason) =>
+    http.post<import("@/types").AttendanceCorrection>(`/admin/attendance/corrections/${id(correctionId)}/reject`, { reason }),
+  myCorrections: () =>
+    http.get<import("@/types").AttendanceCorrection[]>("/me/attendance/corrections"),
+  requestCorrection: (input) =>
+    http.post<import("@/types").AttendanceCorrection>("/me/attendance/corrections", input),
+};
+
+export const fingerprint: ApiClient["fingerprint"] = {
+  employees: () => http.get<import("@/types").FingerprintEmployee[]>("/admin/fingerprint/employees"),
+  link: (input) => http.post("/admin/fingerprint/link", input),
+  addToMachine: (input) => http.post("/admin/fingerprint/add-to-machine", input),
+  removeFromMachine: (input) => http.post("/admin/fingerprint/remove-from-machine", input),
+  unmatched: () => http.get<import("@/types").UnmatchedPunch[]>("/admin/fingerprint/unmatched"),
+  syncNow: () => http.post("/admin/fingerprint/sync-now", {}),
+  status: () => http.get<import("@/types").FingerprintStatus>("/admin/fingerprint/status"),
 };
