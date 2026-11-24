@@ -1,6 +1,10 @@
-/** Mock data is a development tool; production always uses the HTTP adapter. */
+/** Real HTTP adapter is the default; mock data is used only when explicitly enabled in development. */
 export const apiMode =
-  process.env.NODE_ENV === "production" ? "http" : (process.env.NEXT_PUBLIC_API_MODE ?? "mock");
+  process.env.NODE_ENV === "production"
+    ? "http"
+    : process.env.NEXT_PUBLIC_API_MODE?.trim().toLowerCase() === "mock"
+      ? "mock"
+      : "http";
 
 export const isMockMode = apiMode === "mock";
 
@@ -15,7 +19,7 @@ export function demoLoginsVisible(
 ): boolean {
   return (
     environment !== "production" &&
-    (mode ?? "mock").trim().toLowerCase() === "mock" &&
+    (mode ?? "").trim().toLowerCase() === "mock" &&
     (showFlag ?? "").trim().toLowerCase() !== "false"
   );
 }
