@@ -22,6 +22,13 @@ describe("development-only mocks", () => {
     expect(demoLoginsVisible("http", "true", "development")).toBe(false);
     expect(demoLoginsVisible("mock", "true", "development")).toBe(true);
     expect(demoLoginsVisible("mock", "false", "development")).toBe(false);
+    expect(demoLoginsVisible(undefined, "true", "development")).toBe(false);
+  });
+  it("defaults to http when NEXT_PUBLIC_API_MODE is unset or empty", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("NEXT_PUBLIC_API_MODE", "");
+    const { apiMode } = await import("./mode");
+    expect(apiMode).toBe("http");
   });
   it.each(["mock", "http"])("selects HTTP in production even with %s configured", async (mode) => {
     vi.stubEnv("NODE_ENV", "production");

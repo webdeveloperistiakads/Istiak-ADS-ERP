@@ -97,4 +97,29 @@ describe("http fetch helper", () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("Failed to fetch")));
     await expect(request("GET", "/auth/me")).rejects.toMatchObject({ status: 0, code: "network" });
   });
+
+  it("falls back to csrftoken cookie if XSRF-TOKEN is not set", async () => {
+    const { calls, cookieJar } = fakeServer(json(200, { ok: true }));
+    cookieJar.cookie = "csrftoken=legacy-token";
+    await expect(request("POST", "/auth/login", { body: { username: "b" } })).resolves.toEqual({ ok: true });
+    expect(calls).toHaveLength(1);
+    expect(header(calls[0], "X-XSRF-TOKEN")).toBe("legacy-token");
+  });
+
+  it("fails cleanly with ApiError and does not loop if 419 repeats", async () => {
+    const { calls, cookieJar } = fakeServer(
+      json(419, { message: "Your session security token expired. Please try again.", code: "csrf_token_mismatch" }),
+      json(419, { message: "Your session security token expired. Please try again.", code: "csrf_token_mismatch" }),
+    );
+    cookieJar.cookie = "XSRF-TOKEN=broken";
+    await expect(request("POST", "/auth/login", { body: {} })).rejects.toMatchObject({
+      status: 419,
+      code: "csrf_token_mismatch",
+    });
+    expect(calls.map((c) => c.url)).toEqual([
+      "/api/v1/auth/login",
+      "/api/v1/auth/csrf",
+      "/api/v1/auth/login",
+    ]);
+  });
 });

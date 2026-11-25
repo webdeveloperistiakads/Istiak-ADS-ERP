@@ -27,9 +27,15 @@ interface ErrorBody {
 
 function readCookie(name: string): string | undefined {
   if (typeof document === "undefined") return undefined;
+  const cookies = document.cookie.split(";").map((part) => part.trim());
   const prefix = `${name}=`;
-  const found = document.cookie.split("; ").find((part) => part.startsWith(prefix));
-  return found ? decodeURIComponent(found.slice(prefix.length)) : undefined;
+  const found = cookies.find((part) => part.startsWith(prefix));
+  if (found) return decodeURIComponent(found.slice(prefix.length));
+  if (name === CSRF_COOKIE) {
+    const fallback = cookies.find((part) => part.startsWith("csrftoken="));
+    if (fallback) return decodeURIComponent(fallback.slice("csrftoken=".length));
+  }
+  return undefined;
 }
 
 /** Sets the XSRF-TOKEN cookie (204). Called before the first mutation and after a 419. */

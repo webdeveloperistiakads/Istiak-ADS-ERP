@@ -1,10 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { formatDisplayDate, formatShortDate, formatDayMonth, formatTime } from "./format";
+import { formatDisplayDate, formatShortDate, formatDayMonth, formatTime, formatPunchTime } from "./format";
 
 it("shows unavailable sync time without undefined clock fields", () => {
   expect(formatTime("")).toBe("\u2014");
   expect(formatTime("bad")).toBe("\u2014");
   expect(formatTime("19:05")).toBe("7:05 PM");
+});
+
+describe("punch time formatting", () => {
+  it("formats punch times for today, yesterday, and specific dates", () => {
+    expect(formatPunchTime("")).toBe("—");
+    expect(formatPunchTime(null)).toBe("—");
+    expect(formatPunchTime("invalid-date")).toBe("—");
+
+    // Test a specific historical date (e.g. 2026-11-20 at 10:07 UTC -> 16:07 / 4:07 PM Asia/Dhaka)
+    expect(formatPunchTime("2026-11-20T10:07:00Z")).toBe("20 Nov, 4:07 PM");
+
+    // formatTime should also delegate ISO strings to formatPunchTime
+    expect(formatTime("2026-11-20T10:07:00Z")).toBe("20 Nov, 4:07 PM");
+  });
 });
 
 describe("compact Dhaka date labels", () => {

@@ -1,8 +1,9 @@
 # Frontend
 
 Run `npm install` and `npm run dev`. Copy `.env.example` to `.env.local` for local configuration.
-Development defaults to mock mode. Set `NEXT_PUBLIC_API_MODE=http` and
-`DJANGO_DEV_ORIGIN=http://127.0.0.1:8000` to use Django through the local `/api` proxy.
+Development defaults to the real HTTP adapter (`http`). Set `NEXT_PUBLIC_API_MODE=mock` only
+if you explicitly want the mock adapter. Production builds always require/force `http`.
+`DJANGO_DEV_ORIGIN=http://127.0.0.1:8000` proxies `/api` requests to Django during `next dev`.
 
 Demo logins and the mock adapter are development tools: the login box is hidden in HTTP mode
 and every production build. Production always selects the HTTP adapter, regardless of a leftover

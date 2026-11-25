@@ -63,9 +63,9 @@ describe("demo credentials", () => {
 
 describe("demo logins visibility", () => {
   it("shows the box in mock mode by default", () => {
-    expect(demoLoginsVisible(undefined, undefined)).toBe(true);
     expect(demoLoginsVisible("mock", undefined)).toBe(true);
     expect(demoLoginsVisible("mock", "true")).toBe(true);
+    expect(demoLoginsVisible(undefined, undefined)).toBe(false);
   });
 
   it("hides the box when NEXT_PUBLIC_SHOW_DEMO_LOGINS is false", () => {

@@ -19,12 +19,63 @@ export function formatBdt(value: number, signed = false): string {
   return `${signed ? formatSigned(value) : formatNumber(value)} BDT`;
 }
 
-/** "10:00" → "10:00 AM", "19:00" → "7:00 PM". */
-export function formatTime(time: TimeString): string {
-  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return "\u2014";
-  const [hours, minutes] = time.split(":").map(Number);
-  const period = hours >= 12 ? "PM" : "AM";
-  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${period}`;
+/** "10:00" → "10:00 AM", "19:00" → "7:00 PM", ISO datetime → "Today, 10:07 AM". */
+export function formatTime(time: TimeString | string): string {
+  if (!time) return "\u2014";
+  if (/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+    const [hours, minutes] = time.split(":").map(Number);
+    const period = hours >= 12 ? "PM" : "AM";
+    return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${period}`;
+  }
+  if (time.includes("T") || !isNaN(Date.parse(time))) {
+    const punch = formatPunchTime(time);
+    if (punch !== "—") return punch;
+  }
+  return "\u2014";
+}
+
+const dhakaDateOnly = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Dhaka",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+const dhakaTimeOnly = new Intl.DateTimeFormat("en-US", {
+  timeZone: "Asia/Dhaka",
+  hour: "numeric",
+  minute: "2-digit",
+  hour12: true,
+});
+
+/** Formats punch datetimes into "Today, 10:07 AM", "Yesterday, 6:30 PM", or "24 Nov, 10:07 AM". */
+export function formatPunchTime(value: Date | string | null | undefined): string {
+  if (!value) return "—";
+  const date = value instanceof Date ? value : new Date(value);
+  if (!Number.isFinite(date.getTime())) return "—";
+
+  const now = new Date();
+  const todayDhaka = dhakaDateOnly.format(now);
+  const targetDhaka = dhakaDateOnly.format(date);
+  const timePart = dhakaTimeOnly.format(date).replace(/\s+/g, " ");
+
+  if (targetDhaka === todayDhaka) {
+    return `Today, ${timePart}`;
+  }
+
+  const yesterdayDhaka = addDays(todayDhaka as DateString, -1);
+  if (targetDhaka === yesterdayDhaka) {
+    return `Yesterday, ${timePart}`;
+  }
+
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Dhaka",
+    day: "numeric",
+    month: "short",
+  }).formatToParts(date);
+  const day = parts.find((p) => p.type === "day")?.value ?? "";
+  const month = (parts.find((p) => p.type === "month")?.value ?? "").replace(/^Sept$/, "Sep");
+  return `${day} ${month}, ${timePart}`;
 }
 
 /** 398 → "6h 38m", 42 → "42m". */

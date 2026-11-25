@@ -128,7 +128,7 @@ class StellarClient:
         req = urllib.request.Request(
             self.endpoint,
             data=req_data,
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
             method="POST",
         )
 
@@ -137,7 +137,14 @@ class StellarClient:
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout) as response:  # noqa: S310
                     body = response.read().decode("utf-8")
-                    return json.loads(body)
+                    try:
+                        return json.loads(body)
+                    except json.JSONDecodeError:
+                        return {
+                            "status": "error",
+                            "error": "invalid_response",
+                            "message": f"Non-JSON response from Stellar RAMS: {body.strip()[:200]}",
+                        }
             except urllib.error.HTTPError as exc:
                 last_exc = exc
                 if exc.code >= 500:
@@ -190,6 +197,10 @@ class StellarClient:
 
         Supports incremental pagination using access_id or date filtering.
         """
+        today = dt.datetime.now(DHAKA_TZ).date().isoformat()
+        start_date = start_date or today
+        end_date = end_date or today
+
         payload: dict[str, Any] = {
             "operation": "fetch_log",
             "auth_user": self.auth_user,
@@ -245,8 +256,8 @@ class StellarClient:
             except Exception:
                 continue
 
-            device_id = str(item.get("device_id") or "").strip()
-            unit_name = str(item.get("unit_name") or "").strip()
+            device_id = str(item.get("unit_id") or item.get("device_id") or "").strip()
+            unit_name = str(item.get("unit_name") or item.get("device_name") or "").strip()
 
             normalized_punches.append(
                 {
@@ -277,7 +288,13 @@ class StellarClient:
         if raw.get("status") == "error":
             return raw
 
-        raw_devices = raw.get("devices") or raw.get("data") or {}
+        raw_devices = raw.get("devices") or raw.get("data")
+        if raw_devices is None:
+            raw_devices = {
+                k: v
+                for k, v in raw.items()
+                if isinstance(v, dict) and k not in ("status", "error")
+            }
         if isinstance(raw_devices, dict):
             device_list = list(raw_devices.values())
         elif isinstance(raw_devices, list):
@@ -303,6 +320,53 @@ class StellarClient:
         return {
             "status": "success",
             "devices": normalized,
+        }
+
+    def fetch_user_list(self) -> dict[str, Any]:
+        """Fetch all enrolled users from the device / cloud account."""
+        if not self.is_configured():
+            self._warn_if_not_configured()
+            return {
+                "status": "error",
+                "error": "credentials_not_configured",
+                "message": "Stellar RAMS credentials not configured or set to REPLACE_ME.",
+            }
+        payload = {
+            "operation": "fetch_user_list",
+            "auth_user": self.auth_user,
+            "auth_code": self.auth_code,
+        }
+        raw = self._post(payload)
+        if raw.get("status") == "error":
+            return raw
+
+        user_list = raw.get("user_list") or raw.get("data") or []
+        if isinstance(user_list, dict):
+            user_list = list(user_list.values())
+
+        normalized = []
+        for u in user_list:
+            if not isinstance(u, dict):
+                continue
+            reg_id = str(u.get("registration_id") or u.get("registraton_id") or "").strip()
+            if not reg_id:
+                continue
+            name = str(u.get("username") or u.get("name") or "").strip()
+            phone = str(u.get("phone") or "").strip()
+            dept = str(u.get("department") or "").strip()
+            normalized.append(
+                {
+                    "registration_id": reg_id,
+                    "name_on_machine": name,
+                    "phone": phone,
+                    "department": dept,
+                }
+            )
+
+        return {
+            "status": "success",
+            "users": normalized,
+            "count": len(normalized),
         }
 
     def add_user(self, username: str, device_ids: list[str] | None = None) -> dict[str, Any]:

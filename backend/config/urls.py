@@ -178,6 +178,18 @@ urlpatterns = [
         attendance_views.AdminFingerprintStatusView.as_view(),
     ),
     path(
+        "api/v1/admin/fingerprint/machine-users",
+        attendance_views.AdminFingerprintMachineUsersView.as_view(),
+    ),
+    path(
+        "api/v1/admin/fingerprint/today",
+        attendance_views.AdminFingerprintTodayView.as_view(),
+    ),
+    path(
+        "api/v1/admin/fingerprint/import-history",
+        attendance_views.AdminFingerprintImportHistoryView.as_view(),
+    ),
+    path(
         "api/v1/me/attendance/corrections",
         attendance_views.MyAttendanceCorrectionsView.as_view(),
     ),

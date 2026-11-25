@@ -1139,3 +1139,24 @@ Use this field set for every new entry; prepend entries rather than replacing hi
 - 2026-11-17 � B12d+e: added admin/me HTTP adapters, exhaustive method connection guard and 103 passing HTTP tests; live settings/increment/reply/salary/report/meeting/complaint/notification checks pass; break start/stop blocked by seed_demo attendance ending Nov 10; backend/UI/DTOs unchanged.
 
 - 2026-11-17: chore/seed-today adds idempotent current-day check-ins after historical seeding; verifies tenant/status filtering, Dhaka date boundaries and seeded break start/stop; SQLite retained for local development.
+
+## Deployment & Operations: Biometric Sync Scheduling
+
+### Recurring Stellar RAMS Pull Sync
+The management command `python manage.py sync_stellar` imports punches from the Stellar RAMS biometric terminal and updates attendance records.
+
+#### Concurrency Lock
+`sync_stellar` enforces a cross-platform non-blocking file lock using `filelock`. If an earlier sync run is still executing, any overlapping invocation exits gracefully with code 0 and logs:
+`Stellar sync is already running; skipping.`
+
+#### Scheduling Configuration
+- **Linux / cPanel cron** (runs every 5 minutes):
+  ```bash
+  */5 * * * * cd /path/to/backend && /path/to/venv/bin/python manage.py sync_stellar >> /var/log/stellar_sync.log 2>&1
+  ```
+- **Windows Local Dev / Task Scheduler**:
+  - Program/action: `python.exe` (or full path to `backend/.venv/Scripts/python.exe`)
+  - Arguments: `manage.py sync_stellar`
+  - Start in: full path to `backend/` folder
+  - Trigger: Repeat every 5 minutes indefinitely.
+

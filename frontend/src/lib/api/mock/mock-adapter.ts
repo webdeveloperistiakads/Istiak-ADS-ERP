@@ -866,6 +866,17 @@ export const mockAdapter: ApiClient = {
     unmatched: async () => delay([]),
     syncNow: async () => delay({ status: "ok" }),
     status: async () => delay({ configured: false, last_error: "", devices: [], device_ids: [] }),
+    machineUsers: async () => delay([]),
+    today: async () =>
+      delay({
+        work_date: "2026-11-24",
+        summary: { present: 0, not_punched: 0, on_leave: 0, off_day: 0, total: 0 },
+        punched_in: [],
+        not_punched: [],
+        on_leave: [],
+        off_day: [],
+      }),
+    importHistory: async () => delay({ success: true, imported_count: 0, message: "Imported 0 punches." }),
   },
   salary: {
     breakdown: (employeeId, month) =>

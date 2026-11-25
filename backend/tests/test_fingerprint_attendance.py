@@ -18,6 +18,7 @@ import json
 import urllib.error
 import urllib.request
 import zoneinfo
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -27,7 +28,9 @@ from attendance.models import (
     AttendanceCorrection,
     AttendancePunch,
     AttendanceRecord,
+    MachineUser,
     OvertimeEntry,
+    StellarSyncState,
 )
 from attendance.stellar import StellarClient
 from attendance.sync import (
@@ -35,6 +38,7 @@ from attendance.sync import (
     get_work_date_for_instant,
     link_employee_rams_username,
     rederive_attendance_for_day,
+    sync_fingerprints_for_company,
 )
 from core.models import AuditEvent, Company
 from core.tenancy import tenant_context
@@ -615,3 +619,377 @@ def test_multi_tenancy_cross_company_isolation(company, other_company, admin_use
         {"employee_id": employee.employee_code, "rams_username": "CROSS-123"},
     )
     assert res.status_code == 404
+
+
+def test_stellar_client_real_rams_fixture_parsing(monkeypatch):
+    """Client correctly parses real Stellar RAMS response format (unit_id as device_id, etc.)."""
+    monkeypatch.setenv("STELLAR_AUTH_USER", "test_user")
+    monkeypatch.setenv("STELLAR_AUTH_CODE", "test_secret_code_12345")
+    monkeypatch.setenv("STELLAR_DEVICE_IDS", "DS206855386")
+
+    fixtures_dir = Path(__file__).resolve().parent.parent / "attendance" / "fixtures"
+    fixture_path = fixtures_dir / "stellar_rams_real_sample.json"
+    raw_fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+    mock_resp = MockHttpResponse(raw_fixture)
+
+    with patch("urllib.request.urlopen", return_value=mock_resp):
+        client = StellarClient()
+        result = client.fetch_log()
+
+        assert result["status"] == "success"
+        punches = result["punches"]
+        assert len(punches) == 3
+        # Punch 1: unit_id correctly mapped to device_id, time padded
+        p1 = punches[0]
+        assert p1["access_id"] == "9000101"
+        assert p1["rams_username"] == "9001"
+        assert p1["device_id"] == "DS206855386"
+        assert p1["unit_name"] == "Test Terminal"
+        assert p1["punched_at"].strftime("%H:%M:%S") == "08:52:36"
+
+        # Cursor matches highest access_id
+        assert result["next_cursor"] == "9000103"
+
+
+# ============================================================================
+# D7: Multi-day Rolling Sync Window Tests (Task 3)
+# ============================================================================
+
+
+def test_sync_server_down_overnight_fetches_yesterday(company, employee):
+    """When server was down overnight, sync calculates start_date from last_success_at - 1 day."""
+    with tenant_context(company):
+        employee.rams_username = "8001"
+        employee.save(update_fields=["rams_username"])
+
+        # Simulate last successful sync was yesterday at 15:00 Dhaka
+        yesterday_dhaka = (timezone.now().astimezone(DHAKA_TZ) - dt.timedelta(days=1)).date()
+        state, _ = StellarSyncState.objects.get_or_create(company=company)
+        state.last_success_at = dt.datetime.combine(
+            yesterday_dhaka, dt.time(15, 0), tzinfo=DHAKA_TZ
+        )
+        state.save()
+
+    recorded_kwargs = {}
+
+    class MockRangeClient:
+        def is_configured(self):
+            return True
+
+        def fetch_log(self, cursor="", start_date=None, end_date=None):
+            recorded_kwargs["cursor"] = cursor
+            recorded_kwargs["start_date"] = start_date
+            recorded_kwargs["end_date"] = end_date
+            # Return a punch from yesterday
+            punch_dt = dt.datetime.combine(yesterday_dhaka, dt.time(9, 30), tzinfo=DHAKA_TZ)
+            return {
+                "status": "success",
+                "punches": [
+                    {
+                        "access_id": "80001",
+                        "rams_username": "8001",
+                        "punched_at": punch_dt,
+                        "device_id": "DS206855386",
+                        "raw_payload": {},
+                    }
+                ],
+                "next_cursor": "80001",
+            }
+
+    res = sync_fingerprints_for_company(company, client=MockRangeClient())
+    assert res["status"] == "succeeded"
+    assert res["inserted_count"] == 1
+
+    expected_start = (yesterday_dhaka - dt.timedelta(days=1)).isoformat()
+    today_dhaka = timezone.now().astimezone(DHAKA_TZ).date().isoformat()
+    assert recorded_kwargs["start_date"] == expected_start
+    assert recorded_kwargs["end_date"] == today_dhaka
+
+    with tenant_context(company):
+        rec = AttendanceRecord.objects.filter(employee=employee, work_date=yesterday_dhaka).first()
+        assert rec is not None
+        assert rec.check_in_at is not None
+
+
+def test_sync_late_night_punch_1158pm_lands_on_correct_work_date(company, employee):
+    """A punch at 23:58 on Day 1 synced at 00:05 on Day 2 belongs to Day 1's work date."""
+    with tenant_context(company):
+        employee.rams_username = "8002"
+        employee.save(update_fields=["rams_username"])
+
+    day1 = dt.date(2026, 11, 23)
+    late_punch_dt = dt.datetime(2026, 11, 23, 23, 58, 0, tzinfo=DHAKA_TZ)
+
+    class MockLateNightClient:
+        def is_configured(self):
+            return True
+
+        def fetch_log(self, cursor="", start_date=None, end_date=None):
+            return {
+                "status": "success",
+                "punches": [
+                    {
+                        "access_id": "80002",
+                        "rams_username": "8002",
+                        "punched_at": late_punch_dt,
+                        "device_id": "DS206855386",
+                        "raw_payload": {},
+                    }
+                ],
+                "next_cursor": "80002",
+            }
+
+    res = sync_fingerprints_for_company(company, client=MockLateNightClient())
+    assert res["status"] == "succeeded"
+    assert res["inserted_count"] == 1
+
+    with tenant_context(company):
+        punch = AttendancePunch.objects.get(provider_person_id="8002")
+        assert punch.work_date == day1
+
+        rec = AttendanceRecord.objects.get(employee=employee, work_date=day1)
+        # Should record check_in_at or check_out_at on day1
+        assert rec.work_date == day1
+
+
+def test_sync_first_run_capped_at_seven_days(company):
+    """First run (no last_success_at) or very stale sync is capped at 7 days."""
+    with tenant_context(company):
+        state, _ = StellarSyncState.objects.get_or_create(company=company)
+        state.last_success_at = None
+        state.save()
+
+    recorded_kwargs = {}
+
+    class MockFirstRunClient:
+        def is_configured(self):
+            return True
+
+        def fetch_log(self, cursor="", start_date=None, end_date=None):
+            recorded_kwargs["start_date"] = start_date
+            recorded_kwargs["end_date"] = end_date
+            return {"status": "success", "punches": [], "next_cursor": ""}
+
+    sync_fingerprints_for_company(company, client=MockFirstRunClient())
+    today_dhaka = timezone.now().astimezone(DHAKA_TZ).date()
+    expected_start = (today_dhaka - dt.timedelta(days=7)).isoformat()
+    assert recorded_kwargs["start_date"] == expected_start
+    assert recorded_kwargs["end_date"] == today_dhaka.isoformat()
+
+    # Also test that a stale sync (e.g. 30 days ago) is capped at 7 days
+    with tenant_context(company):
+        state.last_success_at = timezone.now() - dt.timedelta(days=30)
+        state.save()
+
+    sync_fingerprints_for_company(company, client=MockFirstRunClient())
+    assert recorded_kwargs["start_date"] == expected_start
+
+
+def test_unmatched_punch_mapping_grouping_and_fuzzy_suggestion(company, admin_user):
+    """Unmatched punches are grouped with machine info, fuzzy suggested, and derived on assign."""
+    admin_client = signed_in(admin_user)
+
+    with tenant_context(company):
+        emp = make_employee(company, "IA-9001", "creative.user")
+        emp.user.full_name = "Test User A"
+        emp.user.save(update_fields=["full_name"])
+
+        # 2 unmatched punches on 2026-11-23 for registration_id "9001"
+        t_in = dt.datetime(2026, 11, 23, 9, 15, 0, tzinfo=DHAKA_TZ)
+        t_out = dt.datetime(2026, 11, 23, 18, 30, 0, tzinfo=DHAKA_TZ)
+        AttendancePunch.objects.create(
+            company=company,
+            provider_person_id="9001",
+            provider_device_id="DS206855386",
+            punched_at=t_in,
+            raw_payload={"user_name": "Test User A", "department": "Creative"},
+        )
+        AttendancePunch.objects.create(
+            company=company,
+            provider_person_id="9001",
+            provider_device_id="DS206855386",
+            punched_at=t_out,
+            raw_payload={"user_name": "Test User A", "department": "Creative"},
+        )
+
+    # 1. Check unmatched API
+    res = admin_client.get("/api/v1/admin/fingerprint/unmatched")
+    assert res.status_code == 200
+    unmatched = res.json()
+    group = next((u for u in unmatched if u["registration_id"] == "9001"), None)
+    assert group is not None
+    assert group["user_name"] == "Test User A"
+    assert group["department"] == "Creative"
+    assert group["punch_count"] == 2
+    assert group["suggested_employee"] is not None
+    assert group["suggested_employee"]["id"] == emp.employee_code
+    assert group["suggested_employee"]["name"] == "Test User A"
+
+    # 2. Assign to employee
+    link_res = post_json(
+        admin_client,
+        "/api/v1/admin/fingerprint/link",
+        {"employee_id": emp.employee_code, "rams_username": "9001"},
+    )
+    assert link_res.status_code == 200
+    assert link_res.json()["linked_punches"] == 2
+
+    # 3. Attendance was rederived for 2026-11-23
+    with tenant_context(company):
+        rec = AttendanceRecord.objects.filter(employee=emp, work_date=dt.date(2026, 11, 23)).first()
+        assert rec is not None
+        assert rec.check_in_at == t_in
+        assert rec.check_out_at == t_out
+
+    # 4. Unmatched list is now empty for 9001
+    res_after = admin_client.get("/api/v1/admin/fingerprint/unmatched")
+    assert res_after.status_code == 200
+    assert not any(u["registration_id"] == "9001" for u in res_after.json())
+
+
+def test_sync_stellar_command_concurrency_lock():
+    """If another sync is currently running, sync_stellar exits gracefully with skip message."""
+    import io
+    import tempfile
+
+    from django.core.management import call_command
+    from filelock import FileLock
+
+    lock_path = Path(tempfile.gettempdir()) / "stellar_sync.lock"
+    held_lock = FileLock(lock_path, timeout=0)
+    held_lock.acquire()
+    try:
+        out = io.StringIO()
+        call_command("sync_stellar", stdout=out)
+        output = out.getvalue()
+        assert "Stellar sync is already running; skipping." in output
+    finally:
+        held_lock.release()
+
+
+def test_admin_fingerprint_machine_users_view(company, admin_user, employee_user, employee):
+    """Machine users endpoint lists enrolled terminal users and suggests matches."""
+    with tenant_context(company):
+        MachineUser.objects.create(
+            company=company,
+            registration_id="1024",
+            name_on_machine="John Doe",
+            department="Engineering",
+            device_id="DS206855386",
+        )
+        MachineUser.objects.create(
+            company=company,
+            registration_id="9999",
+            name_on_machine="Unknown Person",
+            department="Design",
+            device_id="DS206855386",
+        )
+
+    # 1. Non-admin gets 403
+    emp_client = signed_in(employee_user)
+    res = emp_client.get("/api/v1/admin/fingerprint/machine-users")
+    assert res.status_code == 403
+
+    # 2. Admin gets 200 with enrolled users
+    admin_client = signed_in(admin_user)
+    res = admin_client.get("/api/v1/admin/fingerprint/machine-users")
+    assert res.status_code == 200
+    data = res.json()
+    assert len(data) == 2
+    u1 = next(u for u in data if u["registration_id"] == "1024")
+    assert u1["name_on_machine"] == "John Doe"
+    assert u1["department"] == "Engineering"
+    assert u1["suggested_employee"] is not None
+    assert u1["suggested_employee"]["id"] == employee.employee_code
+
+
+def test_admin_fingerprint_today_view(company, admin_user, employee_user, employee):
+    """Today attendance view returns summary chips and breakdown lists."""
+    now_dhaka = timezone.now().astimezone(DHAKA_TZ)
+    today = now_dhaka.date()
+    cutoff_time = dt.time(4, 0)
+    if now_dhaka.time() < cutoff_time:
+        today = today - dt.timedelta(days=1)
+
+    t_in = dt.datetime.combine(today, dt.time(10, 25), tzinfo=DHAKA_TZ)
+
+    with tenant_context(company):
+        employee.rams_username = "1001"
+        employee.save()
+        AttendancePunch.objects.create(
+            company=company,
+            employee=employee,
+            provider_person_id="1001",
+            provider_device_id="DS206855386",
+            punched_at=t_in,
+            raw_payload={"user_name": "John Doe", "department": "Tech"},
+        )
+        # Rederive so attendance record exists
+        rederive_attendance_for_day(company, employee, today)
+
+    # Non-admin gets 403
+    emp_client = signed_in(employee_user)
+    res = emp_client.get("/api/v1/admin/fingerprint/today")
+    assert res.status_code == 403
+
+    # Admin gets 200
+    admin_client = signed_in(admin_user)
+    res = admin_client.get("/api/v1/admin/fingerprint/today")
+    assert res.status_code == 200
+    data = res.json()
+    assert data["summary"]["present"] >= 1
+    punched_in = data["punched_in"]
+    p_emp = next((p for p in punched_in if p["registration_id"] == "1001"), None)
+    assert p_emp is not None
+    assert p_emp["is_late"] is True
+    assert p_emp["is_logged_out"] is False
+    assert p_emp["office_start"] == "10:00"
+    assert isinstance(data["not_punched"], list)
+    assert isinstance(data["on_leave"], list)
+    assert isinstance(data["off_day"], list)
+
+
+def test_admin_fingerprint_last_punch_shown_in_employees_view(company, admin_user, employee):
+    """Employee list view shows latest punch time in last_punch field."""
+    punch_time = dt.datetime(2026, 11, 24, 10, 7, tzinfo=DHAKA_TZ)
+    with tenant_context(company):
+        employee.rams_username = "1024"
+        employee.save()
+        AttendancePunch.objects.create(
+            company=company,
+            employee=employee,
+            provider_person_id="1024",
+            provider_device_id="DS206855386",
+            punched_at=punch_time,
+            raw_payload={"user_name": "John Doe"},
+        )
+
+    admin_client = signed_in(admin_user)
+    res = admin_client.get("/api/v1/admin/fingerprint/employees")
+    assert res.status_code == 200
+    emps = res.json()
+    emp_data = next(e for e in emps if e["id"] == employee.employee_code)
+    assert emp_data["last_punch"] is not None
+    assert "2026-11-24" in emp_data["last_punch"]
+
+
+def test_admin_fingerprint_import_history_view(company, admin_user, employee_user):
+    """Import history endpoint triggers historical sync."""
+    emp_client = signed_in(employee_user)
+    res = post_json(emp_client, "/api/v1/admin/fingerprint/import-history", {"days": 7})
+    assert res.status_code == 403
+
+    admin_client = signed_in(admin_user)
+    with patch(
+        "attendance.sync.sync_fingerprints_for_company",
+        return_value={"status": "ok", "inserted_count": 42},
+    ):
+        res = post_json(admin_client, "/api/v1/admin/fingerprint/import-history", {"days": 15})
+        assert res.status_code == 200
+        data = res.json()
+        assert data["success"] is True
+        assert data["imported_count"] == 42
+
+
+
+

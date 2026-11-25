@@ -126,6 +126,9 @@ export interface ApiClient {
     unmatched(): Promise<import("@/types").UnmatchedPunch[]>;
     syncNow(): Promise<any>;
     status(): Promise<import("@/types").FingerprintStatus>;
+    machineUsers(): Promise<import("@/types").MachineUser[]>;
+    today(): Promise<import("@/types").TodayAttendanceResponse>;
+    importHistory(days?: number): Promise<{ success: boolean; imported_count: number; message: string }>;
   };
   salary: { breakdown(employeeId: string, month: MonthString): Promise<SalaryBreakdown | null> };
 }

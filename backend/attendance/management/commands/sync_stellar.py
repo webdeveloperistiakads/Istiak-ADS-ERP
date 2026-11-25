@@ -4,8 +4,12 @@ Uses the client chosen by STELLAR_CLIENT (fake in dev, disabled by default in pr
 the account/credential saved in Settings, falling back to STELLAR_ACCOUNT/STELLAR_API_KEY.
 """
 
+import tempfile
+from pathlib import Path
+
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+from filelock import FileLock, Timeout
 
 from attendance.stellar import get_client, saved_credentials
 from attendance.sync import sync_company, sync_fingerprints_for_company
@@ -19,6 +23,17 @@ class Command(BaseCommand):
         parser.add_argument("--company", help="Company slug; default: every active company.")
 
     def handle(self, *args, **options):
+        lock_path = Path(tempfile.gettempdir()) / "stellar_sync.lock"
+        lock = FileLock(lock_path, timeout=0)
+
+        try:
+            with lock:
+                self._execute_sync(options)
+        except Timeout:
+            self.stdout.write("Stellar sync is already running; skipping.")
+            return
+
+    def _execute_sync(self, options):
         kind = getattr(settings, "STELLAR_CLIENT", "fake")
         if kind == "disabled":
             self.stdout.write("Stellar sync is disabled (STELLAR_CLIENT=disabled); nothing to do.")
