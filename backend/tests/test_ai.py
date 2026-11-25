@@ -168,3 +168,46 @@ def test_daily_and_team_timeouts_are_separate(settings):
     settings.AI_TEAM_TIMEOUT = 900
     assert ai_client.get_client(timeout=settings.AI_TEAM_TIMEOUT).timeout == 900
     assert ai_client.get_client().timeout == 120
+
+
+def test_iris_provider_ollama_normalizes_v1_and_uses_iris_settings(settings):
+    settings.IRIS_ENABLED = True
+    settings.IRIS_LLM_PROVIDER = "ollama"
+    settings.IRIS_LLM_BASE_URL = "http://ollama.local:11434"
+    settings.IRIS_TEXT_MODEL = "qwen2.5:7b"
+    settings.IRIS_TIMEOUT = 45.0
+    client = ai_client.get_client()
+    assert client.base_url == "http://ollama.local:11434/v1"
+    assert client.model == "qwen2.5:7b"
+    assert client.timeout == 45.0
+
+
+def test_iris_provider_openai_compatible_sends_bearer_token(settings, monkeypatch):
+    settings.IRIS_ENABLED = True
+    settings.IRIS_LLM_PROVIDER = "openai_compatible"
+    settings.IRIS_LLM_BASE_URL = "https://api.example.com/v1"
+    settings.IRIS_LLM_API_KEY = "sk-test-token"
+    settings.IRIS_TEXT_MODEL = "gpt-4o-mini"
+
+    captured = {}
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["auth"] = request.headers.get("Authorization")
+        captured["body"] = json.loads(request.data)
+        return io.BytesIO(b'{"choices":[{"message":{"content":"ok"}}]}')
+
+    monkeypatch.setattr(ai_client.urllib.request, "urlopen", fake_urlopen)
+    client = ai_client.get_client()
+    assert client.complete("sys", "hi") == "ok"
+    assert captured["url"] == "https://api.example.com/v1/chat/completions"
+    assert captured["auth"] == "Bearer sk-test-token"
+    assert captured["body"]["model"] == "gpt-4o-mini"
+
+
+def test_iris_disabled_raises_ai_unavailable(settings):
+    settings.IRIS_ENABLED = False
+    settings.IRIS_LLM_BASE_URL = "https://api.example.com/v1"
+    client = ai_client.get_client()
+    with pytest.raises(ai_client.AIUnavailable):
+        client.complete("sys", "hi")

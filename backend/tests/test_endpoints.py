@@ -29,8 +29,42 @@ def assert_error(response, status, code):
 def test_health_returns_only_status(api):
     response = api.get("/api/v1/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"status": "ok", "database": "ok"}
     assert response["X-Request-ID"]
+
+
+@pytest.mark.django_db
+def test_health_returns_503_when_database_unavailable(api, monkeypatch):
+    from django.db import OperationalError, connection
+
+    def _fail():
+        raise OperationalError("down")
+
+    monkeypatch.setattr(connection, "ensure_connection", _fail)
+    response = api.get("/api/v1/health")
+    assert response.status_code == 503
+    assert response.json() == {"status": "error", "database": "unavailable"}
+
+
+def test_prod_hsts_defaults_off_and_env_configurable(monkeypatch):
+    import importlib
+
+    monkeypatch.setenv("DJANGO_ALLOWED_HOSTS", "example.com")
+    monkeypatch.setenv("CSRF_TRUSTED_ORIGINS", "https://example.com")
+    monkeypatch.delenv("SECURE_HSTS_SECONDS", raising=False)
+    monkeypatch.delenv("SECURE_HSTS_INCLUDE_SUBDOMAINS", raising=False)
+    monkeypatch.delenv("SECURE_HSTS_PRELOAD", raising=False)
+
+    import config.settings.prod as prod_settings
+
+    importlib.reload(prod_settings)
+    assert prod_settings.SECURE_HSTS_SECONDS == 0
+    assert prod_settings.SECURE_HSTS_INCLUDE_SUBDOMAINS is False
+    assert prod_settings.SECURE_HSTS_PRELOAD is False
+
+    monkeypatch.setenv("SECURE_HSTS_SECONDS", "31536000")
+    importlib.reload(prod_settings)
+    assert prod_settings.SECURE_HSTS_SECONDS == 31536000
 
 
 @pytest.mark.django_db
