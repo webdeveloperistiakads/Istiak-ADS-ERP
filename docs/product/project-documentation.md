@@ -1165,3 +1165,11 @@ The management command `python manage.py sync_stellar` imports punches from the 
 - Prompt file: `backend/assistant/prompts/iris_system.md` (loaded once at module import by `backend/assistant/services.py`).
 - Runtime placeholders filled per message: `{user_name}`, `{role}`, `{department}`, `{channel}`, `{now}`, `{office_start}`, `{office_end}`, and `{context_data}` (missing values default to empty string).
 - Channel enforcement: `ChatView` (`POST /api/v1/assistant/chat`) always sets `channel="app"` and ignores any client-supplied `channel`. `answer_events()` and `system_prompt()` retain the `channel` parameter for future server-side WhatsApp webhook integration, validating against `{"app", "whatsapp"}` and falling back to `"app"`.
+
+## Production Release v1 (cPanel Packaging & Hardening)
+
+- **Demo UI removed:** `frontend/src/features/auth/demo-logins.tsx` deleted and removed from `login-form.tsx`; production builds force `NEXT_PUBLIC_API_MODE=http`.
+- **Production settings (`backend/config/settings/prod.py`):** enforces `validate_prod_settings()` (non-empty `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DATABASE_URL`, `FIELD_ENCRYPTION_KEYS`, `IDENTIFIER_HMAC_KEY`), `STATIC_ROOT`/`MEDIA_ROOT`, `RotatingFileHandler` logs, and `SECURE_HSTS_SECONDS=31536000`.
+- **Health check (`/api/v1/health`):** verifies DB connectivity via `connection.ensure_connection()` (`200` with `{"status": "ok", "database": "ok"}`, or `503` if DB is unavailable).
+- **Configurable Iris AI (`backend/ai/client.py`):** supports `IRIS_ENABLED`, `IRIS_LLM_PROVIDER` (`ollama` | `openai_compatible`), `IRIS_LLM_BASE_URL`, `IRIS_LLM_API_KEY`, `IRIS_TEXT_MODEL`, and `IRIS_TIMEOUT`, with graceful offline fallback (never 500). See `docs/deploy/iris-ai-hosting.md`.
+- **cPanel deployment & backups:** `backend/passenger_wsgi.py`, `backend/.env.production.example`, `frontend/public/.htaccess`, `scripts/generate_secrets.py`, `scripts/backup_db.sh`, `scripts/build_release.ps1` (`release/frontend.zip` + `release/backend.zip`), and step-by-step runbook in `docs/deploy/DEPLOY.md`.

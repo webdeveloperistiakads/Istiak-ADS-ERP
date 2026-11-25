@@ -68,7 +68,9 @@ LOGGING = {
 def validate_prod_settings() -> None:
     """Fail fast if required production secrets or database configuration are missing."""
     if not SECRET_KEY or SECRET_KEY == "dev-only-insecure-key-change-in-env":
-        raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set to a strong random value in production.")
+        raise ImproperlyConfigured(
+            "DJANGO_SECRET_KEY must be set to a strong random value in production."
+        )
     if not ALLOWED_HOSTS:
         raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS must not be empty in production.")
     if not CSRF_TRUSTED_ORIGINS:

@@ -6,15 +6,14 @@ Last verified: 2026-11-25
 
 | Area | Status | Notes |
 | :--- | :--- | :--- |
-| Production Django settings (`prod.py` / `base.py`) | **OK** | `DEBUG=False`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `SECRET_KEY` required from env, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SESSION_COOKIE_HTTPONLY`, `SameSite=Lax`, `SECURE_SSL_REDIRECT=True` |
-| HSTS (`SECURE_HSTS_SECONDS`) | **NEEDS OWNER** | Defaults to `0` in `prod.py`; set `SECURE_HSTS_SECONDS=31536000` in production `.env` once all subdomains serve HTTPS |
-| Two-Factor Authentication (`TWO_FACTOR_ENABLED`) | **FIXED** | Defaults to `True` in `prod.py`; `AccountsConfig.ready()` logs a startup `WARNING` if `TWO_FACTOR_ENABLED=False` while `DEBUG=False` |
-| Database (`DATABASE_URL` / PostgreSQL) | **OK (NEEDS OWNER for prod DB)** | Local uses SQLite; `psycopg` is installed and `env.db("DATABASE_URL")` supports `postgres://user:pass@host:5432/dbname`. Owner must provision PostgreSQL and set `DATABASE_URL` |
-| Frontend production build & mock-mode lock | **OK** | `npm run build` succeeds; `frontend/src/lib/api/mode.ts` forces `apiMode = "http"` and hides demo logins when `NODE_ENV === "production"` |
-| `.env.example` (backend & frontend) | **FIXED** | All required variables listed with empty values and short comments, including `STELLAR_CLIENT`, `STELLAR_AUTH_USER`, `STELLAR_AUTH_CODE`, `STELLAR_DEVICE_IDS`, `TWO_FACTOR_ENABLED`, `NEXT_PUBLIC_API_MODE` |
-| Static / media files for cPanel | **OK** | Django is API-only (no `staticfiles` app); Next.js `npm run build` produces static output (`out/`) served by cPanel/web server while `/api/*` proxies to Django |
-| `sync_stellar` cron job (every 5 minutes) | **OK** | Documented below; uses `FileLock` to prevent overlapping runs and respects Stellar RAMS rate limits |
-| No auto-seeded demo data in production | **OK** | `seed_demo` refuses to run when `DEBUG=False`; use `create_admin` for initial production admin setup |
+| Production Django settings (`prod.py` / `base.py`) | **OK** | `DEBUG=False`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `validate_prod_settings()` fail-fast check, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SESSION_COOKIE_HTTPONLY`, `SameSite=Lax`, `SECURE_SSL_REDIRECT=True`, `RotatingFileHandler` logs |
+| HSTS (`SECURE_HSTS_SECONDS`) | **OK** | Defaults to `31536000` in `prod.py` (overridable via env) |
+| Health endpoint (`/api/v1/health`) | **OK** | Verifies DB connectivity (`{"status": "ok", "database": "ok"}`, `503` if DB unreachable) |
+| Demo logins & data | **OK** | `demo-logins.tsx` removed from `/login`; `seed_demo` refuses `DEBUG=False`; `next.config.ts` forces `http` mode in production builds |
+| Iris AI provider | **OK** | Configurable via `IRIS_ENABLED`, `IRIS_LLM_PROVIDER` (`ollama` \| `openai_compatible`), `IRIS_LLM_BASE_URL`, `IRIS_LLM_API_KEY`, `IRIS_TEXT_MODEL`; degrades gracefully if disabled/offline |
+| cPanel packaging & runbook | **OK** | `backend/passenger_wsgi.py`, `backend/.env.production.example`, `frontend/public/.htaccess`, `scripts/build_release.ps1`, `scripts/generate_secrets.py`, `scripts/backup_db.sh`, `docs/deploy/DEPLOY.md`, `docs/deploy/iris-ai-hosting.md` |
+| Two-Factor Authentication (`TWO_FACTOR_ENABLED`) | **OK** | Defaults to `True` in `prod.py`; `AccountsConfig.ready()` logs a startup `WARNING` if `TWO_FACTOR_ENABLED=False` while `DEBUG=False` |
+| Database (`DATABASE_URL` / PostgreSQL) | **OK (NEEDS OWNER for prod DB)** | `psycopg[binary]==3.3.9` pinned in `backend/requirements.txt`; owner provisions cPanel PostgreSQL and sets `DATABASE_URL` |
 
 ---
 
