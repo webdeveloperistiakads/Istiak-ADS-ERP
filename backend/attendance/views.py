@@ -949,7 +949,9 @@ class AdminFingerprintTodayView(APIView):
         tz = ZoneInfo(getattr(settings, "BUSINESS_TIME_ZONE", "Asia/Dhaka"))
         now_dhaka = timezone.now().astimezone(tz)
         today_date = now_dhaka.date()
-        today_weekday = now_dhaka.strftime("%a").lower()[:3]
+        if now_dhaka.time() < dt.time(4, 0):
+            today_date = today_date - dt.timedelta(days=1)
+        today_weekday = today_date.strftime("%a").lower()[:3]
 
         state = StellarSyncState.all_companies.filter(company=company).first()
         as_of = (
@@ -1025,12 +1027,10 @@ class AdminFingerprintTodayView(APIView):
             period = "PM" if local_dt.hour >= 12 else "AM"
             return f"{hr}:{local_dt.minute:02d} {period}"
 
-        def fmt_time_obj(t_val: dt.time | None) -> str:
+        def fmt_time_24h(t_val: dt.time | None) -> str:
             if not t_val:
                 return "—"
-            hr = t_val.hour % 12 or 12
-            period = "PM" if t_val.hour >= 12 else "AM"
-            return f"{hr}:{t_val.minute:02d} {period}"
+            return t_val.strftime("%H:%M")
 
         # 5. Build "Punched in" list
         punched_in_list = []
@@ -1052,6 +1052,7 @@ class AdminFingerprintTodayView(APIView):
 
                 punched_in_list.append(
                     {
+                        "id": emp.pk,
                         "name": emp.user.full_name,
                         "department": emp.department.name if emp.department else "",
                         "is_linked": True,
@@ -1063,6 +1064,7 @@ class AdminFingerprintTodayView(APIView):
                         "last_punch_display": fmt_time_12h(last_p) if last_p else "Still in office",
                         "is_logged_out": bool(last_p),
                         "is_late": is_late,
+                        "office_start": fmt_time_24h(emp.office_start),
                     }
                 )
                 if emp.rams_username:
@@ -1087,6 +1089,7 @@ class AdminFingerprintTodayView(APIView):
 
             punched_in_list.append(
                 {
+                    "id": p_list[0].pk,
                     "name": name,
                     "department": dept,
                     "is_linked": False,
@@ -1098,6 +1101,7 @@ class AdminFingerprintTodayView(APIView):
                     "last_punch_display": fmt_time_12h(last_p) if last_p else "Still in office",
                     "is_logged_out": bool(last_p),
                     "is_late": False,
+                    "office_start": "—",
                 }
             )
             handled_regs.add(reg_lower)
@@ -1112,7 +1116,7 @@ class AdminFingerprintTodayView(APIView):
                 continue
 
             dept_name = emp.department.name if emp.department else ""
-            start_str = fmt_time_obj(emp.office_start)
+            start_str = fmt_time_24h(emp.office_start)
 
             if emp.pk in leave_emp_ids:
                 on_leave_list.append(
@@ -1120,6 +1124,8 @@ class AdminFingerprintTodayView(APIView):
                         "name": emp.user.full_name,
                         "employee_id": emp.employee_code,
                         "department": dept_name,
+                        "leave_type": "Approved Leave",
+                        "status": "on_leave",
                         "status_label": "On leave",
                         "office_start": start_str,
                     }
@@ -1130,6 +1136,7 @@ class AdminFingerprintTodayView(APIView):
                         "name": emp.user.full_name,
                         "employee_id": emp.employee_code,
                         "department": dept_name,
+                        "status": "off_day",
                         "status_label": "Off day",
                         "office_start": start_str,
                     }
@@ -1139,7 +1146,10 @@ class AdminFingerprintTodayView(APIView):
                     {
                         "name": emp.user.full_name,
                         "employee_id": emp.employee_code,
+                        "registration_id": emp.rams_username or "",
+                        "is_linked": bool(emp.rams_username),
                         "department": dept_name,
+                        "status": "not_punched",
                         "status_label": "Not punched yet",
                         "office_start": start_str,
                     }
@@ -1157,7 +1167,9 @@ class AdminFingerprintTodayView(APIView):
                         "name": mu.name_on_machine or f"Machine User #{mu.registration_id}",
                         "employee_id": None,
                         "registration_id": mu.registration_id,
+                        "is_linked": False,
                         "department": mu.department,
+                        "status": "not_punched",
                         "status_label": "Not punched yet (Not linked)",
                         "office_start": "—",
                     }

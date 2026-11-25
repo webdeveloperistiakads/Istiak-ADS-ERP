@@ -186,6 +186,13 @@ ROUTES: dict[str, RouteSpec] = {
     "api/v1/admin/fingerprint/unmatched": route("GET", "/api/v1/admin/fingerprint/unmatched"),
     "api/v1/admin/fingerprint/sync-now": route("POST", "/api/v1/admin/fingerprint/sync-now"),
     "api/v1/admin/fingerprint/status": route("GET", "/api/v1/admin/fingerprint/status"),
+    "api/v1/admin/fingerprint/machine-users": route(
+        "GET", "/api/v1/admin/fingerprint/machine-users"
+    ),
+    "api/v1/admin/fingerprint/today": route("GET", "/api/v1/admin/fingerprint/today"),
+    "api/v1/admin/fingerprint/import-history": route(
+        "POST", "/api/v1/admin/fingerprint/import-history"
+    ),
     "api/v1/me/attendance/corrections": route("GET|POST", "/api/v1/me/attendance/corrections"),
     "api/v1/me/leave": route("GET|POST", "/api/v1/me/leave"),
     "api/v1/admin/leave": route("GET", "/api/v1/admin/leave"),

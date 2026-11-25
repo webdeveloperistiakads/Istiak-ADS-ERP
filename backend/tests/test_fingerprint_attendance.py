@@ -943,6 +943,10 @@ def test_admin_fingerprint_today_view(company, admin_user, employee_user, employ
     assert p_emp is not None
     assert p_emp["is_late"] is True
     assert p_emp["is_logged_out"] is False
+    assert p_emp["office_start"] == "10:00"
+    assert isinstance(data["not_punched"], list)
+    assert isinstance(data["on_leave"], list)
+    assert isinstance(data["off_day"], list)
 
 
 def test_admin_fingerprint_last_punch_shown_in_employees_view(company, admin_user, employee):
