@@ -48,22 +48,35 @@ function NavLink({
   onNavigate?: () => void;
 }) {
   const Icon = item.icon;
+  const isIris = item.label === "nav.iris";
   return (
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
       onClick={onNavigate}
       className={cn(
-        "flex h-11 items-center gap-3 rounded-button border px-3.5 text-sm font-medium transition-colors",
-        active
-          ? "border-sky/40 bg-sky-soft text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_6px_20px_-8px_rgba(71,172,228,0.6)]"
-          : "border-transparent text-body hover:bg-white/5 hover:text-white",
+        "flex h-11 items-center gap-3 rounded-button border px-3.5 text-sm transition-colors",
+        isIris
+          ? cn("iris-nav-pill font-semibold text-white", active && "iris-nav-pill-active")
+          : cn(
+              "font-medium",
+              active
+                ? "border-sky/40 bg-sky-soft text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_6px_20px_-8px_rgba(71,172,228,0.6)]"
+                : "border-transparent text-body hover:bg-white/5 hover:text-white",
+            ),
       )}
     >
-      <Icon className={cn("size-[18px] shrink-0", active ? "text-sky" : "text-muted")} />
-      <span className="truncate">{t(item.label)}</span>
+      <Icon
+        className={cn(
+          "relative z-10 shrink-0",
+          isIris
+            ? "iris-nav-sparkle size-5 text-sky-text"
+            : cn("size-[18px]", active ? "text-sky" : "text-muted"),
+        )}
+      />
+      <span className="relative z-10 truncate">{t(item.label)}</span>
       {badge ? (
-        <span className="tabular ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-danger/25 px-1.5 text-[11px] font-bold text-danger-text">
+        <span className="tabular relative z-10 ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-danger/25 px-1.5 text-[11px] font-bold text-danger-text">
           {badge}
         </span>
       ) : null}
