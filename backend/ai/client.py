@@ -140,9 +140,18 @@ class ChatClient:
 
 def get_client(*, timeout=None) -> ChatClient:
     """The configured client. Tests replace this with a fake; they never call a real model."""
+    if not getattr(settings, "IRIS_ENABLED", True):
+        return ChatClient("", "", "", 0.0)
+    provider = (getattr(settings, "IRIS_LLM_PROVIDER", "ollama") or "ollama").strip().lower()
+    base_url = (getattr(settings, "IRIS_LLM_BASE_URL", "") or settings.AI_BASE_URL or "").strip()
+    if provider == "ollama" and base_url and not base_url.rstrip("/").endswith("/v1"):
+        base_url = f"{base_url.rstrip('/')}/v1"
+    model = (getattr(settings, "IRIS_TEXT_MODEL", "") or settings.AI_MODEL or "").strip()
+    api_key = (getattr(settings, "IRIS_LLM_API_KEY", "") or settings.AI_API_KEY or "").strip()
+    configured_timeout = getattr(settings, "IRIS_TIMEOUT", settings.AI_TIMEOUT)
     return ChatClient(
-        settings.AI_BASE_URL,
-        settings.AI_MODEL,
-        settings.AI_API_KEY,
-        settings.AI_TIMEOUT if timeout is None else timeout,
+        base_url,
+        model,
+        api_key,
+        configured_timeout if timeout is None else timeout,
     )

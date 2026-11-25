@@ -111,6 +111,14 @@ AI_API_KEY = env("AI_API_KEY", default="")
 AI_TIMEOUT = env.float("AI_TIMEOUT", default=120.0)
 AI_TEAM_TIMEOUT = env.float("AI_TEAM_TIMEOUT", default=600.0)
 
+# Iris AI provider (ai/client.py): "ollama" or "openai_compatible".
+IRIS_ENABLED = env.bool("IRIS_ENABLED", default=True)
+IRIS_LLM_PROVIDER = env("IRIS_LLM_PROVIDER", default="ollama")
+IRIS_LLM_BASE_URL = env("IRIS_LLM_BASE_URL", default="")
+IRIS_LLM_API_KEY = env("IRIS_LLM_API_KEY", default="")
+IRIS_TEXT_MODEL = env("IRIS_TEXT_MODEL", default="")
+IRIS_TIMEOUT = env.float("IRIS_TIMEOUT", default=AI_TIMEOUT)
+
 # Iris voice: local faster-whisper only. No cloud speech service is used.
 WHISPER_ENABLED = env.bool("WHISPER_ENABLED", default=False)
 WHISPER_MODEL = env("WHISPER_MODEL", default="small")
