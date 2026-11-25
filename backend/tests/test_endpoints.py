@@ -29,8 +29,21 @@ def assert_error(response, status, code):
 def test_health_returns_only_status(api):
     response = api.get("/api/v1/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json() == {"status": "ok", "database": "ok"}
     assert response["X-Request-ID"]
+
+
+@pytest.mark.django_db
+def test_health_returns_503_when_database_unavailable(api, monkeypatch):
+    from django.db import OperationalError, connection
+
+    def _fail():
+        raise OperationalError("down")
+
+    monkeypatch.setattr(connection, "ensure_connection", _fail)
+    response = api.get("/api/v1/health")
+    assert response.status_code == 503
+    assert response.json() == {"status": "error", "database": "unavailable"}
 
 
 @pytest.mark.django_db

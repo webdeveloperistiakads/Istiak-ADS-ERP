@@ -1,18 +1,27 @@
+from django.db import connection
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import ensure_csrf_cookie
+from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 
 class HealthView(APIView):
-    """Public liveness only: no database, version or tenant details."""
+    """Public liveness + DB readiness check without exposing version or tenant details."""
 
     authentication_classes: list = []
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response({"status": "ok"})
+        try:
+            connection.ensure_connection()
+        except Exception:
+            return Response(
+                {"status": "error", "database": "unavailable"},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        return Response({"status": "ok", "database": "ok"})
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")
