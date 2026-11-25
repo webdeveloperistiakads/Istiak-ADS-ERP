@@ -136,7 +136,11 @@ export const fingerprint: ApiClient["fingerprint"] = {
   syncNow: () => http.post("/admin/fingerprint/sync-now", {}),
   status: () => http.get<import("@/types").FingerprintStatus>("/admin/fingerprint/status"),
   machineUsers: () =>
-    http.get<{ count: number; results: import("@/types").MachineUser[] }>("/admin/fingerprint/machine-users").then((r) => r.results),
+    http
+      .get<
+        import("@/types").MachineUser[] | { results: import("@/types").MachineUser[] }
+      >("/admin/fingerprint/machine-users")
+      .then((r) => (Array.isArray(r) ? r : (r?.results ?? []))),
   today: () => http.get<import("@/types").TodayAttendanceResponse>("/admin/fingerprint/today"),
   importHistory: (days = 30) =>
     http.post<{ success: boolean; imported_count: number; message: string }>("/admin/fingerprint/import-history", { days }),

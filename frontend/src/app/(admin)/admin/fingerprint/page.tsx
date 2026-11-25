@@ -163,7 +163,7 @@ export default function FingerprintPage() {
   }, [todayData]);
 
   return (
-    <>
+    <div className="min-w-0 max-w-full space-y-6 overflow-x-hidden">
       <PageHeader
         breadcrumb="Management · Admin"
         title="Fingerprint Devices"
@@ -218,7 +218,7 @@ export default function FingerprintPage() {
             )}
           </div>
           <p className="type-body mt-1">
-            Endpoint: <code className="text-xs text-sky">https://rumytechnologies.com/rams/json_api</code> ·
+            Endpoint: <code className="break-all text-xs text-sky">https://rumytechnologies.com/rams/json_api</code> ·
             Automatic pull runs every 1 minute.
           </p>
         </div>
@@ -1002,6 +1002,6 @@ export default function FingerprintPage() {
           </DialogContent>
         </Dialog>
       )}
-    </>
+    </div>
   );
 }
