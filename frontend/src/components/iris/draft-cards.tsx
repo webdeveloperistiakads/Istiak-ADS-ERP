@@ -117,7 +117,7 @@ export function DraftCards({
     setError(null);
     try {
       const estimatedMinutes = Math.max(15, draft.hours * 60 + draft.minutes);
-      const res = await irisClient.confirmTaskDrafts({
+      const res = (await irisClient.confirmTaskDrafts({
         batchId: payload.draftBatchId,
         drafts: [
           {
@@ -129,8 +129,8 @@ export function DraftCards({
             assigneeIds: draft.assignees.map((a) => a.id),
           },
         ],
-      });
-      const created = (res.createdTasks || []) as Array<{ id?: string }>;
+      })) as { createdTasks?: Array<{ id?: string }>; tasks?: Array<{ id?: string }> };
+      const created = res.createdTasks ?? res.tasks ?? [];
       updateDraft(draft.index, {
         status: "confirmed",
         createdTaskId: created[0]?.id,
@@ -462,7 +462,12 @@ export function DraftCards({
                             }}
                             className="h-7 text-xs"
                             options={availableEmployees
-                              .filter((emp) => !draft.assignees.some((a) => String(a.id) === String(emp.id)))
+                              .filter(
+                                (emp) =>
+                                  !draft.assignees.some(
+                                    (a) => String(a.id) === String(emp.id) || a.code === emp.id,
+                                  ),
+                              )
                               .map((emp) => ({
                                 value: emp.id,
                                 label: `${emp.fullName} (${emp.id})`,

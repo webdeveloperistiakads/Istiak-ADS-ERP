@@ -75,6 +75,8 @@ def task_dto(task: Task) -> dict:
     if task.legacy_assigned_by:
         body["assignedBy"] = task.legacy_assigned_by
         body["legacyAssignedBy"] = task.legacy_assigned_by
+    elif task.created_by_id != emp.user_id:
+        body["assignedBy"] = created_by_user.full_name or created_by_user.username
     return body
 
 

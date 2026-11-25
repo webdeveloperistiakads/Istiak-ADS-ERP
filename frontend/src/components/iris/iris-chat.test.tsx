@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { IrisChat } from "./iris-chat";
-import { ChatBody, MessageBubble } from "./chat-body";
+import { ChatBody, MessageBubble, parseTaskDrafts } from "./chat-body";
 import type { IrisConversationSummary, IrisMessage } from "@/lib/iris/types";
 
 const client = vi.hoisted(() => ({
@@ -261,4 +261,43 @@ it("Escape cancels a mobile rename without closing the Chats drawer", async () =
   await user.keyboard("{Escape}");
   expect(screen.getByRole("dialog", { name: "Chats" })).toBeTruthy();
   expect(within(drawer).queryByRole("textbox", { name: "Chat title" })).toBeNull();
+});
+
+it("parseTaskDrafts normalizes snake_case backend payloads", () => {
+  const parsed = parseTaskDrafts(
+    JSON.stringify({
+      type: "task_drafts",
+      message: "I prepared 1 task.",
+      draft_batch_id: "batch-123",
+      drafts: [
+        {
+          index: 0,
+          original_text: "fix bug",
+          improved_title: "Fix login bug",
+          improved_description: "Resolve session error",
+          estimated_minutes: 180,
+          estimate_reason: "~3h of work",
+          priority: "high",
+          assignees: [{ id: 5, name: "Demo Employee" }],
+          unresolved_mentions: [{ text: "Karim", candidates: [] }],
+          status: "open",
+        },
+      ],
+      refused: [{ original_text: "for admin", reason: "Employees can only assign to self." }],
+    }),
+  );
+  expect(parsed).not.toBeNull();
+  expect(parsed?.draftBatchId).toBe("batch-123");
+  expect(parsed?.drafts[0]).toMatchObject({
+    originalText: "fix bug",
+    improvedTitle: "Fix login bug",
+    improvedDescription: "Resolve session error",
+    estimatedMinutes: 180,
+    estimateReason: "~3h of work",
+    priority: "high",
+  });
+  expect(parsed?.drafts[0].unresolvedMentions).toEqual([{ text: "Karim", candidates: [] }]);
+  expect(parsed?.refused).toEqual([
+    { text: "for admin", reason: "Employees can only assign to self." },
+  ]);
 });

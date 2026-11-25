@@ -84,15 +84,16 @@ class ConfirmTaskDraftsView(APIView):
                 )
 
             stored_payload: list[dict[str, Any]] = list(batch.payload)
-            active_employees = {
-                e.id: e
-                for e in Employee.objects.filter(
+            active_employees_list = list(
+                Employee.objects.filter(
                     company_id=request.user.company_id, status=EmployeeStatus.ACTIVE
                 ).select_related("user")
-            }
+            )
+            active_by_id = {e.id: e for e in active_employees_list}
+            active_by_code = {e.employee_code: e for e in active_employees_list}
 
             my_employee = next(
-                (e for e in active_employees.values() if e.user_id == request.user.id), None
+                (e for e in active_employees_list if e.user_id == request.user.id), None
             )
             if my_employee is None:
                 my_employee = Employee.objects.filter(
@@ -163,7 +164,14 @@ class ConfirmTaskDraftsView(APIView):
 
                 # Employee permission check: must only assign to self
                 if request.user.role == "employee":
-                    if my_employee is None or assignee_ids != [my_employee.id]:
+                    allowed_self = (
+                        {my_employee.id, my_employee.employee_code} if my_employee else set()
+                    )
+                    if (
+                        my_employee is None
+                        or len(assignee_ids) != 1
+                        or assignee_ids[0] not in allowed_self
+                    ):
                         raise ContractError(
                             403,
                             "forbidden",
@@ -173,7 +181,11 @@ class ConfirmTaskDraftsView(APIView):
                 # Validate assignees exist and active
                 target_employees = []
                 for a_id in assignee_ids:
-                    emp = active_employees.get(a_id)
+                    emp = active_by_id.get(a_id)
+                    if emp is None and isinstance(a_id, str):
+                        emp = active_by_code.get(a_id)
+                        if emp is None and a_id.isdigit():
+                            emp = active_by_id.get(int(a_id))
                     if emp is None:
                         raise ValidationError(
                             {"assignee_ids": [f"Assignee {a_id} is inactive or does not exist."]}

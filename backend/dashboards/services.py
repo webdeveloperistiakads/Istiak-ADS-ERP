@@ -83,7 +83,7 @@ def overtime_total(rows):
 
 
 def open_tasks():
-    return Task.objects.filter(deleted_at__isnull=True).exclude(status="done")
+    return Task.objects.filter(deleted_at__isnull=True).exclude(status__in=("done", "declined"))
 
 
 def task_trend(today):
@@ -138,7 +138,9 @@ def admin_dashboard():
         },
         "taskTotals": {
             "pending": pending.count(),
-            "overdue": pending.filter(due_date__lt=today).count(),
+            "overdue": pending.exclude(status__in=("pending_activation", "not_started"))
+            .filter(due_date__isnull=False, due_date__lt=today)
+            .count(),
             "dueWeek": pending.filter(
                 due_date__range=(today, today + dt.timedelta(days=6))
             ).count(),
@@ -159,7 +161,7 @@ def admin_dashboard():
                 "employeeId": t.employee.employee_code,
                 "title": t.title,
                 "when": when(t.updated_at, now),
-                "due": t.due_date.isoformat(),
+                "due": t.due_date.isoformat() if t.due_date else "",
                 "status": t.status,
             }
             for t in pending.select_related("employee").order_by("due_date", "public_id")[:12]

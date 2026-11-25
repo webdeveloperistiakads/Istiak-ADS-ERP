@@ -33,12 +33,44 @@ const EXAMPLES = {
 };
 const MARKDOWN_PLUGINS = [remarkGfm];
 
-function parseTaskDrafts(content: string): IrisTaskDraftBatchPayload | null {
+export function parseTaskDrafts(content: string): IrisTaskDraftBatchPayload | null {
   if (!content || !content.startsWith("{") || !content.includes('"task_drafts"')) return null;
   try {
-    const data = JSON.parse(content);
+    const data = JSON.parse(content) as Record<string, unknown>;
     if (data && data.type === "task_drafts" && Array.isArray(data.drafts)) {
-      return data as IrisTaskDraftBatchPayload;
+      const drafts = data.drafts.map((item, idx) => {
+        const d = (item ?? {}) as Record<string, unknown>;
+        return {
+          index: typeof d.index === "number" ? d.index : idx,
+          originalText: (d.originalText ?? d.original_text) as string | undefined,
+          improvedTitle: String(d.improvedTitle ?? d.improved_title ?? d.originalText ?? d.original_text ?? ""),
+          improvedDescription: String(d.improvedDescription ?? d.improved_description ?? ""),
+          estimatedMinutes: Number(d.estimatedMinutes ?? d.estimated_minutes ?? 60),
+          estimateReason: (d.estimateReason ?? d.estimate_reason) as string | undefined,
+          priority: (d.priority as "low" | "medium" | "high") ?? "medium",
+          assignees: Array.isArray(d.assignees) ? d.assignees : [],
+          unresolvedMentions: Array.isArray(d.unresolvedMentions ?? d.unresolved_mentions)
+            ? ((d.unresolvedMentions ?? d.unresolved_mentions) as IrisTaskDraftBatchPayload["drafts"][number]["unresolvedMentions"])
+            : [],
+          status: (d.status as "open" | "confirmed" | "discarded") ?? "open",
+          createdTaskId: (d.createdTaskId ?? d.created_task_id) as string | undefined,
+        };
+      });
+      const refusedRaw = Array.isArray(data.refused) ? data.refused : [];
+      const refused = refusedRaw.map((item) => {
+        const r = (item ?? {}) as Record<string, unknown>;
+        return {
+          text: String(r.text ?? r.original_text ?? r.originalText ?? ""),
+          reason: String(r.reason ?? ""),
+        };
+      });
+      return {
+        type: "task_drafts",
+        message: String(data.message ?? ""),
+        draftBatchId: String(data.draftBatchId ?? data.draft_batch_id ?? ""),
+        drafts,
+        refused,
+      };
     }
   } catch {
     return null;

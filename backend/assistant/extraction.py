@@ -14,14 +14,18 @@ from tasks.due import format_duration
 from tasks.models import IrisTaskDraft, Task
 
 EXTRACTION_SYSTEM_PROMPT = """You are Iris, a workplace assistant. Extract tasks from the message.
-Return ONLY valid JSON matching the schema. Rules:
+Return ONLY valid JSON matching this schema:
+{"tasks": [{"original_text": "...", "improved_title": "...",
+  "improved_description": "...", "mentions": ["..."],
+  "effort_hours": 4.0, "priority": "medium", "user_time_text": null}]}
+Rules:
 - Split into separate tasks; one task = one clear piece of work.
 - improved_title: short, clear, action-first (max 80 chars).
 - improved_description: 1–3 sentences, professional, SAME meaning.
   Never add scope, tools, or steps the user did not imply.
 - Language: if the input is English or romanized Bangla (Banglish), write the improved text
   in English. If the input is in Bangla script, keep Bangla script.
-- mentions: the exact names or @handles the user wrote for who should do each task.
+- mentions: array of exact names or @handles the user wrote for who should do each task.
   Do NOT guess IDs.
 - effort_hours: realistic working-hours estimate to finish (0.5 to 80).
 - priority: low | medium | high (urgent words → high).
@@ -57,9 +61,16 @@ def extract_raw_tasks(message: str) -> list[RawTaskSchema] | None:
             raw_json = re.sub(r"^```(?:json)?\s*", "", raw_json.strip())
             raw_json = re.sub(r"\s*```$", "", raw_json)
             data = json.loads(raw_json)
-            if not isinstance(data, dict):
+            if isinstance(data, list):
+                tasks_data = data
+            elif isinstance(data, dict):
+                tasks_data = data.get("tasks")
+                if tasks_data is None and any(
+                    k in data for k in ("improved_title", "title", "original_text")
+                ):
+                    tasks_data = [data]
+            else:
                 continue
-            tasks_data = data.get("tasks", [])
             if not isinstance(tasks_data, list):
                 continue
             parsed_tasks: list[RawTaskSchema] = []
@@ -71,14 +82,27 @@ def extract_raw_tasks(message: str) -> list[RawTaskSchema] | None:
                     effort = float(effort)
                 except (TypeError, ValueError):
                     effort = 4.0
+                raw_mentions = item.get("mentions", [])
+                if isinstance(raw_mentions, str):
+                    mentions = [m.strip() for m in raw_mentions.split(",") if m.strip()]
+                elif isinstance(raw_mentions, list):
+                    mentions = [
+                        str(m).strip()
+                        for m in raw_mentions
+                        if isinstance(m, (str, int)) and str(m).strip()
+                    ]
+                else:
+                    mentions = []
                 parsed_tasks.append(
                     RawTaskSchema(
-                        original_text=str(item.get("original_text", "") or ""),
-                        improved_title=str(item.get("improved_title", "") or ""),
-                        improved_description=str(item.get("improved_description", "") or ""),
-                        mentions=[
-                            str(m) for m in item.get("mentions", []) if isinstance(m, (str, int))
-                        ],
+                        original_text=str(item.get("original_text") or ""),
+                        improved_title=str(
+                            item.get("improved_title") or item.get("title") or ""
+                        ),
+                        improved_description=str(
+                            item.get("improved_description") or item.get("description") or ""
+                        ),
+                        mentions=mentions,
                         effort_hours=effort,
                         priority=str(item.get("priority", "medium") or "medium"),
                         user_time_text=item.get("user_time_text"),

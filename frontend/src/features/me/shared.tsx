@@ -76,6 +76,13 @@ const leftTones = {
  * `precise` adds hours to "1d 6h left" when the task has a deadline time.
  */
 export function dueLabels(task: WorkTask, todayDate: DateString, now: string, precise = false) {
+  if (!task.due) {
+    return {
+      due: "No due date",
+      left: task.estimatedLabel ? `Est. ${task.estimatedLabel}` : "Not started",
+      tone: leftTones.plain,
+    };
+  }
   const state = dueState(task, todayDate, now);
   const time = task.dueTime ? formatTime(task.dueTime) : "";
   const due =

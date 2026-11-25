@@ -228,9 +228,6 @@ export function MyTasksScreen() {
                               overdue={Boolean(task.overdue || (task.due && task.due < today))}
                             />
                           )}
-                          {task.status !== "in_progress" && task.due && task.due < today && (
-                            <Badge tone="warning">{t("work.overdue")}</Badge>
-                          )}
                         </div>
 
                         <p className="type-label mt-2">
@@ -278,7 +275,7 @@ export function MyTasksScreen() {
                             {t("phase8.tasks.changeDate")}
                           </Button>
                           {/* Decline button for assigned tasks while in progress */}
-                          {!task.isSelfCreated && task.assignedBy && (
+                          {!task.isSelfCreated && (
                             <Button
                               variant="secondary"
                               size="sm"
