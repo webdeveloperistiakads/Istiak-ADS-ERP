@@ -1,6 +1,5 @@
-// Fake mock credentials for development only. Delete this file and the demo
-// box on /login when the real backend is connected. Nothing here is a secret.
-import type { MessageKey } from "@/lib/i18n";
+// Fake mock credentials for development only. Used by Vitest mock-adapter tests.
+// Nothing here is a secret.
 
 export type DemoRole = "admin" | "employee" | "first_login";
 
@@ -26,10 +25,10 @@ export const demoAccounts: DemoAccount[] = [
   },
 ];
 
-export const demoRoleLabels: Record<DemoRole, MessageKey> = {
-  admin: "auth.demo.roleAdmin",
-  employee: "auth.demo.roleEmployee",
-  first_login: "auth.demo.roleFirstLogin",
+export const demoRoleLabels: Record<DemoRole, string> = {
+  admin: "Admin",
+  employee: "Employee",
+  first_login: "First login",
 };
 
 export function findDemoAccount(username: string): DemoAccount | undefined {

@@ -4,7 +4,6 @@ import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Info, ShieldCheck, User } from "lucide-react";
 import Link from "next/link";
-import dynamic from "next/dynamic";
 import { Controller, useForm } from "react-hook-form";
 import { BrandLogo } from "@/components/shell/brand-logo";
 import { Field, PasswordInput } from "@/components/surface/field";
@@ -12,18 +11,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { authRoutes } from "@/lib/auth/guard";
-import { demoLoginsVisible } from "@/lib/api/mode";
 import { bootstrapCsrf } from "@/lib/api/http/fetcher";
 import { t } from "@/lib/i18n";
 import { AuthScreen, linkClass } from "./auth-screen";
 import { authErrorMessage, useLogin } from "./hooks";
 import { loginSchema, type LoginValues } from "./schemas";
-
-const DemoLogins = dynamic(() => import("./demo-logins").then((m) => m.DemoLogins), { ssr: false });
-const showDemo = demoLoginsVisible(
-  process.env.NEXT_PUBLIC_API_MODE,
-  process.env.NEXT_PUBLIC_SHOW_DEMO_LOGINS,
-);
 
 export function LoginForm() {
   const login = useLogin();
@@ -116,15 +108,6 @@ export function LoginForm() {
           </Link>
         </div>
       </form>
-
-      {showDemo && (
-        <DemoLogins
-          onUse={(username, password) => {
-            setValue("username", username, { shouldValidate: true });
-            setValue("password", password, { shouldValidate: true });
-          }}
-        />
-      )}
     </AuthScreen>
   );
 }
