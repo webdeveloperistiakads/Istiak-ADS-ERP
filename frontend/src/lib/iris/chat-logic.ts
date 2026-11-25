@@ -1,4 +1,4 @@
-import type { IrisConversationSummary, IrisMessage, IrisSendResult } from "./types";
+import type { IrisAttachment, IrisConversationSummary, IrisMessage, IrisSendResult } from "./types";
 
 export const IRIS_MAX_MESSAGE_CHARS = 2000;
 export const IRIS_STREAMING_ID = "iris-streaming";
@@ -31,13 +31,19 @@ export function irisTitle(message: string): string {
 }
 
 /** Adds the optimistic user message and an empty assistant bubble. */
-export function beginIrisReply(messages: IrisMessage[], question: string, at = new Date()): IrisMessage[] {
+export function beginIrisReply(
+  messages: IrisMessage[],
+  question: string,
+  at = new Date(),
+  attachments?: IrisAttachment[],
+): IrisMessage[] {
   return [
     ...messages,
     {
       id: `user-${at.getTime()}-${messages.length}`,
       role: "user",
       content: cleanIrisMessage(question),
+      ...(attachments?.length ? { attachments } : {}),
       createdAt: at.toISOString(),
     },
     {

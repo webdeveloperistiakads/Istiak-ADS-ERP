@@ -5,6 +5,8 @@ import { flushIrisSse, parseIrisSseChunk } from "./sse";
 import type {
   ConfirmTaskDraftsInput,
   DiscardTaskDraftsInput,
+  IrisAttachment,
+  IrisCapabilities,
   IrisClient,
   IrisConversation,
   IrisConversationSummary,
@@ -89,13 +91,65 @@ export class HttpIrisClient implements IrisClient {
     if (!response.ok) throw await toApiError(response);
   }
 
+  async getCapabilities(): Promise<IrisCapabilities> {
+    const response = await fetch(`${API_PREFIX}/assistant/capabilities`, {
+      headers: { Accept: "application/json" },
+      credentials: "include",
+    });
+    if (!response.ok) {
+      return { images: false, videos: false, maxImageMb: 10, maxVideoMb: 100, maxVideoSeconds: 180, maxAttachments: 4 };
+    }
+    return (await response.json()) as IrisCapabilities;
+  }
+
+  async uploadAttachment(file: File, onProgress?: (percent: number) => void): Promise<IrisAttachment> {
+    if (!csrfToken()) await bootstrapCsrf();
+    return new Promise<IrisAttachment>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${API_PREFIX}/assistant/attachments`, true);
+      xhr.withCredentials = true;
+      const token = csrfToken();
+      if (token) xhr.setRequestHeader(CSRF_HEADER, token);
+
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable && onProgress) {
+          onProgress(Math.round((ev.loaded / ev.total) * 100));
+        }
+      };
+      xhr.onload = () => {
+        try {
+          const data = JSON.parse(xhr.responseText || "{}");
+          if (xhr.status >= 200 && xhr.status < 300) {
+            onProgress?.(100);
+            resolve(data as IrisAttachment);
+            return;
+          }
+          const fileErr = data?.errors?.file?.[0] ?? data?.detail ?? data?.message;
+          reject(new ApiError(String(fileErr || "Upload failed."), xhr.status, "upload_failed"));
+        } catch {
+          reject(new ApiError("Upload failed.", xhr.status, "upload_failed"));
+        }
+      };
+      xhr.onerror = () => reject(new ApiError("Network error during upload.", 0, "network_error"));
+      const form = new FormData();
+      form.append("file", file);
+      xhr.send(form);
+    });
+  }
+
   async sendMessage(input: IrisSendInput): Promise<IrisSendResult> {
-    const issue = validateIrisMessage(input.message);
-    if (issue) throw new Error(issue === "empty" ? "Write a message first." : "Use at most 2000 characters.");
+    const hasAttachments = Boolean(input.attachmentIds?.length);
+    if (!hasAttachments) {
+      const issue = validateIrisMessage(input.message);
+      if (issue) throw new Error(issue === "empty" ? "Write a message first." : "Use at most 2000 characters.");
+    } else if (input.message.trim().length > 2000) {
+      throw new Error("Use at most 2000 characters.");
+    }
     if (!csrfToken()) await bootstrapCsrf();
 
     const payload = {
       message: input.message.trim(),
+      ...(hasAttachments ? { attachmentIds: input.attachmentIds } : {}),
       ...(input.conversationId ? { conversationId: input.conversationId } : {}),
     };
     const send = () =>

@@ -250,6 +250,16 @@ urlpatterns = [
     path("api/v1/leaderboards/kpi", kpi_views.KpiLeaderboardView.as_view()),
     # Iris assistant (own chats only; streaming answers, local voice).
     path("api/v1/assistant/chat", assistant_views.ChatView.as_view()),
+    path("api/v1/assistant/capabilities", assistant_views.CapabilitiesView.as_view()),
+    path("api/v1/assistant/attachments", assistant_views.AttachmentUploadView.as_view()),
+    path(
+        "api/v1/assistant/attachments/<str:attachment_id>",
+        assistant_views.AttachmentDetailView.as_view(),
+    ),
+    path(
+        "api/v1/assistant/attachments/<str:attachment_id>/status",
+        assistant_views.AttachmentStatusView.as_view(),
+    ),
     path("api/v1/assistant/voice", assistant_views.VoiceView.as_view()),
     path("api/v1/assistant/transcribe", assistant_views.TranscribeView.as_view()),
     path("api/v1/assistant/tasks/optimize", assistant_views.TaskOptimizeView.as_view()),

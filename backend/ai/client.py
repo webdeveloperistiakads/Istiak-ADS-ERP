@@ -137,21 +137,87 @@ class ChatClient:
             raise AIUnavailable("Empty answer.")
         return text.strip()
 
+    def vision_complete(
+        self, system: str, user_text: str, images_b64: list[tuple[str, str]]
+    ) -> str:
+        """Analyze one or more base64-encoded images with a vision-capable model."""
+        if not self.base_url or not self.model:
+            raise AIUnavailable("Vision AI is not configured.")
+        content: list[dict] = [{"type": "text", "text": user_text}]
+        for mime, b64 in images_b64:
+            content.append({"type": "image_url", "image_url": {"url": f"data:{mime};base64,{b64}"}})
+        body = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": content},
+            ],
+            "temperature": 0.2,
+            "max_tokens": 250,
+            "stream": False,
+        }
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        request = urllib.request.Request(
+            f"{self.base_url}/chat/completions",
+            data=json.dumps(body).encode(),
+            headers=headers,
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=self.timeout) as response:  # noqa: S310
+                payload = json.loads(response.read())
+            text = payload["choices"][0]["message"]["content"]
+        except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
+            raise AIUnavailable(type(e).__name__) from e
+        if not isinstance(text, str) or not text.strip():
+            raise AIUnavailable("Empty vision answer.")
+        return text.strip()
+
+
+def _resolve_base_url() -> str:
+    provider = (getattr(settings, "IRIS_LLM_PROVIDER", "ollama") or "ollama").strip().lower()
+    base_url = (getattr(settings, "IRIS_LLM_BASE_URL", "") or settings.AI_BASE_URL or "").strip()
+    if provider == "ollama" and base_url and not base_url.rstrip("/").endswith("/v1"):
+        base_url = f"{base_url.rstrip('/')}/v1"
+    return base_url
+
 
 def get_client(*, timeout=None) -> ChatClient:
     """The configured client. Tests replace this with a fake; they never call a real model."""
     if not getattr(settings, "IRIS_ENABLED", True):
         return ChatClient("", "", "", 0.0)
-    provider = (getattr(settings, "IRIS_LLM_PROVIDER", "ollama") or "ollama").strip().lower()
-    base_url = (getattr(settings, "IRIS_LLM_BASE_URL", "") or settings.AI_BASE_URL or "").strip()
-    if provider == "ollama" and base_url and not base_url.rstrip("/").endswith("/v1"):
-        base_url = f"{base_url.rstrip('/')}/v1"
+    base_url = _resolve_base_url()
     model = (getattr(settings, "IRIS_TEXT_MODEL", "") or settings.AI_MODEL or "").strip()
     api_key = (getattr(settings, "IRIS_LLM_API_KEY", "") or settings.AI_API_KEY or "").strip()
     configured_timeout = getattr(settings, "IRIS_TIMEOUT", settings.AI_TIMEOUT)
     return ChatClient(
         base_url,
         model,
+        api_key,
+        configured_timeout if timeout is None else timeout,
+    )
+
+
+def get_vision_client(*, timeout=None) -> ChatClient:
+    """The configured vision client for image/video frame analysis."""
+    if not getattr(settings, "IRIS_ENABLED", True) or not getattr(
+        settings, "IRIS_ATTACHMENTS_ENABLED", True
+    ):
+        return ChatClient("", "", "", 0.0)
+    vision_model = (getattr(settings, "IRIS_VISION_MODEL", "") or "").strip()
+    if not vision_model:
+        return ChatClient("", "", "", 0.0)
+    base_url = _resolve_base_url()
+    api_key = (getattr(settings, "IRIS_LLM_API_KEY", "") or settings.AI_API_KEY or "").strip()
+    configured_timeout = max(
+        float(getattr(settings, "IRIS_TIMEOUT", settings.AI_TIMEOUT)),
+        300.0,
+    )
+    return ChatClient(
+        base_url,
+        vision_model,
         api_key,
         configured_timeout if timeout is None else timeout,
     )
