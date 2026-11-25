@@ -1139,3 +1139,9 @@ Use this field set for every new entry; prepend entries rather than replacing hi
 - 2026-11-17 � B12d+e: added admin/me HTTP adapters, exhaustive method connection guard and 103 passing HTTP tests; live settings/increment/reply/salary/report/meeting/complaint/notification checks pass; break start/stop blocked by seed_demo attendance ending Nov 10; backend/UI/DTOs unchanged.
 
 - 2026-11-17: chore/seed-today adds idempotent current-day check-ins after historical seeding; verifies tenant/status filtering, Dhaka date boundaries and seeded break start/stop; SQLite retained for local development.
+
+## Iris System Prompt
+
+- Prompt file: `backend/assistant/prompts/iris_system.md` (loaded once at module import by `backend/assistant/services.py`).
+- Runtime placeholders filled per message: `{user_name}`, `{role}`, `{department}`, `{channel}`, `{now}`, `{office_start}`, `{office_end}`, and `{context_data}` (missing values default to empty string).
+- Channel enforcement: `ChatView` (`POST /api/v1/assistant/chat`) always sets `channel="app"` and ignores any client-supplied `channel`. `answer_events()` and `system_prompt()` retain the `channel` parameter for future server-side WhatsApp webhook integration, validating against `{"app", "whatsapp"}` and falling back to `"app"`.
