@@ -991,5 +991,71 @@ def test_admin_fingerprint_import_history_view(company, admin_user, employee_use
         assert data["imported_count"] == 42
 
 
+def test_sync_now_returns_already_running_when_locked(company, admin_user):
+    import tempfile
+
+    from filelock import FileLock
+
+    lock_path = Path(tempfile.gettempdir()) / "stellar_sync.lock"
+    held = FileLock(lock_path, timeout=0)
+    held.acquire()
+    try:
+        admin_client = signed_in(admin_user)
+        res = post_json(admin_client, "/api/v1/admin/fingerprint/sync-now")
+        assert res.status_code == 200
+        assert res.json()["status"] == "already_running"
+    finally:
+        held.release()
+
+
+def test_status_reports_scheduler_active_and_stale_and_run_scheduler_once(
+    company, admin_user, monkeypatch
+):
+    from django.core.management import call_command
+
+    from attendance.scheduler import (
+        clear_scheduler_heartbeat,
+        write_scheduler_heartbeat,
+    )
+
+    clear_scheduler_heartbeat()
+    with tenant_context(company):
+        StellarSyncState.objects.create(
+            company=company,
+            last_success_at=timezone.now() - dt.timedelta(minutes=20),
+        )
+
+    admin_client = signed_in(admin_user)
+    res = admin_client.get("/api/v1/admin/fingerprint/status")
+    assert res.status_code == 200
+    body = res.json()
+    assert body["scheduler_active"] is False
+    assert body["stale"] is True
+    assert body["sync_interval_minutes"] == 5
+
+    write_scheduler_heartbeat(interval_seconds=300)
+    try:
+        with tenant_context(company):
+            StellarSyncState.objects.filter(company=company).update(
+                last_success_at=timezone.now()
+            )
+        res2 = admin_client.get("/api/v1/admin/fingerprint/status")
+        body2 = res2.json()
+        assert body2["scheduler_active"] is True
+        assert body2["stale"] is False
+        assert body2["next_sync_at"] is not None
+    finally:
+        clear_scheduler_heartbeat()
+
+    called = []
+    monkeypatch.setattr(
+        "attendance.management.commands.run_stellar_scheduler.call_command",
+        lambda name, **kw: called.append(name),
+    )
+    out = io.StringIO()
+    call_command("run_stellar_scheduler", once=True, stdout=out)
+    assert called == ["sync_stellar"]
+
+
 
 

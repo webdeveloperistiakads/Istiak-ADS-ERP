@@ -26,6 +26,7 @@ import { Badge } from "@/components/surface/badge";
 import { DataTable } from "@/components/surface/data-table";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { SegmentedControl } from "@/components/surface/segmented-control";
+import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -47,6 +48,7 @@ import type {
 
 export default function FingerprintPage() {
   const queryClient = useQueryClient();
+  const toast = useToast();
 
   const statusQuery = useQuery({
     queryKey: ["fingerprint", "status"],
@@ -75,7 +77,38 @@ export default function FingerprintPage() {
 
   const syncMutation = useMutation({
     mutationFn: api.fingerprint.syncNow,
-    onSuccess: () => {
+    onSuccess: (data) => {
+      if (data?.status === "already_running") {
+        toast({
+          title: "Sync already running",
+          description: data.message || "Please wait for the active sync to finish.",
+          tone: "info",
+        });
+      } else if (data?.status === "error") {
+        toast({
+          title: "Sync failed",
+          description: data.message || "Could not sync with Stellar RAMS.",
+          tone: "danger",
+        });
+      } else {
+        const count = data?.inserted_count ?? 0;
+        toast({
+          title:
+            count > 0
+              ? `${count} new ${count === 1 ? "punch" : "punches"}`
+              : "Sync complete · No new punches",
+          tone: "success",
+        });
+      }
+    },
+    onError: (err) => {
+      toast({
+        title: "Sync failed",
+        description: err instanceof Error ? err.message : "Could not reach Stellar RAMS.",
+        tone: "danger",
+      });
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ["fingerprint"] });
     },
   });
@@ -204,6 +237,11 @@ export default function FingerprintPage() {
                   <AlertCircle className="mr-1 size-3" />
                   Sync Error: {status.last_error}
                 </Badge>
+              ) : status.stale ? (
+                <Badge tone="warning">
+                  <AlertCircle className="mr-1 size-3" />
+                  Sync Stale (&gt;15m)
+                </Badge>
               ) : (
                 <Badge tone="success">
                   <CheckCircle2 className="mr-1 size-3" />
@@ -218,15 +256,29 @@ export default function FingerprintPage() {
             )}
           </div>
           <p className="type-body mt-1">
-            Endpoint: <code className="break-all text-xs text-sky">https://rumytechnologies.com/rams/json_api</code> ·
-            Automatic pull runs every 1 minute.
+            Endpoint: <code className="break-all text-xs text-sky">https://rumytechnologies.com/rams/json_api</code>
+            {" · "}
+            {status?.scheduler_active ? (
+              <span className="text-body">
+                Auto-sync every {status.sync_interval_minutes ?? 5} minutes · Next sync ~
+                {status.next_sync_at ? formatPunchTime(status.next_sync_at) : "5m"}
+              </span>
+            ) : (
+              <span className="text-warning-text">
+                Auto-sync is off. Use Sync Now, or set up the cron job (see docs).
+              </span>
+            )}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-6 border-t border-line-soft pt-4 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
           <div>
             <p className="type-label">Last Sync</p>
-            <p className="tabular mt-0.5 text-sm font-semibold text-white">
+            <p
+              className={`tabular mt-0.5 text-sm font-semibold ${
+                status?.stale ? "text-warning-text" : "text-white"
+              }`}
+            >
               {status?.last_sync ? formatPunchTime(status.last_sync) : "Never"}
             </p>
           </div>

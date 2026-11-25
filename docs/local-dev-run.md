@@ -42,12 +42,20 @@ npm run dev -- -p 3001
 
 ---
 
-## 4. Stellar Sync Manually (Terminal 3, optional)
+## 4. Stellar Auto-Sync (Terminal 3, recommended)
+
+Run the local 5-minute Stellar auto-sync scheduler in a third terminal:
 
 ```powershell
 cd C:\Users\User\Desktop\App-Project\ISTIAK_ADS_Project\Istiak-ADS-ERP\backend
 .\.venv\Scripts\Activate.ps1
-python manage.py sync_stellar
+python manage.py run_stellar_scheduler
+```
+
+Or run a single manual sync once:
+
+```powershell
+python manage.py sync_stellar --company istiak-ads
 ```
 
 ---

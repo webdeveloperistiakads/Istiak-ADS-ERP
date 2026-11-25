@@ -124,7 +124,13 @@ export interface ApiClient {
     addToMachine(input: { employee_id: string }): Promise<any>;
     removeFromMachine(input: { employee_id: string }): Promise<any>;
     unmatched(): Promise<import("@/types").UnmatchedPunch[]>;
-    syncNow(): Promise<any>;
+    syncNow(): Promise<{
+      status: string;
+      inserted_count?: number;
+      duplicate_count?: number;
+      unmapped_count?: number;
+      message?: string;
+    }>;
     status(): Promise<import("@/types").FingerprintStatus>;
     machineUsers(): Promise<import("@/types").MachineUser[]>;
     today(): Promise<import("@/types").TodayAttendanceResponse>;

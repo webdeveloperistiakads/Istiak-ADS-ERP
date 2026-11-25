@@ -836,11 +836,26 @@ class AdminFingerprintSyncNowView(APIView):
     permission_classes = [IsAdmin]
 
     def post(self, request):
-        from attendance.sync import sync_fingerprints_for_company, sync_machine_users_for_company
+        import tempfile
+        from pathlib import Path
 
-        res = sync_fingerprints_for_company(request.user.company)
-        sync_machine_users_for_company(request.user.company, force=True)
-        return Response(res)
+        from filelock import FileLock, Timeout
+
+        from attendance.sync import sync_fingerprints_for_company
+
+        lock_path = Path(tempfile.gettempdir()) / "stellar_sync.lock"
+        lock = FileLock(lock_path, timeout=0)
+        try:
+            with lock:
+                res = sync_fingerprints_for_company(request.user.company)
+                return Response(res)
+        except Timeout:
+            return Response(
+                {
+                    "status": "already_running",
+                    "message": "Sync already running. Please wait a moment.",
+                }
+            )
 
 
 class AdminFingerprintStatusView(APIView):
@@ -849,6 +864,7 @@ class AdminFingerprintStatusView(APIView):
     permission_classes = [IsAdmin]
 
     def get(self, request):
+        from attendance.scheduler import read_scheduler_status
         from attendance.stellar import StellarClient
 
         state = StellarSyncState.all_companies.filter(company=request.user.company).first()
@@ -860,6 +876,8 @@ class AdminFingerprintStatusView(APIView):
             if dev_res.get("status") == "success":
                 devices = dev_res.get("devices", [])
 
+        sched = read_scheduler_status(state.last_success_at if state else None)
+
         return Response(
             {
                 "configured": configured,
@@ -869,6 +887,7 @@ class AdminFingerprintStatusView(APIView):
                 "last_error": state.last_error if state else "",
                 "devices": devices,
                 "device_ids": client.device_ids,
+                **sched,
             }
         )
 
