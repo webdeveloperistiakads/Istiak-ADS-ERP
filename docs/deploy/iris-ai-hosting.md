@@ -10,10 +10,20 @@ IRIS_LLM_PROVIDER=ollama          # "ollama" or "openai_compatible"
 IRIS_LLM_BASE_URL=https://your-llm-host.example.com/v1
 IRIS_LLM_API_KEY=                 # required for hosted APIs; optional for private Ollama
 IRIS_TEXT_MODEL=qwen2.5:7b
+IRIS_VISION_MODEL=qwen2.5vl:7b    # optional; enables image & video attachment analysis
+IRIS_ATTACHMENTS_ENABLED=true
 IRIS_TIMEOUT=120
 ```
 
 > Legacy `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY`, and `AI_TIMEOUT` variables remain supported as fallbacks when the corresponding `IRIS_*` variable is empty.
+> When `IRIS_VISION_MODEL` is empty or `IRIS_ENABLED=false`, the attach button in the Iris UI stays hidden automatically.
+
+### Video Analysis (`ffmpeg`)
+
+Video uploads require `ffmpeg` (and `ffprobe`) on `PATH` to extract up to 8 frames and audio:
+- **Windows (local dev):** `winget install Gyan.FFmpeg` (restart terminal afterward).
+- **Linux / VPS / cPanel:** `sudo apt install -y ffmpeg` (Ubuntu/Debian) or ask your host to enable `ffmpeg`.
+- If `ffmpeg` is absent, image uploads still work (when `IRIS_VISION_MODEL` is set) and video analysis cleanly reports `"Video analysis isn't available on this server."` without crashing.
 
 ---
 

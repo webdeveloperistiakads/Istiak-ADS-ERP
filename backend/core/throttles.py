@@ -11,6 +11,7 @@ from rest_framework.throttling import SimpleRateThrottle
 
 SYNC_PATH = "/api/v1/admin/attendance/sync"
 CHAT_PATH = "/api/v1/assistant/chat"
+UPLOAD_PATH = "/api/v1/assistant/attachments"
 EXEMPT_PATHS = {"/api/v1/health", "/api/v1/auth/csrf", "/api/v1/complaints"}
 EXEMPT_PREFIXES = ("/api/v1/auth/",)
 
@@ -73,3 +74,12 @@ class AssistantChatThrottle(_UserScopeThrottle):
 
     def _matches(self, request) -> bool:
         return _path(request) == CHAT_PATH and request.method == "POST"
+
+
+class AssistantUploadThrottle(_UserScopeThrottle):
+    """Iris media uploads: 20 per hour per user."""
+
+    scope = "assistant_upload"
+
+    def _matches(self, request) -> bool:
+        return _path(request) == UPLOAD_PATH and request.method == "POST"

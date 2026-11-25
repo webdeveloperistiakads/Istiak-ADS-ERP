@@ -117,7 +117,13 @@ IRIS_LLM_PROVIDER = env("IRIS_LLM_PROVIDER", default="ollama")
 IRIS_LLM_BASE_URL = env("IRIS_LLM_BASE_URL", default="")
 IRIS_LLM_API_KEY = env("IRIS_LLM_API_KEY", default="")
 IRIS_TEXT_MODEL = env("IRIS_TEXT_MODEL", default="")
+IRIS_VISION_MODEL = env("IRIS_VISION_MODEL", default="")
+IRIS_ATTACHMENTS_ENABLED = env.bool("IRIS_ATTACHMENTS_ENABLED", default=True)
+IRIS_ATTACHMENT_RETENTION_DAYS = env.int("IRIS_ATTACHMENT_RETENTION_DAYS", default=30)
 IRIS_TIMEOUT = env.float("IRIS_TIMEOUT", default=AI_TIMEOUT)
+
+MEDIA_URL = "/media/"
+MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "mediafiles")))
 
 # Iris voice: local faster-whisper only. No cloud speech service is used.
 WHISPER_ENABLED = env.bool("WHISPER_ENABLED", default=False)
@@ -143,12 +149,14 @@ REST_FRAMEWORK = {
         "core.throttles.UserWriteThrottle",
         "core.throttles.SyncUserThrottle",
         "core.throttles.AssistantChatThrottle",
+        "core.throttles.AssistantUploadThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {
         "user_read": "120/min",
         "user_write": "30/min",
         "user_sync": "1/min",
         "assistant_chat": "20/min",
+        "assistant_upload": "20/hour",
     },
     "DEFAULT_PAGINATION_CLASS": None,
     "EXCEPTION_HANDLER": "core.errors.api_exception_handler",

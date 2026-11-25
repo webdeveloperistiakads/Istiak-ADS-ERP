@@ -16,11 +16,16 @@ import {
   validateIrisMessage,
 } from "@/lib/iris/chat-logic";
 import { irisClient } from "@/lib/iris/client";
-import type { IrisConversationSummary, IrisMessage } from "@/lib/iris/types";
+import type {
+  IrisAttachment,
+  IrisCapabilities,
+  IrisConversationSummary,
+  IrisMessage,
+} from "@/lib/iris/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { useSession } from "@/lib/auth/session";
 import { irisTitle } from "@/lib/iris/chat-logic";
-import { ChatBody } from "./chat-body";
+import { ChatBody, type PendingAttachment } from "./chat-body";
 import { ConversationList, RenameInput } from "./conversation-list";
 import { IrisAvatar } from "./iris-avatar";
 
@@ -49,6 +54,15 @@ export function IrisChat({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [listening, setListening] = React.useState(false);
+  const [capabilities, setCapabilities] = React.useState<IrisCapabilities>({
+    images: false,
+    videos: false,
+    maxImageMb: 10,
+    maxVideoMb: 100,
+    maxVideoSeconds: 180,
+    maxAttachments: 4,
+  });
+  const [pendingAttachments, setPendingAttachments] = React.useState<PendingAttachment[]>([]);
   const fullHref = role === "admin" ? "/admin/iris/" : "/me/iris/";
 
   React.useEffect(() => {
@@ -56,6 +70,10 @@ export function IrisChat({
       .listConversations()
       .then(setRows)
       .catch(() => setRows([]));
+    void irisClient
+      .getCapabilities?.()
+      .then(setCapabilities)
+      .catch(() => undefined);
   }, []);
 
   React.useEffect(() => () => abortRef.current?.abort(), []);
@@ -141,18 +159,129 @@ export function IrisChat({
     }
   };
 
+  const handleAttachFiles = React.useCallback(
+    (files: File[]) => {
+      if (!irisClient.uploadAttachment || (!capabilities.images && !capabilities.videos)) return;
+      const room = Math.max(0, capabilities.maxAttachments - pendingAttachments.length);
+      if (room === 0) {
+        setError(`Attach at most ${capabilities.maxAttachments} files per message.`);
+        return;
+      }
+      const chosen = files.slice(0, room);
+      if (files.length > room) {
+        setError(`Attach at most ${capabilities.maxAttachments} files per message.`);
+      }
+      for (const file of chosen) {
+        const isVideo = file.type.startsWith("video/");
+        const kind: "image" | "video" = isVideo ? "video" : "image";
+        const localId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+        const previewUrl = URL.createObjectURL(file);
+
+        const maxBytes = (isVideo ? capabilities.maxVideoMb : capabilities.maxImageMb) * 1024 * 1024;
+        if (file.size > maxBytes) {
+          setPendingAttachments((cur) => [
+            ...cur,
+            {
+              localId,
+              name: file.name || "file",
+              kind,
+              previewUrl,
+              progress: 0,
+              status: "error",
+              error: isVideo
+                ? `Videos must be ${capabilities.maxVideoMb} MB or smaller.`
+                : `Images must be ${capabilities.maxImageMb} MB or smaller.`,
+            },
+          ]);
+          continue;
+        }
+        if (isVideo && !capabilities.videos) {
+          setPendingAttachments((cur) => [
+            ...cur,
+            {
+              localId,
+              name: file.name || "video",
+              kind,
+              previewUrl,
+              progress: 0,
+              status: "error",
+              error: "Video analysis isn't available on this server.",
+            },
+          ]);
+          continue;
+        }
+
+        setPendingAttachments((cur) => [
+          ...cur,
+          { localId, name: file.name || "upload", kind, previewUrl, progress: 5, status: "uploading" },
+        ]);
+
+        void irisClient
+          .uploadAttachment(file, (percent) => {
+            setPendingAttachments((cur) =>
+              cur.map((item) => (item.localId === localId ? { ...item, progress: percent } : item)),
+            );
+          })
+          .then((uploaded) => {
+            setPendingAttachments((cur) =>
+              cur.map((item) =>
+                item.localId === localId
+                  ? {
+                      ...item,
+                      status: "ready",
+                      progress: 100,
+                      durationSeconds: uploaded.durationSeconds,
+                      uploaded,
+                    }
+                  : item,
+              ),
+            );
+          })
+          .catch((err) => {
+            const msg = err instanceof Error ? err.message : "Upload failed.";
+            setPendingAttachments((cur) =>
+              cur.map((item) =>
+                item.localId === localId ? { ...item, status: "error", error: msg } : item,
+              ),
+            );
+          });
+      }
+    },
+    [capabilities, pendingAttachments.length],
+  );
+
+  const handleRemoveAttachment = React.useCallback((localId: string) => {
+    setPendingAttachments((cur) => {
+      const target = cur.find((x) => x.localId === localId);
+      if (target) URL.revokeObjectURL(target.previewUrl);
+      return cur.filter((x) => x.localId !== localId);
+    });
+  }, []);
+
   const send = async (text: string) => {
     if (busy) return;
-    const issue = validateIrisMessage(text);
-    if (issue) {
-      setError(t(issue === "empty" ? "iris.emptyError" : "iris.longError"));
+    if (pendingAttachments.some((a) => a.status === "uploading")) return;
+    const readyUploads = pendingAttachments
+      .filter((a) => a.status === "ready" && a.uploaded)
+      .map((a) => a.uploaded as IrisAttachment);
+    const hasAttachments = readyUploads.length > 0;
+    if (!hasAttachments) {
+      const issue = validateIrisMessage(text);
+      if (issue) {
+        setError(t(issue === "empty" ? "iris.emptyError" : "iris.longError"));
+        return;
+      }
+    } else if (text.trim().length > 2000) {
+      setError(t("iris.longError"));
       return;
     }
     const question = cleanIrisMessage(text);
     const controller = new AbortController();
     abortRef.current = controller;
-    setMessages((current) => beginIrisReply(current, question));
+    setMessages((current) => beginIrisReply(current, question, new Date(), readyUploads));
     setDraft("");
+    for (const att of pendingAttachments) URL.revokeObjectURL(att.previewUrl);
+    setPendingAttachments([]);
     setError(null);
     setBusy(true);
     try {
@@ -167,18 +296,19 @@ export function IrisChat({
               : [
                   {
                     id,
-                    title: irisTitle(question),
+                    title: irisTitle(question || "Media analysis"),
                     pinned: false,
                     createdAt: new Date().toISOString(),
                     updatedAt: new Date().toISOString(),
                     messageCount: 1,
-                    lastMessage: question,
+                    lastMessage: question || "Media analysis",
                   },
                   ...current,
                 ],
           );
         },
         message: question,
+        ...(hasAttachments ? { attachmentIds: readyUploads.map((a) => a.id) } : {}),
         ...(activeId ? { conversationId: activeId } : {}),
         onToken: (token) => setMessages((current) => applyIrisToken(current, token)),
         onStatus: (status) => setMessages((current) => applyIrisStatus(current, status)),
@@ -276,6 +406,10 @@ export function IrisChat({
       onTranscript={handleTranscript}
       onListeningChange={setListening}
       onStop={() => abortRef.current?.abort()}
+      capabilities={capabilities}
+      pendingAttachments={pendingAttachments}
+      onAttachFiles={handleAttachFiles}
+      onRemoveAttachment={handleRemoveAttachment}
     />
   );
   return (

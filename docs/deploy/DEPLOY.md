@@ -152,6 +152,11 @@ In cPanel → **Cron Jobs**, add:
    15 2 * * * BACKUP_DIR=/home/<OWNER: cpanel_user>/backups/istiak-ads ENV_FILE=/home/<OWNER: cpanel_user>/istiak-ads-erp/backend/.env /home/<OWNER: cpanel_user>/istiak-ads-erp/backup_db.sh >> /home/<OWNER: cpanel_user>/istiak-ads-erp/logs/backup.log 2>&1
    ```
 
+3. **Iris attachment 30-day cleanup (03:00 AM daily):**
+   ```cron
+   0 3 * * * cd /home/<OWNER: cpanel_user>/istiak-ads-erp/backend && /home/<OWNER: cpanel_user>/virtualenv/istiak-ads-erp/backend/3.12/bin/python manage.py cleanup_iris_attachments --days 30 --settings=config.settings.prod >> /home/<OWNER: cpanel_user>/istiak-ads-erp/logs/cleanup_attachments.log 2>&1
+   ```
+
 ---
 
 ## 11. Smoke Test Checklist

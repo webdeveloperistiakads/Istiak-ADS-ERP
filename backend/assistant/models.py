@@ -47,3 +47,46 @@ class Message(TenantModel):
         super().save(*args, **kwargs)
         if adding:
             Conversation.objects.filter(pk=self.conversation_id).update(updated_at=timezone.now())
+
+
+class Attachment(TenantModel):
+    """Private image/video attachment uploaded to Iris, stored outside public dirs."""
+
+    class Kind(models.TextChoices):
+        IMAGE = "image", "Image"
+        VIDEO = "video", "Video"
+
+    class AnalysisStatus(models.TextChoices):
+        PENDING = "pending", "Pending"
+        ANALYZING = "analyzing", "Analyzing"
+        READY = "ready", "Ready"
+        FAILED = "failed", "Failed"
+
+    public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="iris_attachments"
+    )
+    conversation = models.ForeignKey(
+        Conversation, on_delete=models.CASCADE, null=True, blank=True, related_name="attachments"
+    )
+    message = models.ForeignKey(
+        Message, on_delete=models.CASCADE, null=True, blank=True, related_name="attachments"
+    )
+    kind = models.CharField(max_length=10, choices=Kind.choices)
+    mime_type = models.CharField(max_length=40)
+    original_name = models.CharField(max_length=160)
+    storage_path = models.CharField(max_length=255)
+    size_bytes = models.PositiveIntegerField()
+    duration_seconds = models.FloatField(null=True, blank=True)
+    analysis_status = models.CharField(
+        max_length=20, choices=AnalysisStatus.choices, default=AnalysisStatus.PENDING
+    )
+    analysis_text = models.TextField(blank=True, default="")
+    analysis_error = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        db_table = "assistant_attachments"
+        ordering = ["created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.kind}:{self.public_id}"

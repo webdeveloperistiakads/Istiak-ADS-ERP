@@ -12,7 +12,7 @@ import pytest
 from django.utils import timezone
 
 from accounts.models import AuthChallenge
-from assistant.models import Conversation
+from assistant.models import Attachment, Conversation
 from attendance.models import BreakEntry, LeaveRequest, Meeting, SyncRun
 from complaints.models import Complaint
 from config.urls import urlpatterns
@@ -244,6 +244,14 @@ ROUTES: dict[str, RouteSpec] = {
     "api/v1/me/points": route("GET", "/api/v1/me/points"),
     "api/v1/leaderboards/kpi": route("GET", "/api/v1/leaderboards/kpi"),
     "api/v1/assistant/chat": route("POST", "/api/v1/assistant/chat"),
+    "api/v1/assistant/capabilities": route("GET", "/api/v1/assistant/capabilities"),
+    "api/v1/assistant/attachments": route("POST", "/api/v1/assistant/attachments"),
+    "api/v1/assistant/attachments/<str:attachment_id>": route(
+        "GET", "/api/v1/assistant/attachments/missing"
+    ),
+    "api/v1/assistant/attachments/<str:attachment_id>/status": route(
+        "GET", "/api/v1/assistant/attachments/missing/status"
+    ),
     "api/v1/assistant/voice": route("GET", "/api/v1/assistant/voice"),
     "api/v1/assistant/transcribe": route("POST", "/api/v1/assistant/transcribe"),
     "api/v1/assistant/tasks/optimize": route("POST", "/api/v1/assistant/tasks/optimize"),
@@ -574,6 +582,20 @@ FOREIGN_ROUTES = (
         "/api/v1/assistant/conversations/{conversation}",
         None,
     ),
+    (
+        "api/v1/assistant/attachments/<str:attachment_id>",
+        "employee",
+        "GET",
+        "/api/v1/assistant/attachments/{attachment}",
+        None,
+    ),
+    (
+        "api/v1/assistant/attachments/<str:attachment_id>/status",
+        "employee",
+        "GET",
+        "/api/v1/assistant/attachments/{attachment}/status",
+        None,
+    ),
 )
 
 
@@ -786,6 +808,15 @@ def foreign_sweep(company_a, company_b):
     conversation = Conversation.all_companies.create(
         company=company_b, user=b_user, title="Foreign Iris chat"
     )
+    attachment = Attachment.all_companies.create(
+        company=company_b,
+        user=b_user,
+        kind="image",
+        mime_type="image/png",
+        original_name="foreign.png",
+        storage_path="iris_attachments/0/foreign.png",
+        size_bytes=123,
+    )
     draft = IrisTaskDraft.all_companies.create(
         company=company_b,
         user=b_user,
@@ -805,6 +836,7 @@ def foreign_sweep(company_a, company_b):
             "employee_notice": employee_notice.public_id,
             "admin_notice": admin_notice.public_id,
             "break": break_entry.public_id,
+            "attachment": str(attachment.public_id),
             "employee": b_employee.employee_code,
             "department": b_department.public_id,
             "role": b_job_role.public_id,

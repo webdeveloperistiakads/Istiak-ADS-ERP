@@ -2,17 +2,38 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Check, Copy, Square, Volume2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Copy, Film, Paperclip, Square, Volume2, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
 import { IRIS_MAX_MESSAGE_CHARS } from "@/lib/iris/chat-logic";
 import { nearChatBottom, sendsOnEnter } from "@/lib/iris/history";
-import type { IrisMessage, IrisTaskDraftBatchPayload } from "@/lib/iris/types";
+import type { IrisAttachment, IrisCapabilities, IrisMessage, IrisTaskDraftBatchPayload } from "@/lib/iris/types";
 import type { UserRole } from "@/types";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { SpeechToText } from "@/features/speech-to-text";
 import { DraftCards } from "./draft-cards";
 import { IrisAvatar } from "./iris-avatar";
+
+export interface PendingAttachment {
+  localId: string;
+  name: string;
+  kind: "image" | "video";
+  previewUrl: string;
+  durationSeconds?: number | null;
+  progress: number;
+  status: "uploading" | "ready" | "error";
+  error?: string;
+  uploaded?: IrisAttachment;
+}
+
+function formatDuration(seconds?: number | null): string {
+  if (!seconds || !Number.isFinite(seconds)) return "";
+  const total = Math.round(seconds);
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${mins}:${secs.toString().padStart(2, "0")}`;
+}
 
 const EXAMPLES = {
   admin: [
@@ -87,6 +108,7 @@ export function MessageBubble({
 }) {
   const [copied, setCopied] = React.useState(false);
   const [copyError, setCopyError] = React.useState(false);
+  const [lightbox, setLightbox] = React.useState<IrisAttachment | null>(null);
   const user = message.role === "user";
   const draftBatch = !user && message.content ? parseTaskDrafts(message.content) : null;
   const copy = async () => {
@@ -139,7 +161,53 @@ export function MessageBubble({
               <span className="ml-2 text-xs text-muted">{message.status ?? "Thinking…"}</span>
             </span>
           ) : user ? (
-            <p className="whitespace-pre-wrap">{message.content}</p>
+            <div className="space-y-2">
+              {message.attachments && message.attachments.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {message.attachments.map((att) =>
+                    att.kind === "image" ? (
+                      <button
+                        key={att.id}
+                        type="button"
+                        onClick={() => setLightbox(att)}
+                        aria-label={`View ${att.name}`}
+                        className="overflow-hidden rounded-lg border border-white/15 bg-black/20 transition-opacity hover:opacity-90"
+                      >
+                        <img
+                          src={att.url}
+                          alt={att.name}
+                          className="h-24 w-24 object-cover"
+                        />
+                      </button>
+                    ) : (
+                      <div
+                        key={att.id}
+                        className="w-full max-w-xs overflow-hidden rounded-lg border border-white/15 bg-black/30"
+                      >
+                        <video
+                          controls
+                          preload="metadata"
+                          src={att.url}
+                          className="max-h-48 w-full"
+                        />
+                      </div>
+                    ),
+                  )}
+                </div>
+              )}
+              {message.content ? <p className="whitespace-pre-wrap">{message.content}</p> : null}
+              <Dialog open={Boolean(lightbox)} onOpenChange={(open) => !open && setLightbox(null)}>
+                <DialogContent title={lightbox?.name ?? "Image preview"} description="Attached image">
+                  {lightbox && (
+                    <img
+                      src={lightbox.url}
+                      alt={lightbox.name}
+                      className="max-h-[75vh] w-full rounded-lg object-contain"
+                    />
+                  )}
+                </DialogContent>
+              </Dialog>
+            </div>
           ) : draftBatch ? (
             <DraftCards payload={draftBatch} role={role} />
           ) : (
@@ -234,6 +302,10 @@ interface Props {
   onTranscript: (text: string) => void;
   onListeningChange: (active: boolean) => void;
   onStop: () => void;
+  capabilities?: IrisCapabilities;
+  pendingAttachments?: PendingAttachment[];
+  onAttachFiles?: (files: File[]) => void;
+  onRemoveAttachment?: (localId: string) => void;
 }
 export function ChatBody({
   role,
@@ -249,8 +321,14 @@ export function ChatBody({
   onTranscript,
   onListeningChange,
   onStop,
+  capabilities,
+  pendingAttachments = [],
+  onAttachFiles,
+  onRemoveAttachment,
 }: Props) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
+  const fileInputRef = React.useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = React.useState(false);
   const [speechPreview, setSpeechPreview] = React.useState("");
   const shownDraft =
     listening && speechPreview ? [draft.trim(), speechPreview].filter(Boolean).join(" ") : draft;
@@ -279,8 +357,17 @@ export function ChatBody({
       node.style.height = `${Math.min(168, node.scrollHeight)}px`;
     }
   }, [shownDraft]);
+  const attachmentsEnabled = Boolean(capabilities?.images || capabilities?.videos);
+  const isUploading = pendingAttachments.some((a) => a.status === "uploading");
+  const hasReadyAttachments = pendingAttachments.some((a) => a.status === "ready");
+  const acceptTypes = [
+    ...(capabilities?.images ? ["image/jpeg", "image/png", "image/webp"] : []),
+    ...(capabilities?.videos ? ["video/mp4", "video/quicktime", "video/webm"] : []),
+  ].join(",");
+
   const send = (text: string) => {
-    if (locked || listening || !text.trim()) return;
+    if (locked || listening || isUploading) return;
+    if (!text.trim() && !hasReadyAttachments) return;
     following.current = true;
     setNewMessages(false);
     onSend(text);
@@ -330,6 +417,17 @@ export function ChatBody({
                     <ArrowUp className="size-3 shrink-0 rotate-45 text-sky-text" />
                   </button>
                 ))}
+                {capabilities?.images && (
+                  <button
+                    type="button"
+                    disabled={locked}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="col-span-2 flex items-center justify-between gap-3 rounded-xl border border-sky/25 bg-sky/10 px-4 py-3 text-left text-xs leading-5 text-sky-text transition-colors hover:border-sky/40 hover:bg-sky/15"
+                  >
+                    <span>Upload a screenshot and ask Iris about it</span>
+                    <Paperclip className="size-3.5 shrink-0" />
+                  </button>
+                )}
               </div>
             </div>
           ) : (
@@ -363,7 +461,75 @@ export function ChatBody({
         }}
       >
         <div className="mx-auto max-w-[760px]">
-          <div className="rounded-2xl border border-white/15 bg-white/[0.04] p-2 focus-within:border-sky/40 focus-within:ring-2 focus-within:ring-sky/10">
+          <div
+            onDragOver={(e) => {
+              if (!attachmentsEnabled) return;
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              if (!attachmentsEnabled) return;
+              e.preventDefault();
+              setDragging(false);
+              const dropped = Array.from(e.dataTransfer.files);
+              if (dropped.length) onAttachFiles?.(dropped);
+            }}
+            className={cn(
+              "rounded-2xl border bg-white/[0.04] p-2 focus-within:border-sky/40 focus-within:ring-2 focus-within:ring-sky/10",
+              dragging ? "border-sky/60 bg-sky/10" : "border-white/15",
+            )}
+          >
+            {pendingAttachments.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-2 px-1">
+                {pendingAttachments.map((att) => (
+                  <div
+                    key={att.localId}
+                    className={cn(
+                      "relative flex w-44 items-center gap-2 rounded-xl border p-1.5 text-xs",
+                      att.status === "error"
+                        ? "border-danger/50 bg-danger/10 text-danger-text"
+                        : "border-white/15 bg-white/[0.05] text-white",
+                    )}
+                  >
+                    {att.kind === "image" ? (
+                      <img
+                        src={att.previewUrl}
+                        alt={att.name}
+                        className="size-10 shrink-0 rounded-lg object-cover"
+                      />
+                    ) : (
+                      <div className="flex size-10 shrink-0 flex-col items-center justify-center rounded-lg bg-black/30 text-[10px] text-sky-text">
+                        <Film className="size-4" />
+                        {att.durationSeconds ? <span>{formatDuration(att.durationSeconds)}</span> : null}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[11px] font-medium">{att.name}</p>
+                      {att.status === "uploading" && (
+                        <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/15">
+                          <div
+                            className="h-full bg-sky-text transition-all"
+                            style={{ width: `${att.progress}%` }}
+                          />
+                        </div>
+                      )}
+                      {att.status === "error" && (
+                        <p className="truncate text-[10px] text-danger-text">{att.error}</p>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveAttachment?.(att.localId)}
+                      aria-label={`Remove ${att.name}`}
+                      className="rounded-full p-0.5 text-muted hover:bg-white/10 hover:text-white"
+                    >
+                      <X className="size-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
             <label htmlFor={inputId} className="sr-only">
               Message Iris
             </label>
@@ -376,6 +542,14 @@ export function ChatBody({
               maxLength={IRIS_MAX_MESSAGE_CHARS}
               rows={1}
               onChange={(e) => onDraftChange(e.target.value)}
+              onPaste={(e) => {
+                if (!attachmentsEnabled) return;
+                const pasted = Array.from(e.clipboardData.files);
+                if (pasted.length) {
+                  e.preventDefault();
+                  onAttachFiles?.(pasted);
+                }
+              }}
               onKeyDown={(e) => {
                 if (sendsOnEnter(e.key, e.shiftKey, e.nativeEvent.isComposing)) {
                   e.preventDefault();
@@ -389,6 +563,33 @@ export function ChatBody({
               <p className="flex-1 px-2 text-[10px] text-muted">
                 {draft.length >= 1800 ? `${draft.length} / 2000` : "Shift + Enter for a new line"}
               </p>
+              {attachmentsEnabled && (
+                <>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    multiple
+                    accept={acceptTypes}
+                    aria-label="Choose image or video attachment"
+                    className="hidden"
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files ?? []);
+                      if (files.length) onAttachFiles?.(files);
+                      e.target.value = "";
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || locked}
+                    onClick={() => fileInputRef.current?.click()}
+                    aria-label="Attach image or video"
+                    title="Attach image or video"
+                    className="flex h-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] px-2.5 text-body transition-colors hover:border-sky/40 hover:text-white disabled:opacity-40"
+                  >
+                    <Paperclip className="size-4" />
+                  </button>
+                </>
+              )}
               <SpeechToText
                 disabled={busy || locked}
                 onTranscript={onTranscript}
@@ -407,7 +608,7 @@ export function ChatBody({
               ) : (
                 <button
                   type="submit"
-                  disabled={locked || !draft.trim() || listening}
+                  disabled={locked || isUploading || (!draft.trim() && !hasReadyAttachments) || listening}
                   aria-label="Send message"
                   className="gloss rounded-xl border border-white/30 p-2 text-navy disabled:opacity-40"
                 >

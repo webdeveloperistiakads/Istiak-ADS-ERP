@@ -2,10 +2,32 @@ import type { UserRole } from "@/types";
 
 export type IrisRole = "user" | "assistant";
 
+export interface IrisAttachment {
+  id: string;
+  kind: "image" | "video";
+  mimeType: string;
+  name: string;
+  sizeBytes: number;
+  durationSeconds?: number | null;
+  url: string;
+  analysisStatus: "pending" | "analyzing" | "ready" | "failed";
+  analysisError?: string;
+}
+
+export interface IrisCapabilities {
+  images: boolean;
+  videos: boolean;
+  maxImageMb: number;
+  maxVideoMb: number;
+  maxVideoSeconds: number;
+  maxAttachments: number;
+}
+
 export interface IrisMessage {
   id: string;
   role: IrisRole;
   content: string;
+  attachments?: IrisAttachment[];
   createdAt?: string;
   /** True while tokens are still arriving. */
   streaming?: boolean;
@@ -42,6 +64,7 @@ export interface IrisStreamEvent {
 export interface IrisSendInput {
   role: UserRole;
   message: string;
+  attachmentIds?: string[];
   conversationId?: string;
   onToken: (token: string) => void;
   onStatus?: (status: string) => void;
@@ -121,6 +144,8 @@ export interface IrisClient {
     patch: { title?: string; pinned?: boolean },
   ): Promise<IrisConversationSummary>;
   sendMessage(input: IrisSendInput): Promise<IrisSendResult>;
+  getCapabilities?(): Promise<IrisCapabilities>;
+  uploadAttachment?(file: File, onProgress?: (percent: number) => void): Promise<IrisAttachment>;
   getTaskDraftBatch?(id: string): Promise<IrisTaskDraftBatchPayload | null>;
   confirmTaskDrafts?(input: ConfirmTaskDraftsInput): Promise<{ createdTasks: unknown[] }>;
   discardTaskDrafts?(input: DiscardTaskDraftsInput): Promise<{ ok: boolean }>;

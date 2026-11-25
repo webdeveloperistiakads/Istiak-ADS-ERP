@@ -19,5 +19,6 @@ REST_FRAMEWORK = {
         "user_write": "100000/min",
         "user_sync": "100000/min",
         "assistant_chat": "100000/min",
+        "assistant_upload": "100000/hour",
     },
 }
