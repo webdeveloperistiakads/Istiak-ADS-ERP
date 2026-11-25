@@ -22,8 +22,22 @@ if ".trycloudflare.com" not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append(".trycloudflare.com")
 
 CSRF_TRUSTED_ORIGINS = env.list(
-    "CSRF_TRUSTED_ORIGINS", default=["http://localhost:3000", "http://127.0.0.1:3000"]
+    "CSRF_TRUSTED_ORIGINS",
+    default=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3001",
+        "http://localhost:3002",
+        "http://127.0.0.1:3002",
+    ],
 )
+for port in (3000, 3001, 3002):
+    for host in ("localhost", "127.0.0.1"):
+        origin = f"http://{host}:{port}"
+        if origin not in CSRF_TRUSTED_ORIGINS:
+            CSRF_TRUSTED_ORIGINS.append(origin)
+
 if "https://*.trycloudflare.com" not in CSRF_TRUSTED_ORIGINS:
     CSRF_TRUSTED_ORIGINS.append("https://*.trycloudflare.com")
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
@@ -33,7 +47,9 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 # microphone on HTTPS or localhost).
 if env.bool("DEV_TRUST_LAN_ORIGINS", default=True):
     lan = [
-        *lan_frontend_origins(),
+        *lan_frontend_origins(3000),
+        *lan_frontend_origins(3001),
+        *lan_frontend_origins(3002),
         "https://localhost:3443",
         "https://127.0.0.1:3443",
         *lan_frontend_origins(3443, "https"),

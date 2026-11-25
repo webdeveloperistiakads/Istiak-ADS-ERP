@@ -397,18 +397,18 @@ break action APIs remain outside B8a. See [run instructions](../../backend/READM
 | How to test | Later same-company count accuracy, actor/subject isolation, audit rollback behavior, and redaction of passwords and answers |
 | Known limitations | Not implemented; retention needs owner confirmation |
 
-### Fingerprint attendance — planned (Phase 2)
+### Stellar Fingerprint Integration (Phase 2)
 
-| Field | Planned description |
+| Field | Description |
 | --- | --- |
-| Purpose | Record office check-in/check-out from the Stellar fingerprint device |
-| How it works | Office PC sync tool pushes punches with a device credential; Excel/CSV import fallback; device user IDs mapped to employees; daily records derived using office schedules; see [Project](Project.md#phase-2--fingerprint-attendance) |
-| Key files | No implementation; outline tables in [Database](../archive/laravel/Database.md#later-phase-tables), planned endpoints in [backend](../archive/laravel/backend.md#endpoint-inventory) |
-| API endpoints | Planned `/attendance/sync`, `/attendance/imports`, `/attendance`, `/attendance/devices`, `/employees/{employee}/device-ids`, `/attendance/unmapped`, `/me/attendance` |
-| Database tables | Planned `attendance_devices`, `employee_device_ids`, `attendance_punches`, `attendance_imports`, `attendance_records` |
-| Permissions | Planned `attendance.view`, `.import`, `.manage-devices`, `.view-own` |
-| How to test | Later idempotent re-sync, unmapped punches, late/absent derivation, import validation, own-only employee access |
-| Known limitations | Not authorized; device model, integration method, office PC OS, and late rules are pending |
+| Purpose | Record office check-in/check-out from Stellar RAMS biometric fingerprint devices with automated shift derivation, late/overtime calculation, and admin management. |
+| How it works | **Sync Engine (`attendance/stellar.py`, `attendance/sync.py`)**: Runs via management command `python manage.py sync_stellar` (scheduled or manual trigger). Connects to Stellar RAMS JSON API (`https://rumytechnologies.com/rams/json_api`).<br>• **Cutoff Rule**: Punches occurring before 04:00 AM local time (`Asia/Dhaka`) count toward the previous calendar day's shift.<br>• **Deduplication**: Rapid consecutive punches within 120 seconds are discarded.<br>• **Derivation**: Earliest punch of the shift = Check-in (Login); latest punch = Check-out (Logout).<br>• **Late & Overtime**: Reuses company policy grace period (`is_late`) and office end times (`overtime_minutes`) to set status and generate pending `OvertimeEntry`.<br>• **Admin Protection**: Records modified by an admin (`source='admin_edit'`) are never overwritten by automated syncs.<br>• **Unmapped Holding**: Punches from unknown device usernames are stored in `attendance_punches` with `matched=False`. Linking an employee immediately re-evaluates holding punches retroactively. |
+| Key files | `backend/attendance/stellar.py`, `backend/attendance/sync.py`, `backend/attendance/views.py`, `backend/attendance/management/commands/sync_stellar.py`, `frontend/src/app/(admin)/admin/fingerprint/page.tsx`, `frontend/src/features/me/attendance-screen.tsx`, `frontend/src/features/work/attendance-screen.tsx` |
+| API endpoints | **Admin**: `GET /api/v1/admin/fingerprint/status`, `GET /api/v1/admin/fingerprint/employees`, `POST /api/v1/admin/fingerprint/link`, `POST /api/v1/admin/fingerprint/devices/add`, `POST /api/v1/admin/fingerprint/devices/remove`, `GET /api/v1/admin/fingerprint/unmatched`, `POST /api/v1/admin/fingerprint/sync`, `GET /api/v1/admin/attendance/corrections`, `POST /api/v1/admin/attendance/corrections/<id>/approve`, `POST /api/v1/admin/attendance/corrections/<id>/reject`, `POST /api/v1/admin/attendance/edit`.<br>**Employee**: `GET /api/v1/me/attendance/corrections`, `POST /api/v1/me/attendance/corrections`. |
+| Database tables | `attendance_punches`, `attendance_sync_states`, `attendance_corrections`, `attendance_records`, `overtime_entries`, `people_employees` (columns: `rams_username`, `fingerprint_status`, `fingerprint_enrolled_at`). |
+| Permissions | Admin endpoints restricted to admin roles with multi-tenant company isolation; employee endpoints restricted to own data with 404 on other employees. |
+| Environment Variables | `STELLAR_AUTH_USER`: RAMS organization username.<br>`STELLAR_AUTH_CODE`: RAMS secret auth code (must NEVER be committed or logged).<br>`STELLAR_DEVICE_IDS`: Comma-separated list of terminal device IDs.<br>• *Fallback behavior*: If any variable is missing or equals `'REPLACE_ME'`, the sync engine logs a warning and exits code 0 without crashing. The admin status card displays unconfigured warning with disabled sync button. |
+| Correction Flow | 1. Employee identifies a missing or incorrect punch on `/me/attendance` and submits a correction request (`work_date`, `field` = `login` or `logout`, `new_time`, `reason`).<br>2. An in-app notification is sent to the admin team.<br>3. Admin reviews pending requests on `/admin/fingerprint` or `/admin/attendance/corrections` and approves or rejects with a reason.<br>4. On approval, `AttendanceRecord` is created/updated with `source='admin_edit'`, recalculating late status and overtime if eligible, and a confirmation notification is delivered to the employee. |
 
 ### Points and leaderboard — planned (Phase 3)
 
@@ -1139,6 +1139,26 @@ Use this field set for every new entry; prepend entries rather than replacing hi
 - 2026-11-17 � B12d+e: added admin/me HTTP adapters, exhaustive method connection guard and 103 passing HTTP tests; live settings/increment/reply/salary/report/meeting/complaint/notification checks pass; break start/stop blocked by seed_demo attendance ending Nov 10; backend/UI/DTOs unchanged.
 
 - 2026-11-17: chore/seed-today adds idempotent current-day check-ins after historical seeding; verifies tenant/status filtering, Dhaka date boundaries and seeded break start/stop; SQLite retained for local development.
+
+## Deployment & Operations: Biometric Sync Scheduling
+
+### Recurring Stellar RAMS Pull Sync
+The management command `python manage.py sync_stellar` imports punches from the Stellar RAMS biometric terminal and updates attendance records.
+
+#### Concurrency Lock
+`sync_stellar` enforces a cross-platform non-blocking file lock using `filelock`. If an earlier sync run is still executing, any overlapping invocation exits gracefully with code 0 and logs:
+`Stellar sync is already running; skipping.`
+
+#### Scheduling Configuration
+- **Linux / cPanel cron** (runs every 5 minutes):
+  ```bash
+  */5 * * * * cd /path/to/backend && /path/to/venv/bin/python manage.py sync_stellar >> /var/log/stellar_sync.log 2>&1
+  ```
+- **Windows Local Dev / Task Scheduler**:
+  - Program/action: `python.exe` (or full path to `backend/.venv/Scripts/python.exe`)
+  - Arguments: `manage.py sync_stellar`
+  - Start in: full path to `backend/` folder
+  - Trigger: Repeat every 5 minutes indefinitely.
 
 ## Iris System Prompt
 

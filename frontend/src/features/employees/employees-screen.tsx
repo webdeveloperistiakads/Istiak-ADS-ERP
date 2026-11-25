@@ -56,7 +56,14 @@ export function EmployeesScreen() {
   const counts = employeeCounts(employees, "departmentId");
   const rows = filterEmployees(employees, filters);
   const update = <K extends keyof EmployeeFilters>(key: K, value: EmployeeFilters[K]) =>
-    setFilters((previous) => ({ ...previous, [key]: value }));
+    setFilters((previous) => ({
+      ...previous,
+      [key]: value,
+      ...(key === "departmentId" &&
+      !roles.some((role) => role.id === previous.roleId && (value === "all" || role.departmentId === value))
+        ? { roleId: "all" }
+        : {}),
+    }));
 
   const allColumns: Column<Employee>[] = [
     {
@@ -218,7 +225,11 @@ export function EmployeesScreen() {
             onChange={(value) => update("roleId", value)}
             options={[
               { value: "all", label: t("people.allRoles") },
-              ...roles.map((r) => ({ value: r.id, label: r.name })),
+              ...roles
+                .filter(
+                  (role) => filters.departmentId === "all" || role.departmentId === filters.departmentId,
+                )
+                .map((r) => ({ value: r.id, label: r.name })),
             ]}
           />
           <SegmentedControl

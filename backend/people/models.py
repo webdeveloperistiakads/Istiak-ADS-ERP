@@ -76,6 +76,16 @@ class Employee(TenantModel):
     grace_minutes = models.SmallIntegerField(default=10)
     weekly_off = models.JSONField(default=list)
     fingerprint_id = models.CharField(max_length=50, blank=True, default="")
+    rams_username = models.CharField(max_length=64, blank=True, default="")
+    fingerprint_status = models.CharField(
+        max_length=32,
+        choices=[
+            ("not_linked", "Not Linked"),
+            ("added_to_machine", "Added to Machine"),
+            ("active", "Active"),
+        ],
+        default="not_linked",
+    )
     reports_to = models.ForeignKey(
         "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
@@ -88,6 +98,15 @@ class Employee(TenantModel):
         constraints = [
             models.UniqueConstraint(fields=["company", "employee_code"], name="employees_code_uq"),
             models.UniqueConstraint(fields=["company", "user"], name="employees_user_uq"),
+            models.UniqueConstraint(
+                fields=["company", "rams_username"],
+                condition=~Q(rams_username=""),
+                name="employees_rams_username_uq",
+            ),
+            models.CheckConstraint(
+                condition=Q(fingerprint_status__in=["not_linked", "added_to_machine", "active"]),
+                name="employees_fingerprint_status_valid",
+            ),
             models.CheckConstraint(
                 condition=Q(employee_code__regex=r"^IA-[0-9]{4}$"), name="employees_code_format"
             ),

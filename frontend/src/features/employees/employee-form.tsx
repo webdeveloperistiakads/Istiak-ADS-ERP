@@ -37,6 +37,7 @@ import {
   type EmployeeValues,
 } from "./schemas";
 import { QueryState } from "./query-state";
+import { CatalogPicker } from "./catalog-picker";
 import { LoginSlip } from "./login-slip";
 import { ResetPasswordCard } from "./reset-password";
 
@@ -230,7 +231,7 @@ function EmployeeForm({
   const selectField = (
     name: "departmentId" | "roleId" | "reportsTo" | "status",
     label: string,
-    options: { value: string; label: string }[],
+    options: { value: string; label: string }[] = [],
   ) => (
     <Field
       label={label}
@@ -241,15 +242,40 @@ function EmployeeForm({
       <Controller
         control={form.control}
         name={name}
-        render={({ field }) => (
-          <Select
-            id={name}
-            value={field.value || (name === "reportsTo" ? "none" : "")}
-            onChange={(value) => field.onChange(value === "none" ? "" : value)}
-            options={options}
-            invalid={Boolean(errors[name])}
-          />
-        )}
+        render={({ field }) =>
+          name === "departmentId" || name === "roleId" ? (
+            <CatalogPicker
+              id={name}
+              kind={name === "departmentId" ? "department" : "role"}
+              items={
+                name === "departmentId"
+                  ? departments
+                  : roles.filter((role) => role.departmentId === values.departmentId)
+              }
+              departmentId={values.departmentId}
+              value={field.value || ""}
+              onChange={(value) => {
+                form.setValue(name, value, { shouldValidate: true, shouldDirty: true });
+                if (
+                  name === "departmentId" &&
+                  form.getValues("roleId") &&
+                  !roles.some((role) => role.id === form.getValues("roleId") && role.departmentId === value)
+                ) {
+                  form.setValue("roleId", "", { shouldValidate: true, shouldDirty: true });
+                }
+              }}
+              invalid={Boolean(errors[name])}
+            />
+          ) : (
+            <Select
+              id={name}
+              value={field.value || (name === "reportsTo" ? "none" : "")}
+              onChange={(value) => field.onChange(value === "none" ? "" : value)}
+              options={options}
+              invalid={Boolean(errors[name])}
+            />
+          )
+        }
       />
     </Field>
   );
@@ -374,16 +400,8 @@ function EmployeeForm({
               subtitle={t("employeeForm.jobHint")}
             />
             <div className="grid gap-4 sm:grid-cols-3">
-              {selectField(
-                "departmentId",
-                t("people.department"),
-                departments.map((d) => ({ value: d.id, label: d.name })),
-              )}
-              {selectField(
-                "roleId",
-                t("people.role"),
-                roles.map((r) => ({ value: r.id, label: r.name })),
-              )}
+              {selectField("departmentId", t("people.department"))}
+              {selectField("roleId", t("people.role"))}
               <Field
                 htmlFor="joiningDate"
                 label={t("employeeForm.joiningDate")}

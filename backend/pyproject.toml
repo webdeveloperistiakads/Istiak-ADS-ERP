@@ -14,7 +14,7 @@ select = ["E", "F", "W", "I", "B", "UP", "DJ"]
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings.test"
 testpaths = ["tests"]
-addopts = "-q"
+addopts = "-q --basetemp=.pytest_tmp"
 
 [tool.ruff.lint.per-file-ignores]
 "*/migrations/*" = ["E501"]

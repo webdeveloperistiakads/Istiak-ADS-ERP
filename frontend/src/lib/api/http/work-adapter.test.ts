@@ -202,4 +202,15 @@ describe("tasks, leave, KPI, points and attendance", () => {
       "/api/v1/employees/IA-1024/attendance?month=2026-11",
     ]);
   });
+
+  it("fingerprint.machineUsers handles plain array and wrapped results", async () => {
+    const users = [{ id: 1, registration_id: "1024", name_on_machine: "Test User" }];
+    serve(json(200, users), json(200, { count: 1, results: users }));
+    await expect(httpAdapter.fingerprint.machineUsers()).resolves.toEqual(users);
+    await expect(httpAdapter.fingerprint.machineUsers()).resolves.toEqual(users);
+    expect(calls.map((c) => c.url)).toEqual([
+      "/api/v1/admin/fingerprint/machine-users",
+      "/api/v1/admin/fingerprint/machine-users",
+    ]);
+  });
 });

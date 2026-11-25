@@ -5,7 +5,7 @@ import type { WorkData } from "../work-types";
 import { admin, branding, calendar, salary, settings, setTemporaryPassword } from "./admin-adapter";
 import { API_PREFIX, http } from "./fetcher";
 import { breaks, complaints, me, meetings, productivity, reports, shell } from "./me-adapter";
-import { attendance, kpi, leave, points, tasks, withQuery, workExecute } from "./work-adapter";
+import { attendance, fingerprint, kpi, leave, points, tasks, withQuery, workExecute } from "./work-adapter";
 
 /** Live auth (docs/backend/api-contract.md, auth rows). Paths are under /api/v1. */
 const auth: ApiClient["auth"] = {
@@ -95,6 +95,7 @@ export const httpAdapter: ApiClient = {
   kpi,
   points,
   attendance,
+  fingerprint,
   work: { ...workGet, ...workExecute },
   me,
   meetings,

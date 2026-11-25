@@ -126,6 +126,9 @@ export interface AttendanceRecord {
   overtimeMinutes?: number;
   /** Set when an approved Paid Leave request covers the day. */
   leaveRequestId?: string;
+  source?: string;
+  editReason?: string;
+  editedBy?: string;
 }
 
 /** Month-to-date inputs for payroll. */
@@ -183,4 +186,145 @@ export interface ShellStatus {
   scannerOnline: boolean;
   lastSync: TimeString;
   openComplaints: number;
+  linked?: boolean;
+  syncError?: boolean;
 }
+
+export interface FingerprintEmployee {
+  id: string;
+  name: string;
+  department: string;
+  role: string;
+  rams_username: string;
+  fingerprint_status: "not_linked" | "added_to_machine" | "active";
+  last_punch?: string | null;
+}
+
+export interface SuggestedEmployee {
+  id: string;
+  name: string;
+  department: string;
+  score?: number;
+}
+
+export interface UnmatchedPunch {
+  id: number;
+  registration_id: string;
+  rams_username: string;
+  user_name?: string;
+  department?: string;
+  punch_count?: number;
+  last_punch?: string;
+  punched_at: string;
+  device_id: string;
+  suggested_employee?: SuggestedEmployee | null;
+}
+
+export interface StellarDevice {
+  device_id: string;
+  unit_name: string;
+  last_activity: string;
+  status: "online" | "offline";
+}
+
+export interface FingerprintStatus {
+  configured: boolean;
+  last_sync?: string | null;
+  last_error: string;
+  devices: StellarDevice[];
+  device_ids: string[];
+}
+
+export interface MachineUser {
+  id: number;
+  registration_id: string;
+  name_on_machine: string;
+  department: string;
+  phone?: string;
+  device_id: string;
+  last_seen_at?: string | null;
+  last_punch?: string | null;
+  is_linked: boolean;
+  employee?: {
+    id: string;
+    name: string;
+    department: string;
+  } | null;
+  suggested_employee?: SuggestedEmployee | null;
+}
+
+export interface TodayAttendanceSummary {
+  present: number;
+  not_punched: number;
+  on_leave: number;
+  off_day: number;
+  total: number;
+}
+
+export interface TodayAttendancePunchedIn {
+  id: number;
+  registration_id: string;
+  name: string;
+  is_linked: boolean;
+  employee_id?: string | null;
+  department: string;
+  first_punch: string;
+  last_punch?: string | null;
+  is_logged_out: boolean;
+  is_late: boolean;
+  office_start: string;
+}
+
+export interface TodayAttendanceNotPunched {
+  registration_id: string;
+  name: string;
+  is_linked: boolean;
+  employee_id?: string | null;
+  employee_name?: string | null;
+  department: string;
+  office_start: string;
+  status: "not_punched";
+}
+
+export interface TodayAttendanceOnLeave {
+  employee_id: string;
+  name: string;
+  department: string;
+  leave_type: string;
+  status: "on_leave";
+}
+
+export interface TodayAttendanceOffDay {
+  employee_id: string;
+  name: string;
+  department: string;
+  status: "off_day";
+}
+
+export interface TodayAttendanceResponse {
+  work_date: string;
+  as_of?: string | null;
+  summary: TodayAttendanceSummary;
+  punched_in: TodayAttendancePunchedIn[];
+  not_punched: TodayAttendanceNotPunched[];
+  on_leave: TodayAttendanceOnLeave[];
+  off_day: TodayAttendanceOffDay[];
+}
+
+export interface AttendanceCorrection {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  department: string;
+  workDate: string;
+  field: "login" | "logout";
+  oldTime?: string | null;
+  newTime: string;
+  reason: string;
+  status: "pending" | "approved" | "rejected" | "admin_edit";
+  requestedAt: string;
+  decidedBy?: string | null;
+  decidedAt?: string | null;
+  decisionReason?: string;
+}
+

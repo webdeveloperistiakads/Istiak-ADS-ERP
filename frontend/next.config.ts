@@ -36,7 +36,13 @@ function lanAddresses(): string[] {
 }
 
 export default function config(phase: string): NextConfig {
-  if (phase !== PHASE_DEVELOPMENT_SERVER) return nextConfig;
+  if (phase !== PHASE_DEVELOPMENT_SERVER) {
+    // Production build forces HTTP mode; mock mode is strictly development-only.
+    if (process.env.NEXT_PUBLIC_API_MODE === "mock") {
+      process.env.NEXT_PUBLIC_API_MODE = "http";
+    }
+    return nextConfig;
+  }
   return {
     ...nextConfig,
     // Next blocks dev assets/HMR for other hosts unless listed (phone testing on the LAN).

@@ -104,3 +104,35 @@ def test_turning_it_back_on_restores_the_saved_authenticator(settings):
     settings.TWO_FACTOR_ENABLED = True
     body = login(csrf_client(), *SADIA).json()
     assert body["authStep"] == "verify" and body["twoFactorEnabled"] is True
+
+
+def test_prod_two_factor_defaults_true_and_warns_if_disabled_when_debug_false(
+    settings, caplog, monkeypatch
+):
+    import importlib
+    import logging
+
+    from accounts.apps import warn_if_two_factor_disabled
+
+    # 1. Production settings default TWO_FACTOR_ENABLED to True when env var is absent
+    monkeypatch.delenv("TWO_FACTOR_ENABLED", raising=False)
+    monkeypatch.setenv("DJANGO_ALLOWED_HOSTS", "example.com")
+    monkeypatch.setenv("CSRF_TRUSTED_ORIGINS", "https://example.com")
+    import config.settings.prod as prod_settings
+
+    importlib.reload(prod_settings)
+    assert prod_settings.TWO_FACTOR_ENABLED is True
+
+    # 2. Startup warning is logged when DEBUG=False and TWO_FACTOR_ENABLED=False
+    settings.DEBUG = False
+    settings.TWO_FACTOR_ENABLED = False
+    with caplog.at_level(logging.WARNING, logger="accounts.security"):
+        warn_if_two_factor_disabled()
+    assert any("TWO_FACTOR_ENABLED is False while DEBUG=False" in m for m in caplog.messages)
+
+    # 3. No warning when TWO_FACTOR_ENABLED=True
+    caplog.clear()
+    settings.TWO_FACTOR_ENABLED = True
+    with caplog.at_level(logging.WARNING, logger="accounts.security"):
+        warn_if_two_factor_disabled()
+    assert not caplog.messages

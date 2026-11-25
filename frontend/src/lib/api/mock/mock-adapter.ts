@@ -851,6 +851,32 @@ export const mockAdapter: ApiClient = {
           ),
         ),
       ),
+    edit: async () => delay({ employeeId: "IA-1024", date: "2026-11-23", status: "on_time", source: "admin_edit" }),
+    corrections: async () => delay([]),
+    approveCorrection: async () => delay({} as any),
+    rejectCorrection: async () => delay({} as any),
+    myCorrections: async () => delay([]),
+    requestCorrection: async () => delay({} as any),
+  },
+  fingerprint: {
+    employees: async () => delay([]),
+    link: async () => delay({ status: "ok" }),
+    addToMachine: async () => delay({ status: "ok" }),
+    removeFromMachine: async () => delay({ status: "ok" }),
+    unmatched: async () => delay([]),
+    syncNow: async () => delay({ status: "ok" }),
+    status: async () => delay({ configured: false, last_error: "", devices: [], device_ids: [] }),
+    machineUsers: async () => delay([]),
+    today: async () =>
+      delay({
+        work_date: "2026-11-24",
+        summary: { present: 0, not_punched: 0, on_leave: 0, off_day: 0, total: 0 },
+        punched_in: [],
+        not_punched: [],
+        on_leave: [],
+        off_day: [],
+      }),
+    importHistory: async () => delay({ success: true, imported_count: 0, message: "Imported 0 punches." }),
   },
   salary: {
     breakdown: (employeeId, month) =>

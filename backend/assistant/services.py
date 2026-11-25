@@ -57,9 +57,7 @@ def system_prompt(user, conversation, message: str, channel: str = "app") -> str
     if emp:
         dept = (emp.department.name if emp.department else "") or "General"
         office_start = (
-            emp.office_start.strftime("%I:%M %p").lstrip("0")
-            if emp.office_start
-            else "10:00 AM"
+            emp.office_start.strftime("%I:%M %p").lstrip("0") if emp.office_start else "10:00 AM"
         )
         office_end = (
             emp.office_end.strftime("%I:%M %p").lstrip("0") if emp.office_end else "7:00 PM"

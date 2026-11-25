@@ -11,6 +11,7 @@ import math
 import re
 import uuid
 from collections import defaultdict
+from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.db import transaction
@@ -22,15 +23,27 @@ from rest_framework.views import APIView
 
 from attendance import leave
 from attendance.leave import approved_leave, leave_by_day, leave_dto
-from attendance.models import AttendanceRecord, LeaveRequest, OvertimeEntry, SyncRun
+from attendance.models import (
+    AttendanceCorrection,
+    AttendancePunch,
+    AttendanceRecord,
+    LeaveRequest,
+    MachineUser,
+    OvertimeEntry,
+    StellarSyncState,
+    SyncRun,
+)
 from attendance.policy import (
     business_today,
+    business_tz,
     effective_status,
+    is_late,
     local_time,
     overtime_minutes,
     overtime_points,
     policy_for,
 )
+from attendance.sync import get_work_date_for_instant
 from attendance.sync_queue import enqueue_sync
 from core.access import (
     IsAdmin,
@@ -89,6 +102,12 @@ def record_dto(record, employee, policy, overtime_by_day, on_leave=None) -> dict
     minutes = overtime_by_day.get((employee.pk, record.work_date), 0)
     if minutes:
         body["overtimeMinutes"] = minutes
+    if record.source and record.source in ("admin_edit", "fingerprint"):
+        body["source"] = record.source
+    if record.source == "admin_edit":
+        body["editReason"] = record.edit_reason
+        if record.edited_by:
+            body["editedBy"] = record.edited_by.full_name
     return body
 
 
@@ -525,3 +544,1113 @@ class AdminLeaveDecisionView(APIView):
                 LeaveRequest.objects.select_related("employee", "decided_by").get(pk=decided.pk)
             )
         )
+
+
+# --- Stellar RAMS Fingerprint & Attendance Corrections ---
+
+
+def correction_dto(correction: AttendanceCorrection) -> dict:
+    emp = correction.employee
+    user = emp.user
+    dept = emp.department
+    return {
+        "id": correction.public_id,
+        "employeeId": emp.employee_code,
+        "employeeName": user.full_name,
+        "department": dept.name if dept else "",
+        "workDate": correction.work_date.isoformat(),
+        "field": correction.field,
+        "oldTime": correction.old_time.strftime("%H:%M") if correction.old_time else None,
+        "newTime": correction.new_time.strftime("%H:%M") if correction.new_time else None,
+        "reason": correction.reason,
+        "status": correction.status,
+        "requestedAt": correction.created_at.isoformat(),
+        "decidedBy": correction.decided_by.full_name if correction.decided_by else None,
+        "decidedAt": correction.decided_at.isoformat() if correction.decided_at else None,
+        "decisionReason": correction.decision_reason,
+    }
+
+
+class AdminFingerprintEmployeesView(APIView):
+    """GET /api/v1/admin/fingerprint/employees: roster with RAMS username, status, last punch."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+
+        employees = (
+            Employee.objects.filter(company=request.user.company)
+            .select_related("user", "department", "job_role")
+            .order_by("employee_code")
+        )
+
+        # Latest punch per employee (by employee_id OR provider_person_id)
+        punches = AttendancePunch.objects.filter(
+            company=request.user.company
+        ).order_by("-punched_at")
+        punch_by_emp_id = {}
+        punch_by_reg_id = {}
+        for p in punches:
+            if p.employee_id and p.employee_id not in punch_by_emp_id:
+                punch_by_emp_id[p.employee_id] = p.punched_at.isoformat()
+            reg = (p.provider_person_id or "").strip().lower()
+            if reg and reg not in punch_by_reg_id:
+                punch_by_reg_id[reg] = p.punched_at.isoformat()
+
+        result = []
+        for emp in employees:
+            last_punch = punch_by_emp_id.get(emp.pk)
+            if not last_punch and emp.rams_username:
+                last_punch = punch_by_reg_id.get(emp.rams_username.strip().lower())
+            if not last_punch and emp.fingerprint_id:
+                last_punch = punch_by_reg_id.get(emp.fingerprint_id.strip().lower())
+            result.append(
+                {
+                    "id": emp.employee_code,
+                    "name": emp.user.full_name,
+                    "department": emp.department.name if emp.department else "",
+                    "role": emp.job_role.name if emp.job_role else "",
+                    "rams_username": emp.rams_username,
+                    "fingerprint_status": emp.fingerprint_status,
+                    "last_punch": last_punch,
+                }
+            )
+        return Response(result)
+
+
+class AdminFingerprintLinkView(APIView):
+    """POST /api/v1/admin/fingerprint/link: map employee to RAMS username and link past punches."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        from attendance.sync import link_employee_rams_username
+
+        data = request.data if isinstance(request.data, dict) else {}
+        employee_id = data.get("employee_id")
+        rams_username = str(data.get("rams_username", "")).strip()
+
+        if not employee_id or not rams_username:
+            raise ValidationError(
+                {"non_field_errors": ["employee_id and rams_username are required."]}
+            )
+
+        employee = get_scoped_or_404(
+            Employee.objects.select_related("user"), employee_code=employee_id
+        )
+        employee = link_employee_rams_username(request.user.company, employee, rams_username)
+        linked_count = getattr(employee, "linked_punches", 0)
+
+        record_audit(
+            request,
+            action="fingerprint.link",
+            subject_type="employee",
+            subject_public_id=employee.employee_code,
+            metadata={"rams_username": rams_username, "linked_punches": linked_count},
+        )
+
+        return Response(
+            {
+                "status": "ok",
+                "linked_punches": linked_count,
+                "fingerprint_status": employee.fingerprint_status,
+                "rams_username": employee.rams_username,
+            }
+        )
+
+
+class AdminFingerprintAddToMachineView(APIView):
+    """POST /api/v1/admin/fingerprint/add-to-machine: push user profile to machine."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        from attendance.stellar import StellarClient
+
+        data = request.data if isinstance(request.data, dict) else {}
+        employee_id = data.get("employee_id")
+        if not employee_id:
+            raise ValidationError({"employee_id": ["employee_id is required."]})
+
+        employee = get_scoped_or_404(Employee, employee_code=employee_id)
+        if not employee.rams_username:
+            raise ValidationError(
+                {"rams_username": ["Employee must be linked to a RAMS username first."]}
+            )
+
+        client = StellarClient()
+        res = client.add_user(employee.rams_username)
+        if res.get("status") == "error" and res.get("error") != "credentials_not_configured":
+            return Response(res, status=400)
+
+        if employee.fingerprint_status == "not_linked":
+            employee.fingerprint_status = "added_to_machine"
+            employee.save(update_fields=["fingerprint_status"])
+
+        record_audit(
+            request,
+            action="fingerprint.add_to_machine",
+            subject_type="employee",
+            subject_public_id=employee.employee_code,
+            metadata={"rams_username": employee.rams_username},
+        )
+
+        return Response(
+            {
+                "status": "ok",
+                "message": "Employee pushed to machine.",
+                "fingerprint_status": employee.fingerprint_status,
+            }
+        )
+
+
+class AdminFingerprintRemoveFromMachineView(APIView):
+    """POST /api/v1/admin/fingerprint/remove-from-machine: offboard user from machine."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        from attendance.stellar import StellarClient
+
+        data = request.data if isinstance(request.data, dict) else {}
+        employee_id = data.get("employee_id")
+        if not employee_id:
+            raise ValidationError({"employee_id": ["employee_id is required."]})
+
+        employee = get_scoped_or_404(Employee, employee_code=employee_id)
+        client = StellarClient()
+        if employee.rams_username:
+            client.remove_user_from_device(employee.rams_username)
+
+        employee.fingerprint_status = "not_linked"
+        employee.save(update_fields=["fingerprint_status"])
+
+        record_audit(
+            request,
+            action="fingerprint.remove_from_machine",
+            subject_type="employee",
+            subject_public_id=employee.employee_code,
+            metadata={"rams_username": employee.rams_username},
+        )
+
+        return Response(
+            {
+                "status": "ok",
+                "message": "Employee removed from machine.",
+                "fingerprint_status": "not_linked",
+            }
+        )
+
+
+def find_best_employee_match(name_on_machine: str, employees: list) -> dict | None:
+    """Find closest employee by name using exact, substring, or Levenshtein/difflib ratio."""
+    import difflib
+
+    if not name_on_machine or not name_on_machine.strip():
+        return None
+    cleaned = name_on_machine.strip().lower()
+    best_emp = None
+    best_score = 0.0
+
+    for emp in employees:
+        full_name = (emp.user.full_name or "").strip().lower()
+        if not full_name:
+            continue
+        if cleaned == full_name:
+            score = 1.0
+        elif cleaned in full_name or full_name in cleaned:
+            score = 0.85
+        else:
+            score = difflib.SequenceMatcher(None, cleaned, full_name).ratio()
+
+        if score > best_score:
+            best_score = score
+            best_emp = emp
+
+    if best_emp and best_score >= 0.55:
+        return {
+            "id": best_emp.employee_code,
+            "name": best_emp.user.full_name,
+            "department": best_emp.department.name if best_emp.department else "",
+            "score": round(best_score, 2),
+        }
+    return None
+
+
+class AdminFingerprintUnmatchedView(APIView):
+    """GET /api/v1/admin/fingerprint/unmatched: grouped unmatched punches with suggestions."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        company = request.user.company
+        unmatched_punches = AttendancePunch.objects.filter(
+            company=company, employee__isnull=True
+        ).order_by("-punched_at")[:500]
+
+        employees = list(
+            Employee.objects.filter(company=company)
+            .select_related("user", "department")
+            .order_by("employee_code")
+        )
+
+        groups: dict[str, dict] = {}
+        for p in unmatched_punches:
+            reg_id = p.provider_person_id
+            if reg_id not in groups:
+                raw = p.raw_payload if isinstance(p.raw_payload, dict) else {}
+                user_name = str(raw.get("user_name") or raw.get("name") or "").strip()
+                dept = str(raw.get("department") or raw.get("dept_name") or "").strip()
+                groups[reg_id] = {
+                    "id": p.pk,
+                    "registration_id": reg_id,
+                    "rams_username": reg_id,
+                    "user_name": user_name,
+                    "department": dept,
+                    "punch_count": 0,
+                    "last_punch": p.punched_at.isoformat(),
+                    "punched_at": p.punched_at.isoformat(),
+                    "device_id": p.provider_device_id,
+                }
+            groups[reg_id]["punch_count"] += 1
+            if not groups[reg_id]["user_name"]:
+                raw = p.raw_payload if isinstance(p.raw_payload, dict) else {}
+                val = raw.get("user_name") or raw.get("name") or ""
+                groups[reg_id]["user_name"] = str(val).strip()
+            if not groups[reg_id]["department"]:
+                raw = p.raw_payload if isinstance(p.raw_payload, dict) else {}
+                val = raw.get("department") or raw.get("dept_name") or ""
+                groups[reg_id]["department"] = str(val).strip()
+
+        result = []
+        for group in groups.values():
+            group["suggested_employee"] = find_best_employee_match(group["user_name"], employees)
+            result.append(group)
+
+        return Response(result)
+
+
+class AdminFingerprintSyncNowView(APIView):
+    """POST /api/v1/admin/fingerprint/sync-now: immediate pull sync."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        from attendance.sync import sync_fingerprints_for_company, sync_machine_users_for_company
+
+        res = sync_fingerprints_for_company(request.user.company)
+        sync_machine_users_for_company(request.user.company, force=True)
+        return Response(res)
+
+
+class AdminFingerprintStatusView(APIView):
+    """GET /api/v1/admin/fingerprint/status: sync health and device connectivity."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        from attendance.stellar import StellarClient
+
+        state = StellarSyncState.all_companies.filter(company=request.user.company).first()
+        client = StellarClient()
+        configured = client.is_configured()
+        devices = []
+        if configured:
+            dev_res = client.fetch_device_detail()
+            if dev_res.get("status") == "success":
+                devices = dev_res.get("devices", [])
+
+        return Response(
+            {
+                "configured": configured,
+                "last_sync": state.last_success_at.isoformat()
+                if state and state.last_success_at
+                else None,
+                "last_error": state.last_error if state else "",
+                "devices": devices,
+                "device_ids": client.device_ids,
+            }
+        )
+
+
+class AdminFingerprintMachineUsersView(APIView):
+    """GET /api/v1/admin/fingerprint/machine-users: enrolled users on the Stellar machine."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        company = request.user.company
+        machine_users = (
+            MachineUser.objects.filter(company=company)
+            .select_related("employee__user", "employee__department")
+            .order_by("registration_id")
+        )
+
+        employees = list(
+            Employee.objects.filter(company=company)
+            .select_related("user", "department")
+            .order_by("employee_code")
+        )
+
+        # Get latest punch time per registration_id
+        punches = AttendancePunch.objects.filter(company=company).order_by("-punched_at")
+        latest_punch_map = {}
+        for p in punches:
+            reg = p.provider_person_id.strip().lower()
+            if reg and reg not in latest_punch_map:
+                latest_punch_map[reg] = p.punched_at.isoformat()
+
+        result = []
+        for mu in machine_users:
+            reg_clean = mu.registration_id.strip()
+            last_p = latest_punch_map.get(reg_clean.lower()) or (
+                mu.last_seen_at.isoformat() if mu.last_seen_at else None
+            )
+
+            linked_emp = None
+            if mu.employee:
+                linked_emp = {
+                    "id": mu.employee.employee_code,
+                    "name": mu.employee.user.full_name,
+                    "department": mu.employee.department.name
+                    if mu.employee.department
+                    else "",
+                }
+
+            suggested = None
+            if not linked_emp and mu.name_on_machine:
+                suggested = find_best_employee_match(mu.name_on_machine, employees)
+
+            result.append(
+                {
+                    "id": mu.pk,
+                    "registration_id": mu.registration_id,
+                    "name_on_machine": mu.name_on_machine,
+                    "department": mu.department,
+                    "device_id": mu.device_id,
+                    "last_punch": last_p,
+                    "is_linked": bool(mu.employee_id),
+                    "employee": linked_emp,
+                    "linked_employee": linked_emp,
+                    "suggested_employee": suggested,
+                }
+            )
+
+        return Response(result)
+
+
+class AdminFingerprintTodayView(APIView):
+    """GET /api/v1/admin/fingerprint/today: today's punch status and real-time attendance."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        company = request.user.company
+        tz = ZoneInfo(getattr(settings, "BUSINESS_TIME_ZONE", "Asia/Dhaka"))
+        now_dhaka = timezone.now().astimezone(tz)
+        today_date = now_dhaka.date()
+        if now_dhaka.time() < dt.time(4, 0):
+            today_date = today_date - dt.timedelta(days=1)
+        today_weekday = today_date.strftime("%a").lower()[:3]
+
+        state = StellarSyncState.all_companies.filter(company=company).first()
+        as_of = (
+            state.last_success_at.isoformat()
+            if state and state.last_success_at
+            else None
+        )
+
+        # 1. Fetch today's punches in Dhaka work day window
+        start_instant = dt.datetime.combine(today_date, dt.time(4, 0), tzinfo=tz)
+        end_instant = start_instant + dt.timedelta(days=1)
+        punches = list(
+            AttendancePunch.objects.filter(
+                company=company,
+                punched_at__gte=start_instant,
+                punched_at__lt=end_instant,
+            ).order_by("punched_at")
+        )
+        today_punches = [
+            p for p in punches if get_work_date_for_instant(p.punched_at) == today_date
+        ]
+
+        # Group today's punches by identifier
+        punches_by_emp: dict[int, list[AttendancePunch]] = defaultdict(list)
+        punches_by_reg: dict[str, list[AttendancePunch]] = defaultdict(list)
+        punched_emp_ids: set[int] = set()
+
+        for p in today_punches:
+            reg = p.provider_person_id.strip()
+            punches_by_reg[reg.lower()].append(p)
+            if p.employee_id:
+                punches_by_emp[p.employee_id].append(p)
+                punched_emp_ids.add(p.employee_id)
+
+        # 2. Active employees
+        employees = list(
+            Employee.objects.filter(company=company, status="active")
+            .select_related("user", "department", "job_role")
+            .order_by("employee_code")
+        )
+
+        # 3. Machine users
+        machine_users = list(
+            MachineUser.objects.filter(company=company)
+            .select_related("employee__user", "employee__department")
+            .order_by("registration_id")
+        )
+        mu_by_reg = {mu.registration_id.strip().lower(): mu for mu in machine_users}
+
+        # Match employee rams_username to punches if employee_id was not set
+        for emp in employees:
+            if emp.pk not in punched_emp_ids and emp.rams_username:
+                reg_clean = emp.rams_username.strip().lower()
+                if reg_clean in punches_by_reg:
+                    punches_by_emp[emp.pk].extend(punches_by_reg[reg_clean])
+                    punched_emp_ids.add(emp.pk)
+
+        # 4. Approved leaves for today
+        leave_emp_ids = set(
+            LeaveRequest.objects.filter(
+                company=company,
+                status="approved",
+                from_date__lte=today_date,
+                to_date__gte=today_date,
+            ).values_list("employee_id", flat=True)
+        )
+
+        def fmt_time_12h(dt_val: dt.datetime | None) -> str:
+            if not dt_val:
+                return "—"
+            local_dt = dt_val.astimezone(tz)
+            hr = local_dt.hour % 12 or 12
+            period = "PM" if local_dt.hour >= 12 else "AM"
+            return f"{hr}:{local_dt.minute:02d} {period}"
+
+        def fmt_time_24h(t_val: dt.time | None) -> str:
+            if not t_val:
+                return "—"
+            return t_val.strftime("%H:%M")
+
+        # 5. Build "Punched in" list
+        punched_in_list = []
+        handled_regs = set()
+
+        for emp in employees:
+            if emp.pk in punched_emp_ids:
+                p_list = punches_by_emp[emp.pk]
+                first_p = p_list[0].punched_at
+                last_p = p_list[-1].punched_at if len(p_list) > 1 else None
+
+                is_late = False
+                if emp.office_start:
+                    grace = getattr(emp, "grace_minutes", 10) or 10
+                    start_min = emp.office_start.hour * 60 + emp.office_start.minute + grace
+                    first_local = first_p.astimezone(tz)
+                    punch_min = first_local.hour * 60 + first_local.minute
+                    is_late = punch_min > start_min
+
+                punched_in_list.append(
+                    {
+                        "id": emp.pk,
+                        "name": emp.user.full_name,
+                        "department": emp.department.name if emp.department else "",
+                        "is_linked": True,
+                        "employee_id": emp.employee_code,
+                        "registration_id": emp.rams_username or "",
+                        "first_punch": first_p.isoformat(),
+                        "last_punch": last_p.isoformat() if last_p else None,
+                        "first_punch_display": fmt_time_12h(first_p),
+                        "last_punch_display": fmt_time_12h(last_p) if last_p else "Still in office",
+                        "is_logged_out": bool(last_p),
+                        "is_late": is_late,
+                        "office_start": fmt_time_24h(emp.office_start),
+                    }
+                )
+                if emp.rams_username:
+                    handled_regs.add(emp.rams_username.strip().lower())
+
+        for reg_lower, p_list in punches_by_reg.items():
+            if reg_lower in handled_regs:
+                continue
+            first_p = p_list[0].punched_at
+            last_p = p_list[-1].punched_at if len(p_list) > 1 else None
+            mu = mu_by_reg.get(reg_lower)
+            raw = p_list[0].raw_payload if isinstance(p_list[0].raw_payload, dict) else {}
+            name = (
+                (mu.name_on_machine if mu else "")
+                or str(raw.get("user_name") or raw.get("name") or "").strip()
+                or f"Machine User #{p_list[0].provider_person_id}"
+            )
+            dept = (
+                (mu.department if mu else "")
+                or str(raw.get("department") or raw.get("dept_name") or "").strip()
+            )
+
+            punched_in_list.append(
+                {
+                    "id": p_list[0].pk,
+                    "name": name,
+                    "department": dept,
+                    "is_linked": False,
+                    "employee_id": None,
+                    "registration_id": p_list[0].provider_person_id,
+                    "first_punch": first_p.isoformat(),
+                    "last_punch": last_p.isoformat() if last_p else None,
+                    "first_punch_display": fmt_time_12h(first_p),
+                    "last_punch_display": fmt_time_12h(last_p) if last_p else "Still in office",
+                    "is_logged_out": bool(last_p),
+                    "is_late": False,
+                    "office_start": "—",
+                }
+            )
+            handled_regs.add(reg_lower)
+
+        # 6. Build "Not punched yet", "On leave", and "Off day" lists
+        not_punched_list = []
+        on_leave_list = []
+        off_day_list = []
+
+        for emp in employees:
+            if emp.pk in punched_emp_ids:
+                continue
+
+            dept_name = emp.department.name if emp.department else ""
+            start_str = fmt_time_24h(emp.office_start)
+
+            if emp.pk in leave_emp_ids:
+                on_leave_list.append(
+                    {
+                        "name": emp.user.full_name,
+                        "employee_id": emp.employee_code,
+                        "department": dept_name,
+                        "leave_type": "Approved Leave",
+                        "status": "on_leave",
+                        "status_label": "On leave",
+                        "office_start": start_str,
+                    }
+                )
+            elif emp.weekly_off and today_weekday in [w.lower() for w in emp.weekly_off]:
+                off_day_list.append(
+                    {
+                        "name": emp.user.full_name,
+                        "employee_id": emp.employee_code,
+                        "department": dept_name,
+                        "status": "off_day",
+                        "status_label": "Off day",
+                        "office_start": start_str,
+                    }
+                )
+            else:
+                not_punched_list.append(
+                    {
+                        "name": emp.user.full_name,
+                        "employee_id": emp.employee_code,
+                        "registration_id": emp.rams_username or "",
+                        "is_linked": bool(emp.rams_username),
+                        "department": dept_name,
+                        "status": "not_punched",
+                        "status_label": "Not punched yet",
+                        "office_start": start_str,
+                    }
+                )
+
+        # Unlinked machine users who haven't punched
+        for reg_lower, mu in mu_by_reg.items():
+            if reg_lower in handled_regs:
+                continue
+            if mu.employee_id and mu.employee_id in punched_emp_ids:
+                continue
+            if not mu.employee:
+                not_punched_list.append(
+                    {
+                        "name": mu.name_on_machine or f"Machine User #{mu.registration_id}",
+                        "employee_id": None,
+                        "registration_id": mu.registration_id,
+                        "is_linked": False,
+                        "department": mu.department,
+                        "status": "not_punched",
+                        "status_label": "Not punched yet (Not linked)",
+                        "office_start": "—",
+                    }
+                )
+
+        total_count = (
+            len(punched_in_list)
+            + len(not_punched_list)
+            + len(on_leave_list)
+            + len(off_day_list)
+        )
+        summary = {
+            "present": len(punched_in_list),
+            "not_punched": len(not_punched_list),
+            "on_leave": len(on_leave_list),
+            "off_day": len(off_day_list),
+            "total": total_count,
+        }
+
+        return Response(
+            {
+                "as_of": as_of,
+                "summary": summary,
+                "punched_in": punched_in_list,
+                "not_punched": not_punched_list,
+                "on_leave": on_leave_list,
+                "off_day": off_day_list,
+            }
+        )
+
+
+class AdminFingerprintImportHistoryView(APIView):
+    """POST /api/v1/admin/fingerprint/import-history: backfill past 30 days of punches."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        from attendance.sync import sync_fingerprints_for_company
+
+        tz = ZoneInfo(getattr(settings, "BUSINESS_TIME_ZONE", "Asia/Dhaka"))
+        today = timezone.now().astimezone(tz).date()
+        try:
+            days = max(1, min(90, int(request.data.get("days", 30))))
+        except (TypeError, ValueError):
+            days = 30
+        start = today - dt.timedelta(days=days)
+        res = sync_fingerprints_for_company(
+            request.user.company, start_date=start, end_date=today
+        )
+        inserted = res.get("inserted_count", 0)
+        return Response(
+            {
+                "success": res.get("status") != "error",
+                "imported_count": inserted,
+                "message": f"Imported {inserted} punches across the last {days} days.",
+            }
+        )
+
+
+
+class AdminAttendanceEditView(APIView):
+    """PATCH /api/v1/admin/attendance/<id>/<date>: manual edit with audit trail."""
+
+    permission_classes = [IsAdmin]
+
+    def patch(self, request, employee_id, work_date):
+        from attendance.models import AttendanceCorrection
+
+        data = request.data if isinstance(request.data, dict) else {}
+        reason = str(data.get("reason", "")).strip()
+        if not reason:
+            return Response(
+                {
+                    "error": "reason_required",
+                    "message": "Reason is mandatory for attendance edits.",
+                },
+                status=400,
+            )
+
+        employee = get_scoped_or_404(
+            Employee.objects.select_related("user", "department"), employee_code=employee_id
+        )
+        try:
+            target_date = dt.date.fromisoformat(work_date)
+        except ValueError as err:
+            raise ValidationError({"date": ["Invalid date format (YYYY-MM-DD)."]}) from err
+
+        login_str = data.get("login_time")
+        logout_str = data.get("logout_time")
+        if not login_str and not logout_str:
+            raise ValidationError({"non_field_errors": ["Provide login_time or logout_time."]})
+
+        record = AttendanceRecord.all_companies.filter(
+            company_id=request.user.company_id, employee=employee, work_date=target_date
+        ).first()
+
+        old_login = local_time(record.check_in_at) if record and record.check_in_at else None
+        old_logout = local_time(record.check_out_at) if record and record.check_out_at else None
+
+        dhaka_tz = business_tz()
+        check_in_dt = None
+        check_out_dt = None
+
+        if login_str:
+            t = dt.time.fromisoformat(login_str)
+            check_in_dt = dt.datetime.combine(target_date, t).replace(tzinfo=dhaka_tz)
+        elif record and record.check_in_at:
+            check_in_dt = record.check_in_at
+
+        if logout_str:
+            t = dt.time.fromisoformat(logout_str)
+            logout_date = target_date + dt.timedelta(days=1) if t.hour < 4 else target_date
+            check_out_dt = dt.datetime.combine(logout_date, t).replace(tzinfo=dhaka_tz)
+        elif record and record.check_out_at:
+            check_out_dt = record.check_out_at
+
+        if check_in_dt and check_out_dt and check_out_dt <= check_in_dt:
+            raise ValidationError({"logout_time": ["Logout time must be after login time."]})
+
+        policy = policy_for(request.user.company_id)
+        new_login_time = local_time(check_in_dt) if check_in_dt else None
+        is_late_flag = (
+            is_late(new_login_time, employee.office_start, policy.grace_minutes)
+            if new_login_time
+            else False
+        )
+        new_status = "late" if is_late_flag else "on_time"
+
+        if record is None:
+            record = AttendanceRecord.all_companies.create(
+                company_id=request.user.company_id,
+                employee=employee,
+                work_date=target_date,
+                check_in_at=check_in_dt,
+                check_out_at=check_out_dt,
+                status=new_status,
+                source="admin_edit",
+                edited_by=request.user,
+                edit_reason=reason,
+            )
+        else:
+            record.check_in_at = check_in_dt
+            record.check_out_at = check_out_dt
+            record.status = new_status
+            record.source = "admin_edit"
+            record.edited_by = request.user
+            record.edit_reason = reason
+            record.save()
+
+        # Overtime recalculation
+        if check_out_dt:
+            co_time = local_time(check_out_dt)
+            ot_mins = overtime_minutes(employee.office_end, co_time)
+            if ot_mins > 0:
+                ot_entry = OvertimeEntry.all_companies.filter(
+                    company_id=request.user.company_id, attendance_record=record
+                ).first()
+                if not ot_entry:
+                    OvertimeEntry.all_companies.create(
+                        company_id=request.user.company_id,
+                        public_id=f"ot-{uuid.uuid4().hex[:12]}",
+                        employee=employee,
+                        attendance_record=record,
+                        work_date=target_date,
+                        office_end=employee.office_end,
+                        check_out=co_time,
+                        reason=f"Admin edit: {reason}",
+                        status="pending",
+                    )
+                elif ot_entry.status == "pending":
+                    ot_entry.check_out = co_time
+                    ot_entry.save(update_fields=["check_out"])
+
+        # Audit correction entry
+        AttendanceCorrection.all_companies.create(
+            company_id=request.user.company_id,
+            public_id=f"cor-{uuid.uuid4().hex[:12]}",
+            employee=employee,
+            work_date=target_date,
+            field="login" if login_str else "logout",
+            old_time=old_login if login_str else old_logout,
+            new_time=new_login_time if login_str else local_time(check_out_dt),
+            reason=reason,
+            requested_by=request.user,
+            status="admin_edit",
+            decided_by=request.user,
+            decided_at=timezone.now(),
+        )
+
+        record_audit(
+            request,
+            action="attendance.admin_edit",
+            subject_type="employee",
+            subject_public_id=employee.employee_code,
+            metadata={
+                "reason": reason,
+                "date": str(target_date),
+                "login": login_str,
+                "logout": logout_str,
+            },
+        )
+
+        overtime_by_day = approved_minutes_by_day([employee.pk], target_date, target_date)
+        return Response(record_dto(record, employee, policy, overtime_by_day))
+
+
+class AdminAttendanceCorrectionsView(APIView):
+    """GET /api/v1/admin/attendance/corrections: review correction requests."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        from attendance.models import AttendanceCorrection
+
+        status_filter = request.query_params.get("status")
+        qs = AttendanceCorrection.objects.select_related(
+            "employee", "employee__user", "employee__department", "decided_by"
+        ).order_by("-created_at")
+
+        if status_filter:
+            qs = qs.filter(status=status_filter)
+
+        return Response([correction_dto(c) for c in qs])
+
+
+class AdminAttendanceCorrectionApproveView(APIView):
+    """POST /api/v1/admin/attendance/corrections/<str:correction_id>/approve: accept correction."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request, correction_id):
+        from attendance.models import AttendanceCorrection
+        from notifications.services import notify
+
+        correction = get_scoped_or_404(
+            AttendanceCorrection.objects.select_related(
+                "employee", "employee__user", "employee__department"
+            ),
+            public_id=correction_id,
+        )
+        if correction.status != "pending":
+            raise ValidationError(
+                {"status": [f"Cannot approve correction with status '{correction.status}'."]}
+            )
+
+        employee = correction.employee
+        target_date = correction.work_date
+        dhaka_tz = business_tz()
+
+        record = AttendanceRecord.all_companies.filter(
+            company_id=request.user.company_id, employee=employee, work_date=target_date
+        ).first()
+
+        new_dt = dt.datetime.combine(target_date, correction.new_time).replace(tzinfo=dhaka_tz)
+        if correction.field == "logout" and correction.new_time.hour < 4:
+            new_dt += dt.timedelta(days=1)
+
+        policy = policy_for(request.user.company_id)
+
+        if record is None:
+            check_in = new_dt if correction.field == "login" else None
+            check_out = new_dt if correction.field == "logout" else None
+            is_late_flag = (
+                is_late(correction.new_time, employee.office_start, policy.grace_minutes)
+                if check_in
+                else False
+            )
+            record = AttendanceRecord.all_companies.create(
+                company_id=request.user.company_id,
+                employee=employee,
+                work_date=target_date,
+                check_in_at=check_in,
+                check_out_at=check_out,
+                status="late" if is_late_flag else "on_time",
+                source="admin_edit",
+                edited_by=request.user,
+                edit_reason=f"Approved correction: {correction.reason}",
+            )
+        else:
+            if correction.field == "login":
+                record.check_in_at = new_dt
+                is_late_flag = is_late(
+                    correction.new_time, employee.office_start, policy.grace_minutes
+                )
+                record.status = "late" if is_late_flag else "on_time"
+            else:
+                record.check_out_at = new_dt
+            record.source = "admin_edit"
+            record.edited_by = request.user
+            record.edit_reason = f"Approved correction: {correction.reason}"
+            record.save()
+
+        if record.check_out_at:
+            co_time = local_time(record.check_out_at)
+            ot_mins = overtime_minutes(employee.office_end, co_time)
+            if ot_mins > 0:
+                ot_entry = OvertimeEntry.all_companies.filter(
+                    company_id=request.user.company_id, attendance_record=record
+                ).first()
+                if not ot_entry:
+                    OvertimeEntry.all_companies.create(
+                        company_id=request.user.company_id,
+                        public_id=f"ot-{uuid.uuid4().hex[:12]}",
+                        employee=employee,
+                        attendance_record=record,
+                        work_date=target_date,
+                        office_end=employee.office_end,
+                        check_out=co_time,
+                        reason=f"Correction: {correction.reason}",
+                        status="pending",
+                    )
+                elif ot_entry.status == "pending":
+                    ot_entry.check_out = co_time
+                    ot_entry.save(update_fields=["check_out"])
+
+        correction.status = "approved"
+        correction.decided_by = request.user
+        correction.decided_at = timezone.now()
+        correction.save()
+
+        notify(
+            company_id=request.user.company_id,
+            event_key=f"correction-approved-{correction.public_id}",
+            title="Attendance Correction Approved",
+            body=(
+                f"Your request to correct {correction.field} for "
+                f"{correction.work_date} was approved."
+            ),
+            audience="employee",
+            users=[employee.user],
+            related=("attendance", correction.public_id),
+        )
+
+        record_audit(
+            request,
+            action="attendance.correction_approved",
+            subject_type="attendance_correction",
+            subject_public_id=correction.public_id,
+            metadata={"field": correction.field, "new_time": correction.new_time.strftime("%H:%M")},
+        )
+
+        return Response(correction_dto(correction))
+
+
+class AdminAttendanceCorrectionRejectView(APIView):
+    """POST /api/v1/admin/attendance/corrections/<str:correction_id>/reject: decline correction."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request, correction_id):
+        from attendance.models import AttendanceCorrection
+        from notifications.services import notify
+
+        correction = get_scoped_or_404(
+            AttendanceCorrection.objects.select_related(
+                "employee", "employee__user", "employee__department"
+            ),
+            public_id=correction_id,
+        )
+        if correction.status != "pending":
+            raise ValidationError(
+                {"status": [f"Cannot reject correction with status '{correction.status}'."]}
+            )
+
+        data = request.data if isinstance(request.data, dict) else {}
+        reason = str(data.get("reason", "")).strip()
+
+        correction.status = "rejected"
+        correction.decision_reason = reason
+        correction.decided_by = request.user
+        correction.decided_at = timezone.now()
+        correction.save()
+
+        if reason:
+            body_msg = (
+                f"Your request to correct {correction.field} for "
+                f"{correction.work_date} was rejected: {reason}"
+            )
+        else:
+            body_msg = (
+                f"Your request to correct {correction.field} for "
+                f"{correction.work_date} was rejected."
+            )
+        notify(
+            company_id=request.user.company_id,
+            event_key=f"correction-rejected-{correction.public_id}",
+            title="Attendance Correction Rejected",
+            body=body_msg,
+            audience="employee",
+            users=[correction.employee.user],
+            related=("attendance", correction.public_id),
+        )
+
+        record_audit(
+            request,
+            action="attendance.correction_rejected",
+            subject_type="attendance_correction",
+            subject_public_id=correction.public_id,
+            metadata={"reason": reason},
+        )
+
+        return Response(correction_dto(correction))
+
+
+class MyAttendanceCorrectionsView(APIView):
+    """GET/POST /api/v1/me/attendance/corrections: employee submits and tracks own corrections."""
+
+    permission_classes = [IsEmployee]
+
+    def get(self, request):
+        from attendance.models import AttendanceCorrection
+
+        employee = Employee.objects.filter(user=request.user).first()
+        if employee is None:
+            raise ContractError(404, "not_found")
+
+        corrections = (
+            AttendanceCorrection.objects.filter(employee=employee)
+            .select_related("employee", "employee__user", "employee__department")
+            .order_by("-created_at")
+        )
+        return Response([correction_dto(c) for c in corrections])
+
+    def post(self, request):
+        from attendance.models import AttendanceCorrection
+
+        employee = Employee.objects.filter(user=request.user).first()
+        if employee is None:
+            raise ContractError(404, "not_found")
+
+        data = request.data if isinstance(request.data, dict) else {}
+        reason = str(data.get("reason", "")).strip()
+        if not reason:
+            raise ValidationError(
+                {"reason": ["Reason is mandatory for attendance correction requests."]}
+            )
+
+        field_name = str(data.get("field", "")).strip().lower()
+        if field_name not in ("login", "logout"):
+            raise ValidationError({"field": ["Field must be 'login' or 'logout'."]})
+
+        date_val = data.get("date")
+        try:
+            work_date = dt.date.fromisoformat(str(date_val).strip())
+        except Exception as err:
+            raise ValidationError({"date": ["Valid date (YYYY-MM-DD) is required."]}) from err
+
+        new_time_val = data.get("new_time")
+        try:
+            new_time = dt.time.fromisoformat(str(new_time_val).strip())
+        except Exception as err:
+            raise ValidationError({"new_time": ["Valid time (HH:MM) is required."]}) from err
+
+        record = AttendanceRecord.all_companies.filter(
+            company_id=request.user.company_id, employee=employee, work_date=work_date
+        ).first()
+        old_time = None
+        if record:
+            old_time = local_time(
+                record.check_in_at if field_name == "login" else record.check_out_at
+            )
+
+        correction = AttendanceCorrection.objects.create(
+            public_id=f"cor-{uuid.uuid4().hex[:12]}",
+            company_id=request.user.company_id,
+            employee=employee,
+            work_date=work_date,
+            field=field_name,
+            old_time=old_time,
+            new_time=new_time,
+            reason=reason,
+            requested_by=request.user,
+            status="pending",
+        )
+
+        record_audit(
+            request,
+            action="attendance.correction_requested",
+            subject_type="attendance_correction",
+            subject_public_id=correction.public_id,
+            metadata={"field": field_name, "date": work_date.isoformat()},
+        )
+
+        return Response(correction_dto(correction), status=201)

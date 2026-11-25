@@ -111,6 +111,24 @@ export interface ApiClient {
   points: { listForEmployee(employeeId: string, month: MonthString): Promise<PointEntry[]> };
   attendance: {
     listForEmployee(employeeId: string, month: MonthString): Promise<AttendanceRecord[]>;
+    edit(employeeId: string, workDate: string, input: { login_time?: string; logout_time?: string; reason: string }): Promise<AttendanceRecord>;
+    corrections(status?: string): Promise<import("@/types").AttendanceCorrection[]>;
+    approveCorrection(correctionId: string): Promise<import("@/types").AttendanceCorrection>;
+    rejectCorrection(correctionId: string, reason?: string): Promise<import("@/types").AttendanceCorrection>;
+    myCorrections(): Promise<import("@/types").AttendanceCorrection[]>;
+    requestCorrection(input: { date: string; field: "login" | "logout"; new_time: string; reason: string }): Promise<import("@/types").AttendanceCorrection>;
+  };
+  fingerprint: {
+    employees(): Promise<import("@/types").FingerprintEmployee[]>;
+    link(input: { employee_id: string; rams_username: string }): Promise<any>;
+    addToMachine(input: { employee_id: string }): Promise<any>;
+    removeFromMachine(input: { employee_id: string }): Promise<any>;
+    unmatched(): Promise<import("@/types").UnmatchedPunch[]>;
+    syncNow(): Promise<any>;
+    status(): Promise<import("@/types").FingerprintStatus>;
+    machineUsers(): Promise<import("@/types").MachineUser[]>;
+    today(): Promise<import("@/types").TodayAttendanceResponse>;
+    importHistory(days?: number): Promise<{ success: boolean; imported_count: number; message: string }>;
   };
   salary: { breakdown(employeeId: string, month: MonthString): Promise<SalaryBreakdown | null> };
 }

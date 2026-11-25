@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Info, ShieldCheck, User } from "lucide-react";
 import Link from "next/link";
@@ -12,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { authRoutes } from "@/lib/auth/guard";
 import { demoLoginsVisible } from "@/lib/api/mode";
+import { bootstrapCsrf } from "@/lib/api/http/fetcher";
 import { t } from "@/lib/i18n";
 import { AuthScreen, linkClass } from "./auth-screen";
 import { authErrorMessage, useLogin } from "./hooks";
@@ -25,6 +27,9 @@ const showDemo = demoLoginsVisible(
 
 export function LoginForm() {
   const login = useLogin();
+  useEffect(() => {
+    bootstrapCsrf().catch(() => {});
+  }, []);
   const {
     register,
     control,

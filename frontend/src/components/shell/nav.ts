@@ -5,6 +5,7 @@ import {
   Coffee,
   CreditCard,
   FileText,
+  Fingerprint,
   IdCard,
   LayoutDashboard,
   type LucideIcon,
@@ -44,6 +45,7 @@ const admin = {
   employees: { href: "/admin/employees/", label: "nav.employees", icon: Users },
   tasks: { href: "/admin/tasks/", label: "nav.tasks", icon: SquareCheck },
   attendance: { href: "/admin/attendance/", label: "nav.attendance", icon: CalendarCheck },
+  fingerprint: { href: "/admin/fingerprint/", label: "nav.fingerprint", icon: Fingerprint },
 } satisfies Record<string, NavItem>;
 
 const me = {
@@ -61,6 +63,7 @@ export const sidebarNav: Record<UserRole, NavGroup[]> = {
       label: "nav.people",
       items: [
         admin.employees,
+        admin.fingerprint,
         { href: "/admin/departments/", label: "nav.departments", icon: Building2 },
         { href: "/admin/roles/", label: "nav.roles", icon: IdCard },
       ],
