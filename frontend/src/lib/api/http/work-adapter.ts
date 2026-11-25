@@ -133,7 +133,7 @@ export const fingerprint: ApiClient["fingerprint"] = {
   addToMachine: (input) => http.post("/admin/fingerprint/add-to-machine", input),
   removeFromMachine: (input) => http.post("/admin/fingerprint/remove-from-machine", input),
   unmatched: () => http.get<import("@/types").UnmatchedPunch[]>("/admin/fingerprint/unmatched"),
-  syncNow: () => http.post("/admin/fingerprint/sync-now", {}),
+  syncNow: () => http.post("/admin/fingerprint/sync-now", {}, { timeoutMs: 60_000 }),
   status: () => http.get<import("@/types").FingerprintStatus>("/admin/fingerprint/status"),
   machineUsers: () =>
     http

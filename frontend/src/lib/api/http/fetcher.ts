@@ -17,6 +17,7 @@ type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export interface RequestOptions {
   body?: unknown;
   headers?: Record<string, string>;
+  timeoutMs?: number;
 }
 
 interface ErrorBody {
@@ -52,11 +53,17 @@ async function send(method: Method, path: string, options: RequestOptions = {}) 
     const token = readCookie(CSRF_COOKIE);
     if (token) headers[CSRF_HEADER] = token;
   }
+  const controller = options.timeoutMs ? new AbortController() : undefined;
+  const timer =
+    controller && options.timeoutMs
+      ? setTimeout(() => controller.abort(), options.timeoutMs)
+      : undefined;
   try {
     return await fetch(`${API_PREFIX}${path}`, {
       method,
       headers,
       credentials: "include",
+      signal: controller?.signal,
       body:
         options.body === undefined
           ? undefined
@@ -64,8 +71,13 @@ async function send(method: Method, path: string, options: RequestOptions = {}) 
             ? (options.body as FormData)
             : JSON.stringify(options.body),
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && err.name === "AbortError") {
+      throw new ApiError("Request timed out. Please try again.", 408, "timeout");
+    }
     throw new ApiError(t("api.offline"), 0, "network");
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -101,9 +113,12 @@ export async function request<T>(method: Method, path: string, options: RequestO
 }
 
 export const http = {
-  get: <T>(path: string) => request<T>("GET", path),
-  post: <T>(path: string, body: unknown = {}) => request<T>("POST", path, { body }),
-  put: <T>(path: string, body: unknown) => request<T>("PUT", path, { body }),
-  patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, { body }),
-  delete: <T>(path: string) => request<T>("DELETE", path),
+  get: <T>(path: string, options?: RequestOptions) => request<T>("GET", path, options),
+  post: <T>(path: string, body: unknown = {}, options?: RequestOptions) =>
+    request<T>("POST", path, { ...options, body }),
+  put: <T>(path: string, body: unknown, options?: RequestOptions) =>
+    request<T>("PUT", path, { ...options, body }),
+  patch: <T>(path: string, body: unknown, options?: RequestOptions) =>
+    request<T>("PATCH", path, { ...options, body }),
+  delete: <T>(path: string, options?: RequestOptions) => request<T>("DELETE", path, options),
 };

@@ -233,6 +233,10 @@ export interface FingerprintStatus {
   last_error: string;
   devices: StellarDevice[];
   device_ids: string[];
+  scheduler_active?: boolean;
+  sync_interval_minutes?: number;
+  next_sync_at?: string | null;
+  stale?: boolean;
 }
 
 export interface MachineUser {
