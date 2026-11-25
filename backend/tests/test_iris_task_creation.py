@@ -584,3 +584,125 @@ def test_existing_iris_summarize_still_works(company_a, monkeypatch):
     deltas = [e["delta"] for e in events if "delta" in e]
     full_text = "".join(deltas)
     assert "Existing summarize answer." in full_text
+
+
+def test_confirm_drafts_accepts_employee_code_and_sets_assigned_by(company_a):
+    from django.utils import timezone
+
+    admin = make_user(company_a, "admin.code", role="admin")
+    emp = make_test_employee(company_a, "IA-1099", "code.emp", full_name="Code Emp")
+
+    batch = IrisTaskDraft.objects.create(
+        company=company_a,
+        user=admin,
+        payload=[
+            {
+                "index": 0,
+                "original_text": "Deploy staging",
+                "improved_title": "Deploy staging",
+                "improved_description": "Push build",
+                "priority": "medium",
+                "estimated_minutes": 120,
+                "estimate_reason": "~2h of work · 0 open tasks",
+                "assignees": [],
+                "status": "open",
+            }
+        ],
+        status=IrisTaskDraft.Status.OPEN,
+        expires_at=timezone.now() + dt.timedelta(hours=24),
+    )
+
+    admin_client = signed_in(admin)
+    resp = call(
+        admin_client,
+        "POST",
+        f"/api/v1/iris/task-drafts/{batch.id}/confirm",
+        {
+            "drafts": [
+                {
+                    "index": 0,
+                    "title": "Deploy staging",
+                    "description": "Push build",
+                    "estimated_minutes": 120,
+                    "priority": "medium",
+                    "assignee_ids": ["IA-1099"],
+                }
+            ]
+        },
+    )
+    assert resp.status_code == 200
+    tasks = resp.json()["tasks"]
+    assert len(tasks) == 1
+    assert tasks[0]["employeeId"] == "IA-1099"
+    assert tasks[0]["assignedBy"] == admin.full_name
+    assert tasks[0]["isSelfCreated"] is False
+    assert emp.user.full_name == "Code Emp"
+
+
+def test_extract_single_object_and_string_mentions_and_dashboards_null_due(
+    company_a, monkeypatch
+):
+    from core.tenancy import tenant_context
+    from dashboards.services import admin_dashboard, my_data
+
+    emp = make_test_employee(company_a, "IA-1098", "dash.emp", full_name="Dash Emp")
+    admin = make_user(company_a, "dash.admin", role="admin")
+
+    # Single-object LLM JSON with string mentions (common with small local models)
+    patch_llm(
+        monkeypatch,
+        FakeExtractionClient(
+            json.dumps(
+                {
+                    "improved_title": "Review Weekly Report",
+                    "improved_description": "Check metrics.",
+                    "mentions": "dash.admin",
+                    "effort_hours": 2,
+                    "priority": "medium",
+                }
+            )
+        ),
+    )
+
+    emp_client = signed_in(emp.user)
+    resp = call(
+        emp_client,
+        "POST",
+        "/api/v1/assistant/chat",
+        {"message": "Create a task for dash.admin: review weekly report"},
+    )
+    assert resp.status_code == 200
+    events = stream_events(resp)
+    payload = json.loads("".join(e["delta"] for e in events if "delta" in e))
+    assert payload["drafts"] == []
+    assert len(payload["refused"]) == 1
+    assert "only create tasks for yourself" in payload["refused"][0]["reason"].lower()
+
+    # Dashboard services handle unstarted/declined Iris tasks where due_date is None
+    with tenant_context(company_a):
+        Task.objects.create(
+            company=company_a,
+            public_id="tk-null-due-1",
+            employee=emp,
+            created_by=admin,
+            title="Waiting Task",
+            status="pending_activation",
+            due_date=None,
+            estimated_minutes=120,
+        )
+        Task.objects.create(
+            company=company_a,
+            public_id="tk-null-due-2",
+            employee=emp,
+            created_by=admin,
+            title="Declined Task",
+            status="declined",
+            due_date=None,
+            estimated_minutes=120,
+        )
+        dash = admin_dashboard()
+        assert any(t["id"] == "tk-null-due-1" and t["due"] == "" for t in dash["tasks"])
+        assert all(t["id"] != "tk-null-due-2" for t in dash["tasks"])
+        assert dash["taskTotals"]["overdue"] == 0
+        mine = my_data(emp.user)
+        assert any(t["id"] == "tk-null-due-1" for t in mine["tasks"])

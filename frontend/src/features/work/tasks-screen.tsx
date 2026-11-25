@@ -95,7 +95,7 @@ export function TasksScreen() {
               subtitle={t("work.taskSummary", {
                 count: data.tasks.filter((r) => r.status !== "done" && r.status !== "declined").length,
                 overdue: data.tasks.filter(
-                  (r) => r.status !== "done" && r.status !== "declined" && r.due && r.due < today,
+                  (r) => r.status === "in_progress" && r.due && r.due < today,
                 ).length,
                 due: data.tasks.filter(
                   (r) =>
@@ -271,7 +271,8 @@ export function TasksScreen() {
                             )}
 
                             {/* Admin decline button for assigned tasks */}
-                            {(task.status === "pending_activation" || task.status === "in_progress") && (
+                            {!task.isSelfCreated &&
+                              (task.status === "pending_activation" || task.status === "in_progress") && (
                               <Button
                                 size="sm"
                                 variant="secondary"
@@ -352,7 +353,8 @@ export function TasksScreen() {
                       key: "actions",
                       header: "Actions",
                       cell: (task) =>
-                        task.status === "pending_activation" || task.status === "in_progress" ? (
+                        !task.isSelfCreated &&
+                        (task.status === "pending_activation" || task.status === "in_progress") ? (
                           <Button
                             size="sm"
                             variant="secondary"
