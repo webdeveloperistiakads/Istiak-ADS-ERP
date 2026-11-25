@@ -33,6 +33,7 @@ vi.mock("@/components/surface/date-picker", () => ({
 }));
 vi.mock("@/lib/api/client", () => ({
   api: {
+    auth: { me: () => Promise.resolve(null) },
     departments: { list: mocks.departments, save: mocks.saveDepartment },
     roles: { list: mocks.roles, save: mocks.saveRole },
     employees: { list: mocks.employees, save: mocks.saveEmployee, usernameAvailable: mocks.available },

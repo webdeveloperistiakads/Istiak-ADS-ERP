@@ -510,3 +510,31 @@ def test_employee_prompt_has_no_company_headcount(company_a, fake_ai):
         assert other.user.full_name not in system
         assert other.employee_code not in system
     assert "Family" not in system and "Launch" not in system
+
+
+def test_chat_endpoint_ignores_client_channel_and_forces_app(company_a, fake_ai):
+    employee = make_employee(company_a, "IA-0010", "iris.chan")
+    client = signed_in(employee.user)
+    response = post(
+        client,
+        "/api/v1/assistant/chat",
+        {"message": "hello iris", "channel": "whatsapp"},
+    )
+    assert response.status_code == 200
+    b"".join(response.streaming_content)
+    system = fake_ai.calls[0][0]
+    assert "- Channel: app (app | whatsapp)" in system
+
+
+def test_system_prompt_validates_channel_and_falls_back_to_app(company_a):
+    from assistant.models import Conversation
+    from assistant.services import system_prompt
+
+    employee = make_employee(company_a, "IA-0011", "iris.chan2")
+    convo = Conversation.objects.create(user=employee.user, title="Test")
+    assert "- Channel: whatsapp (app | whatsapp)" in system_prompt(
+        employee.user, convo, "hi", channel="whatsapp"
+    )
+    assert "- Channel: app (app | whatsapp)" in system_prompt(
+        employee.user, convo, "hi", channel="sms"
+    )

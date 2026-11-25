@@ -1160,3 +1160,8 @@ The management command `python manage.py sync_stellar` imports punches from the 
   - Start in: full path to `backend/` folder
   - Trigger: Repeat every 5 minutes indefinitely.
 
+## Iris System Prompt
+
+- Prompt file: `backend/assistant/prompts/iris_system.md` (loaded once at module import by `backend/assistant/services.py`).
+- Runtime placeholders filled per message: `{user_name}`, `{role}`, `{department}`, `{channel}`, `{now}`, `{office_start}`, `{office_end}`, and `{context_data}` (missing values default to empty string).
+- Channel enforcement: `ChatView` (`POST /api/v1/assistant/chat`) always sets `channel="app"` and ignores any client-supplied `channel`. `answer_events()` and `system_prompt()` retain the `channel` parameter for future server-side WhatsApp webhook integration, validating against `{"app", "whatsapp"}` and falling back to `"app"`.
