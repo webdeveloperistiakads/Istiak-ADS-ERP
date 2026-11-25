@@ -164,7 +164,19 @@ In cPanel → **Cron Jobs**, add:
 
 ---
 
-## 12. Future Updates & Rollback
+## 12. Turn on HSTS (After 1–2 Days of Verified HTTPS)
+
+Once HTTPS has worked reliably across your domain for 1–2 days:
+
+1. Edit `/home/<OWNER: cpanel_user>/istiak-ads-erp/backend/.env` and change:
+   ```env
+   SECURE_HSTS_SECONDS=31536000
+   ```
+2. Restart the Python App in cPanel (**Setup Python App → Restart**).
+
+---
+
+## 13. Future Updates & Rollback
 
 - **Update:** Build new `frontend.zip` / `backend.zip`, extract, run `pip install -r requirements.txt`, `migrate`, `collectstatic`, and **Restart** Python App in cPanel.
 - **Rollback:** Restore the previous `backend` / `public_html` archive and, if migrations changed the schema, restore the latest `.sql.gz` from `/home/<OWNER: cpanel_user>/backups/istiak-ads/`.

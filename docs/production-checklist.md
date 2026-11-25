@@ -7,7 +7,7 @@ Last verified: 2026-11-25
 | Area | Status | Notes |
 | :--- | :--- | :--- |
 | Production Django settings (`prod.py` / `base.py`) | **OK** | `DEBUG=False`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `validate_prod_settings()` fail-fast check, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SESSION_COOKIE_HTTPONLY`, `SameSite=Lax`, `SECURE_SSL_REDIRECT=True`, `RotatingFileHandler` logs |
-| HSTS (`SECURE_HSTS_SECONDS`) | **OK** | Defaults to `31536000` in `prod.py` (overridable via env) |
+| HSTS (`SECURE_HSTS_SECONDS`) | **NEEDS OWNER** | Defaults to `0` in `prod.py` (`INCLUDE_SUBDOMAINS=False`, `PRELOAD=False`); set `SECURE_HSTS_SECONDS=31536000` in `.env` after HTTPS works for 1–2 days |
 | Health endpoint (`/api/v1/health`) | **OK** | Verifies DB connectivity (`{"status": "ok", "database": "ok"}`, `503` if DB unreachable) |
 | Demo logins & data | **OK** | `demo-logins.tsx` removed from `/login`; `seed_demo` refuses `DEBUG=False`; `next.config.ts` forces `http` mode in production builds |
 | Iris AI provider | **OK** | Configurable via `IRIS_ENABLED`, `IRIS_LLM_PROVIDER` (`ollama` \| `openai_compatible`), `IRIS_LLM_BASE_URL`, `IRIS_LLM_API_KEY`, `IRIS_TEXT_MODEL`; degrades gracefully if disabled/offline |
