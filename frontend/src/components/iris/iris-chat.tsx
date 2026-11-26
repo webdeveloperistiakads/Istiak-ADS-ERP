@@ -63,6 +63,7 @@ export function IrisChat({
     maxAttachments: 4,
   });
   const [pendingAttachments, setPendingAttachments] = React.useState<PendingAttachment[]>([]);
+  const lastSentRef = React.useRef<{ text: string; attachments: IrisAttachment[] } | null>(null);
   const fullHref = role === "admin" ? "/admin/iris/" : "/me/iris/";
 
   React.useEffect(() => {
@@ -213,7 +214,7 @@ export function IrisChat({
 
         setPendingAttachments((cur) => [
           ...cur,
-          { localId, name: file.name || "upload", kind, previewUrl, progress: 5, status: "uploading" },
+          { localId, name: file.name || "upload", kind, previewUrl, progress: 5, status: "uploading", file },
         ]);
 
         void irisClient
@@ -250,6 +251,47 @@ export function IrisChat({
     [capabilities, pendingAttachments.length],
   );
 
+  const handleRetryAttachment = React.useCallback((localId: string) => {
+    setPendingAttachments((cur) => {
+      const target = cur.find((x) => x.localId === localId);
+      if (!target?.file || !irisClient.uploadAttachment) return cur;
+      const file = target.file;
+      void irisClient
+        .uploadAttachment(file, (percent) => {
+          setPendingAttachments((list) =>
+            list.map((item) => (item.localId === localId ? { ...item, progress: percent } : item)),
+          );
+        })
+        .then((uploaded) => {
+          setPendingAttachments((list) =>
+            list.map((item) =>
+              item.localId === localId
+                ? {
+                    ...item,
+                    status: "ready",
+                    progress: 100,
+                    error: undefined,
+                    durationSeconds: uploaded.durationSeconds,
+                    uploaded,
+                  }
+                : item,
+            ),
+          );
+        })
+        .catch((err) => {
+          const msg = err instanceof Error ? err.message : "Upload failed.";
+          setPendingAttachments((list) =>
+            list.map((item) =>
+              item.localId === localId ? { ...item, status: "error", error: msg } : item,
+            ),
+          );
+        });
+      return cur.map((item) =>
+        item.localId === localId ? { ...item, status: "uploading", progress: 5, error: undefined } : item,
+      );
+    });
+  }, []);
+
   const handleRemoveAttachment = React.useCallback((localId: string) => {
     setPendingAttachments((cur) => {
       const target = cur.find((x) => x.localId === localId);
@@ -258,12 +300,14 @@ export function IrisChat({
     });
   }, []);
 
-  const send = async (text: string) => {
+  const send = async (text: string, overrideAttachments?: IrisAttachment[]) => {
     if (busy) return;
-    if (pendingAttachments.some((a) => a.status === "uploading")) return;
-    const readyUploads = pendingAttachments
-      .filter((a) => a.status === "ready" && a.uploaded)
-      .map((a) => a.uploaded as IrisAttachment);
+    if (!overrideAttachments && pendingAttachments.some((a) => a.status === "uploading")) return;
+    const readyUploads =
+      overrideAttachments ??
+      pendingAttachments
+        .filter((a) => a.status === "ready" && a.uploaded)
+        .map((a) => a.uploaded as IrisAttachment);
     const hasAttachments = readyUploads.length > 0;
     if (!hasAttachments) {
       const issue = validateIrisMessage(text);
@@ -276,12 +320,15 @@ export function IrisChat({
       return;
     }
     const question = cleanIrisMessage(text);
+    lastSentRef.current = { text: question, attachments: readyUploads };
     const controller = new AbortController();
     abortRef.current = controller;
     setMessages((current) => beginIrisReply(current, question, new Date(), readyUploads));
-    setDraft("");
-    for (const att of pendingAttachments) URL.revokeObjectURL(att.previewUrl);
-    setPendingAttachments([]);
+    if (!overrideAttachments) {
+      setDraft("");
+      for (const att of pendingAttachments) URL.revokeObjectURL(att.previewUrl);
+      setPendingAttachments([]);
+    }
     setError(null);
     setBusy(true);
     try {
@@ -410,6 +457,10 @@ export function IrisChat({
       pendingAttachments={pendingAttachments}
       onAttachFiles={handleAttachFiles}
       onRemoveAttachment={handleRemoveAttachment}
+      onRetryAttachment={handleRetryAttachment}
+      onRetryLast={() => {
+        if (lastSentRef.current) void send(lastSentRef.current.text, lastSentRef.current.attachments);
+      }}
     />
   );
   return (

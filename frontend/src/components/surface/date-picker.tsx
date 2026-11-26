@@ -72,7 +72,7 @@ export function DatePicker({
         <CalendarDays className="size-[18px] shrink-0 text-muted" />
         <span className="tabular truncate">{value ? formatDate(value) : placeholder}</span>
       </PopoverTrigger>
-      <PopoverContent className="w-[340px]">
+      <PopoverContent className="w-[min(340px,calc(100vw-24px))]">
         <Calendar
           mode="single"
           selected={draft}

@@ -224,7 +224,7 @@ export function DraftCards({
         </div>
       )}
 
-      {drafts.map((draft) => {
+      {drafts.map((draft, idx) => {
         if (draft.status === "confirmed") {
           const assigneeNames =
             draft.assignees.length > 0
@@ -271,7 +271,8 @@ export function DraftCards({
         return (
           <div
             key={draft.index}
-            className="rounded-xl border border-white/15 bg-white/[0.04] p-4 shadow-lg backdrop-blur-sm transition-all"
+            style={{ animationDelay: `${Math.min(idx, 6) * 45}ms` }}
+            className="animate-iris-msg rounded-xl border border-white/15 bg-white/[0.04] p-4 shadow-lg backdrop-blur-sm transition-colors"
           >
             {/* Header / Mode Switcher */}
             <div className="mb-3 flex items-center justify-between gap-2 border-b border-white/10 pb-2.5">

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Check, Copy, Film, Paperclip, Square, Volume2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Copy, Film, Paperclip, RotateCcw, Square, Volume2, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
@@ -25,6 +25,38 @@ export interface PendingAttachment {
   status: "uploading" | "ready" | "error";
   error?: string;
   uploaded?: IrisAttachment;
+  file?: File;
+}
+
+function ThinkingIndicator({ status }: { status?: string }) {
+  const [elapsed, setElapsed] = React.useState(0);
+  React.useEffect(() => {
+    const start = Date.now();
+    const timer = setInterval(() => {
+      setElapsed(Math.floor((Date.now() - start) / 1000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const label =
+    elapsed >= 60
+      ? "Almost there…"
+      : elapsed >= 15
+        ? "Still working… this can take a minute"
+        : (status ?? "Iris is thinking…");
+
+  return (
+    <span role="status" aria-label={label} className="inline-flex items-center gap-1.5 py-1">
+      {[0, 1, 2].map((index) => (
+        <span
+          key={index}
+          className="animate-iris-dot size-1.5 rounded-full bg-sky-text"
+          style={{ animationDelay: `${index * 160}ms` }}
+        />
+      ))}
+      <span className="ml-2 text-xs text-muted transition-opacity duration-200">{label}</span>
+    </span>
+  );
 }
 
 function formatDuration(seconds?: number | null): string {
@@ -102,9 +134,13 @@ export function parseTaskDrafts(content: string): IrisTaskDraftBatchPayload | nu
 export function MessageBubble({
   message,
   role = "employee",
+  analyzingMedia = false,
+  onRetry,
 }: {
   message: IrisMessage;
   role?: UserRole;
+  analyzingMedia?: boolean;
+  onRetry?: () => void;
 }) {
   const [copied, setCopied] = React.useState(false);
   const [copyError, setCopyError] = React.useState(false);
@@ -132,9 +168,14 @@ export function MessageBubble({
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
   };
+  const isOfflineOrError =
+    !user &&
+    !message.streaming &&
+    Boolean(onRetry) &&
+    (message.id.startsWith("failed-") || /offline right now|unavailable right now/i.test(message.content));
   return (
     <article
-      className={cn("group flex items-start gap-3", user && "flex-row-reverse")}
+      className={cn("animate-iris-msg group flex items-start gap-3", user && "flex-row-reverse")}
       aria-label={user ? "Your message" : "Iris answer"}
     >
       {!user && <IrisAvatar size="sm" className="mt-1 shrink-0" />}
@@ -146,20 +187,7 @@ export function MessageBubble({
           )}
         >
           {message.streaming && !message.content ? (
-            <span
-              role="status"
-              aria-label="Iris is thinking"
-              className="inline-flex items-center gap-1.5 py-1"
-            >
-              {[0, 1, 2].map((index) => (
-                <span
-                  key={index}
-                  className="size-1.5 animate-pulse rounded-full bg-sky-text"
-                  style={{ animationDelay: `${index * 140}ms` }}
-                />
-              ))}
-              <span className="ml-2 text-xs text-muted">{message.status ?? "Thinking…"}</span>
-            </span>
+            <ThinkingIndicator status={message.status} />
           ) : user ? (
             <div className="space-y-2">
               {message.attachments && message.attachments.length > 0 && (
@@ -171,7 +199,10 @@ export function MessageBubble({
                         type="button"
                         onClick={() => setLightbox(att)}
                         aria-label={`View ${att.name}`}
-                        className="overflow-hidden rounded-lg border border-white/15 bg-black/20 transition-opacity hover:opacity-90"
+                        className={cn(
+                          "overflow-hidden rounded-lg border border-white/15 bg-black/20 transition-opacity hover:opacity-90",
+                          analyzingMedia && "iris-media-shimmer",
+                        )}
                       >
                         <img
                           src={att.url}
@@ -182,7 +213,10 @@ export function MessageBubble({
                     ) : (
                       <div
                         key={att.id}
-                        className="w-full max-w-xs overflow-hidden rounded-lg border border-white/15 bg-black/30"
+                        className={cn(
+                          "w-full max-w-xs overflow-hidden rounded-lg border border-white/15 bg-black/30",
+                          analyzingMedia && "iris-media-shimmer",
+                        )}
                       >
                         <video
                           controls
@@ -252,6 +286,16 @@ export function MessageBubble({
           )}
         </div>
         <div className="mt-1.5 flex min-h-5 flex-wrap items-center gap-3 text-[10px] text-muted">
+          {isOfflineOrError && onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className="flex items-center gap-1 rounded border border-sky/30 bg-sky/10 px-2 py-0.5 text-sky-text transition-colors hover:bg-sky/20 hover:text-white"
+            >
+              <RotateCcw className="size-3" />
+              Retry
+            </button>
+          )}
           {!user && message.content && !message.streaming && !draftBatch && (
             <>
               <button
@@ -306,6 +350,8 @@ interface Props {
   pendingAttachments?: PendingAttachment[];
   onAttachFiles?: (files: File[]) => void;
   onRemoveAttachment?: (localId: string) => void;
+  onRetryAttachment?: (localId: string) => void;
+  onRetryLast?: () => void;
 }
 export function ChatBody({
   role,
@@ -325,6 +371,8 @@ export function ChatBody({
   pendingAttachments = [],
   onAttachFiles,
   onRemoveAttachment,
+  onRetryAttachment,
+  onRetryLast,
 }: Props) {
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
@@ -345,8 +393,12 @@ export function ChatBody({
     const node = scrollRef.current;
     if (!node) return;
     const frame = requestAnimationFrame(() => {
+      if (!messages.length) {
+        node.scrollTop = 0;
+        return;
+      }
       if (following.current) node.scrollTop = node.scrollHeight;
-      else if (messages.length) setNewMessages(true);
+      else setNewMessages(true);
     });
     return () => cancelAnimationFrame(frame);
   }, [messages]);
@@ -387,7 +439,8 @@ export function ChatBody({
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-6 sm:px-6"
         >
           {messages.length === 0 ? (
-            <div className="mx-auto flex min-h-full max-w-[760px] flex-col items-center justify-center px-1 py-6 text-center">
+            <div className="mx-auto flex min-h-full max-w-[760px] flex-col items-center px-1 py-6 text-center">
+              <div className="my-auto flex w-full flex-col items-center">
               <div className="-my-2 scale-75 sm:my-0 sm:scale-100">
                 <IrisAvatar size="lg" />
               </div>
@@ -429,6 +482,7 @@ export function ChatBody({
                   </button>
                 )}
               </div>
+              </div>
             </div>
           ) : (
             <div
@@ -436,9 +490,23 @@ export function ChatBody({
               aria-live="polite"
               aria-relevant="additions text"
             >
-              {messages.map((message) => (
-                <MessageBubble key={message.id} message={message} role={role} />
-              ))}
+              {messages.map((message, idx) => {
+                const next = messages[idx + 1];
+                const isLast = idx === messages.length - 1;
+                const analyzingMedia =
+                  message.role === "user" &&
+                  Boolean(message.attachments?.length) &&
+                  Boolean(next?.streaming && !next.content);
+                return (
+                  <MessageBubble
+                    key={message.id}
+                    message={message}
+                    role={role}
+                    analyzingMedia={analyzingMedia}
+                    onRetry={isLast && onRetryLast ? onRetryLast : undefined}
+                  />
+                );
+              })}
             </div>
           )}
         </div>
@@ -486,7 +554,7 @@ export function ChatBody({
                   <div
                     key={att.localId}
                     className={cn(
-                      "relative flex w-44 items-center gap-2 rounded-xl border p-1.5 text-xs",
+                      "animate-pop relative flex w-44 items-center gap-2 rounded-xl border p-1.5 text-xs",
                       att.status === "error"
                         ? "border-danger/50 bg-danger/10 text-danger-text"
                         : "border-white/15 bg-white/[0.05] text-white",
@@ -505,12 +573,17 @@ export function ChatBody({
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[11px] font-medium">{att.name}</p>
+                      <div className="flex items-center gap-1">
+                        <p className="truncate text-[11px] font-medium">{att.name}</p>
+                        {att.status === "ready" && (
+                          <Check className="size-3 shrink-0 text-success-text" aria-label="Uploaded" />
+                        )}
+                      </div>
                       {att.status === "uploading" && (
                         <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/15">
                           <div
-                            className="h-full bg-sky-text transition-all"
-                            style={{ width: `${att.progress}%` }}
+                            className="h-full w-full origin-left bg-sky-text transition-transform duration-150"
+                            style={{ transform: `scaleX(${Math.max(0.05, att.progress / 100)})` }}
                           />
                         </div>
                       )}
@@ -518,6 +591,16 @@ export function ChatBody({
                         <p className="truncate text-[10px] text-danger-text">{att.error}</p>
                       )}
                     </div>
+                    {att.status === "error" && att.file && onRetryAttachment && (
+                      <button
+                        type="button"
+                        onClick={() => onRetryAttachment(att.localId)}
+                        aria-label={`Retry ${att.name}`}
+                        className="rounded-full p-1 text-sky-text hover:bg-white/10 hover:text-white"
+                      >
+                        <RotateCcw className="size-3.5" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onRemoveAttachment?.(att.localId)}
@@ -610,7 +693,7 @@ export function ChatBody({
                   type="submit"
                   disabled={locked || isUploading || (!draft.trim() && !hasReadyAttachments) || listening}
                   aria-label="Send message"
-                  className="gloss rounded-xl border border-white/30 p-2 text-navy disabled:opacity-40"
+                  className="gloss rounded-xl border border-white/30 p-2 text-navy transition-transform duration-150 active:scale-95 disabled:opacity-40"
                 >
                   <ArrowUp className="size-4" />
                 </button>
