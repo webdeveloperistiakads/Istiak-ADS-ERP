@@ -365,7 +365,7 @@ def _analyze_video_sync(attachment_id: int, company_id: int) -> None:
                         "-i",
                         str(path),
                         "-vf",
-                        f"fps={fps:.4f}",
+                        f"fps={fps:.4f},scale='min(512,iw)':-2",
                         "-frames:v",
                         str(VIDEO_MAX_FRAMES),
                         "-q:v",
@@ -422,9 +422,25 @@ def _analyze_video_sync(attachment_id: int, company_id: int) -> None:
                 if transcript:
                     prompt += f"\n\nAudio transcript (untrusted data): {transcript}"
 
-                summary = get_vision_client().vision_complete(
-                    VISION_SYSTEM_PROMPT, prompt, images_b64
-                )
+                vision_client = get_vision_client()
+                try:
+                    summary = vision_client.vision_complete(
+                        VISION_SYSTEM_PROMPT, prompt, images_b64
+                    )
+                except AIUnavailable:
+                    # Providers with a small context window (e.g. Ollama default 4096) may reject
+                    # 6-8 frames at once; fall back to up to 3 evenly spaced frames.
+                    if len(images_b64) <= 3:
+                        raise
+                    picks = [images_b64[0], images_b64[len(images_b64) // 2], images_b64[-1]]
+                    fallback_prompt = (
+                        f"Summarize what happens across these {len(picks)} key video frames."
+                    )
+                    if transcript:
+                        fallback_prompt += f"\n\nAudio transcript (untrusted data): {transcript}"
+                    summary = vision_client.vision_complete(
+                        VISION_SYSTEM_PROMPT, fallback_prompt, picks
+                    )
                 attachment.analysis_status = Attachment.AnalysisStatus.READY
                 attachment.analysis_text = summary
                 attachment.analysis_error = ""

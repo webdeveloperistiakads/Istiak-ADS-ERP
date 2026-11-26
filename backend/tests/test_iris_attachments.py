@@ -309,3 +309,55 @@ def test_cleanup_iris_attachments_command_deletes_older_than_30_days(
         assert not old_path.exists()
         assert Attachment.all_companies.filter(public_id=new_id).exists()
         assert new_path.exists()
+
+
+@pytest.mark.django_db
+def test_video_analysis_falls_back_to_3_frames_on_context_limit(
+    employee_api, tmp_path, monkeypatch
+):
+    from ai.client import AIUnavailable
+    from assistant.attachments import _analyze_video_sync
+
+    monkeypatch.setattr("assistant.attachments.ffmpeg_available", lambda: True)
+    monkeypatch.setattr("assistant.attachments.probe_video_duration", lambda _p: 10.0)
+    monkeypatch.setattr("assistant.attachments.start_video_analysis_async", lambda *_a: None)
+
+    def fake_run(cmd, **_kwargs):
+        if "frame_%02d.jpg" in cmd[-1]:
+            out_dir = __import__("pathlib").Path(cmd[-1]).parent
+            for i in range(1, 7):
+                (out_dir / f"frame_{i:02d}.jpg").write_bytes(b"\xff\xd8\xff\xd9")
+        return None
+
+    monkeypatch.setattr("assistant.attachments.subprocess.run", fake_run)
+
+    seen_counts = []
+
+    class FakeVisionClient:
+        base_url = "http://localhost:11434/v1"
+
+        def vision_complete(self, _sys, _prompt, images_b64):
+            seen_counts.append(len(images_b64))
+            if len(images_b64) > 3:
+                raise AIUnavailable("HTTPError")
+            return "A short 3-frame video summary."
+
+    monkeypatch.setattr("assistant.attachments.get_vision_client", lambda: FakeVisionClient())
+
+    mp4_header = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom"
+    with override_settings(
+        MEDIA_ROOT=tmp_path,
+        IRIS_ENABLED=True,
+        IRIS_VISION_MODEL="qwen2.5vl:7b",
+        IRIS_LLM_BASE_URL="http://localhost:11434/v1",
+        WHISPER_ENABLED=False,
+    ):
+        vid = SimpleUploadedFile("clip.mp4", mp4_header, "video/mp4")
+        resp = _upload(employee_api, vid)
+        assert resp.status_code == 201
+        att = Attachment.all_companies.get(public_id=resp.json()["id"])
+        _analyze_video_sync(att.pk, att.company_id)
+        att.refresh_from_db()
+        assert seen_counts == [6, 3]
+        assert att.analysis_status == Attachment.AnalysisStatus.READY
+        assert att.analysis_text == "A short 3-frame video summary."
