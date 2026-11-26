@@ -73,7 +73,7 @@ function NotificationsButton({
           </span>
         )}
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[360px] p-0">
+      <PopoverContent align="end" className="w-[min(360px,calc(100vw-24px))] p-0">
         <div className="flex items-center justify-between gap-3 border-b border-line-soft px-4 py-2.5">
           <p className="type-card">
             {t("shell.notifications")}
@@ -187,9 +187,9 @@ export function Topbar({ panel, user, notifications, onMarkAllRead, onLogout }: 
   return (
     <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-line-soft bg-navy/45 px-4 backdrop-blur-xl sm:px-6 lg:h-20 lg:gap-4 lg:px-8">
       {/* Mobile brand (the sidebar carries it from 1024px up) */}
-      <Link href={homeRoute[panel]} className="flex items-center gap-2.5 lg:hidden">
+      <Link href={homeRoute[panel]} className="flex min-w-0 items-center gap-2.5 lg:hidden">
         <BrandLogo size={36} />
-        <span className="whitespace-nowrap text-[15px] font-bold text-white">{t("app.name")}</span>
+        <span className="truncate text-[15px] font-bold text-white">{t("app.name")}</span>
       </Link>
 
       <form

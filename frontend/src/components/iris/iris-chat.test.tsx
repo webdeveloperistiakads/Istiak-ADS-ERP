@@ -301,3 +301,20 @@ it("parseTaskDrafts normalizes snake_case backend payloads", () => {
     { text: "for admin", reason: "Employees can only assign to self." },
   ]);
 });
+
+it("shows Retry button on offline/error reply and resends last message", async () => {
+  client.sendMessage
+    .mockRejectedValueOnce(new Error("Iris is offline right now"))
+    .mockImplementationOnce(async (input) => {
+      input.onToken("Recovered answer");
+      return { conversationId: "0", text: "Recovered answer", messageId: 101 };
+    });
+  render(<IrisChat role="admin" />);
+  await screen.findByRole("button", { name: "Alpha" });
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("textbox", { name: "Message Iris" }), "Check status{Enter}");
+  const retryBtn = await screen.findByRole("button", { name: "Retry" });
+  await user.click(retryBtn);
+  await screen.findByText("Recovered answer");
+  expect(client.sendMessage).toHaveBeenCalledTimes(2);
+});

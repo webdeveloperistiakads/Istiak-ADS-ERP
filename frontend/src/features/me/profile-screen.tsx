@@ -57,7 +57,11 @@ function Profile({ data }: { data: MyData }) {
   const { employee } = data;
   const twoFactorOn = useTwoFactorEnabled();
   const department = data.departments.find((item) => item.id === employee.departmentId)?.name ?? "";
-  const weeklyOff = employee.weeklyOff.map((day) => t(`employeeForm.${day}`)).join(", ");
+  const rawOff = Array.isArray(employee.weeklyOff) ? employee.weeklyOff : [];
+  const weeklyOff =
+    rawOff.length > 1 && rawOff.every((day) => day.length === 1)
+      ? rawOff.join("")
+      : rawOff.map((day) => (day.length === 3 ? t(`employeeForm.${day}`) : day)).join(", ");
   const details = [
     { id: "username", label: t("me.profile.username"), value: employee.username },
     { id: "employee-id", label: t("me.profile.employeeId"), value: employee.id },

@@ -39,12 +39,12 @@ interface CardHeaderProps {
 
 export function CardHeader({ title, subtitle, action, className }: CardHeaderProps) {
   return (
-    <div className={cn("mb-4 flex items-start justify-between gap-4", className)}>
+    <div className={cn("mb-4 flex flex-wrap items-start justify-between gap-3 sm:gap-4", className)}>
       <div className="min-w-0">
         <h2 className="type-card">{title}</h2>
         {subtitle && <p className="type-label">{subtitle}</p>}
       </div>
-      {action && <div className="shrink-0">{action}</div>}
+      {action && <div className="min-w-0 max-w-full shrink-0">{action}</div>}
     </div>
   );
 }
