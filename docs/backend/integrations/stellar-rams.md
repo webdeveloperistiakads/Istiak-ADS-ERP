@@ -30,6 +30,10 @@ Stellar RAMS (Rumy Technologies) provides cloud-synchronized biometric attendanc
 | `fetch_device_detail` | List registered machines & connection status | Returns device name, device ID, last connected timestamp |
 | `fetch_log` | Retrieve raw attendance punches | Supports incremental paging via `access_id` |
 | `fetch_user_list` | Read enrolled biometric profiles | Used for matching registration IDs |
+| `add_user` | Create a new device user | The only write. Sent only by "Add to Machine", once, and only for an ID not already on the device |
+
+Sync (scheduled, "Sync Now" and history import) uses the read operations only. Deleting a mapping in
+the app changes the app database only.
 
 ### Disallowed / Banned Operations
 

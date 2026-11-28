@@ -1,9 +1,13 @@
 """Test settings: dev settings with debug off. DATABASE_URL still comes from .env/environment."""
 
+import os
+
 from .base import REST_FRAMEWORK
 from .dev import *  # noqa: F403
 
 DEBUG = False
+# Tests never reach the real fingerprint device, whatever backend/.env holds.
+os.environ.update(STELLAR_AUTH_USER="", STELLAR_AUTH_CODE="", STELLAR_DEVICE_IDS="")
 # Tests never call a real model; AI/voice tests install fakes.
 AI_BASE_URL = ""
 WHISPER_ENABLED = False

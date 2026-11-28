@@ -116,10 +116,6 @@ def test_stellar_client_missing_or_placeholder_credentials(monkeypatch):
     assert add["status"] == "error"
     assert add["error"] == "credentials_not_configured"
 
-    rem = client.remove_user_from_device("1001", "DEV-01")
-    assert rem["status"] == "error"
-    assert rem["error"] == "credentials_not_configured"
-
 
 class MockHttpResponse:
     def __init__(self, data: dict, status: int = 200):
@@ -1057,5 +1053,132 @@ def test_status_reports_scheduler_active_and_stale_and_run_scheduler_once(
     assert called == ["sync_stellar"]
 
 
+# ============================================================================
+# Device safety: reads only, no overwrite, app-only mapping delete
+# ============================================================================
 
 
+@pytest.fixture
+def rams_calls(monkeypatch):
+    """Configured client whose HTTP calls are captured; yields the operations sent."""
+    monkeypatch.setenv("STELLAR_AUTH_USER", "user")
+    monkeypatch.setenv("STELLAR_AUTH_CODE", "code")
+    monkeypatch.setenv("STELLAR_DEVICE_IDS", "DEV01")
+    calls: list[str] = []
+
+    def fake_urlopen(req, timeout=None):
+        operation = json.loads(req.data.decode("utf-8"))["operation"]
+        calls.append(operation)
+        if operation == "fetch_user_list":
+            return MockHttpResponse(
+                {"user_list": [{"registraton_id": "1034", "username": "Existing Person"}]}
+            )
+        return MockHttpResponse({"status": "success", "log": []})
+
+    with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        yield calls
+
+
+def test_sync_sends_only_read_operations(company, admin_user, rams_calls):
+    admin_client = signed_in(admin_user)
+    sync_fingerprints_for_company(company)
+    post_json(admin_client, "/api/v1/admin/fingerprint/sync-now")
+    post_json(admin_client, "/api/v1/admin/fingerprint/import-history", {"days": 7})
+    assert set(rams_calls) == {"fetch_log", "fetch_user_list"}
+
+
+def test_delete_mapping_is_app_only_and_keeps_history(company, admin_user, employee, rams_calls):
+    punched_at = dt.datetime(2026, 11, 23, 9, 50, tzinfo=DHAKA_TZ)
+    with tenant_context(company):
+        punch = AttendancePunch.objects.create(
+            company=company, provider_person_id="1034", punched_at=punched_at
+        )
+        MachineUser.objects.create(company=company, registration_id="1034")
+        link_employee_rams_username(company, employee, "1034")
+
+    res = post_json(
+        signed_in(admin_user),
+        "/api/v1/admin/fingerprint/remove-from-machine",
+        {"employee_id": employee.employee_code},
+    )
+
+    assert res.status_code == 200
+    assert rams_calls == []
+    with tenant_context(company):
+        employee.refresh_from_db()
+        assert (employee.rams_username, employee.fingerprint_id) == ("", "")
+        assert employee.fingerprint_status == "not_linked"
+        assert MachineUser.objects.get(registration_id="1034").employee is None
+        punch.refresh_from_db()
+        assert punch.employee == employee
+        assert AttendanceRecord.objects.filter(employee=employee).count() == 1
+
+
+@pytest.mark.parametrize(
+    ("username", "status", "expected_calls"),
+    [
+        ("1034", 409, ["fetch_user_list"]),
+        ("existing person", 409, ["fetch_user_list"]),
+        ("2000", 200, ["fetch_user_list", "add_user"]),
+    ],
+)
+def test_add_to_machine_never_overwrites(
+    company, admin_user, employee, rams_calls, username, status, expected_calls
+):
+    with tenant_context(company):
+        employee.rams_username = username
+        employee.save(update_fields=["rams_username"])
+
+    res = post_json(
+        signed_in(admin_user),
+        "/api/v1/admin/fingerprint/add-to-machine",
+        {"employee_id": employee.employee_code},
+    )
+
+    assert res.status_code == status
+    assert rams_calls == expected_calls
+
+
+def test_add_to_machine_refuses_locally_known_id(company, admin_user, employee, rams_calls):
+    with tenant_context(company):
+        MachineUser.objects.create(company=company, registration_id="3000")
+        employee.rams_username = "3000"
+        employee.save(update_fields=["rams_username"])
+
+    res = post_json(
+        signed_in(admin_user),
+        "/api/v1/admin/fingerprint/add-to-machine",
+        {"employee_id": employee.employee_code},
+    )
+
+    assert res.status_code == 409
+    assert rams_calls == []
+
+
+def test_add_to_machine_fails_closed_without_user_list(company, admin_user, employee):
+    """Unconfigured client (test default): no false success, status unchanged."""
+    with tenant_context(company):
+        employee.rams_username = "2000"
+        employee.save(update_fields=["rams_username"])
+
+    res = post_json(
+        signed_in(admin_user),
+        "/api/v1/admin/fingerprint/add-to-machine",
+        {"employee_id": employee.employee_code},
+    )
+
+    assert res.status_code == 409
+    employee.refresh_from_db()
+    assert employee.fingerprint_status == "not_linked"
+
+
+def test_add_user_is_never_retried(monkeypatch):
+    monkeypatch.setenv("STELLAR_AUTH_USER", "user")
+    monkeypatch.setenv("STELLAR_AUTH_CODE", "code")
+    monkeypatch.setenv("STELLAR_DEVICE_IDS", "DEV01")
+
+    with patch("urllib.request.urlopen", side_effect=TimeoutError) as mock_urlopen, patch(
+        "time.sleep"
+    ):
+        assert StellarClient().add_user("2000")["status"] == "error"
+    assert mock_urlopen.call_count == 1
