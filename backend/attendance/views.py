@@ -58,6 +58,8 @@ from people.models import Employee
 
 MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 PAGE_SIZE = 10
+# Users are re-listed at most hourly by the 5-minute sync, so 70 minutes covers one cycle.
+USER_LIST_MAX_AGE = dt.timedelta(minutes=70)
 
 
 # --- helpers ---
@@ -685,38 +687,44 @@ class AdminFingerprintAddToMachineView(APIView):
             )
 
         company = request.user.company
-        reg = employee.rams_username.strip().lower()
+        reg = employee.rams_username.strip()
         exists = ContractError(
             409,
             "conflict",
             message=f"ID {employee.rams_username} already exists on the machine. "
             "Nothing was sent to it.",
         )
+        machine_users = MachineUser.objects.filter(company=company)
         if (
-            MachineUser.objects.filter(company=company, registration_id__iexact=reg).exists()
+            machine_users.filter(
+                Q(registration_id__iexact=reg) | Q(name_on_machine__iexact=reg)
+            ).exists()
             or AttendancePunch.objects.filter(
                 company=company, provider_person_id__iexact=reg
             ).exists()
         ):
             raise exists
 
-        client = StellarClient()
-        listing = client.fetch_user_list()
-        users = listing.get("users")
-        if listing.get("status") != "success" or not users:
+        # RAMS allows one request per 5 minutes, so add_user is the only call made here. The
+        # existence check relies on the user list stored by the latest sync.
+        state = StellarSyncState.objects.filter(company=company).first()
+        synced_at = state.last_user_sync_at if state else None
+        if not synced_at or timezone.now() - synced_at > USER_LIST_MAX_AGE:
             raise ContractError(
                 409,
                 "conflict",
-                message="Could not read the machine's user list, so nothing was sent to it.",
+                message="The machine's user list is out of date, so nothing was sent to it. "
+                "Run Sync Now, wait 5 minutes, then try again.",
             )
-        if any(
-            reg in (u["registration_id"].lower(), u["name_on_machine"].lower()) for u in users
-        ):
-            raise exists
 
-        res = client.add_user(employee.rams_username)
+        res = StellarClient().add_user(employee.rams_username)
         if res.get("status") == "error":
+            # The write may still have been applied: require a new user list before a retry.
+            state.last_user_sync_at = None
+            state.save(update_fields=["last_user_sync_at", "updated_at"])
             raise ContractError(409, "conflict", message="RAMS did not confirm the new user.")
+        # Remember the new ID so it is refused until the next sync lists it.
+        MachineUser.objects.create(company=company, registration_id=reg, employee=employee)
 
         if employee.fingerprint_status == "not_linked":
             employee.fingerprint_status = "added_to_machine"

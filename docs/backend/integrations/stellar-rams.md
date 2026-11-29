@@ -1,6 +1,6 @@
 # Stellar RAMS Integration Notes
 
-Last updated: 2026-10-21
+Last updated: 2026-11-29
 
 Stellar RAMS (Rumy Technologies) provides cloud-synchronized biometric attendance management. Attendance machines connect directly to the Stellar RAMS cloud via WiFi/cellular; our application interacts exclusively with the cloud REST/JSON API endpoint.
 
@@ -30,7 +30,7 @@ Stellar RAMS (Rumy Technologies) provides cloud-synchronized biometric attendanc
 | `fetch_device_detail` | List registered machines & connection status | Returns device name, device ID, last connected timestamp |
 | `fetch_log` | Retrieve raw attendance punches | Supports incremental paging via `access_id` |
 | `fetch_user_list` | Read enrolled biometric profiles | Used for matching registration IDs |
-| `add_user` | Create a new device user | The only write. Sent only by "Add to Machine", once, and only for an ID not already on the device |
+| `add_user` | Create a new device user | The only write. Sent only by "Add to Machine", once, and only for an ID not in the last synced user list |
 
 Sync (scheduled, "Sync Now" and history import) uses the read operations only. Deleting a mapping in
 the app changes the app database only.
@@ -46,6 +46,20 @@ The following destructive operations available in the Stellar RAMS API are **exp
 - **5-Minute Rate Limit:** Stellar enforces a strict cooldown of maximum 1 request per 5 minutes per IP address. Exceeding this quota triggers an IP block.
 - **Serialized Job Queue:** All server-side sync jobs and test calls must run through a single serialized queue guarded by a Redis/DB mutex ensuring at least 300 seconds between upstream API calls.
 - **Client Guard:** The frontend UI enforces a 5-minute countdown on the "Run again" connection test button.
+
+### Add to Machine
+
+"Add to Machine" makes one RAMS call (`add_user`). It checks the ID against the user list stored by
+the latest sync and local punches, and sends nothing when that list is missing, empty or older than
+70 minutes. A successful add is recorded locally. An unconfirmed add marks the list stale, so a new
+sync is needed before a retry. A user enrolled on the device after the latest list sync is not seen
+until the next one.
+
+### Known gaps against the limit
+
+The limit above is not enforced everywhere. One sync run can call `fetch_log` and then
+`fetch_user_list`, failed reads are retried up to 3 times, the status endpoint calls
+`fetch_device_detail` on each load, and no shared 300-second guard covers all calls.
 
 ## 4. Punch Ingestion & Work Hours Calculation
 

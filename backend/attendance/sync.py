@@ -451,8 +451,10 @@ def sync_machine_users_for_company(
                 )
                 synced_count += 1
 
-        state.last_user_sync_at = now
-        state.save(update_fields=["last_user_sync_at"])
+        # An empty list proves nothing about who is enrolled, so it does not count as fresh.
+        if users_data:
+            state.last_user_sync_at = now
+            state.save(update_fields=["last_user_sync_at"])
 
     return {"status": "success", "count": synced_count}
 
