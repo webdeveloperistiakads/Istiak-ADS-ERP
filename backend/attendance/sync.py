@@ -451,8 +451,10 @@ def sync_machine_users_for_company(
                 )
                 synced_count += 1
 
-        state.last_user_sync_at = now
-        state.save(update_fields=["last_user_sync_at"])
+        # An empty list proves nothing about who is enrolled, so it does not count as fresh.
+        if users_data:
+            state.last_user_sync_at = now
+            state.save(update_fields=["last_user_sync_at"])
 
     return {"status": "success", "count": synced_count}
 
@@ -497,6 +499,26 @@ def link_employee_rams_username(
         for d in dates:
             rederive_attendance_for_day(company, employee, d)
 
+    return employee
+
+
+def unlink_employee_rams_username(company: Company, employee: Employee) -> Employee:
+    """Delete the app-side biometric mapping only. Never contacts RAMS or the device.
+
+    Stored punches and attendance records are left exactly as they are.
+    """
+    from attendance.models import MachineUser
+
+    with transaction.atomic():
+        MachineUser.all_companies.filter(
+            company_id=company.company_id, employee_id=employee.pk
+        ).update(employee=None)
+        employee.rams_username = ""
+        employee.fingerprint_id = ""
+        employee.fingerprint_status = "not_linked"
+        employee.save(
+            update_fields=["rams_username", "fingerprint_id", "fingerprint_status", "updated_at"]
+        )
     return employee
 
 

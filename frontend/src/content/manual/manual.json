@@ -1,0 +1,800 @@
+{
+  "groups": [
+    {
+      "id": "accounts",
+      "title": "Authentication, Onboarding & Account Security",
+      "topics": [
+        {
+          "id": "sign-in",
+          "title": "Secure Sign-In & Lockout Protection",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [
+            "/login/"
+          ],
+          "what": "Protects company records from unauthorized access. Enforces CSRF validation, identical error messages for invalid credentials (preventing username enumeration), and automatic 15-minute account lockout after 5 failed attempts.",
+          "steps": [
+            "Navigate to `/login/`.",
+            "Enter your **Username** and **Password** (optionally check **Remember me**).",
+            "Click **Sign in**. If 2FA is enabled, you will proceed to `/login/verify/` to enter a 6-digit authenticator code or an 8-character backup code."
+          ],
+          "notes": [],
+          "related": [
+            "onboarding",
+            "account-security"
+          ]
+        },
+        {
+          "id": "onboarding",
+          "title": "Guided First-Login Onboarding",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [
+            "/login/new-password/",
+            "/login/2fa-setup/",
+            "/login/backup-codes/",
+            "/login/welcome/"
+          ],
+          "what": "Ensures newly created employees immediately replace admin-issued temporary passwords and secure their accounts with two-factor authentication before accessing company data.",
+          "steps": [
+            "Sign in with the temporary password from your printed/copied **Login Slip**.",
+            "**Step 1:** Create a strong permanent password meeting all complexity rules.",
+            "**Step 2 (when 2FA is enabled):** Scan the QR code (or copy the setup key) into Google Authenticator and confirm with a 6-digit code.",
+            "**Step 3:** Save your **8 one-time backup codes** securely, then proceed to your dashboard."
+          ],
+          "notes": [
+            "When `TWO_FACTOR_ENABLED=false` is configured on the server, onboarding skips Steps 2–3 and sends the user straight to their dashboard after changing the temporary password."
+          ],
+          "related": [
+            "sign-in",
+            "account-security"
+          ]
+        },
+        {
+          "id": "account-security",
+          "title": "Self-Service Security, Re-Authentication & Password Recovery",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [
+            "/me/profile/",
+            "/login/forgot/"
+          ],
+          "what": "Enables employees to manage passwords and authenticator devices independently while guarding sensitive actions with a 5-minute **\"Confirm it's you\"** re-authentication dialog.",
+          "steps": [
+            "**Forgot Password:** On `/login/`, click **Forgot password**, enter your username on `/login/forgot/`, and notify your Admin. The Admin issues a new one-time temporary password slip.",
+            {
+              "text": "**Change Password / Authenticator / Backup Codes:** Go to **My Profile** (`/me/profile/`), update your password, click **Change authenticator** (requires one existing backup code to transition safely), or click **Regenerate codes** (requires re-authentication).",
+              "role": "employee"
+            }
+          ],
+          "notes": [],
+          "related": [
+            "sign-in",
+            "onboarding"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dashboards",
+      "title": "Dashboards & Global Workspace Shell",
+      "topics": [
+        {
+          "id": "admin-dashboard",
+          "title": "Admin Executive Dashboard",
+          "audience": [
+            "admin"
+          ],
+          "pages": [
+            "/admin/dashboard/"
+          ],
+          "what": "Gives leadership an instant real-time pulse of attendance, active breaks, productivity, KPI leaders, open tasks, and pending complaints.",
+          "steps": [
+            "Open `/admin/dashboard/` (default Admin home).",
+            "Toggle the attendance chart between **7 days** and **30 days** to inspect punctuality trends vs. yesterday/last week.",
+            "Monitor the **Active Breaks** card—any employee on break over 1 hour is flagged and can be ended directly with a reason.",
+            "Use quick links to jump into **Employees**, **Attendance**, **Tasks**, **Points**, **Complaints**, or export the employee roster as CSV."
+          ],
+          "notes": [],
+          "related": [
+            "attendance",
+            "lunch-zone"
+          ]
+        },
+        {
+          "id": "my-dashboard",
+          "title": "Employee Personal Dashboard",
+          "audience": [
+            "employee"
+          ],
+          "pages": [
+            "/me/dashboard/"
+          ],
+          "what": "Provides each employee with a daily command center showing their check-in status, working time, office schedule, late-policy warnings, task deadlines, monthly points/BDT impact, and leaderboard rank.",
+          "steps": [
+            "Open `/me/dashboard/`.",
+            "Check **Today's Status**, **Office Hours**, and **Working Time** (automatically subtracts break duration).",
+            "Review **Tasks Due** and click the primary **Submit Daily Report** shortcut at the end of the workday."
+          ],
+          "notes": [],
+          "related": [
+            "daily-reports",
+            "my-tasks"
+          ]
+        },
+        {
+          "id": "topbar-navigation",
+          "title": "Global Topbar, Notifications & Responsive Navigation",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [],
+          "what": "Keeps users informed across devices (desktop sidebar + mobile bottom navigation bar) with instant alerts and keyboard navigation.",
+          "steps": [
+            "Press `/` anywhere outside an input field to focus search.",
+            "Click the **Bell icon** in the topbar to view unread notifications (task assignments, leave approvals, complaint mentions, 1-hour break reminders) and click **Mark all read**."
+          ],
+          "notes": [],
+          "related": [
+            "my-dashboard",
+            "admin-dashboard"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "people",
+      "title": "People, Organization & Biometric Attendance",
+      "topics": [
+        {
+          "id": "employees",
+          "title": "Employee Directory, Onboarding & Organizational Catalogs",
+          "audience": [
+            "admin"
+          ],
+          "pages": [
+            "/admin/employees/",
+            "/admin/departments/",
+            "/admin/roles/"
+          ],
+          "what": "Centralizes HR records, department hierarchies, job designations, per-employee office hours, weekly off days, and base salaries with tenant-safe IDs (`IA-1024`, etc.).",
+          "steps": [
+            "**Departments & Roles:** Manage company departments (`/admin/departments/`) and job titles (`/admin/roles/`). Referenced records are protected from accidental deletion.",
+            "**Create/Edit Employee:** Click **Add employee** (`/admin/employees/new/`) or edit an existing staff member (`/admin/employees/edit/`). Set full name, username, department, role (or quick-create inline), office start/end times, working hours, weekly off days, and base salary.",
+            "**Login Slip:** On creation or password reset, copy or print the **One-Time Login Slip** to hand over credentials securely."
+          ],
+          "notes": [],
+          "related": [
+            "onboarding",
+            "fingerprint"
+          ]
+        },
+        {
+          "id": "fingerprint",
+          "title": "Stellar RAMS Fingerprint Device Management",
+          "audience": [
+            "admin"
+          ],
+          "pages": [
+            "/admin/fingerprint/"
+          ],
+          "what": "Bridges physical office biometric fingerprint machines with the ERP attendance ledger, removing manual log entry.",
+          "steps": [
+            "View live **Scheduler Status** and click **Sync Now** for an immediate pull of recent punches.",
+            "Open **Today's Status** to see who has punched in, not punched yet, is on approved Paid Leave, or has an Off day.",
+            "Use **Employee Linking** to map ERP employees to Stellar device user IDs, or **Add to Machine** / **Remove from Machine** to manage device enrollment.",
+            "Review **Unmatched Punches** to link orphan device IDs and run **Import History (30 days)** when onboarding historical logs."
+          ],
+          "notes": [],
+          "related": [
+            "attendance",
+            "employees"
+          ]
+        },
+        {
+          "id": "attendance",
+          "title": "Company Attendance Table, Calendar & Correction Workflow",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [
+            "/admin/attendance/",
+            "/me/attendance/"
+          ],
+          "what": "Evaluates daily arrival punctuality against each employee's schedule + company grace period, displays color-coded monthly calendars, and supports audited corrections.",
+          "steps": [
+            {
+              "text": "**Admin (`/admin/attendance/`):** Switch between **Table** (Yesterday / Weekly / Monthly / Custom range + formula-safe CSV export), **Calendar** (all employees by name with department/search filters and day drill-down), and **Corrections** (approve or reject employee time-correction requests). Admins can also directly edit a punch time with a mandatory audit reason.",
+              "role": "admin"
+            },
+            {
+              "text": "**Employee (`/me/attendance/`):** Browse your monthly calendar (`Present`, `Late`, `Absent`, `Paid Leave`, `Off`), track how many lates remain before a 1-day deduction, download your CSV log, or click to submit an **Attendance Correction Request** with the corrected time and reason.",
+              "role": "employee"
+            }
+          ],
+          "notes": [],
+          "related": [
+            "paid-leave",
+            "overtime",
+            "fingerprint"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "leave-overtime",
+      "title": "Leave & Overtime Management",
+      "topics": [
+        {
+          "id": "paid-leave",
+          "title": "Paid Leave (PL) Requests & Approvals",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [
+            "/me/leave/",
+            "/admin/leave/"
+          ],
+          "what": "Standardizes paid leave applications and ensures approved leave automatically protects employees from absence/late penalties while blocking invalid overlaps or punched days.",
+          "steps": [
+            {
+              "text": "**Employee (`/me/leave/`):** Pick a **From** and **To** date, enter a reason, and submit. The system prevents overlapping requests, days with existing fingerprint punches, and finalized payroll months; weekly off days inside the range automatically stay `Off`.",
+              "role": "employee"
+            },
+            {
+              "text": "**Admin (`/admin/leave/`):** Filter requests by status (`Pending`, `Approved`, `Rejected`), department, or name. Click **Approve** or **Reject** (rejection requires a written reason). Approved PL appears immediately on both employee and admin calendars.",
+              "role": "admin"
+            }
+          ],
+          "notes": [],
+          "related": [
+            "attendance"
+          ]
+        },
+        {
+          "id": "overtime",
+          "title": "Overtime Requests & KPI Integration",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [
+            "/me/attendance/",
+            "/admin/overtime/"
+          ],
+          "what": "Tracks extra hours worked beyond scheduled shifts and lets admins approve/reject claims atomically while proposing KPI points for review.",
+          "steps": [
+            {
+              "text": "**Employee:** Submit an overtime request with date, duration, and note from `/me/attendance/`.",
+              "role": "employee"
+            },
+            {
+              "text": "**Admin (`/admin/overtime/`):** Filter by period (Weekly / Monthly / Custom range) or employee, preview the proposed KPI points, select one or multiple pending rows, and click **Approve** or **Reject**.",
+              "role": "admin"
+            }
+          ],
+          "notes": [],
+          "related": [
+            "attendance",
+            "points"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tasks",
+      "title": "Task Management & Working-Hours Countdown",
+      "topics": [
+        {
+          "id": "my-tasks",
+          "title": "Employee Task Board & Countdown Timer",
+          "audience": [
+            "employee"
+          ],
+          "pages": [
+            "/me/tasks/"
+          ],
+          "what": "Organizes self-created and manager/Iris-assigned tasks with an intelligent **working-hours-only countdown timer** (pauses outside office hours, on weekly offs, and on approved leave).",
+          "steps": [
+            "**Waiting for Activation:** Tasks assigned by an Admin or via Iris appear here first. Click **Start Working** to accept and begin the countdown timer, or **Decline** (requires selecting a face-to-face confirmation and reason, which notifies the assigner).",
+            "**Today & Upcoming:** Click **Add task** to create a personal task. Use **Optimize with Iris** inside the modal to polish the title, priority, and notes.",
+            "**Update / Reschedule:** Change task status (`Not Started`, `In Progress`, `Done`, `Blocked`) or reschedule the date (the original due date is preserved for accountability)."
+          ],
+          "notes": [],
+          "related": [
+            "iris-task-creation",
+            "daily-reports"
+          ]
+        },
+        {
+          "id": "task-oversight",
+          "title": "Admin Task Oversight",
+          "audience": [
+            "admin"
+          ],
+          "pages": [
+            "/admin/tasks/"
+          ],
+          "what": "Gives admins full company-wide visibility into active, overdue, and completed tasks without overriding employee ownership.",
+          "steps": [
+            "Open `/admin/tasks/` and toggle between **Kanban** and **Table** views.",
+            "Filter by employee, department, due bucket (`Today`, `Upcoming`, `All`), or **Overdue only**.",
+            "Inspect live remaining/overdue countdown badges; use **Iris AI** to assign new tasks to employees."
+          ],
+          "notes": [],
+          "related": [
+            "iris-task-creation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "work-zones",
+      "title": "Employee Work Zones (Meeting Zone & Lunch Zone)",
+      "topics": [
+        {
+          "id": "meeting-zone",
+          "title": "Meeting Zone",
+          "audience": [
+            "employee"
+          ],
+          "pages": [
+            "/me/meetings/"
+          ],
+          "what": "Captures internal and client meetings accurately inside daily working hours (meetings count inside working time—never double-counted on top—and feed straight into Daily Reports).",
+          "steps": [
+            "Go to `/me/meetings/` and select a date (dates with already-submitted daily reports are locked).",
+            "Enter **Title**, **Start Time**, **End Time**, and optional **Note** (click **Optimize with Iris** to refine meeting notes).",
+            "Meetings must fall within that day's check-in/check-out window; overlapping meetings trigger a warning and are deduplicated automatically in time totals."
+          ],
+          "notes": [],
+          "related": [
+            "daily-reports",
+            "lunch-zone"
+          ]
+        },
+        {
+          "id": "lunch-zone",
+          "title": "Lunch Zone & Break Lock",
+          "audience": [
+            "employee"
+          ],
+          "pages": [
+            "/me/lunch/"
+          ],
+          "what": "Enforces accurate, server-timed break tracking so break time is transparently subtracted from total working time and long breaks (>1 hour) trigger reminders.",
+          "steps": [
+            "Open `/me/lunch/` (requires an active daily check-in; cannot start while on leave or in a meeting).",
+            "Click **Start Break**. A full-screen **Break Lock** timer appears, locking other employee actions until you click **Stop Break** (persists across page refreshes).",
+            "After 1 hour, both the employee and Admin receive a reminder notification.",
+            {
+              "text": "Admins can also end an overdue break from `/admin/dashboard/` with a required reason.",
+              "role": "admin"
+            }
+          ],
+          "notes": [],
+          "related": [
+            "meeting-zone",
+            "admin-dashboard"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "iris",
+      "title": "Iris AI Assistant & Local Voice Intelligence",
+      "topics": [
+        {
+          "id": "iris-chat",
+          "title": "Iris AI Chat & History",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [
+            "/admin/iris/",
+            "/me/iris/"
+          ],
+          "what": "Provides an always-available, private AI copilot tailored to each user's role—capable of answering general questions (English & Bangla), looking up live ERP data, creating tasks, and analyzing screenshots/videos.",
+          "steps": [
+            "Click the floating **Ask Iris** button on any page or open `/admin/iris/` (Admin) or `/me/iris/` (Employee) for the full-screen workspace.",
+            "Use the left drawer to search past conversations, **Pin**, **Rename**, or **Delete** chats (each user's conversations are strictly private).",
+            "Type a question and watch word-by-word streaming responses. Use **Stop** to halt generation, **Copy**, or **Read Aloud** (browser TTS)."
+          ],
+          "notes": [],
+          "related": [
+            "iris-lookups",
+            "iris-task-creation",
+            "iris-voice"
+          ]
+        },
+        {
+          "id": "iris-lookups",
+          "title": "Autonomous Data Lookups (Role-Scoped Tools)",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [],
+          "what": "Lets Iris answer real operational questions accurately by querying live database records—showing live progress indicators like *\"Checking attendance for 2026-11-20…\"* while enforcing strict privacy rules.",
+          "steps": [
+            {
+              "text": "**Admins can ask:** *\"Who was late yesterday?\"*, *\"Summarize attendance for Design this week\"*, *\"Show pending leave requests\"*, *\"Which tasks are overdue?\"*, *\"Look up Rahim's office hours\"*, or *\"What is our department base salary total?\"* (individual employee salaries are never exposed).",
+              "role": "admin"
+            },
+            {
+              "text": "**Employees can ask:** *\"Show my attendance this month\"*, *\"What are my tasks due today?\"*, *\"List my meetings this week\"*, or *\"Check my leave request status.\"*",
+              "role": "employee"
+            }
+          ],
+          "notes": [],
+          "related": [
+            "iris-chat"
+          ]
+        },
+        {
+          "id": "iris-task-creation",
+          "title": "AI Task Creation from Text or Voice",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [],
+          "what": "Converts messy notes or spoken instructions (in English or Bangla) into structured, professionally worded tasks with smart duration estimates and interactive approval cards.",
+          "steps": [
+            "Tell Iris: *\"Create a task to finalize the Eid campaign video for Client X by tomorrow, urgent\"* (Admins can also assign to teammates, e.g., *\"Assign @rahim to audit the Meta ad account\"*).",
+            "Iris generates an **Interactive Draft Card** in chat showing refined title, priority, client tag, estimated duration, and assignee.",
+            "Review and click **Confirm** (idempotent creation) or **Discard**."
+          ],
+          "notes": [],
+          "related": [
+            "iris-chat",
+            "my-tasks",
+            "task-oversight"
+          ]
+        },
+        {
+          "id": "iris-voice",
+          "title": "Local Speech-to-Text Voice Typing & Multimodal Attachments",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [],
+          "what": "Enables hands-free dictation (English & Bangla via local `faster-whisper`) and visual troubleshooting via image/video uploads—all processed privately with EXIF/GPS stripping.",
+          "steps": [
+            "**Voice Typing:** Click the **Microphone** icon in the Iris composer, choose `EN` or `বাং`, speak (live browser preview appears immediately), and stop to receive refined Whisper transcription.",
+            "**Media Attachments:** Attach up to 4 files per message (JPEG/PNG/WEBP images up to 10 MB; MP4/MOV/WEBM videos up to 100 MB / 3 min) for Iris's vision model to inspect errors, designs, or task lists."
+          ],
+          "notes": [],
+          "related": [
+            "iris-chat"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "reports",
+      "title": "Reports, AI Insights & Deterministic Productivity",
+      "topics": [
+        {
+          "id": "daily-reports",
+          "title": "Structured Daily Reports & Branded PDFs",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [
+            "/me/daily-report/",
+            "/admin/daily-reports/"
+          ],
+          "what": "Replaces manual PDF uploads with a structured, tamper-proof daily summary auto-populated from tasks, meetings, breaks, and attendance.",
+          "steps": [
+            {
+              "text": "**Employee (`/me/daily-report/`):** Pick the date. **Done** and **Upcoming** lists auto-fill from your tasks (you can add/edit/remove items), and **Meetings** + **Working/Break Time** attach automatically. Add an optional day note and click **Submit**.",
+              "role": "employee"
+            },
+            {
+              "text": "Submitting locks the daily snapshot, triggers a KPI proposal, notifies the Admin, and generates a downloadable branded PDF (`IstiakAds_DailyReport_<username>_<YYYY-MM-DD>.pdf`).",
+              "role": "employee"
+            },
+            {
+              "text": "**History & Admin View:** Employees browse `Submitted / Late / Missing` status in **History**;",
+              "role": "employee"
+            },
+            {
+              "text": "Admins inspect all employees' reports and download PDFs from `/admin/daily-reports/`.",
+              "role": "admin"
+            }
+          ],
+          "notes": [],
+          "related": [
+            "period-reports",
+            "meeting-zone"
+          ]
+        },
+        {
+          "id": "period-reports",
+          "title": "Weekly & Monthly Period Reports",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [],
+          "what": "Rolls up submitted daily reports and meetings into consolidated weekly and monthly summaries with gap accountability.",
+          "steps": [
+            {
+              "text": "Open the **Weekly** or **Monthly** tab under `/me/daily-report/` (auto-drafts are generated on Mondays and the 1st of each month).",
+              "role": "employee"
+            },
+            {
+              "text": "Edit highlights/risks, review any **Missing Days** (must be acknowledged via checkbox), regenerate if newer daily reports were submitted, and submit to lock & download PDF.",
+              "role": "employee"
+            },
+            {
+              "text": "Admins view submitted period reports under `/admin/daily-reports/`.",
+              "role": "admin"
+            }
+          ],
+          "notes": [],
+          "related": [
+            "daily-reports",
+            "ai-reports"
+          ]
+        },
+        {
+          "id": "ai-reports",
+          "title": "AI Reports & Deterministic Productivity v1",
+          "audience": [
+            "admin"
+          ],
+          "pages": [
+            "/admin/ai-reports/"
+          ],
+          "what": "Combines automated AI prose summaries with an objective, transparent **0–100 Productivity Score** (independent of manual KPI points, excluding Paid Leave and Weekly Offs).",
+          "steps": [
+            "Open `/admin/ai-reports/` and switch between **Weekly** and **Monthly**.",
+            "Read the **AI Team Report** (highlights wins and attention areas derived from submitted reports).",
+            "Inspect **Company Totals** (reports submitted, tasks done, working/break/meeting/overtime hours) and the **Productivity Leaderboard** with per-employee score breakdowns."
+          ],
+          "notes": [],
+          "related": [
+            "period-reports",
+            "leaderboards"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "points",
+      "title": "KPI Rules, Points Ledger & Leaderboards",
+      "topics": [
+        {
+          "id": "kpi-rules",
+          "title": "KPI Rule Builder",
+          "audience": [
+            "admin"
+          ],
+          "pages": [
+            "/admin/kpi-rules/"
+          ],
+          "what": "Lets leadership define clear, versioned rules for automatic positive/negative point proposals (e.g., late check-in, daily report submission, first task completion, approved overtime).",
+          "steps": [
+            "Open `/admin/kpi-rules/` and click **New Rule** to configure trigger event, condition, threshold, point direction (`+`/`-`), points amount, department scope, and daily cap.",
+            "Editing an existing rule creates a new version without rewriting historical entries; unused rules can be archived.",
+            "Click **Test Rules** to preview how active rules evaluate against recent company events before applying."
+          ],
+          "notes": [],
+          "related": [
+            "points"
+          ]
+        },
+        {
+          "id": "points",
+          "title": "Points Ledger & KPI Approval Queue",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [
+            "/admin/points/",
+            "/me/points/"
+          ],
+          "what": "Ensures automated KPI rules never alter salaries silently—every automatic proposal waits in an **Approve List** for human sign-off, while manual rewards/deductions are logged with a permanent BDT rate snapshot.",
+          "steps": [
+            {
+              "text": "**KPI Approval Queue (`/admin/points/` → Queue tab):** Review pending automated proposals and click **Approve** (writes once to the ledger) or **Reject** (reason required).",
+              "role": "admin"
+            },
+            {
+              "text": "**Manual Points:** Click **Give Points** or **Deduct Points**, select the employee, enter points and reason (e.g., *1 point = 100 BDT*), and confirm. Linked reversing corrections can be issued if a mistake occurred.",
+              "role": "admin"
+            },
+            {
+              "text": "**Employee View (`/me/points/`):** Track your net points, BDT value, monthly chart, pending proposals, and tips.",
+              "role": "employee"
+            }
+          ],
+          "notes": [],
+          "related": [
+            "kpi-rules",
+            "leaderboards"
+          ]
+        },
+        {
+          "id": "leaderboards",
+          "title": "KPI & Productivity Leaderboards",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [
+            "/admin/leaderboards/",
+            "/me/leaderboards/"
+          ],
+          "what": "Encourages healthy performance and transparency across Weekly, Monthly, and All-Time windows.",
+          "steps": [
+            "Open **Leaderboards** (`/admin/leaderboards/` or `/me/leaderboards/`).",
+            "Switch metric tabs between **KPI Points** and **Productivity**, and filter by **Weekly**, **Monthly**, or **All Time** to view the top-3 podium and full ranked table."
+          ],
+          "notes": [
+            "Employees see names, ranks, and points; BDT values stay private to the individual and Admin."
+          ],
+          "related": [
+            "points",
+            "ai-reports"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "payroll",
+      "title": "Payroll, Increments & Payslips",
+      "topics": [
+        {
+          "id": "payroll",
+          "title": "Admin Payroll, Increments & Monthly Finalization",
+          "audience": [
+            "admin"
+          ],
+          "pages": [
+            "/admin/salary/",
+            "/admin/salary/breakdown/"
+          ],
+          "what": "Automates monthly net salary computation (`Base Salary + Point Bonus − Point Deductions − Late Deductions`) and locks finalized months so historical payouts can never be altered retroactively.",
+          "steps": [
+            "Select the **Month** and filter by department or employee on `/admin/salary/`.",
+            "Click any employee row to open `/admin/salary/breakdown/` for the exact calculation equation, late-day grouping, and monthly point items.",
+            "Click **Add Increment** to record a base salary raise with an effective date.",
+            "At month-end, click **Finalize Month** to freeze payroll, attendance, leave, and point mutations for that month."
+          ],
+          "notes": [],
+          "related": [
+            "my-salary",
+            "points"
+          ]
+        },
+        {
+          "id": "my-salary",
+          "title": "Employee Salary View & PDF Payslips",
+          "audience": [
+            "employee"
+          ],
+          "pages": [
+            "/me/salary/"
+          ],
+          "what": "Gives employees clear visibility into their open/closed monthly earnings, increment history, and official downloadable payslips.",
+          "steps": [
+            "Go to `/me/salary/`, select a month from the dropdown, and review your itemized earnings and deductions.",
+            "Click **Download Payslip** to generate a branded PDF payslip immediately in the browser."
+          ],
+          "notes": [],
+          "related": [
+            "payroll",
+            "points"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "complaints",
+      "title": "Complaints & Internal Support",
+      "topics": [
+        {
+          "id": "complaints",
+          "title": "Company Complaint Zone & Admin Inbox",
+          "audience": [
+            "admin",
+            "employee"
+          ],
+          "pages": [
+            "/me/complaints/",
+            "/admin/complaints/"
+          ],
+          "what": "Provides a structured, accountable channel for workplace issues, supporting `@` mentions, optional peer anonymity, and two-dimensional resolution tracking.",
+          "steps": [
+            {
+              "text": "**Employee (`/me/complaints/`):** Browse all company complaints (`All`, `Mine`, `Tagged me`, or search). Click **New Complaint**, choose a category, type `@` to tag teammates or admins, optionally toggle **Hide my name** (shows `Anonymous` to peers while visible to Admins), and submit (drafts auto-save).",
+              "role": "employee"
+            },
+            {
+              "text": "**Admin (`/admin/complaints/`):** Filter the inbox by progress (`Review`, `Resolved`, `Unsolved`) and validity (`Not assessed`, `Valid`, `Invalid`). Update both status dimensions, send public replies, or record **Admin-only Internal Notes** (never visible to employees).",
+              "role": "admin"
+            }
+          ],
+          "notes": [],
+          "related": [
+            "topbar-navigation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "settings",
+      "title": "Company Settings & Operational Automation",
+      "topics": [
+        {
+          "id": "settings",
+          "title": "Admin Settings Suite",
+          "audience": [
+            "admin"
+          ],
+          "pages": [
+            "/admin/settings/*"
+          ],
+          "what": "Centralizes all company-wide policies and integrations across 7 dedicated sub-pages with unsaved-changes navigation protection:",
+          "items": [
+            "**Company Info & Branding** (`/admin/settings/company/`): Company name, phone, address, timezone (`Asia/Dhaka`), currency (`BDT`), and custom logo upload/replace/remove.",
+            "**Late Policy** (`/admin/settings/late-policy/`): Grace minutes after office start, lates-per-day-deduction ratio, and Late KPI rule toggle with live policy preview.",
+            "**Stellar Integration** (`/admin/settings/stellar/`): Base URL, account, Fernet-encrypted write-only API credential (protected by *\"Confirm it's you\"*), and device sync status.",
+            "**Two-Factor Security** (`/admin/settings/two-factor/`): Change your own authenticator, inspect employee 2FA adoption, reset an employee's 2FA, or issue a temporary password.",
+            "**Office Hours** (`/admin/settings/office-hours/`): Default company start and end times.",
+            "**Points & Salary** (`/admin/settings/points-salary/`): Configure the BDT value per KPI point.",
+            "**Notifications** (`/admin/settings/notifications/`): Server-enforced toggles for points, complaints, and overtime notifications."
+          ],
+          "steps": [],
+          "notes": [],
+          "related": [
+            "payroll",
+            "fingerprint"
+          ]
+        },
+        {
+          "id": "automation",
+          "title": "Scheduled Automation & Maintenance Commands (Backend CLI / Cron)",
+          "audience": [
+            "admin"
+          ],
+          "pages": [],
+          "what": "Runs background maintenance reliably without heavy external message brokers:",
+          "items": [
+            "`sync_stellar` / `run_stellar_scheduler` — Periodic biometric punch sync (with heartbeat tracking).",
+            "`run_jobs` — Drains the database job queue (e.g., queued Stellar syncs).",
+            "`auto_report_drafts` — Generates weekly drafts on Mondays and monthly drafts on the 1st.",
+            "`summarize_reports` & `ai_team_reports` — Backfills AI daily summaries and generates AI weekly/monthly team reports.",
+            "`remind_breaks` & `send_reminders` — Sends 1-hour break reminders and approaching task/meeting deadline alerts.",
+            "`queue_kpi` — Evaluates operational KPI candidates.",
+            "`cleanup_iris_attachments` — Cleans up orphaned/expired Iris media uploads.",
+            "`backup_db` — Creates online SQLite/`pg_dump` backups outside served directories with 14-copy retention.",
+            "`create_admin` / `seed_demo` — Bootstraps admin accounts and demo datasets."
+          ],
+          "steps": [],
+          "notes": [],
+          "related": [
+            "fingerprint",
+            "settings"
+          ]
+        }
+      ]
+    }
+  ]
+}

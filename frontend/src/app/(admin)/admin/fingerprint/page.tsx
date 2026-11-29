@@ -131,14 +131,22 @@ export default function FingerprintPage() {
   const addMutation = useMutation({
     mutationFn: api.fingerprint.addToMachine,
     onSuccess: () => {
+      toast({ title: "Added to machine", tone: "success" });
       queryClient.invalidateQueries({ queryKey: ["fingerprint"] });
+    },
+    onError: (err) => {
+      toast({ title: "Not added to machine", description: err.message, tone: "danger" });
     },
   });
 
   const removeMutation = useMutation({
     mutationFn: api.fingerprint.removeFromMachine,
     onSuccess: () => {
+      toast({ title: "Mapping removed", tone: "success" });
       queryClient.invalidateQueries({ queryKey: ["fingerprint"] });
+    },
+    onError: (err) => {
+      toast({ title: "Could not remove mapping", description: err.message, tone: "danger" });
     },
   });
 
@@ -828,6 +836,7 @@ export default function FingerprintPage() {
                     <Button
                       variant="ghost"
                       size="sm"
+                      aria-label={`Remove mapping for ${r.name}`}
                       disabled={removeMutation.isPending}
                       onClick={() => removeMutation.mutate({ employee_id: r.id })}
                     >

@@ -39,6 +39,7 @@ from attendance.sync import (
     link_employee_rams_username,
     rederive_attendance_for_day,
     sync_fingerprints_for_company,
+    sync_machine_users_for_company,
 )
 from core.models import AuditEvent, Company
 from core.tenancy import tenant_context
@@ -115,10 +116,6 @@ def test_stellar_client_missing_or_placeholder_credentials(monkeypatch):
     add = client.add_user("1001", "John Doe")
     assert add["status"] == "error"
     assert add["error"] == "credentials_not_configured"
-
-    rem = client.remove_user_from_device("1001", "DEV-01")
-    assert rem["status"] == "error"
-    assert rem["error"] == "credentials_not_configured"
 
 
 class MockHttpResponse:
@@ -1057,5 +1054,187 @@ def test_status_reports_scheduler_active_and_stale_and_run_scheduler_once(
     assert called == ["sync_stellar"]
 
 
+# ============================================================================
+# Device safety: reads only, no overwrite, app-only mapping delete
+# ============================================================================
 
 
+@pytest.fixture
+def rams_calls(monkeypatch):
+    """Configured client whose HTTP calls are captured; yields the operations sent."""
+    monkeypatch.setenv("STELLAR_AUTH_USER", "user")
+    monkeypatch.setenv("STELLAR_AUTH_CODE", "code")
+    monkeypatch.setenv("STELLAR_DEVICE_IDS", "DEV01")
+    calls: list[str] = []
+
+    def fake_urlopen(req, timeout=None):
+        operation = json.loads(req.data.decode("utf-8"))["operation"]
+        calls.append(operation)
+        if operation == "fetch_user_list":
+            return MockHttpResponse(
+                {"user_list": [{"registraton_id": "1034", "username": "Existing Person"}]}
+            )
+        return MockHttpResponse({"status": "success", "log": []})
+
+    with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        yield calls
+
+
+def test_sync_sends_only_read_operations(company, admin_user, rams_calls):
+    admin_client = signed_in(admin_user)
+    sync_fingerprints_for_company(company)
+    post_json(admin_client, "/api/v1/admin/fingerprint/sync-now")
+    post_json(admin_client, "/api/v1/admin/fingerprint/import-history", {"days": 7})
+    assert set(rams_calls) == {"fetch_log", "fetch_user_list"}
+
+
+def test_delete_mapping_is_app_only_and_keeps_history(company, admin_user, employee, rams_calls):
+    punched_at = dt.datetime(2026, 11, 23, 9, 50, tzinfo=DHAKA_TZ)
+    with tenant_context(company):
+        punch = AttendancePunch.objects.create(
+            company=company, provider_person_id="1034", punched_at=punched_at
+        )
+        MachineUser.objects.create(company=company, registration_id="1034")
+        link_employee_rams_username(company, employee, "1034")
+
+    res = post_json(
+        signed_in(admin_user),
+        "/api/v1/admin/fingerprint/remove-from-machine",
+        {"employee_id": employee.employee_code},
+    )
+
+    assert res.status_code == 200
+    assert rams_calls == []
+    with tenant_context(company):
+        employee.refresh_from_db()
+        assert (employee.rams_username, employee.fingerprint_id) == ("", "")
+        assert employee.fingerprint_status == "not_linked"
+        assert MachineUser.objects.get(registration_id="1034").employee is None
+        punch.refresh_from_db()
+        assert punch.employee == employee
+        assert AttendanceRecord.objects.filter(employee=employee).count() == 1
+
+
+def add_to_machine(admin_user, employee, username):
+    with tenant_context(employee.company):
+        employee.rams_username = username
+        employee.save(update_fields=["rams_username"])
+    return post_json(
+        signed_in(admin_user),
+        "/api/v1/admin/fingerprint/add-to-machine",
+        {"employee_id": employee.employee_code},
+    )
+
+
+@pytest.mark.parametrize(
+    ("username", "status", "expected_calls"),
+    [
+        ("1034", 409, []),
+        ("existing person", 409, []),
+        ("2000", 200, ["add_user"]),
+    ],
+)
+def test_add_to_machine_never_overwrites(
+    company, admin_user, employee, rams_calls, username, status, expected_calls
+):
+    sync_machine_users_for_company(company)
+    rams_calls.clear()
+
+    res = add_to_machine(admin_user, employee, username)
+
+    assert res.status_code == status
+    assert rams_calls == expected_calls
+
+
+def test_add_to_machine_does_not_send_the_same_id_twice(company, admin_user, employee, rams_calls):
+    sync_machine_users_for_company(company)
+    rams_calls.clear()
+
+    assert add_to_machine(admin_user, employee, "2000").status_code == 200
+    assert add_to_machine(admin_user, employee, "2000").status_code == 409
+    assert rams_calls == ["add_user"]
+
+
+@pytest.mark.parametrize("age", [None, dt.timedelta(minutes=71)])
+def test_add_to_machine_refuses_missing_or_stale_user_list(
+    company, admin_user, employee, rams_calls, age
+):
+    if age:
+        sync_machine_users_for_company(company)
+        StellarSyncState.all_companies.filter(company=company).update(
+            last_user_sync_at=timezone.now() - age
+        )
+        rams_calls.clear()
+
+    assert add_to_machine(admin_user, employee, "2000").status_code == 409
+    assert rams_calls == []
+
+
+def test_unconfirmed_add_requires_a_new_user_list(
+    company, admin_user, employee, rams_calls, monkeypatch
+):
+    sync_machine_users_for_company(company)
+    sent = []
+    monkeypatch.setattr(
+        StellarClient, "add_user", lambda self, name: sent.append(name) or {"status": "error"}
+    )
+
+    assert add_to_machine(admin_user, employee, "2000").status_code == 409
+    assert add_to_machine(admin_user, employee, "2000").status_code == 409
+    assert sent == ["2000"]
+    assert StellarSyncState.all_companies.get(company=company).last_user_sync_at is None
+
+
+def test_empty_user_list_is_not_treated_as_fresh(company, rams_calls, monkeypatch):
+    monkeypatch.setattr(
+        StellarClient, "fetch_user_list", lambda self: {"status": "success", "users": []}
+    )
+
+    sync_machine_users_for_company(company)
+
+    assert StellarSyncState.all_companies.get(company=company).last_user_sync_at is None
+
+
+def test_add_to_machine_refuses_locally_known_id(company, admin_user, employee, rams_calls):
+    with tenant_context(company):
+        MachineUser.objects.create(company=company, registration_id="3000")
+        employee.rams_username = "3000"
+        employee.save(update_fields=["rams_username"])
+
+    res = post_json(
+        signed_in(admin_user),
+        "/api/v1/admin/fingerprint/add-to-machine",
+        {"employee_id": employee.employee_code},
+    )
+
+    assert res.status_code == 409
+    assert rams_calls == []
+
+
+def test_add_to_machine_fails_closed_without_user_list(company, admin_user, employee):
+    """No synced user list: no false success, status unchanged."""
+    with tenant_context(company):
+        employee.rams_username = "2000"
+        employee.save(update_fields=["rams_username"])
+
+    res = post_json(
+        signed_in(admin_user),
+        "/api/v1/admin/fingerprint/add-to-machine",
+        {"employee_id": employee.employee_code},
+    )
+
+    assert res.status_code == 409
+    employee.refresh_from_db()
+    assert employee.fingerprint_status == "not_linked"
+
+
+def test_add_user_is_never_retried(monkeypatch):
+    monkeypatch.setenv("STELLAR_AUTH_USER", "user")
+    monkeypatch.setenv("STELLAR_AUTH_CODE", "code")
+    monkeypatch.setenv("STELLAR_DEVICE_IDS", "DEV01")
+
+    with patch("urllib.request.urlopen", side_effect=TimeoutError) as mock_urlopen, patch(
+        "time.sleep"
+    ):
+        assert StellarClient().add_user("2000")["status"] == "error"
+    assert mock_urlopen.call_count == 1

@@ -30,6 +30,7 @@ logger = logging.getLogger("attendance.stellar")
 ENDPOINT = "https://rumytechnologies.com/rams/json_api"
 DEFAULT_TIMEOUT = 10.0
 MAX_RETRIES = 3
+READ_OPERATIONS = frozenset({"fetch_log", "fetch_device_detail", "fetch_user_list"})
 DHAKA_TZ = ZoneInfo(getattr(settings, "BUSINESS_TIME_ZONE", "Asia/Dhaka"))
 
 _WARNED_CREDENTIALS = False
@@ -115,7 +116,7 @@ class StellarClient:
             _WARNED_CREDENTIALS = True
 
     def _post(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Send POST request to Stellar JSON API with retries and timeout."""
+        """Send POST request to Stellar JSON API with timeout. Only reads are retried."""
         if not self.is_configured():
             self._warn_if_not_configured()
             return {
@@ -132,8 +133,10 @@ class StellarClient:
             method="POST",
         )
 
+        # A write that timed out may already have been applied, so it is never re-sent.
+        attempts = MAX_RETRIES if payload.get("operation") in READ_OPERATIONS else 1
         last_exc: Exception | None = None
-        for attempt in range(1, MAX_RETRIES + 1):
+        for attempt in range(1, attempts + 1):
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout) as response:  # noqa: S310
                     body = response.read().decode("utf-8")
@@ -152,10 +155,10 @@ class StellarClient:
                         "Stellar RAMS returned HTTP %d on attempt %d/%d (op=%s)",
                         exc.code,
                         attempt,
-                        MAX_RETRIES,
+                        attempts,
                         payload.get("operation"),
                     )
-                    if attempt < MAX_RETRIES:
+                    if attempt < attempts:
                         time.sleep(0.5 * (2 ** (attempt - 1)))
                         continue
                 try:
@@ -173,18 +176,18 @@ class StellarClient:
                 logger.warning(
                     "Stellar RAMS request failed on attempt %d/%d (op=%s): %s",
                     attempt,
-                    MAX_RETRIES,
+                    attempts,
                     payload.get("operation"),
                     str(exc),
                 )
-                if attempt < MAX_RETRIES:
+                if attempt < attempts:
                     time.sleep(0.5 * (2 ** (attempt - 1)))
 
         exc_name = type(last_exc).__name__
         return {
             "status": "error",
             "error": "network_error",
-            "message": f"Stellar RAMS request failed after {MAX_RETRIES} attempts: {exc_name}",
+            "message": f"Stellar RAMS request failed after {attempts} attempt(s): {exc_name}",
         }
 
     def fetch_log(
@@ -370,7 +373,10 @@ class StellarClient:
         }
 
     def add_user(self, username: str, device_ids: list[str] | None = None) -> dict[str, Any]:
-        """Enroll/push an employee registration signature to the terminal(s)."""
+        """Enroll/push an employee registration signature to the terminal(s).
+
+        The only device write. The caller must first confirm the user does not already exist.
+        """
         target_devices = device_ids or self.device_ids
         payload = {
             "operation": "add_user",
@@ -380,21 +386,6 @@ class StellarClient:
             "signature_type": "card",
             "signature": str(username).strip(),
             "device_id": target_devices,
-        }
-        res = self._post(payload)
-        return res
-
-    def remove_user_from_device(
-        self, username: str, device_id: str | None = None
-    ) -> dict[str, Any]:
-        """Remove an employee profile from a machine upon offboarding."""
-        target_device = device_id or (self.device_ids[0] if self.device_ids else "")
-        payload = {
-            "operation": "remove_user_from_device",
-            "auth_user": self.auth_user,
-            "auth_code": self.auth_code,
-            "username": str(username).strip(),
-            "device_id": target_device,
         }
         res = self._post(payload)
         return res

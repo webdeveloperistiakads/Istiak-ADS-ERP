@@ -58,6 +58,8 @@ from people.models import Employee
 
 MONTH_RE = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 PAGE_SIZE = 10
+# Users are re-listed at most hourly by the 5-minute sync, so 70 minutes covers one cycle.
+USER_LIST_MAX_AGE = dt.timedelta(minutes=70)
 
 
 # --- helpers ---
@@ -611,7 +613,10 @@ class AdminFingerprintEmployeesView(APIView):
                     "department": emp.department.name if emp.department else "",
                     "role": emp.job_role.name if emp.job_role else "",
                     "rams_username": emp.rams_username,
-                    "fingerprint_status": emp.fingerprint_status,
+                    # A saved RAMS username is a link, whatever an older row's status says.
+                    "fingerprint_status": "active"
+                    if emp.rams_username and emp.fingerprint_status == "not_linked"
+                    else emp.fingerprint_status,
                     "last_punch": last_punch,
                 }
             )
@@ -660,7 +665,10 @@ class AdminFingerprintLinkView(APIView):
 
 
 class AdminFingerprintAddToMachineView(APIView):
-    """POST /api/v1/admin/fingerprint/add-to-machine: push user profile to machine."""
+    """POST /api/v1/admin/fingerprint/add-to-machine: create a NEW device user.
+
+    Refuses when the ID already exists, or when that cannot be verified.
+    """
 
     permission_classes = [IsAdmin]
 
@@ -678,10 +686,45 @@ class AdminFingerprintAddToMachineView(APIView):
                 {"rams_username": ["Employee must be linked to a RAMS username first."]}
             )
 
-        client = StellarClient()
-        res = client.add_user(employee.rams_username)
-        if res.get("status") == "error" and res.get("error") != "credentials_not_configured":
-            return Response(res, status=400)
+        company = request.user.company
+        reg = employee.rams_username.strip()
+        exists = ContractError(
+            409,
+            "conflict",
+            message=f"ID {employee.rams_username} already exists on the machine. "
+            "Nothing was sent to it.",
+        )
+        machine_users = MachineUser.objects.filter(company=company)
+        if (
+            machine_users.filter(
+                Q(registration_id__iexact=reg) | Q(name_on_machine__iexact=reg)
+            ).exists()
+            or AttendancePunch.objects.filter(
+                company=company, provider_person_id__iexact=reg
+            ).exists()
+        ):
+            raise exists
+
+        # RAMS allows one request per 5 minutes, so add_user is the only call made here. The
+        # existence check relies on the user list stored by the latest sync.
+        state = StellarSyncState.objects.filter(company=company).first()
+        synced_at = state.last_user_sync_at if state else None
+        if not synced_at or timezone.now() - synced_at > USER_LIST_MAX_AGE:
+            raise ContractError(
+                409,
+                "conflict",
+                message="The machine's user list is out of date, so nothing was sent to it. "
+                "Run Sync Now, wait 5 minutes, then try again.",
+            )
+
+        res = StellarClient().add_user(employee.rams_username)
+        if res.get("status") == "error":
+            # The write may still have been applied: require a new user list before a retry.
+            state.last_user_sync_at = None
+            state.save(update_fields=["last_user_sync_at", "updated_at"])
+            raise ContractError(409, "conflict", message="RAMS did not confirm the new user.")
+        # Remember the new ID so it is refused until the next sync lists it.
+        MachineUser.objects.create(company=company, registration_id=reg, employee=employee)
 
         if employee.fingerprint_status == "not_linked":
             employee.fingerprint_status = "added_to_machine"
@@ -705,12 +748,15 @@ class AdminFingerprintAddToMachineView(APIView):
 
 
 class AdminFingerprintRemoveFromMachineView(APIView):
-    """POST /api/v1/admin/fingerprint/remove-from-machine: offboard user from machine."""
+    """POST /api/v1/admin/fingerprint/remove-from-machine: delete the app-side mapping.
+
+    The route name is historical. Nothing is ever sent to RAMS or the device.
+    """
 
     permission_classes = [IsAdmin]
 
     def post(self, request):
-        from attendance.stellar import StellarClient
+        from attendance.sync import unlink_employee_rams_username
 
         data = request.data if isinstance(request.data, dict) else {}
         employee_id = data.get("employee_id")
@@ -718,25 +764,21 @@ class AdminFingerprintRemoveFromMachineView(APIView):
             raise ValidationError({"employee_id": ["employee_id is required."]})
 
         employee = get_scoped_or_404(Employee, employee_code=employee_id)
-        client = StellarClient()
-        if employee.rams_username:
-            client.remove_user_from_device(employee.rams_username)
-
-        employee.fingerprint_status = "not_linked"
-        employee.save(update_fields=["fingerprint_status"])
+        rams_username = employee.rams_username
+        unlink_employee_rams_username(request.user.company, employee)
 
         record_audit(
             request,
-            action="fingerprint.remove_from_machine",
+            action="fingerprint.unlink",
             subject_type="employee",
             subject_public_id=employee.employee_code,
-            metadata={"rams_username": employee.rams_username},
+            metadata={"rams_username": rams_username},
         )
 
         return Response(
             {
                 "status": "ok",
-                "message": "Employee removed from machine.",
+                "message": "Biometric mapping removed.",
                 "fingerprint_status": "not_linked",
             }
         )
