@@ -2,7 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api/client";
-import type { UserRole } from "@/types";
+import type { ShellStatus, UserRole } from "@/types";
+
+type EmployeeShellStatus = ShellStatus & { linked?: boolean; syncError?: boolean };
 
 export function useShellStatus(panel?: UserRole) {
   const adminQuery = useQuery({
@@ -19,21 +21,15 @@ export function useShellStatus(panel?: UserRole) {
 
   if (panel === "employee") {
     const myData = employeeQuery.data;
-    const emp = myData?.employee;
-    const isLinked = Boolean(
-      emp?.fingerprintId || (emp as any)?.ramsUsername || (emp as any)?.fingerprintStatus === "active"
-    );
-    const syncStatus = {
+    // The employee data carries no sync time, so none is shown (never a made-up one).
+    const status: EmployeeShellStatus | undefined = myData && {
       scannerOnline: true,
-      lastSync: (myData as any)?.lastSync || "10:00",
+      lastSync: "",
       openComplaints: 0,
-      linked: isLinked,
+      linked: Boolean(myData.employee.fingerprintId),
       syncError: false,
     };
-    return {
-      ...employeeQuery,
-      data: myData ? syncStatus : undefined,
-    } as any;
+    return { data: status };
   }
 
   return adminQuery;

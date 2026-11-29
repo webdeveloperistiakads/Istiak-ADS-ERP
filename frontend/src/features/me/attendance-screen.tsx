@@ -6,8 +6,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PageHeader } from "@/components/shell/app-shell";
 import { Badge, type BadgeTone } from "@/components/surface/badge";
 import { DataTable } from "@/components/surface/data-table";
+import { DatePicker } from "@/components/surface/date-picker";
 import { CardHeader, GlassCard } from "@/components/surface/glass-card";
 import { ProgressBar } from "@/components/surface/progress-bar";
+import { Select } from "@/components/surface/select";
+import { TimePicker } from "@/components/surface/time-picker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -536,36 +539,34 @@ function Attendance({ data }: { data: MyData }) {
             <div className="flex flex-col gap-4 py-2">
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="type-label mb-1.5 block">Date (YYYY-MM-DD)</label>
-                  <Input
-                    type="date"
+                  <label className="type-label mb-1.5 block">Date</label>
+                  <DatePicker
+                    aria-label="Date"
                     value={reqModal.date}
-                    onChange={(e) => setReqModal({ ...reqModal, date: e.target.value })}
+                    onChange={(date) => setReqModal({ ...reqModal, date })}
                   />
                 </div>
                 <div>
                   <label className="type-label mb-1.5 block">Punch Field</label>
-                  <select
-                    className="flex h-11 w-full rounded-button border border-line-soft bg-navy/80 px-3.5 text-sm text-white focus:outline-none focus:ring-1 focus:ring-sky"
+                  <Select
+                    aria-label="Punch Field"
                     value={reqModal.field}
-                    onChange={(e) =>
-                      setReqModal({
-                        ...reqModal,
-                        field: e.target.value as "login" | "logout",
-                      })
+                    options={[
+                      { value: "login", label: "Login" },
+                      { value: "logout", label: "Logout" },
+                    ]}
+                    onChange={(field) =>
+                      setReqModal({ ...reqModal, field: field as "login" | "logout" })
                     }
-                  >
-                    <option value="login">Login</option>
-                    <option value="logout">Logout</option>
-                  </select>
+                  />
                 </div>
               </div>
               <div>
                 <label className="type-label mb-1.5 block">Correct Time (HH:MM)</label>
-                <Input
-                  type="time"
+                <TimePicker
+                  id="correction-time"
                   value={reqModal.time}
-                  onChange={(e) => setReqModal({ ...reqModal, time: e.target.value })}
+                  onChange={(time) => setReqModal({ ...reqModal, time })}
                 />
               </div>
               <div>

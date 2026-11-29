@@ -11,7 +11,7 @@ Last verified: 2026-11-25
 | Health endpoint (`/api/v1/health`) | **OK** | Verifies DB connectivity (`{"status": "ok", "database": "ok"}`, `503` if DB unreachable) |
 | Demo logins & data | **OK** | `demo-logins.tsx` removed from `/login`; `seed_demo` refuses `DEBUG=False`; `next.config.ts` forces `http` mode in production builds |
 | Iris AI provider | **OK** | Configurable via `IRIS_ENABLED`, `IRIS_LLM_PROVIDER` (`ollama` \| `openai_compatible`), `IRIS_LLM_BASE_URL`, `IRIS_LLM_API_KEY`, `IRIS_TEXT_MODEL`; degrades gracefully if disabled/offline |
-| cPanel packaging & runbook | **OK** | `backend/passenger_wsgi.py`, `backend/.env.production.example`, `frontend/public/.htaccess`, `scripts/build_release.ps1`, `scripts/generate_secrets.py`, `scripts/backup_db.sh`, `docs/deploy/DEPLOY.md`, `docs/deploy/iris-ai-hosting.md` |
+| cPanel packaging & runbook | **OK** | `backend/passenger_wsgi.py`, `backend/.env.production.example`, `frontend/public/.htaccess`, `scripts/build_release.py`, `scripts/generate_secrets.py`, `scripts/backup_db.sh`, `release/DEPLOY.md`, `docs/deploy/iris-ai-hosting.md` |
 | Two-Factor Authentication (`TWO_FACTOR_ENABLED`) | **OK** | Defaults to `True` in `prod.py`; `AccountsConfig.ready()` logs a startup `WARNING` if `TWO_FACTOR_ENABLED=False` while `DEBUG=False` |
 | Database (`DATABASE_URL` / PostgreSQL) | **OK (NEEDS OWNER for prod DB)** | `psycopg[binary]==3.3.9` pinned in `backend/requirements.txt`; owner provisions cPanel PostgreSQL and sets `DATABASE_URL` |
 

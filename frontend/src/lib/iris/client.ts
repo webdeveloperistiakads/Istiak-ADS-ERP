@@ -4,4 +4,6 @@ import { MockIrisClient } from "./mock-client";
 import type { IrisClient } from "./types";
 
 /** Iris follows the app-wide API mode; it never mixes mock chats with live data. */
-export const irisClient: IrisClient = apiMode === "http" ? new HttpIrisClient() : new MockIrisClient();
+// The NODE_ENV test lets the production build drop the mock data from the bundle.
+export const irisClient: IrisClient =
+  process.env.NODE_ENV === "production" || apiMode === "http" ? new HttpIrisClient() : new MockIrisClient();

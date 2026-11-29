@@ -1,5 +1,5 @@
 # Development and test tools.
--r requirements.txt
+-r requirements-voice.txt
 pytest==9.2.0
 pytest-django==4.14.0
 ruff==0.17.5

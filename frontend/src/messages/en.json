@@ -628,7 +628,7 @@
       "title": "Welcome back",
       "subtitle": "Sign in to Istiak Ads Management",
       "username": "Username",
-      "usernamePlaceholder": "e.g. rahim.uddin",
+      "usernamePlaceholder": "e.g. first.last",
       "usernameRequired": "Enter your username.",
       "password": "Password",
       "passwordRequired": "Enter your password.",
@@ -896,7 +896,6 @@
   },
   "dashboard": {
     "breadcrumb": "Admin · Dashboard",
-    "greeting": "Good evening, Sadia",
     "subtitle": "{date} · Office hours {start} – {end} · {count} employees",
     "export": "Export",
     "present": "Present today",

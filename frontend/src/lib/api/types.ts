@@ -120,9 +120,9 @@ export interface ApiClient {
   };
   fingerprint: {
     employees(): Promise<import("@/types").FingerprintEmployee[]>;
-    link(input: { employee_id: string; rams_username: string }): Promise<any>;
-    addToMachine(input: { employee_id: string }): Promise<any>;
-    removeFromMachine(input: { employee_id: string }): Promise<any>;
+    link(input: { employee_id: string; rams_username: string }): Promise<unknown>;
+    addToMachine(input: { employee_id: string }): Promise<unknown>;
+    removeFromMachine(input: { employee_id: string }): Promise<unknown>;
     unmatched(): Promise<import("@/types").UnmatchedPunch[]>;
     syncNow(): Promise<{
       status: string;

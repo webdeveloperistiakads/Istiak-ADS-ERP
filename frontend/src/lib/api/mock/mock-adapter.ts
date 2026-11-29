@@ -12,7 +12,7 @@ import { mockCheckOtp } from "@/lib/auth/otp";
 import { isPasswordValid } from "@/lib/auth/password-rules";
 import { sumPoints } from "@/lib/payroll";
 import { MOCK_MONTH, todayDate } from "@/lib/clock";
-import type { AppNotification, AuthStep, SessionUser } from "@/types";
+import type { AppNotification, AttendanceCorrection, AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
 import type { Branding } from "../admin-c-types";
 import { logoFileProblem } from "@/lib/branding/logo-rules";
@@ -853,10 +853,10 @@ export const mockAdapter: ApiClient = {
       ),
     edit: async () => delay({ employeeId: "IA-1024", date: "2026-11-23", status: "on_time", source: "admin_edit" }),
     corrections: async () => delay([]),
-    approveCorrection: async () => delay({} as any),
-    rejectCorrection: async () => delay({} as any),
+    approveCorrection: async () => delay({} as AttendanceCorrection),
+    rejectCorrection: async () => delay({} as AttendanceCorrection),
     myCorrections: async () => delay([]),
-    requestCorrection: async () => delay({} as any),
+    requestCorrection: async () => delay({} as AttendanceCorrection),
   },
   fingerprint: {
     employees: async () => delay([]),

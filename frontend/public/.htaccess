@@ -1,5 +1,9 @@
 DirectoryIndex index.html
 
+<FilesMatch "^\.env">
+  Require all denied
+</FilesMatch>
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /

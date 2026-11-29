@@ -13,6 +13,7 @@ from ai.team import stored_reports
 from attendance.leave import iso_utc, scheduled
 from attendance.models import OvertimeEntry
 from attendance.policy import business_today, business_tz, overtime_minutes
+from attendance.scheduler import STALE_SYNC_MINUTES
 from attendance.views import records_for, today_statuses
 from complaints import services as complaints
 from complaints.models import Complaint, ComplaintDraft
@@ -437,7 +438,8 @@ def scanner_devices():
 
 
 def last_successful_sync():
-    """The latest succeeded run and its legacy Dhaka HH:mm display value."""
+    """The latest succeeded import and its legacy Dhaka HH:mm display value: a queued run or
+    the real fingerprint sync, whichever is newer."""
     from attendance.models import SyncRun
     from attendance.policy import local_time
 
@@ -446,14 +448,25 @@ def last_successful_sync():
         .order_by("-finished_at")
         .first()
     )
-    return run, local_time(run.finished_at).strftime("%H:%M") if run else ""
+    times = [t for t in (run and run.finished_at, last_fingerprint_sync()) if t]
+    return run, local_time(max(times)).strftime("%H:%M") if times else ""
+
+
+def last_fingerprint_sync():
+    from attendance.models import StellarSyncState
+
+    state = StellarSyncState.objects.first()
+    return state.last_success_at if state else None
 
 
 def shell_status():
-    """ShellStatus: fake scanner availability, last successful sync and open complaints."""
-
+    """ShellStatus: scanner availability, last successful sync and open complaints. A real
+    scanner counts as online while its last successful sync is recent."""
+    synced = last_fingerprint_sync()
+    recent = dt.timedelta(minutes=STALE_SYNC_MINUTES)
     return {
-        "scannerOnline": django_settings.STELLAR_CLIENT == "fake",
+        "scannerOnline": django_settings.STELLAR_CLIENT == "fake"
+        or bool(synced and timezone.now() - synced <= recent),
         "lastSync": last_successful_sync()[1],
         "openComplaints": Complaint.objects.filter(resolution__in=["review", "unsolved"]).count(),
     }

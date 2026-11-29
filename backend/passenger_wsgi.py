@@ -12,4 +12,13 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings.prod")
 
 from django.core.wsgi import get_wsgi_application  # noqa: E402
 
-application = get_wsgi_application()
+django_application = get_wsgi_application()
+
+
+def application(environ, start_response):
+    # cPanel mounts this app at <domain>/api, so Passenger moves "/api" into SCRIPT_NAME.
+    # The URL patterns include "api/", so put it back in front of the path.
+    if environ.get("SCRIPT_NAME", "").rstrip("/") == "/api":
+        environ["PATH_INFO"] = "/api" + environ.get("PATH_INFO", "")
+        environ["SCRIPT_NAME"] = ""
+    return django_application(environ, start_response)

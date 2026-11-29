@@ -277,6 +277,13 @@ class SyncStartView(APIView):
     permission_classes = [IsAdmin]
 
     def post(self, request):
+        # The queued job imports built-in test punches, so a real server refuses it.
+        if settings.STELLAR_CLIENT != "fake":
+            raise ContractError(
+                409,
+                "conflict",
+                message="Use Sync Now on the Fingerprint page to import scanner punches.",
+            )
         key = request.META.get("HTTP_IDEMPOTENCY_KEY", "").strip()[:100]
         run = enqueue_sync(
             request.user.company,

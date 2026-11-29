@@ -69,11 +69,11 @@ function formatDuration(seconds?: number | null): string {
 
 const EXAMPLES = {
   admin: [
-    "Rahim: fix the login bug today, 4 hours",
-    "Assign a task to Karim: Redesign banners, 2 days",
+    "Create a task: Fix the login bug today, 4 hours",
+    "Assign a task: Redesign banners, 2 days",
     "Summarize today's attendance",
     "Which tasks need attention?",
-    "Schedule a meeting with Sadia tomorrow at 3 PM",
+    "Schedule a meeting tomorrow at 3 PM",
     "Explain this month's payroll",
   ],
   employee: [

@@ -64,7 +64,9 @@ desktop.ini
 docs/design/reference/*.pdf
 
 # Production release archives and local runtime media/logs
-release/
+release/*
+!release/.gitkeep
+!release/DEPLOY.md
 backend/mediafiles/
 backend/staticfiles/
 backend/logs/
