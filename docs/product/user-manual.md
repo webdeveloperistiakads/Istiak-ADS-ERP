@@ -1,6 +1,7 @@
 # Updating the in-app User Manual
 
-Pages: `/admin/manual/` and `/me/manual/`. All text comes from one file:
+Pages: `/admin/manual/` and `/me/manual/` list the topics; each topic has its own page at
+`…/manual/topic/?id=<id>`. All text comes from one file:
 `frontend/src/content/manual/manual.json`. Edit that file; no code changes are needed. Rebuild and
 redeploy the frontend afterwards (the content is bundled into the static export).
 
@@ -13,7 +14,7 @@ The two are not synced: editing the guide does not change the app.
 
 | Field | Meaning |
 | --- | --- |
-| `id` | Unique; used in links such as `/admin/manual/#attendance`. Do not rename casually. |
+| `id` | Unique; used in links such as `/admin/manual/topic/?id=attendance` (`/admin/manual/#attendance` also works). Do not rename casually. |
 | `title` | Topic heading |
 | `audience` | "Who can use it": `["admin"]`, `["employee"]` or both. Admins read every topic; employees only those listing `employee`. |
 | `pages` | App paths shown under the title. `/admin/` paths are hidden from employees. |

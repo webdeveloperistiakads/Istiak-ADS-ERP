@@ -1,0 +1,232 @@
+/* Themed loading scenes shown briefly when a sidebar section opens.
+   The total time matches SCENE_MS in section-loader.tsx. */
+.section-loader {
+  animation: sl-leave 1300ms ease forwards;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--color-navy-light) 96%, transparent),
+    var(--color-navy)
+  );
+}
+@media (prefers-reduced-motion: reduce) {
+  .section-loader {
+    display: none;
+  }
+}
+
+.section-scene {
+  width: 148px;
+  height: 148px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--color-sky);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--color-sky) 60%, transparent));
+}
+.section-scene * {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation-delay: var(--d, 0ms);
+}
+.section-scene .solid {
+  fill: var(--color-sky);
+  stroke: none;
+}
+.section-scene .soft {
+  fill: color-mix(in srgb, var(--color-sky) 22%, transparent);
+}
+.section-scene .light {
+  stroke: var(--color-sky-text);
+}
+
+/* Motions: each section combines these differently. */
+.sl-grow {
+  transform-origin: bottom !important;
+  animation: sl-grow 600ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.sl-pop {
+  animation: sl-pop 500ms cubic-bezier(0.34, 1.8, 0.64, 1) both;
+}
+.sl-draw {
+  stroke-dasharray: 100;
+  animation: sl-draw 650ms ease-out both;
+}
+.sl-drop {
+  animation: sl-drop 600ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.sl-spin {
+  animation: sl-spin 1300ms linear infinite;
+}
+.sl-spin-back {
+  animation: sl-spin 1300ms linear infinite reverse;
+}
+/* Clock hands turn around the clock's centre (60, 60). */
+.section-scene .sl-hand {
+  transform-box: view-box;
+  transform-origin: 60px 60px;
+}
+.sl-scan {
+  animation: sl-scan 900ms ease-in-out infinite alternate;
+}
+.sl-float {
+  animation: sl-float 900ms ease-in-out infinite alternate;
+}
+.sl-twinkle {
+  animation: sl-twinkle 700ms ease-in-out infinite alternate;
+}
+.sl-slide {
+  animation: sl-slide 700ms ease-in-out infinite alternate;
+}
+.sl-slide-back {
+  animation: sl-slide 700ms ease-in-out infinite alternate-reverse;
+}
+.sl-flip {
+  animation: sl-flip 1100ms ease-in-out both;
+}
+.sl-page {
+  transform-origin: left !important;
+  animation: sl-page 650ms ease-in-out infinite;
+}
+.sl-steam {
+  animation: sl-steam 900ms ease-in-out infinite;
+}
+.sl-rise {
+  animation: sl-rise 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sl-caption {
+  animation: sl-caption 500ms 120ms ease-out both;
+}
+.sl-bar {
+  transform-origin: left;
+  animation: sl-bar 1050ms cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+@keyframes sl-leave {
+  0% {
+    opacity: 0;
+  }
+  8%,
+  78% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 1.02;
+  }
+}
+@keyframes sl-grow {
+  from {
+    scale: 1 0;
+  }
+}
+@keyframes sl-pop {
+  from {
+    scale: 0;
+    opacity: 0;
+  }
+}
+@keyframes sl-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes sl-drop {
+  from {
+    translate: 0 -34px;
+    opacity: 0;
+  }
+}
+@keyframes sl-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes sl-scan {
+  from {
+    translate: 0 -34px;
+  }
+  to {
+    translate: 0 34px;
+  }
+}
+@keyframes sl-float {
+  from {
+    translate: 0 4px;
+  }
+  to {
+    translate: 0 -6px;
+  }
+}
+@keyframes sl-twinkle {
+  from {
+    scale: 0.55;
+    opacity: 0.35;
+  }
+  to {
+    scale: 1.1;
+    opacity: 1;
+  }
+}
+@keyframes sl-slide {
+  from {
+    translate: -18px 0;
+  }
+  to {
+    translate: 18px 0;
+  }
+}
+@keyframes sl-flip {
+  from {
+    transform: perspective(400px) rotateY(-180deg);
+    opacity: 0;
+  }
+  70% {
+    transform: perspective(400px) rotateY(12deg);
+    opacity: 1;
+  }
+}
+@keyframes sl-page {
+  from {
+    transform: perspective(300px) rotateY(0);
+  }
+  to {
+    transform: perspective(300px) rotateY(-170deg);
+    opacity: 0.2;
+  }
+}
+@keyframes sl-steam {
+  from {
+    translate: 0 8px;
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    translate: 0 -10px;
+    opacity: 0;
+  }
+}
+@keyframes sl-rise {
+  from {
+    translate: 0 30px;
+    opacity: 0;
+  }
+}
+@keyframes sl-caption {
+  from {
+    translate: 0 8px;
+    opacity: 0;
+  }
+}
+@keyframes sl-bar {
+  from {
+    scale: 0 1;
+  }
+}

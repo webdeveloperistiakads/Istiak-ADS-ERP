@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { ManualScreen } from "@/features/manual/manual-screen";
 import { t } from "@/lib/i18n";
 
@@ -8,5 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  return <ManualScreen panel="employee" />;
+  return (
+    <Suspense>
+      <ManualScreen panel="employee" />
+    </Suspense>
+  );
 }

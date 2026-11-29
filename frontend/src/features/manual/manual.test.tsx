@@ -1,15 +1,24 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { sidebarNav } from "@/components/shell/nav";
 import { manualContent, manualFor, parseInline, searchManual } from "./logic";
-import { ManualScreen } from "./manual-screen";
+import { ManualScreen, ManualTopicScreen } from "./manual-screen";
+
+const nav = vi.hoisted(() => ({ query: "", push: vi.fn(), replace: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => nav,
+  useSearchParams: () => new URLSearchParams(nav.query),
+}));
 
 const topics = (groups = manualContent) => groups.flatMap((group) => group.topics);
 const ids = (groups = manualContent) => topics(groups).map((topic) => topic.id);
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  vi.clearAllMocks();
+  nav.query = "";
   window.history.replaceState(null, "", "/");
 });
 
@@ -69,36 +78,49 @@ describe("search", () => {
   });
 });
 
-describe("ManualScreen", () => {
-  it("opens the deep-linked topic and follows hash changes", () => {
-    window.history.replaceState(null, "", "#attendance");
-    render(<ManualScreen panel="admin" />);
-    const title = () => screen.getByRole("heading", { level: 2 }).textContent;
-    expect(title()).toContain("Company Attendance Table");
+describe("manual pages", () => {
+  const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
 
-    act(() => {
-      window.location.hash = "payroll";
-      window.dispatchEvent(new HashChangeEvent("hashchange"));
-    });
-    expect(title()).toContain("Admin Payroll");
-  });
-
-  it("does not open an admin topic from an employee deep link", () => {
-    window.history.replaceState(null, "", "#payroll");
-    render(<ManualScreen panel="employee" />);
-    expect(screen.getByRole("heading", { level: 2 }).textContent).toContain("Secure Sign-In");
-  });
-
-  it("highlights matches, then shows and clears the no-results state", () => {
+  it("gives every topic its own page link and highlights search matches", () => {
     const { container } = render(<ManualScreen panel="employee" />);
-    const box = screen.getByRole("searchbox", { name: "Search the manual" });
+    expect(container.querySelectorAll('a[href*="manual/topic"]')).toHaveLength(
+      ids(manualFor("employee")).length,
+    );
 
+    const box = screen.getByRole("searchbox", { name: "Search the manual" });
     fireEvent.change(box, { target: { value: "payslip" } });
     expect(container.querySelector("mark")?.textContent?.toLowerCase()).toBe("payslip");
+    expect(window.location.search).toBe("?q=payslip");
 
     fireEvent.change(box, { target: { value: "zzzz-nothing" } });
     expect(screen.getByText("No matching topics")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(screen.queryByText("No matching topics")).toBeNull();
+  });
+
+  it("sends an old #topic deep link to that topic's page", () => {
+    window.history.replaceState(null, "", "#attendance");
+    render(<ManualScreen panel="admin" />);
+    expect(nav.replace).toHaveBeenCalledWith(expect.stringMatching(/manual\/topic\/\?id=attendance/));
+  });
+
+  it("plays the closing animation before leaving a topic", () => {
+    vi.useFakeTimers();
+    nav.query = "id=attendance";
+    const { container } = render(<ManualTopicScreen panel="admin" />);
+    expect(heading()).toContain("Company Attendance Table");
+    expect(container.querySelector(".manual-open")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("link", { name: "All topics" }));
+    expect(container.querySelector(".manual-close")).toBeTruthy();
+    expect(nav.push).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(420));
+    expect(nav.push).toHaveBeenCalledWith(expect.stringContaining("/admin/manual"));
+  });
+
+  it("does not show an admin topic to an employee", () => {
+    nav.query = "id=payroll";
+    render(<ManualTopicScreen panel="employee" />);
+    expect(screen.getByText("Topic not found")).toBeTruthy();
   });
 });

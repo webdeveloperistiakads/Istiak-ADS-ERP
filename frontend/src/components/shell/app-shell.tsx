@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { BreakLock } from "@/components/surface/break-lock";
 import type { UserRole } from "@/types";
 import { MobileBottomNav } from "./mobile-bottom-nav";
+import { SectionLoader } from "./section-loader";
 import { AdminSidebar, EmployeeSidebar } from "./sidebar";
 import { Topbar } from "./topbar";
 import { useBrandingFavicon } from "@/lib/hooks/use-branding";
@@ -64,6 +65,7 @@ export function AppShell({ panel, children }: { panel: UserRole; children: React
         </main>
       </div>
       <MobileBottomNav panel={panel} status={status} onLogout={onLogout} />
+      <SectionLoader panel={panel} />
       {panel === "employee" && <BreakLock />}
     </>
   );
