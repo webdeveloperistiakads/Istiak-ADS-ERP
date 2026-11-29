@@ -457,7 +457,31 @@
     "logOut": "Log out",
     "primary": "Main navigation",
     "allPages": "All pages",
-    "iris": "Ask Iris"
+    "iris": "Ask Iris",
+    "manual": "User Manual"
+  },
+  "manual": {
+    "breadcrumbAdmin": "Admin · Support",
+    "breadcrumbEmployee": "Me · Support",
+    "intro": "How each feature works and how to use it.",
+    "search": "Search the manual",
+    "resultCount": "{count} topics shown",
+    "topics": "Manual topics",
+    "onThisPage": "On this page",
+    "what": "What it is",
+    "who": "Who can use it",
+    "how": "How to use",
+    "notes": "Tips / Important notes",
+    "related": "Related",
+    "admins": "Admins",
+    "employees": "Employees",
+    "everyone": "Admins and employees",
+    "backToTop": "Back to top",
+    "noResults": "No matching topics",
+    "noResultsBody": "Try a different word or clear the search.",
+    "clear": "Clear search",
+    "empty": "No manual topics yet",
+    "emptyBody": "There is nothing to read here for your account."
   },
   "iris": {
     "title": "Iris",

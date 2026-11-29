@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Building2,
   CalendarCheck,
   Clock,
@@ -103,6 +104,7 @@ export const sidebarNav: Record<UserRole, NavGroup[]> = {
           badge: "complaints",
         },
         { href: "/admin/settings/", label: "nav.settings", icon: Settings },
+        { href: "/admin/manual/", label: "nav.manual", icon: BookOpen },
       ],
     },
   ],
@@ -139,6 +141,10 @@ export const sidebarNav: Record<UserRole, NavGroup[]> = {
         { href: "/me/complaints/", label: "nav.complaintZone", icon: MessageSquareWarning },
         { href: "/me/profile/", label: "nav.myProfile", icon: User },
       ],
+    },
+    {
+      label: "nav.support",
+      items: [{ href: "/me/manual/", label: "nav.manual", icon: BookOpen }],
     },
   ],
 };

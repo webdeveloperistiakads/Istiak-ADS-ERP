@@ -1,0 +1,12 @@
+import type { Metadata } from "next";
+import { ManualScreen } from "@/features/manual/manual-screen";
+import { t } from "@/lib/i18n";
+
+export const metadata: Metadata = {
+  title: t("nav.manual"),
+  description: t("qa.pageDescription", { page: t("nav.manual") }),
+};
+
+export default function Page() {
+  return <ManualScreen panel="employee" />;
+}
