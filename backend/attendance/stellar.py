@@ -8,6 +8,10 @@ Settings (.env):
     STELLAR_ACCOUNT    RAMS account identifier                                 (real client only)
     STELLAR_API_KEY    RAMS credential; secret, never logged or serialized     (real client only)
     STELLAR_TIMEOUT_SECONDS  per-request timeout (default 15)
+
+The live cloud calls (StellarClient) use STELLAR_AUTH_USER, STELLAR_AUTH_CODE and
+STELLAR_DEVICE_IDS. RAMS allows one request per 5 minutes per IP, so every request passes the
+shared guard below and nothing is ever retried.
 """
 
 import datetime as dt
@@ -24,16 +28,92 @@ from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+from filelock import FileLock, Timeout
 
 logger = logging.getLogger("attendance.stellar")
 
 ENDPOINT = "https://rumytechnologies.com/rams/json_api"
 DEFAULT_TIMEOUT = 10.0
-MAX_RETRIES = 3
-READ_OPERATIONS = frozenset({"fetch_log", "fetch_device_detail", "fetch_user_list"})
+# Seconds between two RAMS requests: the vendor's 5 minutes plus a second of network jitter.
+MIN_REQUEST_GAP = 301
+# Refusals decided here: nothing reached RAMS.
+NOT_SENT_ERRORS = frozenset(
+    {"disabled", "credentials_not_configured", "rate_limited", "rate_guard_unavailable"}
+)
+DISABLED_RESULT = {"status": "error", "error": "disabled", "message": "Stellar is disabled."}
+CREDENTIALS_RESULT = {
+    "status": "error",
+    "error": "credentials_not_configured",
+    "message": "Stellar RAMS credentials not configured or set to REPLACE_ME. Set "
+    "STELLAR_AUTH_USER, STELLAR_AUTH_CODE and STELLAR_DEVICE_IDS in the server .env and restart.",
+}
 DHAKA_TZ = ZoneInfo(getattr(settings, "BUSINESS_TIME_ZONE", "Asia/Dhaka"))
 
 _WARNED_CREDENTIALS = False
+
+
+def stellar_enabled() -> bool:
+    """False is the full off switch: no code path may call RAMS."""
+    return settings.STELLAR_CLIENT != "disabled"
+
+
+def state_dir() -> Path:
+    """Folder shared by the web and cron processes (the server's LOG_DIR in production)."""
+    return Path(
+        getattr(settings, "STELLAR_STATE_DIR", "")
+        or getattr(settings, "LOG_DIR", "")
+        or Path(settings.BASE_DIR) / "logs"
+    )
+
+
+def _guard_file() -> Path:
+    return state_dir() / "stellar_last_request.json"
+
+
+def read_last_request() -> tuple[float, str]:
+    """(unix time, operation) of the last real RAMS request; (0, "") when there was none."""
+    path = _guard_file()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return float(data["at"]), str(data.get("operation", ""))
+    except FileNotFoundError:
+        return 0.0, ""
+    except (ValueError, KeyError, TypeError):
+        return path.stat().st_mtime, ""  # damaged file: still honour when it was written
+
+
+def seconds_until_allowed() -> float:
+    return max(0.0, read_last_request()[0] + MIN_REQUEST_GAP - time.time())
+
+
+def _claim_request_slot(operation: str) -> dict[str, Any] | None:
+    """Record that a request is about to be sent, or return why it must not be."""
+    path = _guard_file()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with FileLock(f"{path}.lock", timeout=10):
+            wait = seconds_until_allowed()
+            if wait <= 0:
+                path.write_text(
+                    json.dumps({"at": time.time(), "operation": operation}), encoding="utf-8"
+                )
+                return None
+    except (OSError, Timeout):
+        logger.exception("Stellar rate-limit guard file is unavailable: %s", path)
+        return {
+            "status": "error",
+            "error": "rate_guard_unavailable",
+            "message": "The RAMS rate-limit file cannot be written, so nothing was sent.",
+        }
+    # Round up to the next whole minute, so retrying at the shown time always works.
+    retry_at = dt.datetime.fromtimestamp(time.time() + wait + 59, DHAKA_TZ).strftime("%H:%M")
+    return {
+        "status": "error",
+        "error": "rate_limited",
+        "retry_at": retry_at,
+        "message": "Rate limited: RAMS allows one request every 5 minutes. "
+        f"Nothing was sent. Retry at {retry_at} (Dhaka).",
+    }
 
 
 def redact_payload(data: dict) -> dict:
@@ -116,79 +196,49 @@ class StellarClient:
             _WARNED_CREDENTIALS = True
 
     def _post(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Send POST request to Stellar JSON API with timeout. Only reads are retried."""
+        """The only way to reach RAMS: one guarded POST, never retried."""
+        if not stellar_enabled():
+            return dict(DISABLED_RESULT)
         if not self.is_configured():
             self._warn_if_not_configured()
-            return {
-                "status": "error",
-                "error": "credentials_not_configured",
-                "message": "Stellar RAMS credentials not configured or set to REPLACE_ME.",
-            }
+            return dict(CREDENTIALS_RESULT)
 
-        req_data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(
             self.endpoint,
-            data=req_data,
+            data=json.dumps(payload).encode("utf-8"),
             headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"},
             method="POST",
         )
+        operation = str(payload.get("operation", ""))
+        refusal = _claim_request_slot(operation)
+        if refusal:
+            return refusal
 
-        # A write that timed out may already have been applied, so it is never re-sent.
-        attempts = MAX_RETRIES if payload.get("operation") in READ_OPERATIONS else 1
-        last_exc: Exception | None = None
-        for attempt in range(1, attempts + 1):
-            try:
-                with urllib.request.urlopen(req, timeout=self.timeout) as response:  # noqa: S310
-                    body = response.read().decode("utf-8")
-                    try:
-                        return json.loads(body)
-                    except json.JSONDecodeError:
-                        return {
-                            "status": "error",
-                            "error": "invalid_response",
-                            "message": f"Non-JSON response from Stellar RAMS: {body.strip()[:200]}",
-                        }
-            except urllib.error.HTTPError as exc:
-                last_exc = exc
-                if exc.code >= 500:
-                    logger.warning(
-                        "Stellar RAMS returned HTTP %d on attempt %d/%d (op=%s)",
-                        exc.code,
-                        attempt,
-                        attempts,
-                        payload.get("operation"),
-                    )
-                    if attempt < attempts:
-                        time.sleep(0.5 * (2 ** (attempt - 1)))
-                        continue
-                try:
-                    err_body = exc.read().decode("utf-8")
-                    return json.loads(err_body)
-                except Exception:
-                    pass
-                return {
-                    "status": "error",
-                    "error": f"http_{exc.code}",
-                    "message": str(exc),
-                }
-            except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                last_exc = exc
-                logger.warning(
-                    "Stellar RAMS request failed on attempt %d/%d (op=%s): %s",
-                    attempt,
-                    attempts,
-                    payload.get("operation"),
-                    str(exc),
-                )
-                if attempt < attempts:
-                    time.sleep(0.5 * (2 ** (attempt - 1)))
-
-        exc_name = type(last_exc).__name__
-        return {
-            "status": "error",
-            "error": "network_error",
-            "message": f"Stellar RAMS request failed after {attempts} attempt(s): {exc_name}",
-        }
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as response:  # noqa: S310
+                body = response.read().decode("utf-8")
+        except urllib.error.HTTPError as exc:
+            logger.warning("Stellar RAMS returned HTTP %d (op=%s)", exc.code, operation)
+            return {
+                "status": "error",
+                "error": f"http_{exc.code}",
+                "message": f"Stellar RAMS refused the request (HTTP {exc.code}). Not retried.",
+            }
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            logger.warning("Stellar RAMS request failed (op=%s): %s", operation, exc)
+            return {
+                "status": "error",
+                "error": "network_error",
+                "message": f"Stellar RAMS request failed ({type(exc).__name__}). Not retried.",
+            }
+        try:
+            return json.loads(body)
+        except json.JSONDecodeError:
+            return {
+                "status": "error",
+                "error": "invalid_response",
+                "message": f"Non-JSON response from Stellar RAMS: {body.strip()[:200]}",
+            }
 
     def fetch_log(
         self,
@@ -327,13 +377,6 @@ class StellarClient:
 
     def fetch_user_list(self) -> dict[str, Any]:
         """Fetch all enrolled users from the device / cloud account."""
-        if not self.is_configured():
-            self._warn_if_not_configured()
-            return {
-                "status": "error",
-                "error": "credentials_not_configured",
-                "message": "Stellar RAMS credentials not configured or set to REPLACE_ME.",
-            }
         payload = {
             "operation": "fetch_user_list",
             "auth_user": self.auth_user,

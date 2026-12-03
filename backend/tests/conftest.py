@@ -5,6 +5,12 @@ from accounts.models import User
 from core.models import Company
 
 
+@pytest.fixture(autouse=True)
+def stellar_state(settings, tmp_path):
+    """Each test gets its own RAMS rate-limit and heartbeat files."""
+    settings.STELLAR_STATE_DIR = str(tmp_path / "stellar")
+
+
 @pytest.fixture
 def api():
     return APIClient(enforce_csrf_checks=True)

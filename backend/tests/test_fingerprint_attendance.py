@@ -1,7 +1,7 @@
 """Phase 2: Stellar Fingerprint Attendance integration tests.
 
 Tests cover:
-- StellarClient: credentials fallback, log fetching, vendor typo/padding fixes, retries.
+- StellarClient: credentials fallback, log fetching, vendor typo/padding fixes, rate guard.
 - Fingerprint sync engine: 4 AM cutoff rule, 120s rapid dedupe, login/logout punch derivation.
 - Admin manual edit protection: 'admin_edit' source never overwritten by subsequent syncs.
 - Automatic late calculation and overtime generation.
@@ -32,7 +32,8 @@ from attendance.models import (
     OvertimeEntry,
     StellarSyncState,
 )
-from attendance.stellar import StellarClient
+from attendance.scheduler import read_scheduler_status
+from attendance.stellar import StellarClient, state_dir
 from attendance.sync import (
     dedupe_punches_for_day,
     get_work_date_for_instant,
@@ -58,6 +59,18 @@ def post_json(client, url, data=None):
 def patch_json(client, url, data=None):
     client.get("/api/v1/auth/csrf")
     return client.patch(url, data or {}, content_type="application/json", **csrf_headers(client))
+
+
+def age_last_request(seconds):
+    path = state_dir() / "stellar_last_request.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["at"] -= seconds
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def five_minutes_later():
+    """Open the RAMS rate-limit guard and forget what was last sent."""
+    (state_dir() / "stellar_last_request.json").unlink(missing_ok=True)
 
 
 @pytest.fixture
@@ -180,25 +193,26 @@ def test_stellar_client_fetch_log_fixes_vendor_quirks(monkeypatch):
         assert sent_payload["auth_code"] == "test_secret_code_12345"
 
 
-def test_stellar_client_retries_on_500_and_recovers(monkeypatch):
-    """Client retries up to 3 times on 500 error."""
+@pytest.mark.parametrize("code", [403, 429, 502])
+def test_stellar_client_never_retries(monkeypatch, code):
+    """A blocked, rate-limited or failing answer is reported once and never re-sent."""
     monkeypatch.setenv("STELLAR_AUTH_USER", "user")
     monkeypatch.setenv("STELLAR_AUTH_CODE", "code")
     monkeypatch.setenv("STELLAR_DEVICE_IDS", "DEV01")
 
     err = urllib.error.HTTPError(
         url="https://rumytechnologies.com/rams/json_api",
-        code=502,
-        msg="Bad Gateway",
+        code=code,
+        msg="refused",
         hdrs={},
-        fp=io.BytesIO(b'{"status":"error"}'),
+        fp=io.BytesIO(b'{"message":"blocked"}'),
     )
-    ok_resp = MockHttpResponse({"status": "success", "log": []})
 
-    with patch("urllib.request.urlopen", side_effect=[err, ok_resp]), patch("time.sleep"):
-        client = StellarClient()
-        res = client.fetch_log()
-        assert res["status"] == "success"
+    with patch("urllib.request.urlopen", side_effect=err) as mock_urlopen:
+        res = StellarClient().fetch_log()
+
+    assert (res["status"], res["error"]) == ("error", f"http_{code}")
+    assert mock_urlopen.call_count == 1
 
 
 # ============================================================================
@@ -1083,9 +1097,135 @@ def rams_calls(monkeypatch):
 def test_sync_sends_only_read_operations(company, admin_user, rams_calls):
     admin_client = signed_in(admin_user)
     sync_fingerprints_for_company(company)
+    age_last_request(302)
     post_json(admin_client, "/api/v1/admin/fingerprint/sync-now")
+    age_last_request(302)
     post_json(admin_client, "/api/v1/admin/fingerprint/import-history", {"days": 7})
-    assert set(rams_calls) == {"fetch_log", "fetch_user_list"}
+    assert rams_calls == ["fetch_log", "fetch_user_list", "fetch_log"]
+
+
+def test_one_sync_sends_one_request_and_user_list_takes_its_own_turn(company, rams_calls):
+    sync_fingerprints_for_company(company)
+    assert rams_calls == ["fetch_log"]
+
+    age_last_request(302)
+    res = sync_fingerprints_for_company(company)
+    assert rams_calls == ["fetch_log", "fetch_user_list"]
+    assert "user list" in res["message"]
+
+    age_last_request(302)
+    sync_fingerprints_for_company(company)
+    assert rams_calls == ["fetch_log", "fetch_user_list", "fetch_log"]
+
+
+def test_failing_user_list_does_not_starve_punches(company, rams_calls, monkeypatch):
+    def failing_user_list(self):
+        self._post({"operation": "fetch_user_list"})
+        return {"status": "error", "error": "network_error"}
+
+    monkeypatch.setattr(StellarClient, "fetch_user_list", failing_user_list)
+    for _ in range(4):
+        sync_fingerprints_for_company(company)
+        age_last_request(302)
+    assert rams_calls == ["fetch_log", "fetch_user_list", "fetch_log", "fetch_user_list"]
+
+
+def test_guard_blocks_a_second_request_within_five_minutes(company, admin_user, rams_calls):
+    assert sync_fingerprints_for_company(company)["status"] == "succeeded"
+
+    res = post_json(signed_in(admin_user), "/api/v1/admin/fingerprint/sync-now").json()
+
+    assert res["error"] == "rate_limited"
+    assert f"Retry at {res['retry_at']} (Dhaka)" in res["message"]
+    assert StellarClient().add_user("2000")["error"] == "rate_limited"
+    age_last_request(299)
+    assert StellarClient().fetch_log()["error"] == "rate_limited"
+    assert rams_calls == ["fetch_log"]
+    assert StellarSyncState.all_companies.get(company=company).last_error == ""
+
+    age_last_request(3)
+    assert StellarClient().fetch_log()["status"] == "success"
+    assert rams_calls == ["fetch_log", "fetch_log"]
+
+
+def test_status_never_calls_rams_and_shows_stored_devices(company, admin_user, rams_calls):
+    with tenant_context(company):
+        AttendancePunch.objects.create(
+            company=company,
+            provider_person_id="1034",
+            provider_device_id="DEV01",
+            punched_at=timezone.now(),
+            raw_payload={"unit_name": "Front Door"},
+        )
+
+    body = signed_in(admin_user).get("/api/v1/admin/fingerprint/status").json()
+
+    assert rams_calls == []
+    assert body["enabled"] is True
+    assert [(d["device_id"], d["unit_name"]) for d in body["devices"]] == [("DEV01", "Front Door")]
+
+
+def test_disabled_stellar_makes_no_calls(company, admin_user, employee, rams_calls, settings):
+    from django.core.management import call_command
+
+    sync_machine_users_for_company(company)
+    five_minutes_later()
+    rams_calls.clear()
+    settings.STELLAR_CLIENT = "disabled"
+    client = signed_in(admin_user)
+
+    assert client.get("/api/v1/admin/fingerprint/status").json()["enabled"] is False
+    res = post_json(client, "/api/v1/admin/fingerprint/sync-now").json()
+    assert res["message"] == "Stellar is disabled."
+    res = post_json(client, "/api/v1/admin/fingerprint/import-history", {"days": 7}).json()
+    assert (res["success"], res["message"]) == (False, "Stellar is disabled.")
+    assert add_to_machine(admin_user, employee, "2000").status_code == 409
+    sync_machine_users_for_company(company, force=True)
+    StellarClient().fetch_device_detail()
+    out = io.StringIO()
+    call_command("sync_stellar", "--company", "istiak-ads", stdout=out)
+    call_command("run_stellar_scheduler", once=True, company="istiak-ads", stdout=out)
+
+    assert "Stellar is disabled" in out.getvalue()
+    assert rams_calls == []
+
+
+def test_rams_without_credentials_is_a_clear_message(company, admin_user, settings):
+    settings.STELLAR_CLIENT = "rams"
+    out = io.StringIO()
+    from django.core.management import call_command
+
+    with patch("urllib.request.urlopen") as mock_urlopen:
+        res = post_json(signed_in(admin_user), "/api/v1/admin/fingerprint/sync-now")
+        assert res.status_code == 200
+        assert "STELLAR_AUTH_USER" in res.json()["message"]
+        call_command("sync_stellar", stdout=out)
+    assert "STELLAR_AUTH_USER" in out.getvalue()
+    mock_urlopen.assert_not_called()
+
+
+def test_sync_stellar_requires_company_when_several_exist(company, other_company, rams_calls):
+    from django.core.management import CommandError, call_command
+
+    with pytest.raises(CommandError, match="--company"):
+        call_command("sync_stellar", stdout=io.StringIO())
+    assert rams_calls == []
+
+
+def test_cron_run_waits_out_a_nearly_open_guard(company, rams_calls, settings):
+    from django.core.management import call_command
+
+    settings.STELLAR_CLIENT = "rams"
+    StellarClient().fetch_log()
+    age_last_request(300)
+
+    with patch("time.sleep", side_effect=age_last_request) as sleep:
+        call_command("sync_stellar", "--company", "istiak-ads", stdout=io.StringIO())
+
+    sleep.assert_called_once()
+    assert len(rams_calls) == 2
+    status = read_scheduler_status(timezone.now())
+    assert status["scheduler_active"] is True
 
 
 def test_delete_mapping_is_app_only_and_keeps_history(company, admin_user, employee, rams_calls):
@@ -1138,6 +1278,7 @@ def test_add_to_machine_never_overwrites(
     company, admin_user, employee, rams_calls, username, status, expected_calls
 ):
     sync_machine_users_for_company(company)
+    five_minutes_later()
     rams_calls.clear()
 
     res = add_to_machine(admin_user, employee, username)
@@ -1148,6 +1289,7 @@ def test_add_to_machine_never_overwrites(
 
 def test_add_to_machine_does_not_send_the_same_id_twice(company, admin_user, employee, rams_calls):
     sync_machine_users_for_company(company)
+    five_minutes_later()
     rams_calls.clear()
 
     assert add_to_machine(admin_user, employee, "2000").status_code == 200
@@ -1168,6 +1310,20 @@ def test_add_to_machine_refuses_missing_or_stale_user_list(
 
     assert add_to_machine(admin_user, employee, "2000").status_code == 409
     assert rams_calls == []
+
+
+def test_rate_limited_add_sends_nothing_and_keeps_the_user_list(
+    company, admin_user, employee, rams_calls
+):
+    sync_machine_users_for_company(company)
+    rams_calls.clear()
+
+    res = add_to_machine(admin_user, employee, "2000")
+
+    assert res.status_code == 409
+    assert "Retry at" in res.content.decode()
+    assert rams_calls == []
+    assert StellarSyncState.all_companies.get(company=company).last_user_sync_at is not None
 
 
 def test_unconfirmed_add_requires_a_new_user_list(

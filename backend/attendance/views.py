@@ -680,7 +680,13 @@ class AdminFingerprintAddToMachineView(APIView):
     permission_classes = [IsAdmin]
 
     def post(self, request):
-        from attendance.stellar import StellarClient
+        from attendance.stellar import (
+            CREDENTIALS_RESULT,
+            DISABLED_RESULT,
+            NOT_SENT_ERRORS,
+            StellarClient,
+            stellar_enabled,
+        )
 
         data = request.data if isinstance(request.data, dict) else {}
         employee_id = data.get("employee_id")
@@ -692,6 +698,12 @@ class AdminFingerprintAddToMachineView(APIView):
             raise ValidationError(
                 {"rams_username": ["Employee must be linked to a RAMS username first."]}
             )
+
+        if not stellar_enabled():
+            raise ContractError(409, "conflict", message=DISABLED_RESULT["message"])
+        client = StellarClient()
+        if not client.is_configured():
+            raise ContractError(409, "conflict", message=CREDENTIALS_RESULT["message"])
 
         company = request.user.company
         reg = employee.rams_username.strip()
@@ -721,10 +733,12 @@ class AdminFingerprintAddToMachineView(APIView):
                 409,
                 "conflict",
                 message="The machine's user list is out of date, so nothing was sent to it. "
-                "Run Sync Now, wait 5 minutes, then try again.",
+                "Sync refreshes it about hourly; try again 5 minutes after that.",
             )
 
-        res = StellarClient().add_user(employee.rams_username)
+        res = client.add_user(employee.rams_username)
+        if res.get("error") in NOT_SENT_ERRORS:
+            raise ContractError(409, "conflict", message=res["message"])
         if res.get("status") == "error":
             # The write may still have been applied: require a new user list before a retry.
             state.last_user_sync_at = None
@@ -907,34 +921,50 @@ class AdminFingerprintSyncNowView(APIView):
             )
 
 
+def _stored_devices(company) -> list[dict]:
+    """Terminals seen in the punches already imported, newest punch first."""
+    devices: dict[str, dict] = {}
+    rows = (
+        AttendancePunch.objects.filter(company=company)
+        .exclude(provider_device_id="")
+        .order_by("-punched_at")
+        .values_list("provider_device_id", "punched_at", "raw_payload")
+    )
+    for device_id, punched_at, raw in rows.iterator():
+        if device_id not in devices:
+            raw = raw if isinstance(raw, dict) else {}
+            devices[device_id] = {
+                "device_id": device_id,
+                "unit_name": str(raw.get("unit_name") or "").strip(),
+                "last_activity": punched_at.isoformat(),
+                "status": "seen",  # from stored punches; live online state is not requested
+            }
+    return list(devices.values())
+
+
 class AdminFingerprintStatusView(APIView):
-    """GET /api/v1/admin/fingerprint/status: sync health and device connectivity."""
+    """GET /api/v1/admin/fingerprint/status: stored sync health and devices. Never calls RAMS."""
 
     permission_classes = [IsAdmin]
 
     def get(self, request):
         from attendance.scheduler import read_scheduler_status
-        from attendance.stellar import StellarClient
+        from attendance.stellar import StellarClient, stellar_enabled
 
         state = StellarSyncState.all_companies.filter(company=request.user.company).first()
         client = StellarClient()
-        configured = client.is_configured()
-        devices = []
-        if configured:
-            dev_res = client.fetch_device_detail()
-            if dev_res.get("status") == "success":
-                devices = dev_res.get("devices", [])
 
         sched = read_scheduler_status(state.last_success_at if state else None)
 
         return Response(
             {
-                "configured": configured,
+                "enabled": stellar_enabled(),
+                "configured": client.is_configured(),
                 "last_sync": state.last_success_at.isoformat()
                 if state and state.last_success_at
                 else None,
                 "last_error": state.last_error if state else "",
-                "devices": devices,
+                "devices": _stored_devices(request.user.company),
                 "device_ids": client.device_ids,
                 **sched,
             }
@@ -1292,7 +1322,9 @@ class AdminFingerprintImportHistoryView(APIView):
             {
                 "success": res.get("status") != "error",
                 "imported_count": inserted,
-                "message": f"Imported {inserted} punches across the last {days} days.",
+                "message": res.get("message")
+                if res.get("status") == "error"
+                else f"Imported {inserted} punches across the last {days} days.",
             }
         )
 

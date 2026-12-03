@@ -3,6 +3,36 @@
 Two uploads: `frontend.zip` (static website) and `backend.zip` (Django API).
 Replace `erp.example.com` with your domain and `USER` with your cPanel user name.
 
+## Update the LIVE site (`https://team.istiakads.com`, API at `/api`)
+
+For the running same-domain site: frontend in the domain's document root, Python app mounted at
+`/api`. `APP_ROOT` is the *Application root* shown in *Setup Python App*. On your PC, from a clean
+checkout: `python scripts/build_release.py --api-base https://team.istiakads.com`.
+
+1. **Back up first.** cPanel -> *Backup* (or `python manage.py backup_db --output <backup folder>`):
+   download the PostgreSQL database. In *File Manager*, *Compress* `APP_ROOT` and the document root
+   and download both. Keep the previous `backend.zip` and `frontend.zip`.
+2. *Setup Python App* -> **Stop App**. Pause the cron jobs.
+3. Upload `backend.zip` into `APP_ROOT` and **Extract** with overwrite. The zip holds no `.env`, so
+   the server `.env`, `mediafiles` and `logs` stay. **Never overwrite or replace the server `.env`**
+   (`.env.example` in the zip is only a template).
+4. **Run Pip Install** -> `requirements.txt`. The pins are Django 5.1.15 and DRF 3.16.1, which
+   PostgreSQL 13 needs.
+5. Run `manage.py migrate --plan` (Terminal, or *Setup Python App* -> **Execute python script**);
+   run `manage.py migrate` only if it lists something. The Stellar rate-limit update adds
+   **no migration**.
+6. `collectstatic`: nothing to do, the backend serves only the API and has no static files app.
+7. In the document root delete the old `_next` folder only, upload `frontend.zip`, **Extract** with
+   overwrite. Keep the `api` folder, `.well-known` and `cgi-bin`.
+8. **Start App** / **Restart**, then re-enable the cron jobs.
+9. Quick checks: `https://team.istiakads.com/api/v1/health` shows
+   `{"status":"ok","database":"ok"}`; `/login/` loads without demo logins; after signing in,
+   `/admin/fingerprint/` loads.
+
+**Rollback:** Stop App, delete `_next`, extract the compressed copies (or the previous zips) over the
+document root and `APP_ROOT`, Run Pip Install -> `requirements.txt`, restart. Restore the database
+backup only if this update ran a migration (it replaces data entered since).
+
 ## Layout
 
 | What | URL | Server folder |
@@ -82,13 +112,19 @@ Set once at the top of each command:
 
 | Schedule | Command | Purpose |
 | --- | --- | --- |
-| `*/5 * * * *` | `sync_stellar --company istiak-ads` | Import fingerprint punches (needs `STELLAR_CLIENT=rams`) |
+| `*/5 * * * *` | `sync_stellar --company istiak-ads >> <log file> 2>&1` | Import fingerprint punches (needs `STELLAR_CLIENT=rams`) |
 | `*/5 * * * *` | `remind_breaks` | Long-break notices |
 | `*/15 * * * *` | `send_reminders` | Task and meeting reminders |
 | `10 0 * * *` | `auto_report_drafts` | Weekly/monthly report drafts (server clock may differ from Dhaka) |
 | `20 0 * * *` | `queue_kpi` | Propose KPI items for approval |
 | `15 2 * * *` | `backup_db --output /home/USER/backups/istiak-ads` | Nightly backup (keeps 14) |
 | `0 3 * * *` | `cleanup_iris_attachments --days 30` | Delete old Iris uploads |
+
+The full Stellar line:
+
+```cron
+*/5 * * * * cd <app root> && <venv python> manage.py sync_stellar --company istiak-ads >> <log file> 2>&1
+```
 
 Run only **one** Stellar sync schedule: stop the scheduler on your PC once the server cron is on.
 

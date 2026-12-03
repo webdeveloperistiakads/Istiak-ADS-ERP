@@ -67,6 +67,8 @@ docs/design/reference/*.pdf
 release/*
 !release/.gitkeep
 !release/DEPLOY.md
+# Private activation kit with real credentials: never commit or package.
+release/private/
 backend/mediafiles/
 backend/staticfiles/
 backend/logs/

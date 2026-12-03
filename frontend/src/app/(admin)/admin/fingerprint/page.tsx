@@ -78,7 +78,9 @@ export default function FingerprintPage() {
   const syncMutation = useMutation({
     mutationFn: api.fingerprint.syncNow,
     onSuccess: (data) => {
-      if (data?.status === "already_running") {
+      if (data?.error === "rate_limited") {
+        toast({ title: "Not synced yet", description: data.message, tone: "info" });
+      } else if (data?.status === "already_running") {
         toast({
           title: "Sync already running",
           description: data.message || "Please wait for the active sync to finish.",
@@ -96,7 +98,7 @@ export default function FingerprintPage() {
           title:
             count > 0
               ? `${count} new ${count === 1 ? "punch" : "punches"}`
-              : "Sync complete · No new punches",
+              : data?.message || "Sync complete · No new punches",
           tone: "success",
         });
       }
@@ -115,8 +117,16 @@ export default function FingerprintPage() {
 
   const importMutation = useMutation({
     mutationFn: () => api.fingerprint.importHistory(30),
-    onSuccess: () => {
+    onSuccess: (data) => {
+      toast({
+        title: data?.success ? "History import complete" : "History not imported",
+        description: data?.message,
+        tone: data?.success ? "success" : "info",
+      });
       queryClient.invalidateQueries({ queryKey: ["fingerprint"] });
+    },
+    onError: (err) => {
+      toast({ title: "History not imported", description: err.message, tone: "danger" });
     },
   });
 
@@ -168,6 +178,7 @@ export default function FingerprintPage() {
   const [selectedAssignees, setSelectedAssignees] = useState<Record<string, string>>({});
 
   const status = statusQuery.data;
+  const disabled = status?.enabled === false;
   const employees = employeesQuery.data ?? [];
   const unmatched = unmatchedQuery.data ?? [];
   const machineUsers = machineUsersQuery.data ?? [];
@@ -213,7 +224,7 @@ export default function FingerprintPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="secondary"
-              disabled={importMutation.isPending || syncMutation.isPending}
+              disabled={disabled || importMutation.isPending || syncMutation.isPending}
               onClick={() => importMutation.mutate()}
             >
               <HardDrive className={importMutation.isPending ? "animate-spin" : ""} />
@@ -221,7 +232,7 @@ export default function FingerprintPage() {
             </Button>
             <Button
               variant="secondary"
-              disabled={syncMutation.isPending || importMutation.isPending}
+              disabled={disabled || syncMutation.isPending || importMutation.isPending}
               onClick={() => syncMutation.mutate()}
             >
               <RefreshCw className={syncMutation.isPending ? "animate-spin" : ""} />
@@ -239,7 +250,9 @@ export default function FingerprintPage() {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-[17px] font-semibold text-white">Stellar RAMS Cloud Sync</h2>
-            {status?.configured ? (
+            {disabled ? (
+              <Badge tone="neutral">Stellar is disabled</Badge>
+            ) : status?.configured ? (
               status.last_error ? (
                 <Badge tone="danger">
                   <AlertCircle className="mr-1 size-3" />
@@ -266,7 +279,16 @@ export default function FingerprintPage() {
           <p className="type-body mt-1">
             Endpoint: <code className="break-all text-xs text-sky">https://rumytechnologies.com/rams/json_api</code>
             {" · "}
-            {status?.scheduler_active ? (
+            {disabled ? (
+              <span className="text-warning-text">
+                Stellar is disabled on the server. Nothing is sent to RAMS.
+              </span>
+            ) : status && !status.configured ? (
+              <span className="text-warning-text">
+                Set STELLAR_AUTH_USER, STELLAR_AUTH_CODE and STELLAR_DEVICE_IDS in the server .env,
+                then restart.
+              </span>
+            ) : status?.scheduler_active ? (
               <span className="text-body">
                 Auto-sync every {status.sync_interval_minutes ?? 5} minutes · Next sync ~
                 {status.next_sync_at ? formatPunchTime(status.next_sync_at) : "5m"}
@@ -574,7 +596,7 @@ export default function FingerprintPage() {
                   <p className="type-label text-xs">ID: {dev.device_id}</p>
                 </div>
                 <Badge tone={dev.status === "online" ? "success" : "neutral"}>
-                  {dev.status}
+                  {dev.status === "seen" ? "from last sync" : dev.status}
                 </Badge>
               </div>
             ))}

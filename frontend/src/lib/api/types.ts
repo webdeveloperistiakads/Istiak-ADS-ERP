@@ -126,6 +126,7 @@ export interface ApiClient {
     unmatched(): Promise<import("@/types").UnmatchedPunch[]>;
     syncNow(): Promise<{
       status: string;
+      error?: string;
       inserted_count?: number;
       duplicate_count?: number;
       unmapped_count?: number;

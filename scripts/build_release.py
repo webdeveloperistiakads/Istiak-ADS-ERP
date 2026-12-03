@@ -46,7 +46,7 @@ EXCLUDED_FILES = (
 )
 FORBIDDEN_NAME = re.compile(
     r"(^|/)(\.env|\.env\.local|\.git|\.venv|node_modules|__pycache__|\.pytest_cache|backups|logs"
-    r"|mediafiles|tests)(/|$)|\.(sqlite3|pyc|log|map|pem|key)$"
+    r"|mediafiles|tests|release/private)(/|$)|\.(sqlite3|pyc|log|map|pem|key)$"
 )
 LOCAL_URL = re.compile(rb"(https?|wss?)://(localhost|127\.0\.0\.1)")
 SECRET_NAME = re.compile(r"SECRET|KEY|AUTH|CODE|PASSWORD|TOKEN|DEVICE")
@@ -104,7 +104,6 @@ def frontend_files(source: Path, api_base: str) -> dict[str, bytes]:
     local = [name for name, data in files.items() if LOCAL_URL.search(data)]
     if local:
         sys.exit(f"A localhost URL is baked into the frontend build: {local}")
-    files[".env.production.example"] = (source / ".env.production.example").read_bytes()
     return files
 
 

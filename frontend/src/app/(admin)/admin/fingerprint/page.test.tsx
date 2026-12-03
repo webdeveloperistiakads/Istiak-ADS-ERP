@@ -72,6 +72,23 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("FingerprintPage Sync Now & status label", () => {
+  it("says Stellar is disabled and blocks both sync buttons", async () => {
+    mocks.status.mockResolvedValue({
+      enabled: false,
+      configured: false,
+      last_sync: null,
+      last_error: "",
+      devices: [],
+      device_ids: [],
+    });
+    renderPage();
+
+    await screen.findByText("Stellar is disabled");
+    for (const name of [/Sync Now/i, /Import Past 30 Days/i]) {
+      expect(screen.getByRole("button", { name }).hasAttribute("disabled")).toBe(true);
+    }
+  });
+
   it("shows real auto-sync off + stale state and recovers Sync Now after success/error/already_running", async () => {
     mocks.status.mockResolvedValue({
       configured: true,

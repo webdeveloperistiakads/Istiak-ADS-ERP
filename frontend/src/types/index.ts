@@ -224,10 +224,12 @@ export interface StellarDevice {
   device_id: string;
   unit_name: string;
   last_activity: string;
-  status: "online" | "offline";
+  status: "online" | "offline" | "seen";
 }
 
 export interface FingerprintStatus {
+  /** False when STELLAR_CLIENT=disabled on the server. */
+  enabled?: boolean;
   configured: boolean;
   last_sync?: string | null;
   last_error: string;

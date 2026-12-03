@@ -36,7 +36,15 @@ from attendance.policy import (
     overtime_minutes,
     policy_for,
 )
-from attendance.stellar import AttendanceProvider, Punch, StellarClient
+from attendance.stellar import (
+    CREDENTIALS_RESULT,
+    DISABLED_RESULT,
+    AttendanceProvider,
+    Punch,
+    StellarClient,
+    read_last_request,
+    stellar_enabled,
+)
 from core.models import Company
 from core.tenancy import tenant_context
 from people.models import Employee
@@ -44,6 +52,8 @@ from people.models import Employee
 logger = logging.getLogger(__name__)
 
 PAGE_SIZE = 500
+# Under the 70 minutes Add to Machine accepts, with room for one late cron run.
+USER_LIST_REFRESH = dt.timedelta(minutes=55)
 DHAKA_TZ = ZoneInfo(getattr(settings, "BUSINESS_TIME_ZONE", "Asia/Dhaka"))
 
 
@@ -226,7 +236,11 @@ def sync_fingerprints_for_company(
     start_date: dt.date | str | None = None,
     end_date: dt.date | str | None = None,
 ) -> dict[str, Any]:
-    """Execute a pull sync from Stellar RAMS for a single company."""
+    """Execute a pull sync from Stellar RAMS for a single company. Sends at most one request:
+    punches, or (about hourly, in place of one punch pull) the machine user list.
+    """
+    if not stellar_enabled():
+        return dict(DISABLED_RESULT)
     if client is None:
         client = StellarClient()
 
@@ -236,11 +250,10 @@ def sync_fingerprints_for_company(
         state.last_error = "credentials_not_configured"
         state.last_error_at = timezone.now()
         state.save()
-        return {
-            "status": "error",
-            "error": "credentials_not_configured",
-            "message": "Stellar RAMS credentials not configured or set to REPLACE_ME",
-        }
+        return dict(CREDENTIALS_RESULT)
+
+    if start_date is None and end_date is None and _user_list_due(state):
+        return _user_list_turn(company, client, state)
 
     tz = ZoneInfo(getattr(settings, "BUSINESS_TIME_ZONE", "Asia/Dhaka"))
     now_dhaka = timezone.now().astimezone(tz).date()
@@ -265,9 +278,7 @@ def sync_fingerprints_for_company(
         end_date=end_date.isoformat(),
     )
     if res.get("status") == "error":
-        state.last_error = res.get("error", "sync_failed")
-        state.last_error_at = timezone.now()
-        state.save()
+        _record_error(state, res)
         return res
 
     punches = res.get("punches", [])
@@ -330,11 +341,12 @@ def sync_fingerprints_for_company(
     state.last_error = ""
     state.save()
 
-    # Refresh machine users at most once per hour during punch sync
+    # People seen in punches appear under Machine Users at once, without another request.
     try:
-        sync_machine_users_for_company(company, client=client, force=False)
+        with transaction.atomic():
+            _add_machine_users_from_punches(company)
     except Exception as exc:
-        logger.warning("Failed to background sync machine users: %s", exc)
+        logger.warning("Failed to add machine users from punches: %s", exc)
 
     return {
         "status": "succeeded",
@@ -343,6 +355,97 @@ def sync_fingerprints_for_company(
         "unmapped_count": unmapped_count,
         "cursor": state.last_cursor,
     }
+
+
+def _record_error(state: StellarSyncState, res: dict[str, Any]) -> None:
+    if res.get("error") == "rate_limited":  # waiting our turn is not a sync failure
+        return
+    state.last_error = res.get("error", "sync_failed")
+    state.last_error_at = timezone.now()
+    state.save(update_fields=["last_error", "last_error_at", "updated_at"])
+
+
+def _user_list_due(state: StellarSyncState) -> bool:
+    """Only right after a punch pull, so a failing user list can never starve punches."""
+    if state.last_success_at is None or read_last_request()[1] != "fetch_log":
+        return False
+    synced = state.last_user_sync_at
+    return synced is None or timezone.now() - synced >= USER_LIST_REFRESH
+
+
+def _user_list_turn(company: Company, client: StellarClient, state: StellarSyncState) -> dict:
+    res = sync_machine_users_for_company(company, client=client, force=True)
+    if res.get("status") == "error":
+        _record_error(state, res)
+        return res
+    state.last_error = ""
+    state.save(update_fields=["last_error", "updated_at"])
+    return {
+        "status": "succeeded",
+        "inserted_count": 0,
+        "duplicate_count": 0,
+        "unmapped_count": 0,
+        "cursor": state.last_cursor,
+        "message": f"Machine user list refreshed ({res['count']} users). "
+        "Punches are fetched on the next sync.",
+    }
+
+
+def _employees_by_machine_id(company: Company) -> dict[str, Employee]:
+    result: dict[str, Employee] = {}
+    for emp in Employee.all_companies.filter(company_id=company.company_id):
+        if emp.rams_username:
+            result[emp.rams_username.strip().lower()] = emp
+        if emp.fingerprint_id:
+            result[emp.fingerprint_id.strip().lower()] = emp
+    return result
+
+
+def _punch_meta(company: Company) -> dict[str, dict[str, Any]]:
+    """Latest punch details per registration ID (lower case)."""
+    meta: dict[str, dict[str, Any]] = {}
+    for p in AttendancePunch.all_companies.filter(company_id=company.company_id).order_by(
+        "-punched_at"
+    ):
+        reg = p.provider_person_id.strip().lower()
+        if reg not in meta:
+            raw = p.raw_payload if isinstance(p.raw_payload, dict) else {}
+            meta[reg] = {
+                "registration_id": p.provider_person_id,
+                "name": str(raw.get("user_name") or raw.get("name") or "").strip(),
+                "department": str(raw.get("department") or raw.get("dept_name") or "").strip(),
+                "device_id": p.provider_device_id,
+                "last_seen_at": p.punched_at,
+            }
+    return meta
+
+
+def _add_machine_users_from_punches(company: Company) -> int:
+    """Make sure every registration ID seen in stored punches has a MachineUser row."""
+    from attendance.models import MachineUser
+
+    existing = {
+        r.lower()
+        for r in MachineUser.all_companies.filter(company_id=company.company_id).values_list(
+            "registration_id", flat=True
+        )
+    }
+    employees = _employees_by_machine_id(company)
+    added = 0
+    for reg_lower, meta in _punch_meta(company).items():
+        if reg_lower in existing:
+            continue
+        MachineUser.all_companies.create(
+            company_id=company.company_id,
+            registration_id=meta["registration_id"],
+            name_on_machine=meta["name"],
+            department=meta["department"],
+            device_id=meta["device_id"],
+            last_seen_at=meta["last_seen_at"],
+            employee=employees.get(reg_lower),
+        )
+        added += 1
+    return added
 
 
 def sync_machine_users_for_company(
@@ -372,84 +475,30 @@ def sync_machine_users_for_company(
         return res
 
     users_data = res.get("users", [])
-    employees = list(Employee.all_companies.filter(company_id=company.company_id))
-    emp_by_rams: dict[str, Employee] = {}
-    for emp in employees:
-        if emp.rams_username:
-            emp_by_rams[emp.rams_username.strip().lower()] = emp
-        if emp.fingerprint_id:
-            emp_by_rams[emp.fingerprint_id.strip().lower()] = emp
-
-    # Pre-fetch recent punch department and last_seen for each reg_id
-    punches = AttendancePunch.all_companies.filter(
-        company_id=company.company_id
-    ).order_by("-punched_at")
-    punch_meta: dict[str, dict[str, Any]] = {}
-    for p in punches:
-        reg = p.provider_person_id.strip().lower()
-        if reg not in punch_meta:
-            raw = p.raw_payload if isinstance(p.raw_payload, dict) else {}
-            punch_meta[reg] = {
-                "department": str(raw.get("department") or raw.get("dept_name") or "").strip(),
-                "device_id": p.provider_device_id,
-                "last_seen_at": p.punched_at,
-            }
+    emp_by_rams = _employees_by_machine_id(company)
+    punch_meta = _punch_meta(company)
 
     synced_count = 0
     with transaction.atomic():
         for item in users_data:
             reg_id = item["registration_id"]
             meta = punch_meta.get(reg_id.lower(), {})
-            name = item["name_on_machine"]
-            dept = item["department"] or meta.get("department", "")
-            device_id = meta.get("device_id", "")
-            last_seen = meta.get("last_seen_at")
-            linked_emp = emp_by_rams.get(reg_id.lower())
-
             MachineUser.all_companies.update_or_create(
                 company_id=company.company_id,
                 registration_id=reg_id,
                 defaults={
-                    "name_on_machine": name,
-                    "department": dept,
+                    "name_on_machine": item["name_on_machine"],
+                    "department": item["department"] or meta.get("department", ""),
                     "phone": item.get("phone", ""),
-                    "device_id": device_id,
-                    "last_seen_at": last_seen,
-                    "employee": linked_emp,
+                    "device_id": meta.get("device_id", ""),
+                    "last_seen_at": meta.get("last_seen_at"),
+                    "employee": emp_by_rams.get(reg_id.lower()),
                 },
             )
             synced_count += 1
 
         # Ensure any registration ID seen in punches is also represented
-        existing_regs = {
-            r.lower()
-            for r in MachineUser.all_companies.filter(
-                company_id=company.company_id
-            ).values_list("registration_id", flat=True)
-        }
-        for reg_lower, meta in punch_meta.items():
-            if reg_lower not in existing_regs:
-                punch = (
-                    AttendancePunch.all_companies.filter(
-                        company_id=company.company_id, provider_person_id__iexact=reg_lower
-                    )
-                    .order_by("-punched_at")
-                    .first()
-                )
-                raw = punch.raw_payload if punch and isinstance(punch.raw_payload, dict) else {}
-                name = str(raw.get("user_name") or raw.get("name") or "").strip()
-                linked_emp = emp_by_rams.get(reg_lower)
-                reg_orig = punch.provider_person_id if punch else reg_lower
-                MachineUser.all_companies.create(
-                    company_id=company.company_id,
-                    registration_id=reg_orig,
-                    name_on_machine=name,
-                    department=meta.get("department", ""),
-                    device_id=meta.get("device_id", ""),
-                    last_seen_at=meta.get("last_seen_at"),
-                    employee=linked_emp,
-                )
-                synced_count += 1
+        synced_count += _add_machine_users_from_punches(company)
 
         # An empty list proves nothing about who is enrolled, so it does not count as fresh.
         if users_data:

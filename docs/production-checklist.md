@@ -68,11 +68,14 @@ Last verified: 2026-11-25
 Add this cron entry in cPanel Cron Jobs (adjust paths for your cPanel user and virtualenv):
 
 ```cron
-*/5 * * * * DJANGO_SETTINGS_MODULE=config.settings.prod /home/<cpanel_user>/virtualenv/istiak-ads/backend/3.12/bin/python /home/<cpanel_user>/istiak-ads/backend/manage.py sync_stellar >> /home/<cpanel_user>/logs/sync_stellar.log 2>&1
+*/5 * * * * cd <app root> && <venv python> manage.py sync_stellar --company istiak-ads >> <log file> 2>&1
 ```
 
+The packaged `manage.py` already uses the production settings.
+
 - `sync_stellar` uses a file lock (`stellar_sync.lock`) so overlapping cron runs exit cleanly.
-- Machine user list refresh (`sync_machine_users_for_company`) is throttled to at most once per hour during scheduled syncs.
+- RAMS allows one request per 5 minutes per IP. Each run sends at most one: a punch pull, or about
+  hourly the machine user list instead. A shared guard file in `LOG_DIR` enforces the gap.
 
 ## 7. Demo Data & Initial Admin Creation
 
