@@ -1,6 +1,9 @@
 # Production runtime dependencies (owner-approved, docs/backend/backend-plan.md). Exact pins.
-Django==6.1.3
-djangorestframework==3.18.3
+# Django 5.1 and DRF 3.16.1 are pinned for the host's PostgreSQL 13.23 (Django 5.2 needs 14,
+# Django 6 needs 15). Django 5.1 and PostgreSQL 13 no longer get security fixes: see
+# release/DEPLOY.md, "Known maintenance risk". Do not raise either pin on this host.
+Django==5.1.15
+djangorestframework==3.16.1
 django-environ==0.14.0
 psycopg[binary]==3.3.9
 argon2-cffi==25.1.0
