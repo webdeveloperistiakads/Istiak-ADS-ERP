@@ -101,6 +101,16 @@ export function parseTaskDrafts(content: string): IrisTaskDraftBatchPayload | nu
           estimatedMinutes: Number(d.estimatedMinutes ?? d.estimated_minutes ?? 60),
           estimateReason: (d.estimateReason ?? d.estimate_reason) as string | undefined,
           priority: (d.priority as "low" | "medium" | "high") ?? "medium",
+          priorityReason: (d.priorityReason ?? d.priority_reason) as string | undefined,
+          dueAt: (d.dueAt ?? d.due_at ?? null) as string | null,
+          dueLabel: (d.dueLabel ?? d.due_label) as string | undefined,
+          deadlineSource: (d.deadlineSource ?? d.deadline_source) as
+            | "stated"
+            | "suggested"
+            | "none"
+            | undefined,
+          deadlineText: (d.deadlineText ?? d.deadline_text) as string | undefined,
+          deadlineNote: (d.deadlineNote ?? d.deadline_note) as string | undefined,
           assignees: Array.isArray(d.assignees) ? d.assignees : [],
           unresolvedMentions: Array.isArray(d.unresolvedMentions ?? d.unresolved_mentions)
             ? ((d.unresolvedMentions ?? d.unresolved_mentions) as IrisTaskDraftBatchPayload["drafts"][number]["unresolvedMentions"])
@@ -172,7 +182,7 @@ export function MessageBubble({
     !user &&
     !message.streaming &&
     Boolean(onRetry) &&
-    (message.id.startsWith("failed-") || /offline right now|unavailable right now/i.test(message.content));
+    (String(message.id).startsWith("failed-") || /offline right now|unavailable right now/i.test(message.content));
   return (
     <article
       className={cn("animate-iris-msg group flex items-start gap-3", user && "flex-row-reverse")}
@@ -347,6 +357,8 @@ interface Props {
   onListeningChange: (active: boolean) => void;
   onStop: () => void;
   capabilities?: IrisCapabilities;
+  /** Why attaching is impossible, shown next to a disabled attach button. */
+  attachmentNotice?: string;
   pendingAttachments?: PendingAttachment[];
   onAttachFiles?: (files: File[]) => void;
   onRemoveAttachment?: (localId: string) => void;
@@ -368,6 +380,7 @@ export function ChatBody({
   onListeningChange,
   onStop,
   capabilities,
+  attachmentNotice,
   pendingAttachments = [],
   onAttachFiles,
   onRemoveAttachment,
@@ -499,7 +512,7 @@ export function ChatBody({
                   Boolean(next?.streaming && !next.content);
                 return (
                   <MessageBubble
-                    key={message.id}
+                    key={String(message.id)}
                     message={message}
                     role={role}
                     analyzingMedia={analyzingMedia}
@@ -531,13 +544,13 @@ export function ChatBody({
         <div className="mx-auto max-w-[760px]">
           <div
             onDragOver={(e) => {
-              if (!attachmentsEnabled) return;
+              if (!attachmentsEnabled && !attachmentNotice) return;
               e.preventDefault();
               setDragging(true);
             }}
             onDragLeave={() => setDragging(false)}
             onDrop={(e) => {
-              if (!attachmentsEnabled) return;
+              if (!attachmentsEnabled && !attachmentNotice) return;
               e.preventDefault();
               setDragging(false);
               const dropped = Array.from(e.dataTransfer.files);
@@ -626,7 +639,7 @@ export function ChatBody({
               rows={1}
               onChange={(e) => onDraftChange(e.target.value)}
               onPaste={(e) => {
-                if (!attachmentsEnabled) return;
+                if (!attachmentsEnabled && !attachmentNotice) return;
                 const pasted = Array.from(e.clipboardData.files);
                 if (pasted.length) {
                   e.preventDefault();
@@ -644,8 +657,21 @@ export function ChatBody({
             />
             <div className="flex items-center gap-2">
               <p className="flex-1 px-2 text-[10px] text-muted">
-                {draft.length >= 1800 ? `${draft.length} / 2000` : "Shift + Enter for a new line"}
+                {draft.length >= 1800
+                  ? `${draft.length} / 2000`
+                  : (attachmentNotice ?? "Shift + Enter for a new line")}
               </p>
+              {!attachmentsEnabled && attachmentNotice && (
+                <button
+                  type="button"
+                  disabled
+                  aria-label="Attach image or video (unavailable)"
+                  title={attachmentNotice}
+                  className="flex h-9 cursor-not-allowed items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] px-2.5 text-body opacity-40"
+                >
+                  <Paperclip className="size-4" />
+                </button>
+              )}
               {attachmentsEnabled && (
                 <>
                   <input

@@ -3,7 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { Check, CheckCheck, Loader2, Sparkles, Trash2, X } from "lucide-react";
+import { DatePicker } from "@/components/surface/date-picker";
 import { Select } from "@/components/surface/select";
+import { TimePicker } from "@/components/surface/time-picker";
 import { api } from "@/lib/api/client";
 import { irisClient } from "@/lib/iris/client";
 import type {
@@ -39,6 +41,12 @@ interface DraftCardState {
   improvedTitle: string;
   improvedDescription: string;
   estimateReason?: string;
+  priorityReason?: string;
+  /** "YYYY-MM-DDTHH:MM" in business time (Asia/Dhaka), the value of a datetime-local input. */
+  dueLocal: string;
+  deadlineSource: "stated" | "suggested" | "none" | "edited";
+  deadlineNote?: string;
+  selected: boolean;
 }
 
 export function DraftCards({
@@ -67,6 +75,12 @@ export function DraftCards({
         improvedTitle: d.improvedTitle,
         improvedDescription: d.improvedDescription,
         estimateReason: d.estimateReason,
+        priorityReason: d.priorityReason,
+        // The server sends an ISO time already in Asia/Dhaka, so the first 16 chars are local.
+        dueLocal: d.dueAt ? d.dueAt.slice(0, 16) : "",
+        deadlineSource: d.deadlineSource ?? "none",
+        deadlineNote: d.deadlineNote,
+        selected: false,
       };
     }),
   );
@@ -75,6 +89,8 @@ export function DraftCards({
   const [busyIndices, setBusyIndices] = React.useState<Set<number>>(new Set());
   const [confirmingAll, setConfirmingAll] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  // Synchronous guard so a fast double-click can never send the same approval twice.
+  const inFlight = React.useRef<Set<number>>(new Set());
 
   React.useEffect(() => {
     if (role === "admin") {
@@ -111,24 +127,26 @@ export function DraftCards({
     );
   };
 
+  const toInput = (d: DraftCardState) => ({
+    index: d.index,
+    title: d.title.trim() || "Untitled task",
+    description: d.description.trim(),
+    estimatedMinutes: Math.max(15, d.hours * 60 + d.minutes),
+    priority: d.priority,
+    assigneeIds: d.assignees.map((a) => a.id),
+    // Sent without an offset: the server reads it as business time (Asia/Dhaka).
+    dueAt: d.dueLocal || null,
+  });
+
   const handleConfirmSingle = async (draft: DraftCardState) => {
-    if (!irisClient.confirmTaskDrafts) return;
+    if (!irisClient.confirmTaskDrafts || inFlight.current.has(draft.index)) return;
+    inFlight.current.add(draft.index);
     setBusyIndices((prev) => new Set(prev).add(draft.index));
     setError(null);
     try {
-      const estimatedMinutes = Math.max(15, draft.hours * 60 + draft.minutes);
       const res = (await irisClient.confirmTaskDrafts({
         batchId: payload.draftBatchId,
-        drafts: [
-          {
-            index: draft.index,
-            title: draft.title.trim() || "Untitled task",
-            description: draft.description.trim(),
-            estimatedMinutes,
-            priority: draft.priority,
-            assigneeIds: draft.assignees.map((a) => a.id),
-          },
-        ],
+        drafts: [toInput(draft)],
       })) as { createdTasks?: Array<{ id?: string }>; tasks?: Array<{ id?: string }> };
       const created = res.createdTasks ?? res.tasks ?? [];
       updateDraft(draft.index, {
@@ -139,6 +157,7 @@ export function DraftCards({
       const msg = err instanceof Error ? err.message : "Failed to confirm task.";
       setError(msg);
     } finally {
+      inFlight.current.delete(draft.index);
       setBusyIndices((prev) => {
         const next = new Set(prev);
         next.delete(draft.index);
@@ -169,33 +188,24 @@ export function DraftCards({
     }
   };
 
-  const handleConfirmAll = async () => {
-    if (!irisClient.confirmTaskDrafts) return;
-    const openDrafts = drafts.filter((d) => d.status === "open");
-    if (openDrafts.length === 0) return;
+  const handleConfirmSelected = async () => {
+    if (!irisClient.confirmTaskDrafts || confirmingAll) return;
+    const chosen = drafts.filter((d) => d.status === "open" && d.selected);
+    if (chosen.length === 0) return;
 
     setConfirmingAll(true);
     setError(null);
     try {
-      const formatted = openDrafts.map((d) => ({
-        index: d.index,
-        title: d.title.trim() || "Untitled task",
-        description: d.description.trim(),
-        estimatedMinutes: Math.max(15, d.hours * 60 + d.minutes),
-        priority: d.priority,
-        assigneeIds: d.assignees.map((a) => a.id),
-      }));
-
       await irisClient.confirmTaskDrafts({
         batchId: payload.draftBatchId,
-        drafts: formatted,
+        drafts: chosen.map(toInput),
       });
-
+      const done = new Set(chosen.map((d) => d.index));
       setDrafts((prev) =>
-        prev.map((d) => (d.status === "open" ? { ...d, status: "confirmed" } : d)),
+        prev.map((d) => (done.has(d.index) ? { ...d, status: "confirmed", selected: false } : d)),
       );
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to confirm all tasks.";
+      const msg = err instanceof Error ? err.message : "Failed to approve the selected tasks.";
       setError(msg);
     } finally {
       setConfirmingAll(false);
@@ -203,10 +213,9 @@ export function DraftCards({
   };
 
   const openCount = drafts.filter((d) => d.status === "open").length;
-  const anyUnresolvedOrMissing = drafts.some(
-    (d) =>
-      d.status === "open" &&
-      (d.assignees.length === 0 || d.unresolvedMentions.length > 0),
+  const selectedDrafts = drafts.filter((d) => d.status === "open" && d.selected);
+  const selectedNotReady = selectedDrafts.some(
+    (d) => d.assignees.length === 0 || d.unresolvedMentions.length > 0,
   );
 
   return (
@@ -304,9 +313,22 @@ export function DraftCards({
                 </button>
               </div>
 
-              <span className="text-[10px] text-muted font-mono uppercase tracking-wider">
-                Draft #{draft.index + 1}
-              </span>
+              <div className="flex items-center gap-3">
+                {openCount >= 2 && (
+                  <label className="flex items-center gap-1.5 text-[11px] text-muted">
+                    <input
+                      type="checkbox"
+                      checked={draft.selected}
+                      disabled={isBusy}
+                      onChange={(e) => updateDraft(draft.index, { selected: e.target.checked })}
+                    />
+                    Select
+                  </label>
+                )}
+                <span className="text-[10px] text-muted font-mono uppercase tracking-wider">
+                  Draft #{draft.index + 1}
+                </span>
+              </div>
             </div>
 
             {/* Title & Description inputs */}
@@ -399,6 +421,52 @@ export function DraftCards({
                       { value: "high", label: "High" },
                     ]}
                   />
+                  {draft.priorityReason && (
+                    <p className="mt-1 max-w-[16rem] text-[10px] text-muted/80">
+                      Why: {draft.priorityReason}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label
+                    htmlFor={`draft-due-${draft.index}`}
+                    className="mb-1 block text-[11px] font-medium text-muted"
+                  >
+                    Deadline (Dhaka time)
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <DatePicker
+                      id={`draft-due-${draft.index}`}
+                      aria-label="Deadline date"
+                      value={draft.dueLocal.slice(0, 10)}
+                      disabled={isBusy}
+                      onChange={(day) =>
+                        updateDraft(draft.index, {
+                          dueLocal: day ? `${day}T${draft.dueLocal.slice(11, 16) || "18:00"}` : "",
+                          deadlineSource: "edited",
+                        })
+                      }
+                    />
+                    <TimePicker
+                      id={`draft-due-time-${draft.index}`}
+                      value={draft.dueLocal.slice(11, 16)}
+                      onChange={(time) =>
+                        draft.dueLocal &&
+                        updateDraft(draft.index, {
+                          dueLocal: `${draft.dueLocal.slice(0, 10)}T${time}`,
+                          deadlineSource: "edited",
+                        })
+                      }
+                    />
+                  </div>
+                  <p className="mt-1 text-[10px] text-muted/80">
+                    {draft.deadlineSource === "stated" && "From your message"}
+                    {draft.deadlineSource === "suggested" && "Suggested by Iris. Change it if needed."}
+                    {draft.deadlineSource === "edited" && "Set by you"}
+                    {draft.deadlineSource === "none" && "No deadline. Pick one if needed."}
+                    {draft.deadlineNote ? ` ${draft.deadlineNote}` : ""}
+                  </p>
                 </div>
               </div>
 
@@ -545,7 +613,7 @@ export function DraftCards({
                   ) : (
                     <Check className="size-3.5" />
                   )}
-                  Confirm
+                  Approve
                 </button>
               </div>
             </div>
@@ -553,13 +621,13 @@ export function DraftCards({
         );
       })}
 
-      {/* Confirm All Button when >= 2 open drafts */}
+      {/* Approve only the drafts the admin ticked */}
       {openCount >= 2 && (
-        <div className="flex justify-end pt-2">
+        <div className="flex flex-col items-end gap-1 pt-2">
           <button
             type="button"
-            disabled={confirmingAll || anyUnresolvedOrMissing}
-            onClick={() => void handleConfirmAll()}
+            disabled={confirmingAll || selectedDrafts.length === 0 || selectedNotReady}
+            onClick={() => void handleConfirmSelected()}
             className="flex items-center gap-2 rounded-xl border border-sky bg-sky px-4 py-2 text-xs font-semibold text-navy shadow-md transition-all hover:brightness-110 disabled:opacity-50"
           >
             {confirmingAll ? (
@@ -567,8 +635,13 @@ export function DraftCards({
             ) : (
               <CheckCheck className="size-4" />
             )}
-            Confirm all ({openCount})
+            Approve selected ({selectedDrafts.length})
           </button>
+          {selectedNotReady && (
+            <p className="text-[11px] text-danger-text">
+              Choose an assignee for every selected draft first.
+            </p>
+          )}
         </div>
       )}
 

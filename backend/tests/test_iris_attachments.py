@@ -311,7 +311,9 @@ def test_cleanup_iris_attachments_command_deletes_older_than_30_days(
         assert new_path.exists()
 
 
-@pytest.mark.django_db
+# transaction=True: closing the database connection here must not end a test transaction
+# (PostgreSQL; SQLite's in-memory test database ignores close).
+@pytest.mark.django_db(transaction=True)
 def test_video_analysis_falls_back_to_3_frames_on_context_limit(
     employee_api, tmp_path, monkeypatch
 ):

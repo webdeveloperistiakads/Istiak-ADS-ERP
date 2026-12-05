@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../types";
-import { request } from "./fetcher";
+import { apiUrl, clearCsrfToken, request, setCsrfToken } from "./fetcher";
 
 interface Call {
   url: string;
@@ -10,29 +10,30 @@ interface Call {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-/** A fake browser: `routes` answers each call in order; csrf calls set the XSRF cookie. */
+/** A fake server: `answers` replies to each call in order; csrf calls return a new token. */
 function fakeServer(...answers: Response[]) {
   const calls: Call[] = [];
-  const cookieJar = { cookie: "" };
-  vi.stubGlobal("document", cookieJar);
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
       calls.push({ url, init });
-      if (url.endsWith("/auth/csrf")) {
-        cookieJar.cookie = `XSRF-TOKEN=token-${calls.length}`;
-        return new Response(null, { status: 204 });
-      }
+      if (url.endsWith("/auth/csrf")) return json(200, { csrfToken: `token-${calls.length}` });
       return answers.shift() ?? json(500, {});
     }),
   );
-  return { calls, cookieJar };
+  return { calls };
 }
 
 const header = (call: Call, name: string) => (call.init.headers as Record<string, string>)[name];
 
-beforeEach(() => vi.unstubAllGlobals());
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  vi.unstubAllGlobals();
+  clearCsrfToken();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
 
 describe("http fetch helper", () => {
   it("bootstraps CSRF before the first mutation and sends cookies and the token", async () => {
@@ -47,11 +48,10 @@ describe("http fetch helper", () => {
   });
 
   it("does not fetch CSRF for reads and returns undefined for 204", async () => {
-    const { calls, cookieJar } = fakeServer(new Response(null, { status: 204 }));
+    const { calls } = fakeServer(new Response(null, { status: 204 }));
     await expect(request("GET", "/auth/me")).resolves.toBeUndefined();
     expect(calls).toHaveLength(1);
     expect(header(calls[0], "X-XSRF-TOKEN")).toBeUndefined();
-    expect(cookieJar.cookie).toBe("");
   });
 
   it("maps the contract error body to ApiError with attemptsLeft/lockedMinutes only", async () => {
@@ -76,11 +76,11 @@ describe("http fetch helper", () => {
   });
 
   it("refreshes CSRF once on 419 and retries the same mutation", async () => {
-    const { calls, cookieJar } = fakeServer(
+    const { calls } = fakeServer(
       json(419, { code: "csrf_token_mismatch" }),
       json(200, { done: 1 }),
     );
-    cookieJar.cookie = "XSRF-TOKEN=stale";
+    setCsrfToken("stale");
     await expect(request("POST", "/auth/verify", { body: { code: "1" } })).resolves.toEqual({ done: 1 });
     expect(calls.map((c) => c.url)).toEqual([
       "/api/v1/auth/verify",
@@ -98,20 +98,71 @@ describe("http fetch helper", () => {
     await expect(request("GET", "/auth/me")).rejects.toMatchObject({ status: 0, code: "network" });
   });
 
-  it("falls back to csrftoken cookie if XSRF-TOKEN is not set", async () => {
-    const { calls, cookieJar } = fakeServer(json(200, { ok: true }));
-    cookieJar.cookie = "csrftoken=legacy-token";
-    await expect(request("POST", "/auth/login", { body: { username: "b" } })).resolves.toEqual({ ok: true });
-    expect(calls).toHaveLength(1);
-    expect(header(calls[0], "X-XSRF-TOKEN")).toBe("legacy-token");
+  it("takes the token from the body, never from this page's cookies", async () => {
+    vi.stubGlobal("document", { cookie: "XSRF-TOKEN=from-cookie" });
+    const { calls } = fakeServer(json(200, { ok: true }), json(200, { ok: true }));
+    await request("POST", "/auth/verify", { body: {} });
+    await request("POST", "/auth/verify", { body: {} });
+    // One bootstrap, then the token is reused from memory.
+    expect(calls.map((c) => c.url)).toEqual([
+      "/api/v1/auth/csrf",
+      "/api/v1/auth/verify",
+      "/api/v1/auth/verify",
+    ]);
+    expect(header(calls[2], "X-XSRF-TOKEN")).toBe("token-1");
+  });
+
+  it("fetches a new token after sign-in, which rotates it", async () => {
+    const { calls } = fakeServer(json(200, {}), json(200, {}));
+    await request("POST", "/auth/login", { body: {} });
+    await request("POST", "/auth/verify", { body: {} });
+    expect(calls.map((c) => c.url)).toEqual([
+      "/api/v1/auth/csrf",
+      "/api/v1/auth/login",
+      "/api/v1/auth/csrf",
+      "/api/v1/auth/verify",
+    ]);
+    expect(header(calls[3], "X-XSRF-TOKEN")).toBe("token-3");
+  });
+
+  it("shares one bootstrap between concurrent mutations", async () => {
+    const { calls } = fakeServer(json(200, {}), json(200, {}));
+    await Promise.all([
+      request("POST", "/auth/verify", { body: {} }),
+      request("POST", "/auth/verify", { body: {} }),
+    ]);
+    expect(calls.filter((c) => c.url.endsWith("/auth/csrf"))).toHaveLength(1);
+  });
+
+  it("does not send the mutation when the bootstrap returns no token", async () => {
+    const fetch = vi.fn(async () => new Response(null, { status: 204 }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(request("POST", "/auth/login", { body: {} })).rejects.toBeInstanceOf(ApiError);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    "https://api.example.com/app",
+    "https://api.example.com/app/",
+    "https://api.example.com/app/api/v1",
+    "https://api.example.com/app/api/v1/",
+  ])("puts the mount path and /api/v1 exactly once for the base %s", async (base) => {
+    vi.stubEnv("NEXT_PUBLIC_API_BASE", base);
+    vi.resetModules();
+    const fresh = await import("./fetcher");
+    expect(fresh.API_PREFIX).toBe("https://api.example.com/app/api/v1");
+    expect(fresh.apiUrl("/api/v1/assistant/attachments/a1")).toBe(
+      "https://api.example.com/app/api/v1/assistant/attachments/a1",
+    );
+    expect(apiUrl("blob:local")).toBe("blob:local");
   });
 
   it("fails cleanly with ApiError and does not loop if 419 repeats", async () => {
-    const { calls, cookieJar } = fakeServer(
+    const { calls } = fakeServer(
       json(419, { message: "Your session security token expired. Please try again.", code: "csrf_token_mismatch" }),
       json(419, { message: "Your session security token expired. Please try again.", code: "csrf_token_mismatch" }),
     );
-    cookieJar.cookie = "XSRF-TOKEN=broken";
+    setCsrfToken("broken");
     await expect(request("POST", "/auth/login", { body: {} })).rejects.toMatchObject({
       status: 419,
       code: "csrf_token_mismatch",

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KpiRule } from "../work-types";
 import { httpAdapter } from "./http-adapter";
+import { setCsrfToken } from "./fetcher";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -15,7 +16,7 @@ let calls: Call[] = [];
 
 function serve(...answers: Response[]) {
   calls = [];
-  vi.stubGlobal("document", { cookie: "XSRF-TOKEN=t" });
+  setCsrfToken("t");
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {

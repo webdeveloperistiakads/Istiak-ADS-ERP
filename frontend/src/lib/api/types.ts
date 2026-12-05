@@ -65,7 +65,7 @@ export interface ApiClient {
     /** Asks the admin for a new temporary password. Never reveals whether the username exists. */
     requestPasswordReset(username: string): Promise<void>;
     /**
-     * Signed-in admin or employee: spend one unused backup code to start changing the
+     * Signed-in admin or employee: enter a current backup code to start changing the
      * authenticator. The session then runs twoFactorSetup → confirmTwoFactor → backupCodes →
      * finishOnboarding; the old authenticator keeps working until the new one is confirmed.
      */

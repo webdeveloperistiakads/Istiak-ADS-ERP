@@ -14,6 +14,7 @@ import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { backupCodeExpiryText } from "@/lib/auth/backup-code-expiry";
 import type { MyData } from "@/lib/api/me-types";
 import { checkPassword, passwordRules, passwordStrength } from "@/lib/auth/password-rules";
 import { formatDayMonth, formatTime, parseDate } from "@/lib/format";
@@ -265,6 +266,7 @@ function TwoFactorCard({ data }: { data: MyData }) {
   const [newCodes, setNewCodes] = React.useState<string[] | null>(null);
   const { security, employee } = data;
   const isOn = employee.twoFactor === "on";
+  const expiry = backupCodeExpiryText(security);
 
   const lastUsed = security.lastLogin
     ? t("me.profile.lastUsed", {
@@ -317,8 +319,18 @@ function TwoFactorCard({ data }: { data: MyData }) {
             <span className="text-warning-text">
               {t("me.profile.codesLeft", { count: security.backupCodesLeft })}
             </span>{" "}
-            · {t("me.profile.codesOnce")}
+            · {t("me.profile.codesReusable")}
           </p>
+          {expiry && (
+            <p
+              className={cn(
+                "text-xs",
+                security.backupCodesExpired ? "text-warning-text" : "text-body",
+              )}
+            >
+              {expiry}
+            </p>
+          )}
         </div>
         <Button variant="secondary" size="sm" disabled={!isOn} onClick={() => setConfirming(true)}>
           <RefreshCw />

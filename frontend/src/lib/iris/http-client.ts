@@ -1,5 +1,12 @@
 import { ApiError } from "@/lib/api/types";
-import { API_PREFIX, bootstrapCsrf, toApiError } from "@/lib/api/http/fetcher";
+import {
+  API_PREFIX,
+  CSRF_HEADER,
+  apiUrl,
+  bootstrapCsrf,
+  csrfToken,
+  toApiError,
+} from "@/lib/api/http/fetcher";
 import { validateIrisMessage } from "./chat-logic";
 import { flushIrisSse, parseIrisSseChunk } from "./sse";
 import type {
@@ -16,22 +23,18 @@ import type {
   IrisTaskDraftBatchPayload,
 } from "./types";
 
-const CSRF_COOKIE = "XSRF-TOKEN";
-const CSRF_HEADER = "X-XSRF-TOKEN";
-
-function csrfToken(): string | undefined {
-  if (typeof document === "undefined") return undefined;
-  const prefix = `${CSRF_COOKIE}=`;
-  const found = document.cookie.split("; ").find((part) => part.startsWith(prefix));
-  return found ? decodeURIComponent(found.slice(prefix.length)) : undefined;
-}
-
 function chatHeaders(): Record<string, string> {
   const headers: Record<string, string> = { Accept: "text/event-stream", "Content-Type": "application/json" };
   const token = csrfToken();
   if (token) headers[CSRF_HEADER] = token;
   return headers;
 }
+
+/** Attachment links come back as API paths; images and videos need the API host. */
+const withUrl = (attachment: IrisAttachment): IrisAttachment => ({
+  ...attachment,
+  url: apiUrl(attachment.url),
+});
 
 /** Live Iris client. It reuses the app's cookie/CSRF conventions and parses the SSE wire format. */
 export class HttpIrisClient implements IrisClient {
@@ -51,7 +54,16 @@ export class HttpIrisClient implements IrisClient {
     });
     if (response.status === 404) return null;
     if (!response.ok) throw await toApiError(response);
-    return (await response.json()) as IrisConversation;
+    const conversation = (await response.json()) as IrisConversation;
+    return {
+      ...conversation,
+      // The API sends saved message ids as numbers; the UI treats ids as text.
+      messages: conversation.messages.map((message) => ({
+        ...message,
+        id: String(message.id),
+        ...(message.attachments ? { attachments: message.attachments.map(withUrl) } : {}),
+      })),
+    };
   }
 
   async updateConversation(
@@ -96,9 +108,7 @@ export class HttpIrisClient implements IrisClient {
       headers: { Accept: "application/json" },
       credentials: "include",
     });
-    if (!response.ok) {
-      return { images: false, videos: false, maxImageMb: 10, maxVideoMb: 100, maxVideoSeconds: 180, maxAttachments: 4 };
-    }
+    if (!response.ok) throw await toApiError(response);
     return (await response.json()) as IrisCapabilities;
   }
 
@@ -121,7 +131,7 @@ export class HttpIrisClient implements IrisClient {
           const data = JSON.parse(xhr.responseText || "{}");
           if (xhr.status >= 200 && xhr.status < 300) {
             onProgress?.(100);
-            resolve(data as IrisAttachment);
+            resolve(withUrl(data as IrisAttachment));
             return;
           }
           const fileErr = data?.errors?.file?.[0] ?? data?.detail ?? data?.message;

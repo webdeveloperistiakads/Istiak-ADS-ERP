@@ -4,7 +4,7 @@ import { normalizeBackupCode } from "./change-authenticator-flow";
 
 /**
  * "Confirm it's you" (POST /auth/reauthenticate): password + a 6-digit authenticator code, or
- * one unused backup code. The server grants ONE protected action of `purpose` within 5 minutes,
+ * a backup code. The server grants ONE protected action of `purpose` within 5 minutes,
  * and that action spends the grant. Actions needing it today:
  *   backup_codes      → me.execute regenerateBackupCodes
  *   credential_admin  → admin temporary password, admin 2FA reset

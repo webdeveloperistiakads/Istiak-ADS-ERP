@@ -16,7 +16,9 @@ IRIS_TIMEOUT=120
 ```
 
 > Legacy `AI_BASE_URL`, `AI_MODEL`, `AI_API_KEY`, and `AI_TIMEOUT` variables remain supported as fallbacks when the corresponding `IRIS_*` variable is empty.
-> When `IRIS_VISION_MODEL` is empty or `IRIS_ENABLED=false`, the attach button in the Iris UI stays hidden automatically.
+> When `IRIS_VISION_MODEL` is empty or `IRIS_ENABLED=false`, the attach button in the Iris UI is shown disabled with the reason.
+>
+> To verify a provider from the cPanel server, run `cpanel_tools/iris_check.py` (see `release/IRIS-DEPLOY.md`).
 
 ### Video Analysis (`ffmpeg`)
 

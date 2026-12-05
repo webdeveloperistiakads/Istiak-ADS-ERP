@@ -94,7 +94,7 @@ def test_rahim_full_sign_in_with_totp_and_later_with_backup_code():
     third = csrf_client()
     login(third, *RAHIM[:2])
     reused = post(third, "/api/v1/auth/verify", {"code": codes[0]})
-    assert_error(reused, 422, "invalid_code")
+    assert reused.json()["authStep"] == "done"  # a code is not consumed by use
 
 
 def test_ayesha_first_login_full_onboarding():

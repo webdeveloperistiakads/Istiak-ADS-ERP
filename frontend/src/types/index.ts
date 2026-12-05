@@ -84,6 +84,9 @@ export interface SessionUser {
    * sign-in, and every authenticator screen is hidden. Missing (mock mode) means on.
    */
   twoFactorEnabled?: boolean;
+  /** Admins only, signed in: when their current backup-code set stops working. */
+  backupCodesExpireAt?: string;
+  backupCodesExpired?: boolean;
 }
 
 /**

@@ -1,6 +1,7 @@
 """Validation, EXIF stripping, private storage, and vision/video analysis for Iris."""
 
 import base64
+import logging
 import os
 import shutil
 import struct
@@ -16,6 +17,8 @@ from django.db import close_old_connections
 from ai.client import AIUnavailable, get_vision_client
 from assistant.models import Attachment
 from core.tenancy import tenant_context
+
+logger = logging.getLogger(__name__)
 
 IMAGE_MAX_BYTES = 10 * 1024 * 1024  # 10 MB
 VIDEO_MAX_BYTES = 100 * 1024 * 1024  # 100 MB
@@ -448,6 +451,7 @@ def _analyze_video_sync(attachment_id: int, company_id: int) -> None:
                     update_fields=["analysis_status", "analysis_text", "analysis_error"]
                 )
     except Exception as exc:
+        logger.warning("Iris video analysis failed: %s", type(exc).__name__)
         try:
             with tenant_context(company_id):
                 Attachment.objects.filter(pk=attachment_id).update(

@@ -157,7 +157,7 @@ def test_team_json_mode_has_bounded_generation(monkeypatch):
         == "{}"
     )
     assert seen["response_format"] == {"type": "json_object"}
-    assert seen["max_tokens"] == 600
+    assert seen["max_tokens"] == 2048
 
 
 def test_daily_and_team_timeouts_are_separate(settings):

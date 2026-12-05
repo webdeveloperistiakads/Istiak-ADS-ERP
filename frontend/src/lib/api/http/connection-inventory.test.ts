@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import type { ApiClient } from "../types";
 import { httpAdapter as api } from "./http-adapter";
+import { setCsrfToken } from "./fetcher";
 
 /** The mapped type makes a newly added ApiClient area/method require a probe here. */
 type Probes = { [Area in keyof ApiClient]: { [Method in keyof ApiClient[Area]]: () => Promise<unknown> } };
@@ -167,7 +168,7 @@ const probes: Probes = {
 afterEach(() => vi.unstubAllGlobals());
 
 it("every ApiClient method reaches HTTP instead of rejecting with not_connected", async () => {
-  vi.stubGlobal("document", { cookie: "XSRF-TOKEN=t" });
+  setCsrfToken("t");
   const fetch = vi.fn(
     async () => new Response(JSON.stringify({ code: "connection_probe", message: "Probe" }), { status: 418 }),
   );

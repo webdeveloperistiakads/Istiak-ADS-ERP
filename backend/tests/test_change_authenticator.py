@@ -1,9 +1,11 @@
-"""Change authenticator with one backup code (admins and employees)."""
+"""Change authenticator with a backup code (admins and employees)."""
 
 import time
+from types import SimpleNamespace
 
 import pyotp
 import pytest
+from django.utils import timezone
 
 from accounts import twofactor
 from accounts.crypto import decrypt
@@ -15,6 +17,10 @@ from tests.test_endpoints import assert_error
 pytestmark = pytest.mark.django_db
 
 MOVE = "/api/v1/me/security/authenticator/move"
+
+
+def use(user, code: str) -> bool:
+    return twofactor.use_backup_code(SimpleNamespace(user=user), code, context="test")
 
 
 def totp(secret: str) -> str:
@@ -47,8 +53,8 @@ def test_backup_code_move_full_flow(company_a, make):
         actor_user=user, action="credentials.authenticator_move_started"
     ).exists()
 
-    # The used code is spent; the old authenticator still works until the new one is confirmed.
-    assert BackupCode.all_companies.filter(user=user, used_at__isnull=False).count() == 1
+    # The code is not consumed; the old authenticator works until the new one is confirmed.
+    assert not BackupCode.all_companies.filter(user=user, used_at__isnull=False).exists()
     new_secret = client.get("/api/v1/auth/two-factor/setup").json()["setupKey"].replace(" ", "")
     assert new_secret != old_secret
     assert twofactor.verify_totp(user, totp(old_secret))
@@ -60,8 +66,8 @@ def test_backup_code_move_full_flow(company_a, make):
 
     codes = client.get("/api/v1/auth/backup-codes").json()
     assert len(codes) == 8
-    assert not twofactor.consume_backup_code(user, old_codes[1])  # old set no longer works
-    assert twofactor.consume_backup_code(user, codes[0])
+    assert not use(user, old_codes[1])  # old set no longer works
+    assert use(user, codes[0])
 
     assert other.get("/api/v1/auth/me").status_code == 401  # other sessions signed out
     finished = post(client, "/api/v1/auth/onboarding/finish")
@@ -72,11 +78,12 @@ def test_backup_code_move_full_flow(company_a, make):
     ).exists()
 
 
-def test_used_or_wrong_backup_code_is_refused(company_a):
+def test_consumed_or_wrong_backup_code_is_refused(company_a):
     user = _employee(company_a)
     twofactor.set_confirmed_secret(user, pyotp.random_base32())
     codes = twofactor.issue_backup_codes(user)
-    assert twofactor.consume_backup_code(user, codes[0])
+    # Consumed while codes were one-use.
+    BackupCode.all_companies.filter(user=user, position=1).update(used_at=timezone.now())
     client = signed_in(user)
 
     assert_error(post(client, MOVE, {"code": codes[0]}), 422, "invalid_code")

@@ -3,13 +3,16 @@ import { ApiError, type ApiErrorDetails } from "../types";
 
 /**
  * One fetch helper for the live Django API (docs/backend/api-contract.md, "Wire conventions").
- * Same-origin cookies (session + XSRF-TOKEN), CSRF header on every mutation, and the
+ * Credentialed requests (same origin or the NEXT_PUBLIC_API_BASE host), a CSRF header on every
+ * mutation, and the
  * contract error body turned into the ApiError the screens already handle.
  */
 
-export const API_PREFIX = `${process.env.NEXT_PUBLIC_API_BASE ?? ""}/api/v1`;
-const CSRF_COOKIE = "XSRF-TOKEN";
-const CSRF_HEADER = "X-XSRF-TOKEN";
+// The base may carry a mount path (https://host/app). A trailing slash or /api/v1 is dropped so the
+// version prefix appears exactly once.
+const API_BASE = (process.env.NEXT_PUBLIC_API_BASE ?? "").replace(/\/+$/, "").replace(/\/api\/v1$/, "");
+export const API_PREFIX = `${API_BASE}/api/v1`;
+export const CSRF_HEADER = "X-XSRF-TOKEN";
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -26,22 +29,48 @@ interface ErrorBody {
   details?: ApiErrorDetails;
 }
 
-function readCookie(name: string): string | undefined {
-  if (typeof document === "undefined") return undefined;
-  const cookies = document.cookie.split(";").map((part) => part.trim());
-  const prefix = `${name}=`;
-  const found = cookies.find((part) => part.startsWith(prefix));
-  if (found) return decodeURIComponent(found.slice(prefix.length));
-  if (name === CSRF_COOKIE) {
-    const fallback = cookies.find((part) => part.startsWith("csrftoken="));
-    if (fallback) return decodeURIComponent(fallback.slice("csrftoken=".length));
-  }
-  return undefined;
+/** Turns an API path the server returned ("/api/v1/...") into a URL on the API host. */
+export function apiUrl(path: string): string {
+  return path.startsWith("/api/v1/") ? `${API_BASE}${path}` : path;
 }
 
-/** Sets the XSRF-TOKEN cookie (204). Called before the first mutation and after a 419. */
-export async function bootstrapCsrf(): Promise<void> {
-  await send("GET", "/auth/csrf");
+// The token comes from the response body and lives in memory only: on another host the frontend
+// cannot read the API's cookies.
+let token: string | undefined;
+let pending: Promise<void> | undefined;
+
+/** The CSRF token to send as CSRF_HEADER, once bootstrapCsrf() has run. */
+export function csrfToken(): string | undefined {
+  return token;
+}
+
+/** Test seam. */
+export function setCsrfToken(value: string): void {
+  token = value;
+}
+
+/** Forgets the token, e.g. after sign-in rotates it. The next mutation fetches a new one. */
+export function clearCsrfToken(): void {
+  token = undefined;
+}
+
+/** Fetches a fresh token (and sets the API's CSRF cookie). Concurrent callers share one request. */
+export function bootstrapCsrf(): Promise<void> {
+  pending ??= fetchCsrfToken().finally(() => {
+    pending = undefined;
+  });
+  return pending;
+}
+
+async function fetchCsrfToken(): Promise<void> {
+  token = undefined;
+  const response = await send("GET", "/auth/csrf");
+  if (!response.ok) throw await toApiError(response);
+  const body = (await response.json().catch(() => ({}))) as { csrfToken?: unknown };
+  if (typeof body.csrfToken !== "string" || !body.csrfToken) {
+    throw new ApiError(t("api.unexpected"), response.status, "internal_error");
+  }
+  token = body.csrfToken;
 }
 
 async function send(method: Method, path: string, options: RequestOptions = {}) {
@@ -49,10 +78,7 @@ async function send(method: Method, path: string, options: RequestOptions = {}) 
   // FormData (file uploads) sets its own multipart Content-Type with the boundary.
   const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
   if (options.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
-  if (!SAFE.has(method)) {
-    const token = readCookie(CSRF_COOKIE);
-    if (token) headers[CSRF_HEADER] = token;
-  }
+  if (!SAFE.has(method) && token) headers[CSRF_HEADER] = token;
   const controller = options.timeoutMs ? new AbortController() : undefined;
   const timer =
     controller && options.timeoutMs
@@ -98,16 +124,17 @@ export async function toApiError(response: Response): Promise<ApiError> {
 
 /**
  * Sends one request and returns the parsed JSON (undefined for 204). A mutation without a CSRF
- * cookie bootstraps it first; a 419 refreshes the token and retries exactly once.
+ * token bootstraps it first; a 419 refreshes the token and retries exactly once.
  */
 export async function request<T>(method: Method, path: string, options: RequestOptions = {}): Promise<T> {
-  if (!SAFE.has(method) && !readCookie(CSRF_COOKIE)) await bootstrapCsrf();
+  if (!SAFE.has(method) && !token) await bootstrapCsrf();
   let response = await send(method, path, options);
   if (response.status === 419) {
     await bootstrapCsrf();
     response = await send(method, path, options);
   }
   if (!response.ok) throw await toApiError(response);
+  if (path === "/auth/login") clearCsrfToken(); // sign-in rotates the token
   if (response.status === 204) return undefined as T;
   return (await response.json()) as T;
 }

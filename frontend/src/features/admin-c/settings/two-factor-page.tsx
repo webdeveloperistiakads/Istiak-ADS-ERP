@@ -17,7 +17,8 @@ import { ChangeAuthenticatorButton } from "@/features/auth/change-authenticator"
 import { ReauthDialog } from "@/features/auth/reauth-dialog";
 import { ResetPasswordButton } from "@/features/employees/reset-password";
 import type { AdminData } from "@/lib/api/admin-c-types";
-import { useTwoFactorEnabled } from "@/lib/auth/session";
+import { backupCodeExpiryText } from "@/lib/auth/backup-code-expiry";
+import { useSession, useTwoFactorEnabled } from "@/lib/auth/session";
 import { t } from "@/lib/i18n";
 import type { Employee } from "@/types";
 import { useAdminCommand } from "../hooks";
@@ -47,6 +48,8 @@ function TwoFactorSettings({ view }: { view: { admin: AdminData; employees: Empl
   const [pending, setPending] = useState<{ employee: Employee; reason: string } | null>(null);
   const save = useAdminCommand();
   const toast = useToast();
+  const own = useSession().data;
+  const ownExpiry = own ? backupCodeExpiryText(own) : null;
   const filtered = view.employees.filter((item) =>
     (item.fullName + " " + item.username).toLowerCase().includes(search.trim().toLowerCase()),
   );
@@ -68,6 +71,12 @@ function TwoFactorSettings({ view }: { view: { admin: AdminData; employees: Empl
         <div>
           <p className="text-sm font-semibold text-white">{t("auth.change.yours")}</p>
           <p className="type-label text-xs">{t("auth.change.yoursHint")}</p>
+          {ownExpiry && (
+            <p className={own?.backupCodesExpired ? "text-xs text-warning-text" : "text-xs text-body"}>
+              {ownExpiry}
+            </p>
+          )}
+          <p className="type-label text-xs">{t("adminC.backupCodesRule")}</p>
         </div>
         <ChangeAuthenticatorButton />
       </div>

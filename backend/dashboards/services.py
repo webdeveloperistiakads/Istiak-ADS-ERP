@@ -6,7 +6,8 @@ import datetime as dt
 from django.conf import settings as django_settings
 from django.utils import timezone
 
-from accounts.models import BackupCode, TotpCredential
+from accounts.models import TotpCredential
+from accounts.twofactor import backup_code_status
 from ai import productivity
 from ai.services import stored_summary
 from ai.team import stored_reports
@@ -96,6 +97,11 @@ def task_trend(today):
         for t in tasks
     )
     return open_tasks().count() - was_open
+
+
+def business_iso(instant):
+    """`YYYY-MM-DDTHH:mm+06:00`: the business-calendar date and time, with its offset."""
+    return instant.astimezone(business_tz()).isoformat(timespec="minutes")
 
 
 def local(instant):
@@ -196,10 +202,9 @@ def admin_dashboard():
 
 def security(user):
     totp = TotpCredential.objects.filter(user=user, confirmed_at__isnull=False).first()
+    usable, expires_at, expired = backup_code_status(user)
     body = {
-        "backupCodesLeft": BackupCode.objects.filter(
-            user=user, used_at__isnull=True, generation__invalidated_at__isnull=True
-        ).count(),
+        "backupCodesLeft": usable,
         "passwordChangedOn": local(user.password_changed_at or user.created_at).isoformat(),
         "authenticatorDevice": "Authenticator app" if totp else "",
     }
@@ -207,6 +212,9 @@ def security(user):
         body["lastLogin"] = iso_utc(user.last_login)
     if totp:
         body["twoFactorSetOn"] = local(totp.confirmed_at).isoformat()
+    if expires_at:
+        body["backupCodesExpireAt"] = business_iso(expires_at)
+        body["backupCodesExpired"] = expired
     return body
 
 

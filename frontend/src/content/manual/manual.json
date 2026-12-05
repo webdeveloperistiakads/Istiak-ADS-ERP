@@ -44,7 +44,7 @@
             "Sign in with the temporary password from your printed/copied **Login Slip**.",
             "**Step 1:** Create a strong permanent password meeting all complexity rules.",
             "**Step 2 (when 2FA is enabled):** Scan the QR code (or copy the setup key) into Google Authenticator and confirm with a 6-digit code.",
-            "**Step 3:** Save your **8 one-time backup codes** securely, then proceed to your dashboard."
+            "**Step 3:** Save your **8 backup codes** securely, then proceed to your dashboard. The codes can be reused for 5 years, or until you get a new set."
           ],
           "notes": [
             "When `TWO_FACTOR_ENABLED=false` is configured on the server, onboarding skips Steps 2–3 and sends the user straight to their dashboard after changing the temporary password."
@@ -69,7 +69,7 @@
           "steps": [
             "**Forgot Password:** On `/login/`, click **Forgot password**, enter your username on `/login/forgot/`, and notify your Admin. The Admin issues a new one-time temporary password slip.",
             {
-              "text": "**Change Password / Authenticator / Backup Codes:** Go to **My Profile** (`/me/profile/`), update your password, click **Change authenticator** (requires one existing backup code to transition safely), or click **Regenerate codes** (requires re-authentication).",
+              "text": "**Change Password / Authenticator / Backup Codes:** Go to **My Profile** (`/me/profile/`), update your password, click **Change authenticator** (requires one of your current backup codes), or click **Regenerate codes** (requires re-authentication; every old code stops working at once). Your profile shows when the current set expires.",
               "role": "employee"
             }
           ],

@@ -8,7 +8,7 @@ import { t } from "@/lib/i18n";
 import type { ComplaintInput, MyCommand, MyCommandResult, MyData } from "../me-types";
 import { ApiError } from "../types";
 import { readAdmin, workWithHistory } from "./admin-c-store";
-import { codesLeft, regenerateCodes } from "./backup-code-store";
+import { codeExpiry, codesLeft, regenerateCodes } from "./backup-code-store";
 import { findDemoAccount } from "./data/demo-accounts";
 import { readPeople } from "./store";
 import { setOwnTaskStatus } from "./task-store";
@@ -96,6 +96,7 @@ export function readMyData(employeeId: string): MyData | null {
     },
     security: {
       backupCodesLeft: codesLeft(employeeId),
+      ...codeExpiry(employeeId),
       lastLogin: security?.lastLogin,
       passwordChangedOn: readMe().passwordChangedOn[employeeId] ?? MOCK_PASSWORD_CHANGED_FALLBACK,
       twoFactorSetOn: employee?.twoFactor === "on" ? employee.joiningDate : undefined,

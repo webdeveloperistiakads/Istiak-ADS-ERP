@@ -9,6 +9,8 @@ from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from assistant.deadlines import parse_local_iso
+from attendance.policy import business_tz
 from core.access import IsFullyAuthenticated
 from core.errors import ContractError
 from notifications.services import notify
@@ -16,6 +18,14 @@ from people.models import Employee, EmployeeStatus
 from tasks.due import format_duration
 from tasks.models import IrisTaskDraft, Task, TaskEvent
 from tasks.views import task_dto
+
+
+def _pick(item: dict, *keys: str):
+    """The web client sends camelCase, API callers snake_case; accept both."""
+    for key in keys:
+        if key in item and item[key] is not None:
+            return item[key]
+    return None
 
 
 class TaskDraftBatchDetailView(APIView):
@@ -73,17 +83,29 @@ class ConfirmTaskDraftsView(APIView):
             if not isinstance(drafts_to_confirm, list) or not drafts_to_confirm:
                 raise ValidationError({"drafts": ["Drafts list cannot be empty."]})
 
-            if batch.expires_at <= timezone.now():
+            stored_payload: list[dict[str, Any]] = list(batch.payload)
+            for item in drafts_to_confirm:
+                if not isinstance(item, dict):
+                    raise ValidationError({"drafts": ["Each draft must be an object."]})
+            needs_creating = any(
+                isinstance(item.get("index"), int)
+                and 0 <= item["index"] < len(stored_payload)
+                and not (
+                    stored_payload[item["index"]].get("status") == "confirmed"
+                    and stored_payload[item["index"]].get("task_ids")
+                )
+                for item in drafts_to_confirm
+            )
+            # A retry of an already-approved draft must keep working after expiry.
+            if needs_creating and batch.expires_at <= timezone.now():
                 batch.status = IrisTaskDraft.Status.EXPIRED
                 batch.save(update_fields=["status"])
                 raise ContractError(410, "expired", message="This draft batch has expired.")
 
-            if batch.status == IrisTaskDraft.Status.DISCARDED:
+            if needs_creating and batch.status == IrisTaskDraft.Status.DISCARDED:
                 raise ContractError(
                     409, "discarded", message="This draft batch has been discarded."
                 )
-
-            stored_payload: list[dict[str, Any]] = list(batch.payload)
             active_employees_list = list(
                 Employee.objects.filter(
                     company_id=request.user.company_id, status=EmployeeStatus.ACTIVE
@@ -104,7 +126,11 @@ class ConfirmTaskDraftsView(APIView):
 
             for item in drafts_to_confirm:
                 idx = item.get("index")
-                if idx is None or not (0 <= idx < len(stored_payload)):
+                if (
+                    not isinstance(idx, int)
+                    or isinstance(idx, bool)
+                    or not (0 <= idx < len(stored_payload))
+                ):
                     raise ValidationError({"index": [f"Invalid draft index: {idx}"]})
 
                 stored_draft = stored_payload[idx]
@@ -120,20 +146,29 @@ class ConfirmTaskDraftsView(APIView):
                     all_tasks.extend(existing_tasks)
                     continue
 
+                if stored_draft.get("status") == "discarded":
+                    raise ContractError(
+                        409, "discarded", message=f"Draft #{idx + 1} was discarded."
+                    )
+
                 # Final values from client or stored
                 title = str(item.get("title") or stored_draft.get("improved_title") or "").strip()
                 if not title:
                     raise ValidationError({"title": ["Task title cannot be empty."]})
-                if len(title) > 200:
-                    raise ValidationError({"title": ["Title cannot exceed 200 characters."]})
+                if len(title) > 150:
+                    raise ValidationError({"title": ["Title cannot exceed 150 characters."]})
 
                 description = str(
                     item.get("description") or stored_draft.get("improved_description") or ""
                 ).strip()
+                if len(description) > 1000:
+                    raise ValidationError(
+                        {"description": ["Description cannot exceed 1000 characters."]}
+                    )
 
                 try:
                     estimated_minutes = int(
-                        item.get("estimated_minutes")
+                        _pick(item, "estimated_minutes", "estimatedMinutes")
                         or stored_draft.get("estimated_minutes")
                         or 240
                     )
@@ -154,7 +189,7 @@ class ConfirmTaskDraftsView(APIView):
                 if priority not in ("low", "medium", "high"):
                     priority = "medium"
 
-                assignee_ids = item.get("assignee_ids")
+                assignee_ids = _pick(item, "assignee_ids", "assigneeIds")
                 if assignee_ids is None:
                     # Fallback to stored assignees
                     assignee_ids = [a["id"] for a in stored_draft.get("assignees", []) if "id" in a]
@@ -162,8 +197,8 @@ class ConfirmTaskDraftsView(APIView):
                 if not isinstance(assignee_ids, list) or not assignee_ids:
                     raise ValidationError({"assignee_ids": ["At least one assignee is required."]})
 
-                # Employee permission check: must only assign to self
-                if request.user.role == "employee":
+                # Only an admin may assign work to someone else; everyone else, self only.
+                if request.user.role != "admin":
                     allowed_self = (
                         {my_employee.id, my_employee.employee_code} if my_employee else set()
                     )
@@ -192,6 +227,26 @@ class ConfirmTaskDraftsView(APIView):
                         )
                     target_employees.append(emp)
 
+                # Deadline: the reviewed value (edited or Iris's) in business time.
+                raw_due = _pick(item, "due_at", "dueAt")
+                if raw_due is None and "due_at" not in item and "dueAt" not in item:
+                    raw_due = stored_draft.get("due_at")
+                due_local = None
+                if raw_due:
+                    due_local = parse_local_iso(raw_due, business_tz())
+                    if due_local is None:
+                        raise ValidationError({"due_at": ["Deadline must be a valid date-time."]})
+                    if due_local <= timezone.now():
+                        raise ValidationError({"due_at": ["Deadline must be in the future."]})
+                due_fields = {}
+                if due_local is not None:
+                    due_fields = {
+                        "due_at": due_local,
+                        "due_date": due_local.date(),
+                        "original_due": due_local.date(),
+                        "due_time": due_local.time().replace(second=0, microsecond=0),
+                    }
+
                 # Create one task row per assignee
                 created_ids = []
                 for emp in target_employees:
@@ -211,6 +266,7 @@ class ConfirmTaskDraftsView(APIView):
                         estimate_reason=stored_draft.get("estimate_reason", ""),
                         source="iris",
                         original_text=stored_draft.get("original_text", title),
+                        **due_fields,
                     )
                     TaskEvent.objects.create(
                         public_id=f"te-{uuid.uuid4().hex[:12]}",
@@ -247,6 +303,7 @@ class ConfirmTaskDraftsView(APIView):
                 # Update stored draft state
                 stored_draft["status"] = "confirmed"
                 stored_draft["task_ids"] = created_ids
+                stored_draft["confirmed_at"] = timezone.now().isoformat()
 
             batch.payload = stored_payload
             if all(d.get("status") in ("confirmed", "discarded") for d in stored_payload):
@@ -286,8 +343,14 @@ class DiscardTaskDraftsView(APIView):
             stored_payload: list[dict[str, Any]] = list(batch.payload)
 
             if target_index is not None:
-                if not (0 <= target_index < len(stored_payload)):
+                if (
+                    not isinstance(target_index, int)
+                    or isinstance(target_index, bool)
+                    or not (0 <= target_index < len(stored_payload))
+                ):
                     raise ValidationError({"index": [f"Invalid draft index: {target_index}"]})
+                if stored_payload[target_index].get("status") == "confirmed":
+                    raise ContractError(409, "conflict", message="This draft was already approved.")
                 stored_payload[target_index]["status"] = "discarded"
             else:
                 for draft in stored_payload:
@@ -296,7 +359,12 @@ class DiscardTaskDraftsView(APIView):
 
             batch.payload = stored_payload
             if all(d.get("status") in ("confirmed", "discarded") for d in stored_payload):
-                batch.status = IrisTaskDraft.Status.DISCARDED
+                any_confirmed = any(d.get("status") == "confirmed" for d in stored_payload)
+                batch.status = (
+                    IrisTaskDraft.Status.CONFIRMED
+                    if any_confirmed
+                    else IrisTaskDraft.Status.DISCARDED
+                )
             batch.save()
 
             return Response({"success": True, "batchStatus": batch.status})

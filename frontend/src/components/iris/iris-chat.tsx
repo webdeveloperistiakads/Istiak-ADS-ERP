@@ -27,6 +27,7 @@ import { useSession } from "@/lib/auth/session";
 import { irisTitle } from "@/lib/iris/chat-logic";
 import { ChatBody, type PendingAttachment } from "./chat-body";
 import { ConversationList, RenameInput } from "./conversation-list";
+import { PaneBoundary, ThreadState } from "./thread-state";
 import { IrisAvatar } from "./iris-avatar";
 
 export function IrisChat({
@@ -54,16 +55,20 @@ export function IrisChat({
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [listening, setListening] = React.useState(false);
-  const [capabilities, setCapabilities] = React.useState<IrisCapabilities>({
-    images: false,
-    videos: false,
-    maxImageMb: 10,
-    maxVideoMb: 100,
-    maxVideoSeconds: 180,
-    maxAttachments: 4,
-  });
+  /** Undefined while the server is being asked. */
+  const [capabilities, setCapabilities] = React.useState<IrisCapabilities | "unknown">();
+  /** The saved chat being opened, until its messages are on screen. */
+  const [opening, setOpening] = React.useState<{ id: string; failed: boolean } | null>(null);
+  const [paneAttempt, setPaneAttempt] = React.useState(0);
+  const openRequest = React.useRef(0);
   const [pendingAttachments, setPendingAttachments] = React.useState<PendingAttachment[]>([]);
-  const lastSentRef = React.useRef<{ text: string; attachments: IrisAttachment[] } | null>(null);
+  const media = typeof capabilities === "object" ? capabilities : undefined;
+  const attachmentNotice =
+    capabilities === "unknown"
+      ? "Couldn't check image support. Reload to try again."
+      : media && !media.images && !media.videos
+        ? "Image attachments aren't available on this server."
+        : undefined;
   const fullHref = role === "admin" ? "/admin/iris/" : "/me/iris/";
 
   React.useEffect(() => {
@@ -74,31 +79,43 @@ export function IrisChat({
     void irisClient
       .getCapabilities?.()
       .then(setCapabilities)
-      .catch(() => undefined);
+      .catch(() => setCapabilities("unknown"));
   }, []);
 
   React.useEffect(() => () => abortRef.current?.abort(), []);
 
   const loadConversation = async (id: string) => {
     if (busy) return;
+    // Only the newest selection may fill the pane, however the replies are ordered.
+    const request = ++openRequest.current;
     setDrawer(false);
     setError(null);
+    setRenamingHeader(false);
+    setActiveId(id);
+    setMessages([]);
+    setOpening({ id, failed: false });
     try {
       const detail = await irisClient.getConversation(id);
+      if (request !== openRequest.current) return;
+      setOpening(null);
       if (!detail) {
         setRows((current) => current.filter((row) => row.id !== id));
+        setActiveId(null);
+        setError("That chat no longer exists.");
         return;
       }
-      setActiveId(detail.id);
+      setPaneAttempt((count) => count + 1);
       setMessages(detail.messages);
     } catch {
-      setError(t("iris.error"));
+      if (request === openRequest.current) setOpening({ id, failed: true });
     }
   };
 
   const newChat = () => {
     setRenamingHeader(false);
     if (busy) return;
+    openRequest.current += 1;
+    setOpening(null);
     setDrawer(false);
     setActiveId(null);
     setMessages([]);
@@ -137,6 +154,7 @@ export function IrisChat({
     const previousMessages = messages;
     const previousDraft = draft;
     const wasActive = activeId === id;
+    const wasOpening = wasActive && opening !== null;
     setDeleteId(null);
     setRows((current) => current.filter((row) => row.id !== id));
     if (wasActive) newChat();
@@ -145,7 +163,9 @@ export function IrisChat({
       await irisClient.deleteConversation(id);
     } catch {
       if (original) setRows((current) => [...current, original]);
-      if (wasActive) {
+      if (wasOpening) {
+        void loadConversation(id);
+      } else if (wasActive) {
         setActiveId(id);
         setMessages(previousMessages);
         setDraft(previousDraft);
@@ -162,15 +182,18 @@ export function IrisChat({
 
   const handleAttachFiles = React.useCallback(
     (files: File[]) => {
-      if (!irisClient.uploadAttachment || (!capabilities.images && !capabilities.videos)) return;
-      const room = Math.max(0, capabilities.maxAttachments - pendingAttachments.length);
+      if (!irisClient.uploadAttachment || !media || (!media.images && !media.videos)) {
+        if (attachmentNotice) setError(attachmentNotice);
+        return;
+      }
+      const room = Math.max(0, media.maxAttachments - pendingAttachments.length);
       if (room === 0) {
-        setError(`Attach at most ${capabilities.maxAttachments} files per message.`);
+        setError(`Attach at most ${media.maxAttachments} files per message.`);
         return;
       }
       const chosen = files.slice(0, room);
       if (files.length > room) {
-        setError(`Attach at most ${capabilities.maxAttachments} files per message.`);
+        setError(`Attach at most ${media.maxAttachments} files per message.`);
       }
       for (const file of chosen) {
         const isVideo = file.type.startsWith("video/");
@@ -178,7 +201,7 @@ export function IrisChat({
         const localId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
         const previewUrl = URL.createObjectURL(file);
 
-        const maxBytes = (isVideo ? capabilities.maxVideoMb : capabilities.maxImageMb) * 1024 * 1024;
+        const maxBytes = (isVideo ? media.maxVideoMb : media.maxImageMb) * 1024 * 1024;
         if (file.size > maxBytes) {
           setPendingAttachments((cur) => [
             ...cur,
@@ -190,13 +213,13 @@ export function IrisChat({
               progress: 0,
               status: "error",
               error: isVideo
-                ? `Videos must be ${capabilities.maxVideoMb} MB or smaller.`
-                : `Images must be ${capabilities.maxImageMb} MB or smaller.`,
+                ? `Videos must be ${media.maxVideoMb} MB or smaller.`
+                : `Images must be ${media.maxImageMb} MB or smaller.`,
             },
           ]);
           continue;
         }
-        if (isVideo && !capabilities.videos) {
+        if (isVideo && !media.videos) {
           setPendingAttachments((cur) => [
             ...cur,
             {
@@ -248,7 +271,7 @@ export function IrisChat({
           });
       }
     },
-    [capabilities, pendingAttachments.length],
+    [media, attachmentNotice, pendingAttachments.length],
   );
 
   const handleRetryAttachment = React.useCallback((localId: string) => {
@@ -301,7 +324,7 @@ export function IrisChat({
   }, []);
 
   const send = async (text: string, overrideAttachments?: IrisAttachment[]) => {
-    if (busy) return;
+    if (busy || opening) return;
     if (!overrideAttachments && pendingAttachments.some((a) => a.status === "uploading")) return;
     const readyUploads =
       overrideAttachments ??
@@ -320,7 +343,6 @@ export function IrisChat({
       return;
     }
     const question = cleanIrisMessage(text);
-    lastSentRef.current = { text: question, attachments: readyUploads };
     const controller = new AbortController();
     abortRef.current = controller;
     setMessages((current) => beginIrisReply(current, question, new Date(), readyUploads));
@@ -389,6 +411,12 @@ export function IrisChat({
     }
   };
 
+  /** Asks this chat's latest question again, also in a chat reopened from history. */
+  const retryLast = () => {
+    const last = [...messages].reverse().find((row) => row.role === "user");
+    if (last) void send(last.content, last.attachments ?? []);
+  };
+
   const handleTranscript = React.useCallback((text: string) => {
     setDraft((current) => (current.trim() ? `${current.trim()} ${text}` : text));
   }, []);
@@ -453,14 +481,13 @@ export function IrisChat({
       onTranscript={handleTranscript}
       onListeningChange={setListening}
       onStop={() => abortRef.current?.abort()}
-      capabilities={capabilities}
+      capabilities={media}
+      attachmentNotice={attachmentNotice}
       pendingAttachments={pendingAttachments}
       onAttachFiles={handleAttachFiles}
       onRemoveAttachment={handleRemoveAttachment}
       onRetryAttachment={handleRetryAttachment}
-      onRetryLast={() => {
-        if (lastSentRef.current) void send(lastSentRef.current.text, lastSentRef.current.attachments);
-      }}
+      onRetryLast={retryLast}
     />
   );
   return (
@@ -581,7 +608,24 @@ export function IrisChat({
             </button>
           )}
         </header>
-        {body}
+        {opening ? (
+          <ThreadState
+            failed={opening.failed}
+            onRetry={() => void loadConversation(opening.id)}
+            onNew={newChat}
+          />
+        ) : (
+          <PaneBoundary
+            key={`${activeId ?? "new"}-${paneAttempt}`}
+            onRetry={() => {
+              if (activeId) void loadConversation(activeId);
+              else setPaneAttempt((count) => count + 1);
+            }}
+            onNew={newChat}
+          >
+            {body}
+          </PaneBoundary>
+        )}
       </section>
     </div>
   );

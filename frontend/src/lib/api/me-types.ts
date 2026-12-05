@@ -29,7 +29,11 @@ export interface ComplaintInput {
 }
 
 export interface MySecurity {
+  /** Codes that work now: 0 once the set has expired. */
   backupCodesLeft: number;
+  /** When the current set stops working, `YYYY-MM-DDTHH:mm+06:00`. Missing: no current set. */
+  backupCodesExpireAt?: string;
+  backupCodesExpired?: boolean;
   /** `YYYY-MM-DDTHH:mm` of the last sign-in. */
   lastLogin?: string;
   passwordChangedOn: string;

@@ -355,6 +355,9 @@ def test_patch_uses_write_throttle(company_a):
     cache.clear()
 
 
+# transaction=True: closing the database connection here must not end a test transaction
+# (PostgreSQL; SQLite's in-memory test database ignores close).
+@pytest.mark.django_db(transaction=True)
 def test_disconnect_closes_model_and_preserves_partial_answer(company_a, monkeypatch):
     closed = []
 
