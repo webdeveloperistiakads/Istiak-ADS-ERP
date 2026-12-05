@@ -4,8 +4,6 @@ import { Loader2, Mic, Square, X } from "lucide-react";
 import * as React from "react";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { MAX_RECORDING_SECONDS } from "./use-speech-recorder";
-import { useSpeechLanguage } from "./use-speech-language";
 import { useSpeechToText } from "./use-speech-to-text";
 
 export interface SpeechToTextProps {
@@ -24,7 +22,13 @@ export interface SpeechToTextProps {
 const bubble =
   "absolute bottom-full right-0 mb-2 flex max-w-[min(20rem,80vw)] items-center gap-2 rounded-lg border bg-navy px-2.5 py-1.5 text-xs shadow-lg";
 
-/** Reusable mic control: language toggle, live preview, local Whisper final text. */
+/** "45s", "2m 15s" */
+function elapsedTime(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  return minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
+}
+
+/** Reusable mic control: live preview, local Whisper final text in the spoken language. */
 export function SpeechToText({
   enabled = true,
   disabled = false,
@@ -33,8 +37,7 @@ export function SpeechToText({
   onActiveChange,
   className,
 }: SpeechToTextProps) {
-  const { language, toggle: toggleLanguage } = useSpeechLanguage();
-  const speech = useSpeechToText({ language, onTranscript, onPreview });
+  const speech = useSpeechToText({ onTranscript, onPreview });
   const { listening, transcribing, cancel } = speech;
   const active = listening || transcribing;
   const notify = React.useRef(onActiveChange);
@@ -58,8 +61,6 @@ export function SpeechToText({
 
   if (!enabled || !speech.available) return null;
 
-  const languageName = t(language === "bn" ? "speechToText.bangla" : "speechToText.english");
-
   return (
     <div className={cn("relative flex items-center gap-1", className)}>
       {listening && (
@@ -67,7 +68,7 @@ export function SpeechToText({
           <span className="size-2 shrink-0 animate-pulse rounded-full bg-red-500" />
           <span className="min-w-0">
             <span className="whitespace-nowrap">
-              {t("speechToText.listening", { seconds: speech.seconds, limit: MAX_RECORDING_SECONDS })}
+              {t("speechToText.listening", { elapsed: elapsedTime(speech.seconds) })}
             </span>
             {!onPreview && speech.preview && (
               <span className="mt-0.5 block truncate italic text-body">{speech.preview}</span>
@@ -101,15 +102,6 @@ export function SpeechToText({
           </button>
         </div>
       )}
-      <button
-        type="button"
-        disabled={disabled || active}
-        onClick={toggleLanguage}
-        aria-label={t("speechToText.switchLanguage", { language: languageName })}
-        className="min-w-9 rounded-xl border border-white/10 px-2 py-2 text-[11px] font-semibold leading-4 text-muted hover:text-white disabled:opacity-40"
-      >
-        {language === "bn" ? "বাং" : "EN"}
-      </button>
       <button
         type="button"
         disabled={disabled || transcribing}

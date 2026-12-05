@@ -1,7 +1,8 @@
 """Local speech-to-text for Iris: faster-whisper small on CPU, no audio persistence.
 
-The model is loaded lazily on the first transcription and reused afterwards. Audio bytes stay
-in memory for the request; nothing is written to disk or sent to a cloud speech service.
+The model is loaded lazily on the first transcription and reused afterwards. Nothing is kept or
+sent to a cloud speech service: Django spools a large upload to a temp file and deletes it when
+the request ends; decoding happens in memory.
 """
 
 import io
@@ -11,8 +12,10 @@ import unicodedata
 
 from django.conf import settings
 
-MAX_AUDIO_BYTES = 10 * 1024 * 1024
-MAX_AUDIO_SECONDS = 60.0
+# Not a recording limit in the UI: server safety bounds so one upload cannot exhaust memory.
+MAX_AUDIO_BYTES = 64 * 1024 * 1024
+MAX_AUDIO_SECONDS = 60 * 60.0
+SAMPLE_RATE = 16000
 # Decoding guards. Without them Whisper can fall into a repetition loop on unclear or
 # mismatched audio (measured: 83 s for a 6 s clip); with them the worst case is ~10 s.
 TOKENS_PER_SECOND = 25
@@ -42,11 +45,11 @@ class AudioInvalid(VoiceError):
 
 
 class AudioTooLarge(AudioInvalid):
-    """Upload exceeds 10 MB."""
+    """Upload exceeds MAX_AUDIO_BYTES."""
 
 
 class AudioTooLong(AudioInvalid):
-    """Audio is longer than 60 seconds."""
+    """Audio is longer than MAX_AUDIO_SECONDS."""
 
 
 def voice_status() -> dict:
@@ -108,26 +111,6 @@ def get_model():
     return _model
 
 
-def audio_seconds(data: bytes) -> float:
-    """Read duration from the in-memory container; no temp file is created."""
-    import av
-
-    if not data:
-        raise AudioInvalid("The recording is empty.")
-    try:
-        with av.open(io.BytesIO(data)) as container:
-            if container.duration is not None:
-                return float(container.duration) / av.time_base
-            audio_streams = [stream for stream in container.streams if stream.type == "audio"]
-            if audio_streams:
-                stream = audio_streams[0]
-                if stream.duration is not None and stream.time_base is not None:
-                    return float(stream.duration * stream.time_base)
-    except Exception as exc:  # PyAV raises several format-specific errors.
-        raise AudioInvalid("That audio format could not be read.") from exc
-    raise AudioInvalid("The recording has no readable duration.")
-
-
 def decode_audio(data: bytes):
     """Decode browser audio (webm/opus/mp4/wav) to 16 kHz mono float32, in memory.
 
@@ -138,7 +121,8 @@ def decode_audio(data: bytes):
     import av
     import numpy as np
 
-    resampler = av.audio.resampler.AudioResampler(format="s16", layout="mono", rate=16000)
+    resampler = av.audio.resampler.AudioResampler(format="s16", layout="mono", rate=SAMPLE_RATE)
+    max_bytes = int(MAX_AUDIO_SECONDS * SAMPLE_RATE * 2)  # 16-bit mono
     raw = io.BytesIO()
     dtype = None
     with av.open(io.BytesIO(data)) as container:
@@ -155,6 +139,8 @@ def decode_audio(data: bytes):
                 array = resampled.to_ndarray()
                 dtype = array.dtype
                 raw.write(array)
+            if raw.tell() > max_bytes:  # stop early: a small file can hold hours of audio
+                raise AudioTooLong("That recording is too long to process.")
         for resampled in resampler.resample(None):
             array = resampled.to_ndarray()
             dtype = array.dtype
@@ -183,7 +169,8 @@ def decode_options(seconds: float, language: str | None) -> dict:
         "temperature": (0.0, 0.4),
         "compression_ratio_threshold": 2.4,
         "no_repeat_ngram_size": 3,
-        "without_timestamps": True,
+        # Past one 30 s window, running without timestamps drops sentences.
+        "without_timestamps": seconds <= 30.0,
         "max_new_tokens": min(MAX_NEW_TOKENS, int(MIN_NEW_TOKENS + window * TOKENS_PER_SECOND)),
     }
     if language:
@@ -331,17 +318,20 @@ def refine_voice_transcript(text: str, language: str | None = None) -> str:
 
 
 def transcribe_audio(data: bytes, language: str | None = None) -> str:
-    """Transcribe up to 60 seconds of audio entirely on this machine."""
+    """Transcribe a recording entirely on this machine."""
     if not settings.WHISPER_ENABLED:
         raise VoiceDisabled("Iris voice is disabled.")
     if not data:
         raise AudioInvalid("The recording is empty.")
     if len(data) > MAX_AUDIO_BYTES:
-        raise AudioTooLarge("Audio must be 10 MB or smaller.")
-    seconds = audio_seconds(data)
-    if seconds > MAX_AUDIO_SECONDS:
-        raise AudioTooLong("Audio must be 60 seconds or shorter.")
-
-    audio = decode_audio(data)
+        raise AudioTooLarge("Audio must be 64 MB or smaller.")
+    try:
+        audio = decode_audio(data)
+    except AudioInvalid:
+        raise
+    except Exception as exc:  # PyAV raises several format-specific errors.
+        raise AudioInvalid("That audio format could not be read.") from exc
+    # Counted from the samples: browser WebM recordings carry no duration in their header.
+    seconds = len(audio) / SAMPLE_RATE
     segments, _info = get_model().transcribe(audio, **decode_options(seconds, language))
     return refine_voice_transcript("".join(segment.text for segment in segments), language=language)

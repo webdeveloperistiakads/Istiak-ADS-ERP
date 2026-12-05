@@ -7,9 +7,6 @@ import {
   toApiError,
 } from "@/lib/api/http/fetcher";
 
-/** Languages offered by the speech-to-text control. */
-export type SpeechLanguage = "en" | "bn";
-
 /**
  * Final transcription on this company's own server (local faster-whisper, audio in memory only).
  * Separate from the Iris chat client so any text field can reuse speech-to-text.
@@ -17,7 +14,8 @@ export type SpeechLanguage = "en" | "bn";
 export interface Transcriber {
   /** True when the server has WHISPER_ENABLED. Never throws. */
   available(): Promise<boolean>;
-  transcribe(audio: Blob, language: SpeechLanguage, signal?: AbortSignal): Promise<string>;
+  /** The server detects the spoken language itself. */
+  transcribe(audio: Blob, signal?: AbortSignal): Promise<string>;
 }
 
 export class HttpTranscriber implements Transcriber {
@@ -35,12 +33,11 @@ export class HttpTranscriber implements Transcriber {
     }
   }
 
-  async transcribe(audio: Blob, language: SpeechLanguage, signal?: AbortSignal): Promise<string> {
+  async transcribe(audio: Blob, signal?: AbortSignal): Promise<string> {
     if (!csrfToken()) await bootstrapCsrf();
     const send = () => {
       const form = new FormData();
       form.append("audio", audio, "speech.webm");
-      form.append("language", language);
       const token = csrfToken();
       return fetch(`${API_PREFIX}/assistant/transcribe`, {
         method: "POST",

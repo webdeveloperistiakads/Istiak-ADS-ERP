@@ -1,5 +1,3 @@
-import type { SpeechLanguage } from "./transcriber";
-
 /**
  * Live preview through the browser's Web Speech API (Chrome, Edge, Safari).
  * Note: Chrome and Edge send this audio to the browser vendor's speech service. The text it
@@ -29,8 +27,6 @@ interface Recognition {
   abort(): void;
 }
 type RecognitionConstructor = new () => Recognition;
-
-const LOCALES: Record<SpeechLanguage, string> = { en: "en-US", bn: "bn-BD" };
 
 function recognitionConstructor(): RecognitionConstructor | null {
   if (typeof window === "undefined") return null;
@@ -63,10 +59,7 @@ export function joinResults(event: RecognitionEvent): string {
 }
 
 /** Starts a live session, or returns null when the browser has no speech recognition. */
-export function startLiveRecognition(
-  language: SpeechLanguage,
-  onText: (text: string) => void,
-): LiveSession | null {
+export function startLiveRecognition(onText: (text: string) => void): LiveSession | null {
   const Ctor = recognitionConstructor();
   if (!Ctor) return null;
 
@@ -80,7 +73,8 @@ export function startLiveRecognition(
 
   const open = () => {
     recognition = new Ctor();
-    recognition.lang = LOCALES[language];
+    // The browser engine cannot detect the language: it follows the browser's own setting.
+    recognition.lang = navigator.language;
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.onresult = (event) => {

@@ -520,7 +520,7 @@
   "speechToText": {
     "recordVoice": "Start voice typing",
     "finishRecording": "Stop and use the text",
-    "listening": "Listening… {seconds}s / {limit}s",
+    "listening": "Listening… {elapsed}",
     "transcribing": "Turning speech into text…",
     "cancel": "Cancel",
     "dismissError": "Dismiss error",
@@ -528,9 +528,6 @@
     "transcribeError": "I could not understand that audio. Please try again.",
     "noSpeech": "I didn't catch any speech. Please try again.",
     "timeout": "Voice typing took too long. Please try a shorter message.",
-    "english": "English",
-    "bangla": "Bangla",
-    "switchLanguage": "Speech language: {language}. Switch language",
     "liveHint": "Live preview uses your browser's speech service; the final text is made on your company server."
   },
   "shell": {

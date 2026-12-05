@@ -87,7 +87,7 @@ def test_transcribe_is_disabled_without_whisper_flag(company_a, monkeypatch):
     assert_error(post_audio(client, audio_file()), 503, "voice_disabled")
 
 
-def test_transcribe_rejects_audio_over_ten_megabytes(company_a):
+def test_transcribe_rejects_audio_over_the_size_bound(company_a):
     client = signed_in(make_user(company_a, "iris.voice.large", role="admin"))
     upload = SimpleUploadedFile(
         "large.wav", b"x" * (voice.MAX_AUDIO_BYTES + 1), content_type="audio/wav"
@@ -98,17 +98,75 @@ def test_transcribe_rejects_audio_over_ten_megabytes(company_a):
     assert "audio" in response.json()["errors"]
 
 
-def test_transcribe_rejects_audio_over_sixty_seconds(company_a, monkeypatch):
+def test_transcribe_accepts_audio_over_sixty_seconds(company_a, monkeypatch):
     fake = FakeModel()
     monkeypatch.setattr(voice, "get_model", lambda: fake)
-    monkeypatch.setattr(voice, "audio_seconds", lambda _data: 60.1)
     client = signed_in(make_user(company_a, "iris.voice.long", role="employee"))
 
     with override_settings(WHISPER_ENABLED=True):
-        response = post_audio(client, audio_file())
+        response = post_audio(client, audio_file(200))
+
+    assert response.status_code == 200
+    assert fake.calls[0][0][0] > 190 * 16000
+
+
+def test_transcribe_stops_at_the_server_safety_bound(company_a, monkeypatch):
+    fake = FakeModel()
+    monkeypatch.setattr(voice, "get_model", lambda: fake)
+    monkeypatch.setattr(voice, "MAX_AUDIO_SECONDS", 2.0)
+    client = signed_in(make_user(company_a, "iris.voice.bound", role="employee"))
+
+    with override_settings(WHISPER_ENABLED=True):
+        response = post_audio(client, audio_file(5))
 
     assert_error(response, 422, "validation")
     assert fake.calls == []
+
+
+def test_transcribe_accepts_webm_without_a_duration_header(company_a, monkeypatch):
+    """What browser recorders write: a streamed WebM whose header has no duration."""
+    import av
+    import numpy as np
+
+    class Stream(io.RawIOBase):
+        data = bytearray()
+
+        def writable(self):
+            return True
+
+        def write(self, chunk):
+            self.data += bytes(chunk)
+            return len(chunk)
+
+    sink = Stream()
+    with av.open(sink, "w", format="webm") as container:
+        stream = container.add_stream("libopus", rate=48000)
+        stream.layout = "mono"
+        for start in range(0, 48000 * 3, 960):
+            frame = av.AudioFrame.from_ndarray(
+                np.zeros((1, 960), np.int16), format="s16", layout="mono"
+            )
+            frame.sample_rate, frame.pts = 48000, start
+            container.mux(stream.encode(frame))
+        container.mux(stream.encode(None))
+    fake = FakeModel()
+    monkeypatch.setattr(voice, "get_model", lambda: fake)
+    client = signed_in(make_user(company_a, "iris.voice.webm", role="employee"))
+    upload = SimpleUploadedFile("speech.webm", bytes(sink.data), content_type="audio/webm")
+
+    with override_settings(WHISPER_ENABLED=True):
+        response = post_audio(client, upload)
+
+    assert response.status_code == 200, response.content
+    assert 2.9 * 16000 < fake.calls[0][0][0] < 3.1 * 16000
+
+
+def test_transcribe_rejects_unreadable_audio(company_a):
+    client = signed_in(make_user(company_a, "iris.voice.junk", role="employee"))
+    upload = SimpleUploadedFile("junk.webm", b"not audio", content_type="audio/webm")
+    with override_settings(WHISPER_ENABLED=True):
+        response = post_audio(client, upload)
+    assert_error(response, 422, "validation")
 
 
 def test_model_failure_is_a_safe_503(company_a, monkeypatch):
@@ -156,6 +214,8 @@ def test_decoding_is_bounded_against_repetition_loops():
     short = voice.decode_options(2.0, "bn")
     assert short["language"] == "bn"
     assert short["condition_on_previous_text"] is False
+    assert short["without_timestamps"] is True
+    assert voice.decode_options(139.0, None)["without_timestamps"] is False
     assert short["temperature"] == (0.0, 0.4)
     assert short["max_new_tokens"] == voice.MIN_NEW_TOKENS + 2 * voice.TOKENS_PER_SECOND
     assert voice.decode_options(60.0, None)["max_new_tokens"] == voice.MAX_NEW_TOKENS

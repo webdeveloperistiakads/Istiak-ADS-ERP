@@ -472,7 +472,7 @@
           "pages": [],
           "what": "Enables hands-free dictation (English & Bangla via local `faster-whisper`) and visual troubleshooting via image/video uploads—all processed privately with EXIF/GPS stripping.",
           "steps": [
-            "**Voice Typing:** Click the **Microphone** icon in the Iris composer, choose `EN` or `বাং`, speak (live browser preview appears immediately), and stop to receive refined Whisper transcription.",
+            "**Voice Typing:** Click the **Microphone** icon in the Iris composer, speak in English or Bangla for as long as you need (a live browser preview appears where supported), and stop to receive refined Whisper transcription.",
             "**Media Attachments:** Attach up to 4 files per message (JPEG/PNG/WEBP images up to 10 MB; MP4/MOV/WEBM videos up to 100 MB / 3 min) for Iris's vision model to inspect errors, designs, or task lists."
           ],
           "notes": [],

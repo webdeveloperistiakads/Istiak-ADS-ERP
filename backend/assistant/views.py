@@ -468,7 +468,7 @@ class VoiceView(APIView):
 
 
 class TranscribeView(APIView):
-    """Transcribes one short recording in memory with faster-whisper on CPU."""
+    """Transcribes one recording with faster-whisper on CPU."""
 
     permission_classes = [IsFullyAuthenticated]
     # JSON is accepted so signed-out callers reach the auth check (401) before parsing.

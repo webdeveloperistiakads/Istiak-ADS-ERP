@@ -2,15 +2,13 @@
 
 import * as React from "react";
 
-export const MAX_RECORDING_SECONDS = 60;
-
 interface RecorderResult {
   audio: Blob | null;
   cancelled: boolean;
 }
 
 /**
- * Owns the MediaRecorder lifecycle (mic stream, 60 s cap, cancel). `start` resolves when the
+ * Owns the MediaRecorder lifecycle (mic stream, elapsed time, cancel). `start` resolves when the
  * recording ends; `onStarted` fires once the microphone is actually recording.
  */
 export function useSpeechRecorder() {
@@ -97,9 +95,7 @@ export function useSpeechRecorder() {
       setSeconds(0);
       const started = Date.now();
       timerRef.current = setInterval(() => {
-        const elapsed = Math.min(MAX_RECORDING_SECONDS, Math.floor((Date.now() - started) / 1000));
-        setSeconds(elapsed);
-        if (elapsed >= MAX_RECORDING_SECONDS && recorder.state !== "inactive") recorder.stop();
+        setSeconds(Math.floor((Date.now() - started) / 1000));
       }, 250);
     });
   }, [clearTimer, release]);

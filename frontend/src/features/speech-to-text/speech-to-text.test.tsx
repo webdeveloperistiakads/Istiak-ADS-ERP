@@ -104,14 +104,13 @@ describe("SpeechToText", () => {
 
     fireEvent.click(await mic());
     await waitFor(() => expect(props.onActiveChange).toHaveBeenCalledWith(true));
-    expect(FakeRecognition.instances[0].lang).toBe("en-US");
+    expect(FakeRecognition.instances[0].lang).toBe(navigator.language);
     FakeRecognition.instances[0].say("hello", "from browser");
     expect(onPreview).toHaveBeenLastCalledWith("hello from browser");
 
     fireEvent.click(await finish());
     await waitFor(() => expect(props.onTranscript).toHaveBeenCalledWith("Hello from Whisper."));
     expect(server.transcribe.mock.calls[0][0]).toBeInstanceOf(Blob);
-    expect(server.transcribe.mock.calls[0][1]).toBe("en");
     expect(onPreview).toHaveBeenLastCalledWith("");
     expect(stopTrack).toHaveBeenCalled();
     await waitFor(() => expect(props.onActiveChange).toHaveBeenLastCalledWith(false));
@@ -162,7 +161,7 @@ describe("SpeechToText", () => {
   it("stops waiting for a slow server and uses the live text", async () => {
     useLive(true);
     server.transcribe.mockImplementation(
-      (_audio: Blob, _language: string, signal: AbortSignal) =>
+      (_audio: Blob, signal: AbortSignal) =>
         new Promise((_resolve, reject) =>
           signal.addEventListener("abort", () => reject(new Error("aborted"))),
         ),
@@ -182,12 +181,12 @@ describe("SpeechToText", () => {
     }
 
     await waitFor(() => expect(props.onTranscript).toHaveBeenCalledWith("live text wins"));
-    expect((server.transcribe.mock.calls[0][2] as AbortSignal).aborted).toBe(true);
+    expect((server.transcribe.mock.calls[0][1] as AbortSignal).aborted).toBe(true);
   });
 
   it("says it took too long when the server times out and there is no live text", async () => {
     server.transcribe.mockImplementation(
-      (_audio: Blob, _language: string, signal: AbortSignal) =>
+      (_audio: Blob, signal: AbortSignal) =>
         new Promise((_resolve, reject) =>
           signal.addEventListener("abort", () => reject(new Error("aborted"))),
         ),
@@ -216,21 +215,31 @@ describe("SpeechToText", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("didn't catch any speech");
   });
 
-  it("switches to Bangla, remembers it and sends bn to both engines", async () => {
-    useLive(true);
+  it("has no language button and leaves detection to the server", async () => {
     server.transcribe.mockResolvedValue("আমার কাজ");
     const props = renderControl();
-
-    fireEvent.click(await screen.findByRole("button", { name: /Speech language: English/ }));
-    expect(screen.getByRole("button", { name: /Speech language: Bangla/ }).textContent).toBe("বাং");
-    expect(window.localStorage.getItem("istiak.speechLanguage")).toBe("bn");
-
     fireEvent.click(await mic());
-    await finish();
-    expect(FakeRecognition.instances[0].lang).toBe("bn-BD");
+    expect(screen.queryByRole("button", { name: /Speech language/ })).toBeNull();
     fireEvent.click(await finish());
     await waitFor(() => expect(props.onTranscript).toHaveBeenCalledWith("আমার কাজ"));
-    expect(server.transcribe.mock.calls[0][1]).toBe("bn");
+    expect(server.transcribe.mock.calls[0]).toHaveLength(2); // audio and signal only
+  });
+
+  it("keeps recording past a minute and shows only the elapsed time", async () => {
+    renderControl();
+    const start = await mic();
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "Date"] });
+    try {
+      await act(async () => {
+        fireEvent.click(start);
+      });
+      await act(() => vi.advanceTimersByTimeAsync(135_000));
+      expect(screen.getByRole("status").textContent).toContain("Listening… 2m 15s");
+      expect(screen.getByRole("status").textContent).not.toContain("/");
+      expect(stopTrack).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("discards everything on Cancel or Escape", async () => {

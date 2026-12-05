@@ -3,14 +3,13 @@
 import * as React from "react";
 import type { MessageKey } from "@/lib/i18n";
 import { liveRecognitionSupported, startLiveRecognition, type LiveSession } from "./live-recognition";
-import { serverTranscriptionAvailable, transcriber, type SpeechLanguage } from "./transcriber";
+import { serverTranscriptionAvailable, transcriber, } from "./transcriber";
 import { useSpeechRecorder } from "./use-speech-recorder";
 
-/** Give up on the server after this long and use the live text instead. */
+/** Give up on the server after this long, plus the recording's length, and use the live text. */
 export const SERVER_TIMEOUT_MS = 25_000;
 
 interface Options {
-  language: SpeechLanguage;
   onTranscript: (text: string) => void;
   onPreview?: (text: string) => void;
 }
@@ -21,7 +20,7 @@ interface Options {
  * 2. When the mic stops, the recording goes to the local Whisper server for the final text.
  * 3. If the server is off or fails, the live preview becomes the final text.
  */
-export function useSpeechToText({ language, onTranscript, onPreview }: Options) {
+export function useSpeechToText({ onTranscript, onPreview }: Options) {
   const recorder = useSpeechRecorder();
   const [transcribing, setTranscribing] = React.useState(false);
   const [error, setError] = React.useState<MessageKey | null>(null);
@@ -62,9 +61,11 @@ export function useSpeechToText({ language, onTranscript, onPreview }: Options) 
     setError(null);
     setPreview("");
     let result;
+    let startedAt = 0;
     try {
       result = await recorder.start(() => {
-        liveRef.current = startLiveRecognition(language, setPreview);
+        startedAt = Date.now();
+        liveRef.current = startLiveRecognition(setPreview);
       });
     } catch {
       liveRef.current?.abort();
@@ -82,17 +83,18 @@ export function useSpeechToText({ language, onTranscript, onPreview }: Options) 
 
     setTranscribing(true);
     const audio = result.audio;
+    const recordedMs = Math.floor((Date.now() - startedAt) / 1000) * 1000;
     const controller = new AbortController();
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, SERVER_TIMEOUT_MS);
+    }, SERVER_TIMEOUT_MS + recordedMs);
     try {
       const [liveText, serverText] = await Promise.all([
         session ? session.finish() : Promise.resolve(previewRef.current),
         server
-          ? transcriber.transcribe(audio, language, controller.signal).catch(() => null)
+          ? transcriber.transcribe(audio, controller.signal).catch(() => null)
           : Promise.resolve(""),
       ]);
       const finalText = (serverText || liveText).trim();
@@ -104,7 +106,7 @@ export function useSpeechToText({ language, onTranscript, onPreview }: Options) 
       setTranscribing(false);
       setPreview("");
     }
-  }, [language, recorder, server, setPreview]);
+  }, [recorder, server, setPreview]);
 
   return {
     /** The control is shown only when at least one engine can produce text. */
