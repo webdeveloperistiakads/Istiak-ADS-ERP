@@ -21,6 +21,10 @@ export interface SpeechToTextProps {
 
 const bubble =
   "absolute bottom-full right-0 mb-2 flex max-w-[min(20rem,80vw)] items-center gap-2 rounded-lg border bg-navy px-2.5 py-1.5 text-xs shadow-lg";
+/** Recording and processing sit in the composer's button row, so they never cover the text. */
+const pill = "flex h-9 min-w-0 items-center gap-2.5 rounded-full border py-1 pl-3.5 pr-1.5 text-xs";
+/** Start offsets (ms) of the decorative sound-wave bars. */
+const WAVE = [0, 240, 480, 120, 360, 600, 200];
 
 /** "45s", "2m 15s" */
 function elapsedTime(seconds: number) {
@@ -64,29 +68,38 @@ export function SpeechToText({
   return (
     <div className={cn("relative flex items-center gap-1", className)}>
       {listening && (
-        <div role="status" className={cn(bubble, "border-danger/40 text-danger-text")}>
-          <span className="size-2 shrink-0 animate-pulse rounded-full bg-red-500" />
+        <div role="status" className={cn(pill, "border-danger/30 bg-danger/10")}>
+          <span aria-hidden className="relative flex size-2 shrink-0">
+            <span className="absolute inline-flex size-full rounded-full bg-red-500 opacity-60 motion-safe:animate-ping" />
+            <span className="relative inline-flex size-2 rounded-full bg-red-500" />
+          </span>
+          <span aria-hidden className="hidden h-4 shrink-0 items-center gap-0.5 sm:flex">
+            {WAVE.map((delay, index) => (
+              <span key={index} className="speech-bar" style={{ animationDelay: `${delay}ms` }} />
+            ))}
+          </span>
           <span className="min-w-0">
-            <span className="whitespace-nowrap">
+            <span className="whitespace-nowrap font-medium tabular-nums text-white">
               {t("speechToText.listening", { elapsed: elapsedTime(speech.seconds) })}
             </span>
             {!onPreview && speech.preview && (
-              <span className="mt-0.5 block truncate italic text-body">{speech.preview}</span>
+              <span className="block max-w-52 truncate italic text-body">{speech.preview}</span>
             )}
           </span>
           <button
             type="button"
             onClick={cancel}
-            className="ml-1 shrink-0 rounded px-1.5 py-0.5 text-muted hover:text-white"
+            className="ml-1 flex shrink-0 items-center gap-1 rounded-full border border-white/10 px-2.5 py-1 text-muted transition-colors hover:bg-white/10 hover:text-white"
           >
+            <X aria-hidden className="size-3" />
             {t("speechToText.cancel")}
           </button>
         </div>
       )}
       {transcribing && (
-        <div role="status" className={cn(bubble, "border-white/15 text-body")}>
-          <Loader2 className="size-3 shrink-0 animate-spin" />
-          <span className="whitespace-nowrap">{t("speechToText.transcribing")}</span>
+        <div role="status" className={cn(pill, "border-white/15 bg-white/5 text-body")}>
+          <Loader2 className="size-3.5 shrink-0 animate-spin" />
+          <span className="whitespace-nowrap font-medium">{t("speechToText.transcribing")}</span>
         </div>
       )}
       {speech.error && !active && (
