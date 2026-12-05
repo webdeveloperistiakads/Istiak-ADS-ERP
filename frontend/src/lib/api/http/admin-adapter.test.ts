@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminSettings } from "../admin-c-types";
 import { setTemporaryPassword } from "./admin-adapter";
 import { httpAdapter } from "./http-adapter";
+import { setCsrfToken } from "./fetcher";
 
 const value: AdminSettings = {
   name: "Istiak Ads",
@@ -129,7 +130,7 @@ const cases: Case[] = [
   },
 ];
 
-beforeEach(() => vi.stubGlobal("document", { cookie: "XSRF-TOKEN=t" }));
+beforeEach(() => setCsrfToken("t"));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("admin HTTP contract", () => {
@@ -176,7 +177,7 @@ describe("admin HTTP contract", () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ code: "csrf_token_mismatch" }), { status: 419 }))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: "t2" })))
       .mockResolvedValueOnce(new Response(JSON.stringify(aggregate), { status: 201 }));
     vi.stubGlobal("fetch", fetch);
     await httpAdapter.admin.execute({

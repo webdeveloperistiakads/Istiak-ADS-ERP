@@ -64,7 +64,7 @@ describe("backup code input", () => {
     expect(auth.startAuthenticatorChange).not.toHaveBeenCalled();
   });
 
-  it("explains wrong, used, locked and malformed codes", () => {
+  it("explains wrong, replaced, locked and malformed codes", () => {
     expect(backupCodeErrorMessage(null)).toBeNull();
     expect(backupCodeErrorMessage(new ApiError("x", 422, "invalid_code"))).toBe(t("auth.change.wrongCode"));
     expect(backupCodeErrorMessage(new ApiError("x", 422, "invalid_code", { attemptsLeft: 2 }))).toBe(
@@ -74,7 +74,7 @@ describe("backup code input", () => {
       t("auth.locked", { minutes: 15 }),
     );
     expect(backupCodeErrorMessage(new ApiError("x", 422, "validation"))).toBe(t("auth.change.codeShape"));
-    expect(t("auth.change.wrongCode")).toMatch(/wrong or already used/);
+    expect(t("auth.change.wrongCode")).toMatch(/wrong, expired or replaced/);
     expect(t("auth.change.oldKeepsWorking")).toBe(
       "Your old authenticator keeps working until you confirm the new one.",
     );
@@ -104,18 +104,18 @@ describe.each(["admin", "employee"] as const)("change authenticator in mock mode
     await expect(api.auth.verifyCode(codes[0])).resolves.toMatchObject({ authStep: "done" });
   });
 
-  it("refuses a used or wrong backup code and stays signed in", async () => {
+  it("refuses a replaced or wrong backup code and stays signed in", async () => {
     const api = await signedInMock(role);
     await startChange(api.auth, backupCodes[2]);
     await api.auth.confirmTwoFactor(demoOtp);
     await api.auth.backupCodes();
     await api.auth.finishOnboarding();
 
-    const used = await startChange(api.auth, backupCodes[2]).catch((error: unknown) => error);
-    expect(used).toMatchObject({ code: "invalid_code" });
+    const replaced = await startChange(api.auth, backupCodes[2]).catch((error: unknown) => error);
+    expect(replaced).toMatchObject({ code: "invalid_code" });
     // Same module graph as the freshly loaded adapter, so ApiError is the same class.
     const flow = await import("./change-authenticator-flow");
-    expect(flow.backupCodeErrorMessage(used)).toMatch(/wrong or already used/);
+    expect(flow.backupCodeErrorMessage(replaced)).toMatch(/wrong, expired or replaced/);
     await expect(startChange(api.auth, "ZZZZ-ZZZZ")).rejects.toMatchObject({ code: "invalid_code" });
     await expect(api.auth.me()).resolves.toMatchObject({ authStep: "done" });
   });
@@ -132,7 +132,6 @@ describe("change authenticator in HTTP mode", () => {
       json(200, { authStep: "done" }),
       json(422, { message: "Wrong", code: "invalid_code", details: { attemptsLeft: 4 } }),
     ];
-    vi.stubGlobal("document", { cookie: "XSRF-TOKEN=t" });
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init: RequestInit) => {
@@ -146,6 +145,7 @@ describe("change authenticator in HTTP mode", () => {
     );
     vi.resetModules();
     const { httpAdapter } = await import("@/lib/api/http/http-adapter");
+    (await import("@/lib/api/http/fetcher")).setCsrfToken("t");
     const { startChange, confirmNewAuthenticator, finishChange, backupCodeErrorMessage } = await import(
       "./change-authenticator-flow"
     );

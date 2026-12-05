@@ -43,23 +43,33 @@ The following destructive operations available in the Stellar RAMS API are **exp
 
 ## 3. Rate Limiting & Concurrency
 
-- **5-Minute Rate Limit:** Stellar enforces a strict cooldown of maximum 1 request per 5 minutes per IP address. Exceeding this quota triggers an IP block.
-- **Serialized Job Queue:** All server-side sync jobs and test calls must run through a single serialized queue guarded by a Redis/DB mutex ensuring at least 300 seconds between upstream API calls.
-- **Client Guard:** The frontend UI enforces a 5-minute countdown on the "Run again" connection test button.
+Stellar allows at most 1 request per 5 minutes per IP address; exceeding it blocks the IP.
+
+- Every request goes through `StellarClient._post`, which records its time in
+  `stellar_last_request.json` (in `LOG_DIR`, shared by web and cron processes) and refuses another
+  one for 301 seconds with `rate_limited` and the Dhaka retry time. Nothing is ever retried.
+- One sync sends one request: `fetch_log`, or `fetch_user_list` in its place when the user list is
+  55 minutes old and the previous request was `fetch_log`.
+- The status endpoint and the Fingerprint page send nothing; they show stored data.
+  `fetch_device_detail` is no longer used by the app.
+- `STELLAR_CLIENT=disabled` refuses every request.
+
+### Cron
+
+```cron
+*/5 * * * * cd <app root> && <venv python> manage.py sync_stellar --company istiak-ads >> <log file> 2>&1
+```
+
+A run that arrives up to 90 seconds before the guard opens waits for it. `--company` is required
+when more than one company exists. Run only one schedule per IP address.
 
 ### Add to Machine
 
-"Add to Machine" makes one RAMS call (`add_user`). It checks the ID against the user list stored by
-the latest sync and local punches, and sends nothing when that list is missing, empty or older than
-70 minutes. A successful add is recorded locally. An unconfirmed add marks the list stale, so a new
-sync is needed before a retry. A user enrolled on the device after the latest list sync is not seen
-until the next one.
-
-### Known gaps against the limit
-
-The limit above is not enforced everywhere. One sync run can call `fetch_log` and then
-`fetch_user_list`, failed reads are retried up to 3 times, the status endpoint calls
-`fetch_device_detail` on each load, and no shared 300-second guard covers all calls.
+"Add to Machine" makes one RAMS call (`add_user`), through the same guard. It checks the ID against
+the user list stored by sync and local punches, and sends nothing when that list is missing, empty or
+older than 70 minutes. A successful add is recorded locally. An unconfirmed add marks the list stale,
+so a new list is needed before a retry. A user enrolled on the device after the latest list sync is
+not seen until the next one.
 
 ## 4. Punch Ingestion & Work Hours Calculation
 

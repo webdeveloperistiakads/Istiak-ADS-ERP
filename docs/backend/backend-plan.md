@@ -30,11 +30,11 @@ contacted and no account/API details are assumed verified. Deployment/hosting is
 | Concern | Decision |
 | --- | --- |
 | Language | Python **3.12+** (Django 6.x minimum). |
-| Framework | **Django 6.1** + **Django REST Framework**. Exact patch versions are resolved and locked in B1, not guessed here. |
+| Framework | **Django 5.1.15** (pinned for the host's PostgreSQL 13.23; was 6.1) + **Django REST Framework 3.16.1**. Exact patch versions are resolved and locked in B1, not guessed here. |
 | Code location | `backend/` at the repository root, beside `frontend/`. |
 | Database | **PostgreSQL 16+**; MySQL 8.4 LTS only as the documented fallback. Never SQLite, not even as test evidence. |
 | Tenancy | `company_id` on every table (exceptions listed in the schema section). |
-| Auth | Django session cookie + CSRF, `pyotp` TOTP, exactly eight hashed one-use backup codes. No tokens/JWT. |
+| Auth | Django session cookie + CSRF, `pyotp` TOTP, exactly eight hashed backup codes, reusable for five years. No tokens/JWT. |
 | Jobs | Host **cron** calling Django **management commands**; a database `jobs` table. No Celery, Redis, RQ or daemon. |
 | Quality | **pytest** (+ pytest-django) and **ruff** (lint + format). |
 | Config | `.env` file read at startup; `.env.example` with placeholders only. |
@@ -129,15 +129,15 @@ it never leaks SQL, stack traces or model names. Unique-constraint races are cau
 ## Authentication state machine
 
 Admin-created temporary credential -> password-verified restricted challenge -> new_password -> two_factor_setup ->
-backup_codes -> done. Later password login -> verify -> done using TOTP or an unused backup code. Welcome is a
+backup_codes -> done. Later password login -> verify -> done using TOTP or a current backup code. Welcome is a
 client page, not another authentication state. AuthStep and SessionUser stay exactly as typed. Partial sessions cannot
 read business data, skip setup or call another step. Password login is never sufficient for full access.
 
 Store Django password hashes (Argon2 first, PBKDF2 kept as a fallback hasher), Fernet-encrypted TOTP secrets
-(`FIELD_ENCRYPTION_KEYS`, a key list so `MultiFernet` can rotate), the confirmed time step and hashed one-use backup
+(`FIELD_ENCRYPTION_KEYS`, a key list so `MultiFernet` can rotate), the confirmed time step and hashed backup
 codes; never store plaintext passwords/codes or log QR URIs. Exactly eight codes from `secrets`, hashed with Django's
-hasher; a new generation invalidates the old one; consumption is an atomic compare-and-consume under
-`select_for_update()`. TOTP uses `pyotp.TOTP` with a one-step window and rejects a step `<= last_used_step` (replay).
+hasher; a code is reusable for five calendar years from its set's issue; a new generation invalidates the old one;
+checking and replacing are serialized by a `select_for_update()` lock on the user row. TOTP uses `pyotp.TOTP` with a one-step window and rejects a step `<= last_used_step` (replay).
 Setup must be confirmed with its new TOTP, never a backup code. The one-time code display payload is held only
 Fernet-encrypted inside the short-lived server session and removed by the first authorized GET; canonical code rows
 contain hashes only. Lost display/reload needs explicit TOTP-confirmed replacement, not replay. The QR is an SVG made by
@@ -246,7 +246,7 @@ implicit django.contrib.admin, permission-package, security-question, desktop-ag
 | --- | --- |
 | Base | T |
 | Columns | generation_id bigint FK backup_code_generations; user_id bigint FK users; position smallint; code_hash varchar(255); used_at timestamptz? |
-| Keys, indexes, constraints | UQ company_id/generation_id/position. CHECK position 1..8. Exactly eight per generation written transactionally. Lock user/generation for compare-and-consume. |
+| Keys, indexes, constraints | UQ company_id/generation_id/position. CHECK position 1..8. Exactly eight per generation written transactionally. Reusable until the set expires (issued_at + 5 calendar years) or is replaced; used_at only marks codes consumed by one-use releases. Lock the user row to check or replace. |
 
 ### Table `login_attempts`
 
@@ -1042,7 +1042,7 @@ No deployment is implied by any phase.
   `/auth/reauthenticate`; `POST /me/password`, `/me/security/authenticator/move`, `/me/security/backup-codes/regenerate`.
 - **Done when:** full first login (new password -> TOTP -> eight codes -> done) and later login (TOTP or backup code)
   work; partial sessions get 401 on business routes; wrong/unknown credentials are indistinguishable; fifth failure
-  locks 15 minutes across processes; real pyotp vectors, replay and concurrent backup-code consumption tests pass; codes
+  locks 15 minutes across processes; real pyotp vectors, replay and concurrent backup-code replacement tests pass; codes
   are shown once; CSRF failures return 419; no fixed demo accounts.
 
 ### B3 - People

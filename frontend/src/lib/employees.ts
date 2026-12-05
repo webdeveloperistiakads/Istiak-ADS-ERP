@@ -40,7 +40,8 @@ export function isUsernameAvailable(username: string, employees: Employee[], exc
   const value = username.trim().toLowerCase();
   return (
     Boolean(value) &&
-    value !== "sadia.karim" &&
+    // The mock admin's login is not an employee record; production has no such name.
+    !(process.env.NODE_ENV !== "production" && value === "sadia.karim") &&
     !employees.some((e) => e.id !== excludeId && e.username.toLowerCase() === value)
   );
 }

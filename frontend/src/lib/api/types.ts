@@ -65,7 +65,7 @@ export interface ApiClient {
     /** Asks the admin for a new temporary password. Never reveals whether the username exists. */
     requestPasswordReset(username: string): Promise<void>;
     /**
-     * Signed-in admin or employee: spend one unused backup code to start changing the
+     * Signed-in admin or employee: enter a current backup code to start changing the
      * authenticator. The session then runs twoFactorSetup → confirmTwoFactor → backupCodes →
      * finishOnboarding; the old authenticator keeps working until the new one is confirmed.
      */
@@ -120,12 +120,13 @@ export interface ApiClient {
   };
   fingerprint: {
     employees(): Promise<import("@/types").FingerprintEmployee[]>;
-    link(input: { employee_id: string; rams_username: string }): Promise<any>;
-    addToMachine(input: { employee_id: string }): Promise<any>;
-    removeFromMachine(input: { employee_id: string }): Promise<any>;
+    link(input: { employee_id: string; rams_username: string }): Promise<unknown>;
+    addToMachine(input: { employee_id: string }): Promise<unknown>;
+    removeFromMachine(input: { employee_id: string }): Promise<unknown>;
     unmatched(): Promise<import("@/types").UnmatchedPunch[]>;
     syncNow(): Promise<{
       status: string;
+      error?: string;
       inserted_count?: number;
       duplicate_count?: number;
       unmapped_count?: number;

@@ -1,7 +1,7 @@
 ﻿// @vitest-environment jsdom
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { IrisChat } from "./iris-chat";
 import { ChatBody, MessageBubble, parseTaskDrafts } from "./chat-body";
@@ -13,6 +13,8 @@ const client = vi.hoisted(() => ({
   updateConversation: vi.fn(),
   deleteConversation: vi.fn(),
   sendMessage: vi.fn(),
+  getCapabilities: vi.fn(),
+  uploadAttachment: vi.fn(),
 }));
 vi.mock("@/lib/iris/client", () => ({ irisClient: client }));
 vi.mock("@/lib/auth/session", () => ({ useSession: () => ({ data: { fullName: "Test Admin" } }) }));
@@ -37,6 +39,14 @@ beforeEach(() => {
     ...patch,
   }));
   client.deleteConversation.mockResolvedValue(undefined);
+  client.getCapabilities.mockResolvedValue({
+    images: true,
+    videos: false,
+    maxImageMb: 10,
+    maxVideoMb: 100,
+    maxVideoSeconds: 180,
+    maxAttachments: 4,
+  });
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) =>
     setTimeout(() => callback(0), 0),
   );
@@ -317,4 +327,126 @@ it("shows Retry button on offline/error reply and resends last message", async (
   await user.click(retryBtn);
   await screen.findByText("Recovered answer");
   expect(client.sendMessage).toHaveBeenCalledTimes(2);
+});
+
+describe("saved chats", () => {
+  it("renders messages whose ids arrive as numbers without throwing", () => {
+    const messages = [
+      { id: 41, role: "user", content: "hello" },
+      { id: 42, role: "assistant", content: "An old saved answer" },
+    ] as unknown as IrisMessage[];
+    render(<ChatBody {...bodyProps()} messages={messages} onRetryLast={() => {}} />);
+    expect(screen.getByText("An old saved answer")).toBeTruthy();
+  });
+
+  const saved = (id: string, text: string) => ({
+    ...rows.find((row) => row.id === id)!,
+    messages: [{ id: `m${id}`, role: "assistant" as const, content: text }],
+  });
+  const open = async (name: string) => {
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name }));
+    return user;
+  };
+
+  it("keeps the sidebar usable after a load failure and retries inside the pane", async () => {
+    client.getConversation.mockRejectedValueOnce(new Error("500"));
+    render(<IrisChat role="admin" />);
+    const user = await open("Alpha");
+    const pane = screen.getByRole("region", { name: "Iris chat" });
+    expect((await within(pane).findByRole("alert")).textContent).toContain("couldn't be loaded");
+    expect(screen.queryByRole("textbox", { name: "Message Iris" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Beta" }).hasAttribute("disabled")).toBe(false);
+    await user.click(within(pane).getByRole("button", { name: "Retry" }));
+    await within(pane).findByText("A saved answer");
+    expect(within(pane).queryByRole("alert")).toBeNull();
+  });
+
+  it("lets another chat be chosen after a failure and shows its title and messages", async () => {
+    client.getConversation.mockImplementation(async (id: string) => {
+      if (id === "0") throw new Error("500");
+      return saved(id, "Beta answer");
+    });
+    render(<IrisChat role="admin" />);
+    const user = await open("Alpha");
+    const pane = screen.getByRole("region", { name: "Iris chat" });
+    await within(pane).findByRole("alert");
+    await user.click(screen.getByRole("button", { name: "Beta" }));
+    await within(pane).findByText("Beta answer");
+    expect(within(pane).getByRole("button", { name: "Beta" })).toBeTruthy();
+  });
+
+  it("ignores a slow reply for a chat that is no longer selected", async () => {
+    let finish!: (value: unknown) => void;
+    client.getConversation.mockImplementation((id: string) =>
+      id === "0"
+        ? new Promise((resolve) => {
+            finish = resolve;
+          })
+        : Promise.resolve(saved(id, "Beta answer")),
+    );
+    render(<IrisChat role="admin" />);
+    const user = await open("Alpha");
+    await user.click(screen.getByRole("button", { name: "Beta" }));
+    await screen.findByText("Beta answer");
+    await act(async () => finish(saved("0", "Late Alpha answer")));
+    expect(screen.queryByText("Late Alpha answer")).toBeNull();
+    expect(screen.getByText("Beta answer")).toBeTruthy();
+  });
+
+  it("contains a rendering error inside the chat pane", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    client.getConversation.mockResolvedValue({ ...rows[0], messages: [null] });
+    render(<IrisChat role="admin" />);
+    await open("Alpha");
+    const pane = screen.getByRole("region", { name: "Iris chat" });
+    await within(pane).findByRole("alert");
+    expect(screen.getByRole("button", { name: "Beta" })).toBeTruthy();
+  });
+
+  it("retries the question of a reopened offline chat", async () => {
+    client.getConversation.mockResolvedValue({
+      ...rows[0],
+      messages: [
+        { id: "1", role: "user", content: "Tell me the user manual" },
+        { id: "2", role: "assistant", content: "Iris is offline right now" },
+      ],
+    });
+    client.sendMessage.mockResolvedValue({ conversationId: "0", text: "Here it is", messageId: 4 });
+    render(<IrisChat role="admin" />);
+    const user = await open("Alpha");
+    await user.click(await screen.findByRole("button", { name: "Retry" }));
+    await screen.findByText("Here it is");
+    expect(client.sendMessage.mock.calls[0][0]).toMatchObject({
+      message: "Tell me the user manual",
+      conversationId: "0",
+    });
+  });
+});
+
+describe("attachment availability", () => {
+  it("offers attaching when the server supports images", async () => {
+    render(<IrisChat role="admin" />);
+    const button = await screen.findByRole("button", { name: "Attach image or video" });
+    expect(button.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("says why attaching is unavailable instead of hiding it", async () => {
+    client.getCapabilities.mockResolvedValue({ images: false, videos: false });
+    render(<IrisChat role="admin" />);
+    const button = await screen.findByRole("button", { name: "Attach image or video (unavailable)" });
+    expect(button.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText("Image attachments aren't available on this server.")).toBeTruthy();
+    fireEvent.paste(screen.getByRole("textbox", { name: "Message Iris" }), {
+      clipboardData: { files: [new File(["x"], "a.png", { type: "image/png" })] },
+    });
+    expect((await screen.findByRole("alert")).textContent).toContain("aren't available");
+    expect(client.uploadAttachment).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes a failed capability check", async () => {
+    client.getCapabilities.mockRejectedValue(new Error("500"));
+    render(<IrisChat role="admin" />);
+    expect(await screen.findByText(/Couldn't check image support/)).toBeTruthy();
+  });
 });

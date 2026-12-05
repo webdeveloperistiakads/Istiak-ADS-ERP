@@ -1,5 +1,11 @@
 import { apiMode } from "@/lib/api/mode";
-import { API_PREFIX, bootstrapCsrf, toApiError } from "@/lib/api/http/fetcher";
+import {
+  API_PREFIX,
+  CSRF_HEADER,
+  bootstrapCsrf,
+  csrfToken,
+  toApiError,
+} from "@/lib/api/http/fetcher";
 
 /** Languages offered by the speech-to-text control. */
 export type SpeechLanguage = "en" | "bn";
@@ -12,16 +18,6 @@ export interface Transcriber {
   /** True when the server has WHISPER_ENABLED. Never throws. */
   available(): Promise<boolean>;
   transcribe(audio: Blob, language: SpeechLanguage, signal?: AbortSignal): Promise<string>;
-}
-
-const CSRF_COOKIE = "XSRF-TOKEN";
-const CSRF_HEADER = "X-XSRF-TOKEN";
-
-function csrfToken(): string | undefined {
-  if (typeof document === "undefined") return undefined;
-  const prefix = `${CSRF_COOKIE}=`;
-  const found = document.cookie.split("; ").find((part) => part.startsWith(prefix));
-  return found ? decodeURIComponent(found.slice(prefix.length)) : undefined;
 }
 
 export class HttpTranscriber implements Transcriber {

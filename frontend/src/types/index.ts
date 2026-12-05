@@ -84,6 +84,9 @@ export interface SessionUser {
    * sign-in, and every authenticator screen is hidden. Missing (mock mode) means on.
    */
   twoFactorEnabled?: boolean;
+  /** Admins only, signed in: when their current backup-code set stops working. */
+  backupCodesExpireAt?: string;
+  backupCodesExpired?: boolean;
 }
 
 /**
@@ -224,10 +227,12 @@ export interface StellarDevice {
   device_id: string;
   unit_name: string;
   last_activity: string;
-  status: "online" | "offline";
+  status: "online" | "offline" | "seen";
 }
 
 export interface FingerprintStatus {
+  /** False when STELLAR_CLIENT=disabled on the server. */
+  enabled?: boolean;
   configured: boolean;
   last_sync?: string | null;
   last_error: string;

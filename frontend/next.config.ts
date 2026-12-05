@@ -45,6 +45,8 @@ export default function config(phase: string): NextConfig {
   }
   return {
     ...nextConfig,
+    // `page.dev.tsx` routes (the design-system preview) exist only under `next dev`.
+    pageExtensions: ["dev.tsx", "tsx", "ts", "jsx", "js"],
     // Next blocks dev assets/HMR for other hosts unless listed (phone testing on the LAN).
     // DEV_ALLOWED_HOSTS adds more hosts, e.g. a Cloudflare quick tunnel (comma separated).
     allowedDevOrigins: [

@@ -99,6 +99,13 @@ export interface IrisTaskDraftItem {
   estimatedMinutes: number;
   estimateReason?: string;
   priority: "low" | "medium" | "high";
+  priorityReason?: string;
+  /** ISO timestamp with the Asia/Dhaka offset, or null when there is no assignee to suggest for. */
+  dueAt?: string | null;
+  dueLabel?: string;
+  deadlineSource?: "stated" | "suggested" | "none";
+  deadlineText?: string;
+  deadlineNote?: string;
   assignees: IrisDraftAssignee[];
   unresolvedMentions?: IrisUnresolvedMention[];
   status?: "open" | "confirmed" | "discarded";
@@ -127,6 +134,7 @@ export interface ConfirmTaskDraftsInput {
     estimatedMinutes: number;
     priority: "low" | "medium" | "high";
     assigneeIds: Array<string | number>;
+    dueAt?: string | null;
   }>;
 }
 

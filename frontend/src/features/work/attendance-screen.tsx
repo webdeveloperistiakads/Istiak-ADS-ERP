@@ -23,6 +23,7 @@ import { CardHeader, GlassCard, StatCard } from "@/components/surface/glass-card
 import { DataTable } from "@/components/surface/data-table";
 import { Badge } from "@/components/surface/badge";
 import { DatePicker } from "@/components/surface/date-picker";
+import { TimePicker } from "@/components/surface/time-picker";
 import { Select } from "@/components/surface/select";
 import { SegmentedControl } from "@/components/surface/segmented-control";
 import { Button } from "@/components/ui/button";
@@ -627,22 +628,18 @@ export function AttendanceScreen() {
                     <div className="grid grid-cols-2 gap-4">
                       <div>
                         <label className="type-label mb-1.5 block">Login Time (HH:MM)</label>
-                        <Input
-                          type="time"
+                        <TimePicker
+                          id="edit-login-time"
                           value={editingRecord.checkIn}
-                          onChange={(e) =>
-                            setEditingRecord({ ...editingRecord, checkIn: e.target.value })
-                          }
+                          onChange={(checkIn) => setEditingRecord({ ...editingRecord, checkIn })}
                         />
                       </div>
                       <div>
                         <label className="type-label mb-1.5 block">Logout Time (HH:MM)</label>
-                        <Input
-                          type="time"
+                        <TimePicker
+                          id="edit-logout-time"
                           value={editingRecord.checkOut}
-                          onChange={(e) =>
-                            setEditingRecord({ ...editingRecord, checkOut: e.target.value })
-                          }
+                          onChange={(checkOut) => setEditingRecord({ ...editingRecord, checkOut })}
                         />
                       </div>
                     </div>

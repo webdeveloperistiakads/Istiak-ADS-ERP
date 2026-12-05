@@ -1,6 +1,6 @@
 # Backend (Django)
 
-Python 3.12+, Django 6.1 + DRF. Plan: [docs/backend/backend-plan.md](../docs/backend/backend-plan.md); wire contract: [docs/backend/api-contract.md](../docs/backend/api-contract.md).
+Python 3.12+, Django 5.1 + DRF (pinned for PostgreSQL 13.23, see `release/DEPLOY.md`). Plan: [docs/backend/backend-plan.md](../docs/backend/backend-plan.md); wire contract: [docs/backend/api-contract.md](../docs/backend/api-contract.md).
 
 > **Current local database: SQLite** (`DATABASE_URL=sqlite:///db.sqlite3` in `.env`), for local dev/tests only.
 > PostgreSQL is the real target; switch with the steps below as soon as the database role exists.
@@ -44,7 +44,9 @@ employees, departments, roles (B12b); other screens show
 
 ## Attendance sync (Stellar RAMS)
 
-`.\.venv\Scripts\python manage.py sync_stellar` still runs an immediate import and is safe to rerun.
+`.\.venv\Scripts\python manage.py sync_stellar --company istiak-ads` runs one import (`--company` is
+required when several companies exist). With `STELLAR_CLIENT=rams` it sends at most one RAMS request
+per 5 minutes (docs/backend/integrations/stellar-rams.md).
 The API route `POST /api/v1/admin/attendance/sync` instead records a `SyncRun` and database `Job`,
 returns 202 with a `SyncReceipt`, and lets `run_jobs` do the import. Poll
 `GET /api/v1/admin/attendance/sync-status?id=<sync-public-id>`; GET never triggers a sync. At most one

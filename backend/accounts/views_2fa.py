@@ -106,6 +106,18 @@ def _require_two_factor_on() -> None:
         raise ContractError(409, "conflict", message="2-step verification is turned off.")
 
 
+def _lock_for_new_codes(request) -> None:
+    """Call inside a transaction, before issuing a set.
+
+    Waits for any other change to this user's codes, then re-reads the sign-in: an admin reset
+    or a concurrent request may have revoked it, or spent its grant, in the meantime.
+    """
+    twofactor.lock_backup_codes(request.user)
+    request.auth.refresh_from_db()
+    if request.auth.revoked_at is not None:
+        raise ContractError(401, "unauthenticated")
+
+
 def _use_reauth(request) -> None:
     """The grant is one-use: spend it once the protected action succeeds."""
     challenge = request.auth
@@ -165,9 +177,11 @@ class TwoFactorConfirmView(APIView):
                     subject_type="user",
                     subject_public_id=user.username,
                 )
-        codes = twofactor.issue_backup_codes(user)
-        advance_challenge(request._request, request.auth, AuthStep.BACKUP_CODES)
-        twofactor.stash_display(request._request.session, codes)
+        with transaction.atomic():
+            _lock_for_new_codes(request)
+            codes = twofactor.issue_backup_codes(user)
+            advance_challenge(request._request, request.auth, AuthStep.BACKUP_CODES)
+            twofactor.stash_display(request._request.session, codes)
         return Response(session_user(user, AuthStep.BACKUP_CODES))
 
 
@@ -201,7 +215,10 @@ class BackupCodesReissueView(APIView):
         _guarded(
             request, user, "verify", lambda: twofactor.verify_totp(user, code), attempt_stage="totp"
         )
-        twofactor.stash_display(request._request.session, twofactor.issue_backup_codes(user))
+        with transaction.atomic():
+            _lock_for_new_codes(request)
+            codes = twofactor.issue_backup_codes(user)
+            twofactor.stash_display(request._request.session, codes)
         return Response(status=204)
 
 
@@ -225,7 +242,7 @@ class FinishOnboardingView(APIView):
 
 
 class VerifyView(APIView):
-    """TOTP or one unused backup code. `trustDevice` is accepted but never skips this step."""
+    """TOTP or a backup code. `trustDevice` is accepted but never skips this step."""
 
     permission_classes = [in_auth_step(AuthStep.VERIFY)]
 
@@ -238,7 +255,7 @@ class VerifyView(APIView):
             request,
             user,
             "verify",
-            lambda: twofactor.verify_second_factor(user, code),
+            lambda: twofactor.verify_second_factor(request, code, context="sign_in"),
             attempt_stage="totp" if twofactor.TOTP_RE.match(code) else "backup",
         )
         advance_challenge(request._request, request.auth, AuthStep.DONE)
@@ -264,7 +281,9 @@ class ReauthenticateView(APIView):
             if not user.check_password(values["currentPassword"]):
                 failed["password"] = True
                 return False
-            return not need_code or twofactor.verify_second_factor(user, values["code"])
+            return not need_code or twofactor.verify_second_factor(
+                request, values["code"], context=f"reauth:{values['purpose']}"
+            )
 
         _guarded(
             request,
@@ -291,18 +310,23 @@ class RegenerateBackupCodesView(APIView):
     def post(self, request):
         _require_two_factor_on()
         _require_reauth(request, "backup_codes")
-        with transaction.atomic():
-            codes = twofactor.issue_backup_codes(request.user)
-            _use_reauth(request)
         from dashboards.services import my_data
 
-        return _no_store(Response({"data": my_data(request.user), "backupCodes": codes}))
+        # Build the response before the commit: any failure leaves the old set (and the grant)
+        # in place instead of replacing codes the user never sees.
+        with transaction.atomic():
+            _lock_for_new_codes(request)
+            _require_reauth(request, "backup_codes")
+            codes = twofactor.issue_backup_codes(request.user)
+            _use_reauth(request)
+            data = my_data(request.user)
+        return _no_store(Response({"data": data, "backupCodes": codes}))
 
 
 class AuthenticatorMoveView(APIView):
     """me.execute moveAuthenticator (admins and employees).
 
-    Body `{"code": "XXXX-XXXX"}`: one unused backup code, consumed on success (no password).
+    Body `{"code": "XXXX-XXXX"}`: a backup code of the current set (no password).
     Body `{}` still works with an "authenticator_move" reauth grant.
 
     Starts controlled re-provisioning. The current challenge enters the two-factor setup step
@@ -328,7 +352,7 @@ class AuthenticatorMoveView(APIView):
                 request,
                 user,
                 "verify",
-                lambda: twofactor.consume_backup_code(user, code),
+                lambda: twofactor.use_backup_code(request, code, context="authenticator_move"),
                 attempt_stage="backup",
             )
         else:
@@ -463,8 +487,8 @@ class AdminResetTwoFactorView(APIView):
         reason = data.validated_data["reason"]
         with transaction.atomic():
             had_totp = twofactor.has_confirmed_totp(target)
+            twofactor.invalidate_backup_codes(target)  # first: it locks the user row
             twofactor.remove_totp(target)
-            twofactor.invalidate_backup_codes(target)
             _revoke_sign_ins(target)
             reset = TwoFactorReset.all_companies.create(
                 company_id=target.company_id,

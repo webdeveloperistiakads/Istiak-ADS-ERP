@@ -1,7 +1,15 @@
+from zoneinfo import ZoneInfo
+
+from django.conf import settings
 from rest_framework import serializers
 
 from accounts.security import password_problems
-from accounts.twofactor import is_code_shape, normalize_code, two_factor_enabled
+from accounts.twofactor import (
+    backup_code_status,
+    is_code_shape,
+    normalize_code,
+    two_factor_enabled,
+)
 
 
 def session_user(user, step: str) -> dict:
@@ -19,6 +27,13 @@ def session_user(user, step: str) -> dict:
         "authStep": step,
         "twoFactorEnabled": two_factor_enabled(),
     }
+    if user.role == "admin" and step == "done" and body["twoFactorEnabled"]:
+        # Admins have no profile payload; their settings page reads their own set's expiry here.
+        _, expires_at, expired = backup_code_status(user)
+        if expires_at:
+            zone = ZoneInfo(settings.BUSINESS_TIME_ZONE)
+            body["backupCodesExpireAt"] = expires_at.astimezone(zone).isoformat(timespec="minutes")
+            body["backupCodesExpired"] = expired
     employee = _employee_of(user)
     if employee is not None:
         body["employeeId"] = employee.employee_code

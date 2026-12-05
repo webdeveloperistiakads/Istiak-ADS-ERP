@@ -1,11 +1,12 @@
-"""TOTP (pyotp, Google Authenticator compatible) and one-use backup codes."""
+"""TOTP (pyotp, Google Authenticator compatible) and reusable, expiring backup codes."""
 
 import json
 import re
 import secrets
 import time
 import uuid
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pyotp
 from django.conf import settings
@@ -14,13 +15,15 @@ from django.db import transaction
 from django.utils import timezone
 
 from accounts.crypto import decrypt, encrypt
-from accounts.models import BackupCode, BackupCodeGeneration, TotpCredential
+from accounts.models import BackupCode, BackupCodeGeneration, TotpCredential, User
+from core.audit import record_audit
 
 ISSUER = "Istiak Ads"
 STEP_SECONDS = 30
 VALID_WINDOW = 1  # accept one 30-second step of clock skew either side
 SETUP_MINUTES = 10
 CODE_COUNT = 8
+BACKUP_CODE_YEARS = 5
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O/1/I
 DISPLAY_KEY = "backup_codes_display"
 
@@ -167,26 +170,73 @@ def remove_totp(user) -> None:
 
 # --- backup codes ---------------------------------------------------------------------------
 
+# One set of eight per user. A code can be used again and again until the set expires,
+# BACKUP_CODE_YEARS calendar years after `issued_at`, or until the set is replaced.
+# `BackupCode.used_at` was written when codes were one-use: such a code stays dead.
+
 
 def _new_code() -> str:
     chars = "".join(secrets.choice(CODE_ALPHABET) for _ in range(8))
     return f"{chars[:4]}-{chars[4:]}"
 
 
+def backup_codes_expire_at(issued_at: datetime) -> datetime:
+    """The first instant the set no longer works: same local date and time five years on.
+
+    Counted on the business calendar. A set issued on 29 February expires on 28 February.
+    """
+    local = issued_at.astimezone(ZoneInfo(settings.BUSINESS_TIME_ZONE))
+    year = local.year + BACKUP_CODE_YEARS
+    try:
+        expires = local.replace(year=year)
+    except ValueError:
+        expires = local.replace(year=year, day=28)
+    return expires.astimezone(UTC)
+
+
+def lock_backup_codes(user) -> None:
+    """Serialize everything that checks or replaces one user's codes, until the transaction ends.
+
+    The lock is on the user row because it exists even when the user has no set yet.
+    NO KEY UPDATE leaves inserts that merely reference the user (audit, attempts) unblocked.
+    """
+    User.objects.select_for_update(no_key=True).values_list("pk", flat=True).get(pk=user.pk)
+
+
+def current_generation(user) -> BackupCodeGeneration | None:
+    """The newest set, unless it was revoked. An older set is never current again."""
+    newest = BackupCodeGeneration.all_companies.filter(user=user).order_by("-pk").first()
+    return newest if newest and newest.invalidated_at is None else None
+
+
+def backup_code_status(user) -> tuple[int, datetime | None, bool]:
+    """(codes that work now, expiry of the current set or None, whether it has expired)."""
+    generation = current_generation(user)
+    if generation is None:
+        return 0, None, False
+    expires_at = backup_codes_expire_at(generation.issued_at)
+    if timezone.now() >= expires_at:
+        return 0, expires_at, True
+    usable = BackupCode.all_companies.filter(
+        user=user, generation=generation, used_at__isnull=True
+    ).count()
+    return usable, expires_at, False
+
+
 def issue_backup_codes(user) -> list[str]:
     """Replace the user's codes with a new generation of eight. Returns the raw codes once."""
-    now = timezone.now()
     codes: list[str] = []
     while len(codes) < CODE_COUNT:
         code = _new_code()
         if code not in codes:
             codes.append(code)
     with transaction.atomic():
-        BackupCodeGeneration.all_companies.select_for_update().filter(
-            user=user, invalidated_at__isnull=True
-        ).update(invalidated_at=now)
+        invalidate_backup_codes(user)  # takes the lock, held until the new set is committed
         generation = BackupCodeGeneration.all_companies.create(
-            company_id=user.company_id, user=user, generation_uuid=uuid.uuid4(), issued_at=now
+            company_id=user.company_id,
+            user=user,
+            generation_uuid=uuid.uuid4(),
+            issued_at=timezone.now(),
         )
         BackupCode.all_companies.bulk_create(
             BackupCode(
@@ -201,36 +251,49 @@ def issue_backup_codes(user) -> list[str]:
     return codes
 
 
-def consume_backup_code(user, code: str) -> bool:
-    """Compare-and-consume one unused code of the active generation, atomically."""
+def use_backup_code(request, code: str, *, context: str) -> bool:
+    """Accept a code of the signed-in user's current, unexpired set, and audit the use.
+
+    Nothing is consumed and the expiry does not move. The audit row names the set, never the code.
+    """
     if not BACKUP_RE.match(code):
         return False
+    user = request.user
     with transaction.atomic():
-        candidates = list(
-            BackupCode.all_companies.select_for_update().filter(
-                user=user, used_at__isnull=True, generation__invalidated_at__isnull=True
-            )
+        lock_backup_codes(user)
+        generation = current_generation(user)
+        if generation is None:
+            return False
+        if timezone.now() >= backup_codes_expire_at(generation.issued_at):
+            return False
+        candidates = BackupCode.all_companies.filter(
+            user=user, generation=generation, used_at__isnull=True
         )
-        for candidate in candidates:
-            if check_password(code, candidate.code_hash):
-                updated = BackupCode.all_companies.filter(
-                    pk=candidate.pk, used_at__isnull=True
-                ).update(used_at=timezone.now())
-                return updated == 1
-    return False
+        if not any(check_password(code, candidate.code_hash) for candidate in candidates):
+            return False
+        record_audit(
+            request,
+            action="credentials.backup_code_used",
+            subject_type="user",
+            subject_public_id=user.username,
+            metadata={"context": context, "setId": str(generation.generation_uuid)},
+        )
+    return True
 
 
 def invalidate_backup_codes(user) -> None:
-    BackupCodeGeneration.all_companies.filter(user=user, invalidated_at__isnull=True).update(
-        invalidated_at=timezone.now()
-    )
+    with transaction.atomic():
+        lock_backup_codes(user)
+        BackupCodeGeneration.all_companies.filter(user=user, invalidated_at__isnull=True).update(
+            invalidated_at=timezone.now()
+        )
 
 
-def verify_second_factor(user, code: str) -> bool:
-    """TOTP or one unused backup code (shared by sign-in verify and reauthentication)."""
+def verify_second_factor(request, code: str, *, context: str) -> bool:
+    """TOTP or a backup code (shared by sign-in verify and reauthentication)."""
     if TOTP_RE.match(code):
-        return verify_totp(user, code)
-    return consume_backup_code(user, code)
+        return verify_totp(request.user, code)
+    return use_backup_code(request, code, context=context)
 
 
 # --- one-time display ------------------------------------------------------------------------

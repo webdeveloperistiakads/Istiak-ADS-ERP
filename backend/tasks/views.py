@@ -424,7 +424,8 @@ class StartWorkingView(APIView):
     def post(self, request, task_id):
         with transaction.atomic():
             task = get_scoped_or_404(
-                Task.objects.select_for_update()
+                # Lock the task only: PostgreSQL refuses to lock the nullable declined_by join.
+                Task.objects.select_for_update(of=("self",))
                 .select_related("employee__user", "created_by", "declined_by")
                 .filter(deleted_at__isnull=True),
                 public_id=task_id,
@@ -443,14 +444,16 @@ class StartWorkingView(APIView):
 
             before = _state(task)
             now = timezone.now()
-            due_at = compute_due_at(task.employee, now, task.estimated_minutes or 240)
-
             task.status = "in_progress"
             task.started_at = now
-            task.due_at = due_at
-            task.due_date = due_at.astimezone(business_tz()).date()
-            task.original_due = task.due_date
-            task.due_time = due_at.astimezone(business_tz()).time().replace(second=0, microsecond=0)
+            # A deadline the admin approved wins; otherwise count working time from now.
+            if task.due_at is None:
+                due_at = compute_due_at(task.employee, now, task.estimated_minutes or 240)
+                local = due_at.astimezone(business_tz())
+                task.due_at = due_at
+                task.due_date = local.date()
+                task.original_due = task.due_date
+                task.due_time = local.time().replace(second=0, microsecond=0)
             task.save()
 
             _event(request, task, "started", before, _state(task))
@@ -484,7 +487,8 @@ class DeclineTaskView(APIView):
     def post(self, request, task_id):
         with transaction.atomic():
             task = get_scoped_or_404(
-                Task.objects.select_for_update()
+                # Lock the task only: PostgreSQL refuses to lock the nullable declined_by join.
+                Task.objects.select_for_update(of=("self",))
                 .select_related("employee__user", "created_by", "declined_by")
                 .filter(deleted_at__isnull=True),
                 public_id=task_id,

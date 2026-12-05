@@ -1,9 +1,10 @@
 import {
   BACKUP_CODE_COUNT,
+  backupCodeExpiry,
   backupCodesLeft,
   type BackupCodeState,
+  checkBackupCode,
   clearedBackupCodes,
-  consumeBackupCode,
   generateBackupCodes,
   issueBackupCodes,
   partlyUsed,
@@ -19,11 +20,14 @@ import { readPhase8, writePhase8 } from "./phase8-store";
  * the counts match the demo data ("1 of 8 left" for one employee).
  */
 
+const SEED_ISSUED_AT = new Date("2026-06-01T10:00:00+06:00");
+
 function seedState(accountKey: string): BackupCodeState {
   const fixture = initialAdmin().security.find((item) => item.employeeId === accountKey);
   const left = Math.min(BACKUP_CODE_COUNT, fixture?.backupCodesLeft ?? BACKUP_CODE_COUNT);
   if (left === 0) return clearedBackupCodes();
-  return partlyUsed(issueBackupCodes(accountKey, demoCodes), BACKUP_CODE_COUNT - left);
+  const seeded = issueBackupCodes(accountKey, demoCodes, undefined, SEED_ISSUED_AT);
+  return partlyUsed(seeded, BACKUP_CODE_COUNT - left);
 }
 
 function stateOf(accountKey: string): BackupCodeState {
@@ -40,12 +44,13 @@ export function codesLeft(accountKey: string): number {
   return backupCodesLeft(stateOf(accountKey));
 }
 
-/** Signs in with a backup code: true once, false for a used, old or unknown code. */
-export function spendBackupCode(accountKey: string, code: string): boolean {
-  const next = consumeBackupCode(accountKey, stateOf(accountKey), code);
-  if (!next) return false;
-  save(accountKey, next);
-  return true;
+export function codeExpiry(accountKey: string) {
+  return backupCodeExpiry(stateOf(accountKey));
+}
+
+/** True for a code of the current set; false for an expired, replaced or unknown one. */
+export function acceptsBackupCode(accountKey: string, code: string): boolean {
+  return checkBackupCode(accountKey, stateOf(accountKey), code);
 }
 
 /** After authenticator setup: the eight codes shown on the Backup codes step. */

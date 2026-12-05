@@ -11,7 +11,7 @@ Last verified: 2026-11-25
 | Health endpoint (`/api/v1/health`) | **OK** | Verifies DB connectivity (`{"status": "ok", "database": "ok"}`, `503` if DB unreachable) |
 | Demo logins & data | **OK** | `demo-logins.tsx` removed from `/login`; `seed_demo` refuses `DEBUG=False`; `next.config.ts` forces `http` mode in production builds |
 | Iris AI provider | **OK** | Configurable via `IRIS_ENABLED`, `IRIS_LLM_PROVIDER` (`ollama` \| `openai_compatible`), `IRIS_LLM_BASE_URL`, `IRIS_LLM_API_KEY`, `IRIS_TEXT_MODEL`; degrades gracefully if disabled/offline |
-| cPanel packaging & runbook | **OK** | `backend/passenger_wsgi.py`, `backend/.env.production.example`, `frontend/public/.htaccess`, `scripts/build_release.ps1`, `scripts/generate_secrets.py`, `scripts/backup_db.sh`, `docs/deploy/DEPLOY.md`, `docs/deploy/iris-ai-hosting.md` |
+| cPanel packaging & runbook | **OK** | `backend/passenger_wsgi.py`, `backend/.env.production.example`, `frontend/public/.htaccess`, `scripts/build_release.py`, `scripts/generate_secrets.py`, `scripts/backup_db.sh`, `release/DEPLOY.md`, `docs/deploy/iris-ai-hosting.md` |
 | Two-Factor Authentication (`TWO_FACTOR_ENABLED`) | **OK** | Defaults to `True` in `prod.py`; `AccountsConfig.ready()` logs a startup `WARNING` if `TWO_FACTOR_ENABLED=False` while `DEBUG=False` |
 | Database (`DATABASE_URL` / PostgreSQL) | **OK (NEEDS OWNER for prod DB)** | `psycopg[binary]==3.3.9` pinned in `backend/requirements.txt`; owner provisions cPanel PostgreSQL and sets `DATABASE_URL` |
 
@@ -68,11 +68,14 @@ Last verified: 2026-11-25
 Add this cron entry in cPanel Cron Jobs (adjust paths for your cPanel user and virtualenv):
 
 ```cron
-*/5 * * * * DJANGO_SETTINGS_MODULE=config.settings.prod /home/<cpanel_user>/virtualenv/istiak-ads/backend/3.12/bin/python /home/<cpanel_user>/istiak-ads/backend/manage.py sync_stellar >> /home/<cpanel_user>/logs/sync_stellar.log 2>&1
+*/5 * * * * cd <app root> && <venv python> manage.py sync_stellar --company istiak-ads >> <log file> 2>&1
 ```
 
+The packaged `manage.py` already uses the production settings.
+
 - `sync_stellar` uses a file lock (`stellar_sync.lock`) so overlapping cron runs exit cleanly.
-- Machine user list refresh (`sync_machine_users_for_company`) is throttled to at most once per hour during scheduled syncs.
+- RAMS allows one request per 5 minutes per IP. Each run sends at most one: a punch pull, or about
+  hourly the machine user list instead. A shared guard file in `LOG_DIR` enforces the gap.
 
 ## 7. Demo Data & Initial Admin Creation
 

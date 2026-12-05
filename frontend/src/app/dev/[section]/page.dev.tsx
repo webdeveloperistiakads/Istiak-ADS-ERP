@@ -4,9 +4,7 @@ import { t } from "@/lib/i18n";
 import { DesignSystemPage } from "./design-system-page";
 
 export function generateStaticParams() {
-  return process.env.NODE_ENV === "production"
-    ? [{ section: "__dev-only__" }]
-    : [{ section: "design-system" }];
+  return [{ section: "design-system" }];
 }
 
 export const dynamicParams = false;
@@ -19,6 +17,6 @@ export function generateMetadata(): Metadata {
 }
 
 export default function Page({ params }: { params: { section: string } }) {
-  if (process.env.NODE_ENV === "production" || params.section !== "design-system") notFound();
+  if (params.section !== "design-system") notFound();
   return <DesignSystemPage />;
 }

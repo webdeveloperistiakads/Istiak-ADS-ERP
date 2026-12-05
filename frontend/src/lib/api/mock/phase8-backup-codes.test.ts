@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BACKUP_CODE_COUNT,
+  backupCodeExpiry,
   backupCodesLeft,
+  checkBackupCode,
   clearedBackupCodes,
-  consumeBackupCode,
   generateBackupCodes,
   issueBackupCodes,
 } from "@/lib/auth/backup-codes";
@@ -39,28 +40,41 @@ describe("backup code logic", () => {
     expect(new Set(generateBackupCodes(repeating)).size).toBe(8);
   });
 
-  it("spends a code once, forgiving case and spaces", () => {
+  it("accepts a code again and again, forgiving case and spaces", () => {
     const state = issueBackupCodes("A", demoCodes);
+    expect(checkBackupCode("A", state, " 4k7q-9mz2 ")).toBe(true);
+    expect(checkBackupCode("A", state, "4K7Q-9MZ2")).toBe(true);
     expect(backupCodesLeft(state)).toBe(8);
-    const used = consumeBackupCode("A", state, " 4k7q-9mz2 ")!;
-    expect(backupCodesLeft(used)).toBe(7);
-    expect(consumeBackupCode("A", used, "4K7Q-9MZ2")).toBeNull();
-    expect(consumeBackupCode("A", used, "ZZZZ-ZZZZ")).toBeNull();
-    expect(consumeBackupCode("A", used, "739184")).toBeNull();
+    expect(checkBackupCode("A", state, "ZZZZ-ZZZZ")).toBe(false);
+    expect(checkBackupCode("A", state, "739184")).toBe(false);
     // Another account's identical code list has different digests.
-    expect(consumeBackupCode("B", used, "T8XD-3PLN")).toBeNull();
+    expect(checkBackupCode("B", state, "T8XD-3PLN")).toBe(false);
+  });
+
+  it("expires exactly five calendar years after issue", () => {
+    const state = issueBackupCodes("A", demoCodes, undefined, new Date("2028-02-29T12:00:00+06:00"));
+    const expiry = new Date("2033-02-28T12:00:00+06:00");
+    const before = new Date(expiry.getTime() - 1);
+    expect(checkBackupCode("A", state, demoCodes[0], before)).toBe(true);
+    expect(checkBackupCode("A", state, demoCodes[0], expiry)).toBe(false);
+    expect(backupCodesLeft(state, expiry)).toBe(0);
+    expect(backupCodeExpiry(state, expiry)).toEqual({
+      backupCodesExpireAt: "2033-02-28T12:00+06:00",
+      backupCodesExpired: true,
+    });
   });
 
   it("makes every old code useless after a new set or a reset", () => {
     const first = issueBackupCodes("A", demoCodes);
-    const next = issueBackupCodes("A", generateBackupCodes(), consumeBackupCode("A", first, demoCodes[0])!);
+    const next = issueBackupCodes("A", generateBackupCodes(), first);
     expect(next.generationId).toBe(2);
     expect(backupCodesLeft(next)).toBe(8);
-    expect(demoCodes.every((code) => consumeBackupCode("A", next, code) === null)).toBe(true);
+    expect(demoCodes.some((code) => checkBackupCode("A", next, code))).toBe(false);
     // The same codes issued again are a new generation with new digests.
     expect(issueBackupCodes("A", demoCodes, first).codeDigests).not.toEqual(first.codeDigests);
     const cleared = clearedBackupCodes(next);
     expect(backupCodesLeft(cleared)).toBe(0);
+    expect(backupCodeExpiry(cleared)).toEqual({});
     expect(cleared.generationId).toBe(3);
   });
 });
@@ -72,16 +86,19 @@ describe("backup codes in the mock API", () => {
     expect(demoCodes).toContain("4K7Q-9MZ2");
   });
 
-  it("accepts each backup code once and counts down from 8", async () => {
+  it("accepts a backup code repeatedly without using it up", async () => {
     await expect(loginWith("4K7Q-9MZ2")).resolves.toMatchObject({ authStep: "done" });
-    expect((await api.me.get()).security.backupCodesLeft).toBe(7);
-    await expect(loginWith("4K7Q-9MZ2")).rejects.toMatchObject({ code: "invalid_code" });
-    await expect(api.auth.verifyCode("T8XD-3PLN")).resolves.toMatchObject({ authStep: "done" });
-    expect((await api.me.get()).security.backupCodesLeft).toBe(6);
-    // Another account still has all of its own codes.
+    await expect(loginWith("4K7Q-9MZ2")).resolves.toMatchObject({ authStep: "done" });
+    const { security } = await api.me.get();
+    expect(security.backupCodesLeft).toBe(8);
+    expect(security.backupCodesExpireAt).toBe("2031-06-01T10:00+06:00");
+    // The admin sees their own set's expiry on the session.
     await api.auth.logout();
     await api.auth.login("sadia.karim", "Glass@Sky7");
-    await expect(api.auth.verifyCode("4K7Q-9MZ2")).resolves.toMatchObject({ authStep: "done" });
+    await expect(api.auth.verifyCode("4K7Q-9MZ2")).resolves.toMatchObject({
+      authStep: "done",
+      backupCodesExpireAt: "2031-06-01T10:00+06:00",
+    });
   });
 
   it("regenerates eight new codes and stops every old one", async () => {
@@ -98,9 +115,8 @@ describe("backup codes in the mock API", () => {
       await api.auth.logout();
     }
     await expect(loginWith(codes[0])).resolves.toMatchObject({ authStep: "done" });
-    await expect(loginWith(codes[0])).rejects.toMatchObject({ code: "invalid_code" });
+    await expect(loginWith(codes[0])).resolves.toMatchObject({ authStep: "done" });
     // A second regeneration replaces the first set too.
-    await api.auth.verifyCode("739184");
     await api.me.execute({ kind: "regenerateBackupCodes" });
     await expect(loginWith(codes[1])).rejects.toMatchObject({ code: "invalid_code" });
   }, 20_000);

@@ -8,6 +8,7 @@ client. No code path here can reach the unconfirmed RAMS cloud API.
 import uuid
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -81,6 +82,11 @@ def run_sync_job(job: Job) -> None:
         raise ValueError("Attendance sync jobs need a company.")
     run = SyncRun.all_companies.get(company=job.company, public_id=job.payload["runId"])
     if run.status != "queued":  # replay after a stale/duplicated reservation
+        return
+    if settings.STELLAR_CLIENT != "fake":  # never import test punches into real data
+        run.status, run.safe_error_code = "failed", "FakeSyncDisabled"
+        run.finished_at = timezone.now()
+        run.save(update_fields=["status", "safe_error_code", "finished_at", "updated_at"])
         return
     with tenant_context(job.company):
         sync_company(

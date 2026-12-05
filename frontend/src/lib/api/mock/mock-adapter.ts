@@ -12,12 +12,12 @@ import { mockCheckOtp } from "@/lib/auth/otp";
 import { isPasswordValid } from "@/lib/auth/password-rules";
 import { sumPoints } from "@/lib/payroll";
 import { MOCK_MONTH, todayDate } from "@/lib/clock";
-import type { AppNotification, AuthStep, SessionUser } from "@/types";
+import type { AppNotification, AttendanceCorrection, AuthStep, SessionUser } from "@/types";
 import { ApiError, type ApiClient } from "../types";
 import type { Branding } from "../admin-c-types";
 import { logoFileProblem } from "@/lib/branding/logo-rules";
 import { backupCodes, twoFactorSetup } from "./data/auth";
-import { issueSetupCodes, regenerateCodes, spendBackupCode } from "./backup-code-store";
+import { acceptsBackupCode, codeExpiry, issueSetupCodes, regenerateCodes } from "./backup-code-store";
 import { demoOtp, findDemoAccount, type DemoAccount } from "./data/demo-accounts";
 import { notifications, shellStatus } from "./data/shell";
 import { readPeople, writePeople } from "./store";
@@ -70,7 +70,7 @@ import type { Notice } from "../phase8-types";
  *   ayesha.siddika → employee, first-login flow
  * Mock checks:
  *   unknown username or wrong password → "Incorrect username or password"
- *   2FA code → the fixed demo OTP, or one of the account's eight backup codes (each works once)
+ *   2FA code → the fixed demo OTP, or one of the account's eight backup codes (reusable)
  *   2FA setup → only the demo OTP confirms a new authenticator, never a backup code
  *   5 wrong attempts → locked for 15 minutes
  * Only the username and the sign-in step are kept (sessionStorage), so a reload
@@ -122,6 +122,7 @@ function toUser(account: DemoAccount, step: AuthStep): SessionUser {
       avatarTone: "sky",
       firstLogin: false,
       authStep: step,
+      ...(step === "done" ? codeExpiry(accountKey(account)) : {}),
     };
   }
   // Keep mock sign-in identities stable even when their username is edited.
@@ -272,9 +273,9 @@ function accountKey(account: DemoAccount): string {
   return account.employeeId ?? account.username;
 }
 
-/** Every-login verify: the demo OTP, or an unused backup code, which is then spent. */
+/** Every-login verify: the demo OTP, or a code of the current backup set. */
 function isValidSecondFactor(account: DemoAccount, code: string): boolean {
-  return mockCheckOtp(code, demoOtp) || spendBackupCode(accountKey(account), code);
+  return mockCheckOtp(code, demoOtp) || acceptsBackupCode(accountKey(account), code);
 }
 
 const LOGO_KEY = "istiak-mock-logo";
@@ -583,8 +584,8 @@ export const mockAdapter: ApiClient = {
       }
       const lock = currentLockState(session.lock, Date.now());
       if (isLocked(lock, Date.now())) return fail(lockedError(lock));
-      // Same as the server: the backup code is spent; the old authenticator stays live.
-      if (!spendBackupCode(accountKey(account), code)) {
+      // Same as the server: the code is not consumed; the old authenticator stays live.
+      if (!acceptsBackupCode(accountKey(account), code)) {
         const { next, error } = wrongAttempt(lock, "invalid_code");
         writeSession({ ...session, lock: next });
         return fail(error);
@@ -853,10 +854,10 @@ export const mockAdapter: ApiClient = {
       ),
     edit: async () => delay({ employeeId: "IA-1024", date: "2026-11-23", status: "on_time", source: "admin_edit" }),
     corrections: async () => delay([]),
-    approveCorrection: async () => delay({} as any),
-    rejectCorrection: async () => delay({} as any),
+    approveCorrection: async () => delay({} as AttendanceCorrection),
+    rejectCorrection: async () => delay({} as AttendanceCorrection),
     myCorrections: async () => delay([]),
-    requestCorrection: async () => delay({} as any),
+    requestCorrection: async () => delay({} as AttendanceCorrection),
   },
   fingerprint: {
     employees: async () => delay([]),

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { httpAdapter } from "./http-adapter";
+import { setCsrfToken } from "./fetcher";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -17,7 +18,7 @@ let calls: { url: string; method: string; body?: unknown }[] = [];
 
 function serve(...answers: Response[]) {
   calls = [];
-  vi.stubGlobal("document", { cookie: "XSRF-TOKEN=t" });
+  setCsrfToken("t");
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
@@ -39,6 +40,7 @@ describe("http auth adapter", () => {
     const done = { ...sadia, authStep: "done" };
     serve(
       json(200, sadia),
+      json(200, { csrfToken: "after-login" }),
       json(200, done),
       json(200, { ...sadia, authStep: "two_factor_setup" }),
       json(200, { setupKey: "ABCD EFGH", otpauthUri: "otpauth://totp/x" }),
@@ -67,6 +69,7 @@ describe("http auth adapter", () => {
         method: "POST",
         body: { username: "sadia.karim", password: "Glass@Sky7", remember: false },
       },
+      { url: "/api/v1/auth/csrf", method: "GET", body: undefined },
       { url: "/api/v1/auth/verify", method: "POST", body: { code: "123456", trustDevice: true } },
       { url: "/api/v1/auth/password", method: "POST", body: { newPassword: "New@Pass9" } },
       { url: "/api/v1/auth/two-factor/setup", method: "GET", body: undefined },
@@ -241,7 +244,7 @@ describe("http credential handoff and re-check", () => {
 describe("http branding and Stellar settings", () => {
   it("reads branding, uploads the logo as multipart and builds a versioned logo URL", async () => {
     const sent: { url: string; method: string; body: unknown; headers: Record<string, string> }[] = [];
-    vi.stubGlobal("document", { cookie: "XSRF-TOKEN=t" });
+    setCsrfToken("t");
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string, init: RequestInit) => {

@@ -2,15 +2,18 @@
 
 import datetime as dt
 import json
+import logging
 import re
 from contextlib import closing
 from pathlib import Path
 
-from ai.client import get_client
+from ai.client import AIUnavailable, get_client
 from assistant.context import context_json
 from assistant.models import Message
 from assistant.tools import describe, parse_arguments, run_tool, tool_specs
 from attendance.policy import business_today
+
+logger = logging.getLogger(__name__)
 
 OFFLINE_MESSAGE = "Iris is offline right now"
 HISTORY_LIMIT = 12
@@ -131,6 +134,7 @@ def _tool_message(calls) -> dict:
                 "id": call["id"] or f"call_{index}",
                 "type": "function",
                 "function": {"name": call["name"], "arguments": call["arguments"] or "{}"},
+                **({"extra_content": call["extra_content"]} if "extra_content" in call else {}),
             }
             for index, call in enumerate(calls)
         ],
@@ -193,7 +197,9 @@ def answer_events(user, conversation, message: str, channel: str = "app"):
                 emitted = True
                 yield ("delta", word)
             break
-    except Exception:
-        pass  # offline, slow client, malformed stream: degrade below
+    except AIUnavailable as exc:
+        logger.warning("Iris text model unavailable: %s", exc)
+    except Exception as exc:  # malformed stream, tool failure: degrade below
+        logger.warning("Iris answer failed: %s", type(exc).__name__)
     if not emitted:
         yield ("delta", OFFLINE_MESSAGE)

@@ -114,7 +114,7 @@ ROUTES: dict[str, RouteSpec] = {
         "POST", "/api/v1/admin/payroll/2026-10/finalize"
     ),
     "api/v1/health": route("GET", "/api/v1/health", 200),
-    "api/v1/auth/csrf": route("GET", "/api/v1/auth/csrf", 204),
+    "api/v1/auth/csrf": route("GET", "/api/v1/auth/csrf", 200),
     "api/v1/auth/me": route("GET", "/api/v1/auth/me"),
     "api/v1/auth/login": route("POST", "/api/v1/auth/login", 422),
     "api/v1/auth/logout": route("POST", "/api/v1/auth/logout"),

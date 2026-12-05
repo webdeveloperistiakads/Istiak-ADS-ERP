@@ -79,7 +79,7 @@ cannot keep using old sessions. In-company `on_leave` employment status does not
 | 409 | `validation` | **Existing period-store exception:** submitted period edit or stale-source submission. Preserve it in v1. |
 | 422 | `validation` | Invalid shape/reference/range, unsupported command, empty report, incomplete review, open period, etc. |
 | 422 | `invalid_credentials` | Wrong password/current password, generic account failure; login includes `attemptsLeft` before lock. |
-| 422 | `invalid_code` | Wrong TOTP or invalid/used/old backup code; login verification includes `attemptsLeft`. |
+| 422 | `invalid_code` | Wrong TOTP, or a wrong/expired/replaced backup code; login verification includes `attemptsLeft`. |
 | 423 | `locked` | Fifth wrong attempt starts 15-minute lock; include integer ceiling `lockedMinutes` and `Retry-After`. Correct credentials do not bypass it. |
 | 419 | `csrf_token_mismatch` | Live transport addition. Fetch a fresh CSRF cookie once; retry a mutation only with its original idempotency key. |
 | 429 | `rate_limited` | Live request-rate limit, separate from account lock; preserve `Retry-After`. |
@@ -150,7 +150,7 @@ parameters, not GET bodies. All protected rows share the access/error rules abov
 | `auth.confirmTwoFactor` | POST | `/auth/two-factor/confirm` | O:two_factor_setup | `{"code":"123456"}` | [SessionUser](#json-sessionuser) | Auth: TOTP only -> backup_codes |
 | `auth.backupCodes` | GET | `/auth/backup-codes` | O:backup_codes | `none` | `string[]` | Auth: consume one-time display, not a reusable code archive |
 | `auth.finishOnboarding` | POST | `/auth/onboarding/finish` | O:backup_codes | `{}` | [SessionUser](#json-sessionuser) | Auth: display acknowledged -> done |
-| `auth.verifyCode` | POST | `/auth/verify` | O:verify | `{"code":"AB12-CD34","trustDevice":false}` | [SessionUser](#json-sessionuser) | Auth: TOTP or one-use backup -> done |
+| `auth.verifyCode` | POST | `/auth/verify` | O:verify | `{"code":"AB12-CD34","trustDevice":false}` | [SessionUser](#json-sessionuser) | Auth: TOTP or a current backup code -> done |
 | `auth.requestPasswordReset` | POST | `/auth/password-reset-requests` | P | `{"username":"example.user"}` | `void` | Auth: generic response, notify admin privately |
 | `settings.get` | GET | `/admin/settings/company` | A | `none` | [CompanySettings](#json-companysettings) | Settings safe subset |
 | `shell.status` | GET | `/admin/shell/status` | A | `none` | [ShellStatus](#json-shellstatus) | Admin only, employee shell does not call |
@@ -189,7 +189,7 @@ parameters, not GET bodies. All protected rows share the access/error rules abov
 | `me.execute:saveComplaintDraft` | PUT | `/me/complaint-draft` | E | [ComplaintInput](#json-complaintinput) | [MyCommandResult](#json-mycommandresult) | Complaint draft permits empty subject/body |
 | `me.execute:sendComplaint` | POST | `/me/complaints` | E | [ComplaintInput](#json-complaintinput) | [MyCommandResult](#json-mycommandresult) | Complaints: commit complaint, clear draft, notify once |
 | `me.execute:changePassword` | POST | `/me/password` | E | `{"current":"Old@Pass8","next":"New@Pass9"}` | [MyCommandResult](#json-mycommandresult) | Auth: real password hash, revoke other sessions |
-| `me.execute:moveAuthenticator` | POST | `/me/security/authenticator/move` | A/E | `{"code":"ABCD-EFGH"}` (or `{}` with recent reauth) | [MyCommandResult](#json-mycommandresult) (admin: `{"data": AdminData}`) | Change authenticator: one unused backup code is consumed, no password; wrong/used code 422 `invalid_code`, 10/min/IP and 5-failure lock like verify; audited. Session moves to `two_factor_setup` (setup/QR/confirm/backup-codes/finish); old authenticator works until the new TOTP is confirmed; confirm issues 8 new backup codes (old set invalid) and signs out other sessions |
+| `me.execute:moveAuthenticator` | POST | `/me/security/authenticator/move` | A/E | `{"code":"ABCD-EFGH"}` (or `{}` with recent reauth) | [MyCommandResult](#json-mycommandresult) (admin: `{"data": AdminData}`) | Change authenticator: a current backup code, not consumed, no password; wrong/expired/replaced code 422 `invalid_code`, 10/min/IP and 5-failure lock like verify; audited. Session moves to `two_factor_setup` (setup/QR/confirm/backup-codes/finish); old authenticator works until the new TOTP is confirmed; confirm issues 8 new backup codes (old set invalid) and signs out other sessions |
 | `me.execute:regenerateBackupCodes` | POST | `/me/security/backup-codes/regenerate` | E | `{}` | [MyCommandResult](#json-mycommandresult) | Recent reauth; backupCodes property returned exactly once |
 | `tasks.mine` | GET | `/me/tasks` | E | `none` | [WorkTask[]](#json-worktask) | Tasks |
 | `tasks.create` | POST | `/me/tasks` | E | [TaskInput](#json-taskinput) | [WorkTask](#json-worktask) | Tasks: owner derived |
@@ -245,6 +245,12 @@ and a consumed time-step guard. Setup accepts TOTP only. Backup format is four u
 four alphanumerics; trim and uppercase, verify a hash and consume it atomically. Issue exactly eight unique random codes.
 Five wrong password or verification attempts lock the account/challenge for 15 minutes, with durable per-identifier
 counters and independent IP throttles; no global counter shared by all accounts. Challenge expires after 10 minutes.
+**Backup-code lifetime.** A set of eight is valid until the same Dhaka date and time five calendar years after it
+was issued (29 February → 28 February); at or after that instant every code is refused. A successful use neither
+consumes a code nor moves the expiry, and is audited as `credentials.backup_code_used` with `context` and `setId`,
+never the code. Issuing a new set (regenerate, reissue, authenticator setup/move) or an admin 2FA reset stops every
+earlier code at once. Codes consumed by earlier one-use releases stay refused.
+
 TOTP and backup-code failures use the same account verify counter across challenges/modes; setup/reauth also enforce
 bounded failure handling (the mock's setup confirmation currently does not count failures).
 `remember` and `trustDevice` are accepted booleans for compatibility but **do not bypass TOTP on any login**.
@@ -350,9 +356,9 @@ They are counted separately from the 88 compatibility endpoints.
 
 | HTTP | Path | Access | Request JSON | Response JSON | Purpose |
 | --- | --- | --- | --- | --- | --- |
-| GET | `/api/v1/auth/csrf` | P | none | 204, cookies | First-party CSRF bootstrap. |
+| GET | `/api/v1/auth/csrf` | P | none | 200 `{csrfToken}`, cookies; `no-store` | CSRF bootstrap. The client sends the body token as `X-XSRF-TOKEN`, keeps it in memory and refreshes it after login. |
 | POST | `/api/v1/admin/employees/{id}/temporary-password` | A + recent reauth | `{"temporaryPassword":"Example@Pass8","reason":"In-person handoff"}` | 204 | Set hash/force change, revoke old sessions/challenges/TOTP setup as appropriate; never echo password. |
-| POST | `/api/v1/auth/reauthenticate` | S | `{"currentPassword":"Example@Pass8","code":"123456","purpose":"backup_codes"}` | 204 + short session grant | Verify password and TOTP/unused backup, grant purpose-bound step-up for 5 minutes. No bearer token. With `TWO_FACTOR_ENABLED=false`, `code` is omitted and the password alone grants the step-up. |
+| POST | `/api/v1/auth/reauthenticate` | S | `{"currentPassword":"Example@Pass8","code":"123456","purpose":"backup_codes"}` | 204 + short session grant | Verify password and TOTP/current backup code, grant purpose-bound step-up for 5 minutes. No bearer token. With `TWO_FACTOR_ENABLED=false`, `code` is omitted and the password alone grants the step-up. |
 | GET | `/api/v1/auth/two-factor/qr` | O:two_factor_setup | none | private `image/svg+xml` | Real scannable QR generated locally from the setup URI; no third-party QR service. |
 | POST | `/api/v1/auth/backup-codes/reissue` | O:backup_codes | `{"code":"123456"}` | 204 | Explicit confirmed replacement after lost one-time display; TOTP proof, invalidate all old codes. |
 | PUT | `/api/v1/admin/integrations/stellar` | A + recent reauth | `{"account":"provider-account","credential":"write-only-secret"}` | `{"configured":true}` | Settings → Stellar API "Save credential" (after "Confirm it's you"). Fernet-encrypted, never read back; `sync_stellar` and queued syncs prefer the saved account/credential over `.env`. The RAMS client itself is still unimplemented (vendor API unconfirmed). |
@@ -414,7 +420,7 @@ the login stays credential-pending with an unusable hash. The Add Employee form 
 re-issue one through the supplemental `temporary-password` endpoint ("Reset password" on the employee edit screen).
 
 Recent re-check (B17-1, resolved): the frontend's single "Confirm it's you" dialog posts `/auth/reauthenticate`
-(password + TOTP or one unused backup code) before every grant-gated action: `regenerateBackupCodes` (`backup_codes`),
+(password + TOTP or a current backup code) before every grant-gated action: `regenerateBackupCodes` (`backup_codes`),
 admin `temporary-password` and admin `two-factor/reset` (`credential_admin`). Grants are one-use and last 5 minutes;
 gated endpoints return 403 `forbidden` without one. Move-authenticator keeps the backup-code body in the UI (the `{}` +
 `authenticator_move` grant form remains server-side only); it completes a new TOTP challenge before replacing the old
@@ -1938,6 +1944,9 @@ export interface SessionUser {
   /** Server switch TWO_FACTOR_ENABLED. false: login/new-password go straight to "done", reauth is
    *  password-only, and authenticator move / backup-code regenerate return 409 conflict. */
   twoFactorEnabled: boolean;
+  /** Admins only, signed in: when their current backup-code set stops working. */
+  backupCodesExpireAt?: string;
+  backupCodesExpired?: boolean;
 }
 
 export type AuthStep = "new_password" | "two_factor_setup" | "backup_codes" | "verify" | "done";
@@ -2423,7 +2432,11 @@ export interface ComplaintInput {
 }
 
 export interface MySecurity {
+  /** Codes that work now: 0 once the set has expired. */
   backupCodesLeft: number;
+  /** When the current set stops working, `YYYY-MM-DDTHH:mm+06:00`. Missing: no current set. */
+  backupCodesExpireAt?: string;
+  backupCodesExpired?: boolean;
   /** `YYYY-MM-DDTHH:mm` of the last sign-in. */
   lastLogin?: string;
   passwordChangedOn: string;

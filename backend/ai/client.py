@@ -5,6 +5,7 @@ degrade instead of crashing. Stdlib only: no new dependency.
 """
 
 import json
+import urllib.error
 import urllib.request
 
 from django.conf import settings
@@ -14,12 +15,31 @@ class AIUnavailable(Exception):
     """The AI service could not give an answer in time."""
 
 
+# Some hosted APIs sit behind a firewall that rejects the default "Python-urllib" agent.
+USER_AGENT = "IstiakAdsERP-Iris/1.0"
+
+
+def _reason(error: Exception) -> str:
+    """Safe to log: the error type and HTTP status, never a URL, key, prompt or reply."""
+    if isinstance(error, urllib.error.HTTPError):
+        return f"HTTP {error.code}"
+    if isinstance(error, urllib.error.URLError):
+        return f"URLError ({type(error.reason).__name__})"
+    return type(error).__name__
+
+
 class ChatClient:
     def __init__(self, base_url, model, api_key="", timeout=20.0):
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.api_key = api_key
         self.timeout = timeout
+
+    def _headers(self) -> dict:
+        headers = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        return headers
 
     def stream(self, system: str, user: str):
         """Yield answer text deltas from the same OpenAI-compatible API, streamed."""
@@ -31,13 +51,10 @@ class ChatClient:
             "temperature": 0.2,
             "stream": True,
         }
-        headers = {"Content-Type": "application/json"}
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(body).encode(),
-            headers=headers,
+            headers=self._headers(),
             method="POST",
         )
         try:
@@ -54,7 +71,7 @@ class ChatClient:
                     if delta:
                         yield delta
         except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
-            raise AIUnavailable(type(e).__name__) from e
+            raise AIUnavailable(_reason(e)) from e
 
     def stream_chat(self, messages: list[dict], tools: list[dict] | None = None):
         """Stream one chat turn that may call tools.
@@ -67,13 +84,10 @@ class ChatClient:
         body = {"model": self.model, "messages": messages, "temperature": 0.2, "stream": True}
         if tools:
             body["tools"] = tools
-        headers = {"Content-Type": "application/json"}
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(body).encode(),
-            headers=headers,
+            headers=self._headers(),
             method="POST",
         )
         calls: dict[int, dict] = {}
@@ -94,6 +108,10 @@ class ChatClient:
                             part.get("index", len(calls)), {"id": "", "name": "", "arguments": ""}
                         )
                         call["id"] = part.get("id") or call["id"]
+                        if part.get("extra_content"):
+                            # Provider data (Gemini's thought signature) that must be sent
+                            # back unchanged with the tool result.
+                            call["extra_content"] = part["extra_content"]
                         function = part.get("function") or {}
                         call["name"] += function.get("name") or ""
                         arguments = function.get("arguments")
@@ -101,7 +119,7 @@ class ChatClient:
                             arguments = json.dumps(arguments)
                         call["arguments"] += arguments or ""
         except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
-            raise AIUnavailable(type(e).__name__) from e
+            raise AIUnavailable(_reason(e)) from e
         if calls:
             yield ("tool_calls", [calls[index] for index in sorted(calls)])
 
@@ -116,14 +134,11 @@ class ChatClient:
         }
         if json_output:
             body["response_format"] = {"type": "json_object"}
-            body["max_tokens"] = 600
-        headers = {"Content-Type": "application/json"}
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
+            body["max_tokens"] = 2048  # reasoning models spend part of this thinking
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(body).encode(),
-            headers=headers,
+            headers=self._headers(),
             method="POST",
         )
         try:
@@ -132,7 +147,7 @@ class ChatClient:
             text = payload["choices"][0]["message"]["content"]
         except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
             # URLError and TimeoutError are OSErrors; bad JSON is a ValueError.
-            raise AIUnavailable(type(e).__name__) from e
+            raise AIUnavailable(_reason(e)) from e
         if not isinstance(text, str) or not text.strip():
             raise AIUnavailable("Empty answer.")
         return text.strip()
@@ -153,16 +168,13 @@ class ChatClient:
                 {"role": "user", "content": content},
             ],
             "temperature": 0.2,
-            "max_tokens": 250,
+            "max_tokens": 1024,  # reasoning models spend part of this thinking
             "stream": False,
         }
-        headers = {"Content-Type": "application/json"}
-        if self.api_key:
-            headers["Authorization"] = f"Bearer {self.api_key}"
         request = urllib.request.Request(
             f"{self.base_url}/chat/completions",
             data=json.dumps(body).encode(),
-            headers=headers,
+            headers=self._headers(),
             method="POST",
         )
         try:
@@ -170,7 +182,7 @@ class ChatClient:
                 payload = json.loads(response.read())
             text = payload["choices"][0]["message"]["content"]
         except (OSError, ValueError, KeyError, IndexError, TypeError) as e:
-            raise AIUnavailable(type(e).__name__) from e
+            raise AIUnavailable(_reason(e)) from e
         if not isinstance(text, str) or not text.strip():
             raise AIUnavailable("Empty vision answer.")
         return text.strip()

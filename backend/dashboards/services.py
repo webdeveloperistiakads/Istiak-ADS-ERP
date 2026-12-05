@@ -6,13 +6,15 @@ import datetime as dt
 from django.conf import settings as django_settings
 from django.utils import timezone
 
-from accounts.models import BackupCode, TotpCredential
+from accounts.models import TotpCredential
+from accounts.twofactor import backup_code_status
 from ai import productivity
 from ai.services import stored_summary
 from ai.team import stored_reports
 from attendance.leave import iso_utc, scheduled
 from attendance.models import OvertimeEntry
 from attendance.policy import business_today, business_tz, overtime_minutes
+from attendance.scheduler import STALE_SYNC_MINUTES
 from attendance.views import records_for, today_statuses
 from complaints import services as complaints
 from complaints.models import Complaint, ComplaintDraft
@@ -95,6 +97,11 @@ def task_trend(today):
         for t in tasks
     )
     return open_tasks().count() - was_open
+
+
+def business_iso(instant):
+    """`YYYY-MM-DDTHH:mm+06:00`: the business-calendar date and time, with its offset."""
+    return instant.astimezone(business_tz()).isoformat(timespec="minutes")
 
 
 def local(instant):
@@ -195,10 +202,9 @@ def admin_dashboard():
 
 def security(user):
     totp = TotpCredential.objects.filter(user=user, confirmed_at__isnull=False).first()
+    usable, expires_at, expired = backup_code_status(user)
     body = {
-        "backupCodesLeft": BackupCode.objects.filter(
-            user=user, used_at__isnull=True, generation__invalidated_at__isnull=True
-        ).count(),
+        "backupCodesLeft": usable,
         "passwordChangedOn": local(user.password_changed_at or user.created_at).isoformat(),
         "authenticatorDevice": "Authenticator app" if totp else "",
     }
@@ -206,6 +212,9 @@ def security(user):
         body["lastLogin"] = iso_utc(user.last_login)
     if totp:
         body["twoFactorSetOn"] = local(totp.confirmed_at).isoformat()
+    if expires_at:
+        body["backupCodesExpireAt"] = business_iso(expires_at)
+        body["backupCodesExpired"] = expired
     return body
 
 
@@ -437,7 +446,8 @@ def scanner_devices():
 
 
 def last_successful_sync():
-    """The latest succeeded run and its legacy Dhaka HH:mm display value."""
+    """The latest succeeded import and its legacy Dhaka HH:mm display value: a queued run or
+    the real fingerprint sync, whichever is newer."""
     from attendance.models import SyncRun
     from attendance.policy import local_time
 
@@ -446,14 +456,25 @@ def last_successful_sync():
         .order_by("-finished_at")
         .first()
     )
-    return run, local_time(run.finished_at).strftime("%H:%M") if run else ""
+    times = [t for t in (run and run.finished_at, last_fingerprint_sync()) if t]
+    return run, local_time(max(times)).strftime("%H:%M") if times else ""
+
+
+def last_fingerprint_sync():
+    from attendance.models import StellarSyncState
+
+    state = StellarSyncState.objects.first()
+    return state.last_success_at if state else None
 
 
 def shell_status():
-    """ShellStatus: fake scanner availability, last successful sync and open complaints."""
-
+    """ShellStatus: scanner availability, last successful sync and open complaints. A real
+    scanner counts as online while its last successful sync is recent."""
+    synced = last_fingerprint_sync()
+    recent = dt.timedelta(minutes=STALE_SYNC_MINUTES)
     return {
-        "scannerOnline": django_settings.STELLAR_CLIENT == "fake",
+        "scannerOnline": django_settings.STELLAR_CLIENT == "fake"
+        or bool(synced and timezone.now() - synced <= recent),
         "lastSync": last_successful_sync()[1],
         "openComplaints": Complaint.objects.filter(resolution__in=["review", "unsolved"]).count(),
     }

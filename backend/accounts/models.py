@@ -249,7 +249,10 @@ class BackupCodeGeneration(TenantModel):
 
 
 class BackupCode(TenantModel):
-    """One hashed, one-use backup code (table `backup_codes`)."""
+    """One hashed backup code (table `backup_codes`), reusable until its set expires.
+
+    `used_at` is only set on codes consumed while backup codes were one-use; they stay dead.
+    """
 
     generation = models.ForeignKey(
         BackupCodeGeneration, on_delete=models.PROTECT, related_name="codes"

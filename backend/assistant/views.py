@@ -1,6 +1,7 @@
 """Iris API: own conversations only, SSE answers, no data changes beyond chat history."""
 
 import json
+import logging
 import textwrap
 from contextlib import closing
 
@@ -14,6 +15,7 @@ from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from ai.client import AIUnavailable
 from assistant.attachments import (
     MAX_ATTACHMENTS_PER_MESSAGE,
     AttachmentError,
@@ -26,7 +28,7 @@ from assistant.attachments import (
 )
 from assistant.models import Attachment, Conversation, Message
 from assistant.renderers import EventStreamRenderer
-from assistant.services import answer_events
+from assistant.services import OFFLINE_MESSAGE, answer_events
 from assistant.voice import (
     AudioInvalid,
     VoiceDisabled,
@@ -40,8 +42,14 @@ from core.access import IsFullyAuthenticated
 from core.errors import ContractError
 from core.tenancy import tenant_context
 
+logger = logging.getLogger(__name__)
+
 MAX_MESSAGE_CHARS = 2000
 LIST_LIMIT = 50
+IMAGE_UNAVAILABLE_MESSAGE = (
+    "I couldn't look at the attached image because image analysis is unavailable right now. "
+    "Please try again shortly, or describe what it shows."
+)
 
 
 def _event(payload: dict) -> str:
@@ -153,6 +161,7 @@ class ChatView(APIView):
                 chunks: list[str] = []
                 try:
                     media_notes: list[str] = []
+                    unread_images: list[str] = []
                     for att in attachments:
                         if att.kind == Attachment.Kind.IMAGE:
                             yield _event({"status": "Analyzing image…"})
@@ -165,7 +174,11 @@ class ChatView(APIView):
                                     with tenant_context(company_id):
                                         box["ok"] = analyze_image_attachment(target_att, message)
                                 except Exception as exc:
-                                    box["err"] = str(exc)
+                                    box["err"] = (
+                                        str(exc)
+                                        if isinstance(exc, AIUnavailable)
+                                        else type(exc).__name__
+                                    )
 
                             worker = threading.Thread(target=_run_img, daemon=True)
                             worker.start()
@@ -178,6 +191,10 @@ class ChatView(APIView):
                                     f"[Image {att.original_name}]: {result_box['ok']}"
                                 )
                             else:
+                                logger.warning(
+                                    "Iris image analysis failed: %s", result_box.get("err")
+                                )
+                                unread_images.append(att.original_name)
                                 media_notes.append(
                                     f"[Image {att.original_name}]: (Image analysis unavailable)"
                                 )
@@ -208,21 +225,40 @@ class ChatView(APIView):
 
                     from assistant.intent import detect_intent
 
-                    intent = detect_intent(display_message)
-                    if intent == "task_create":
+                    # Never let the text model guess about pictures nobody could read.
+                    nothing_seen = bool(attachments) and len(unread_images) == len(attachments)
+                    intent = "unreadable" if nothing_seen else detect_intent(display_message)
+                    # A task-draft answer is pure JSON, so it cannot carry a notice.
+                    if unread_images and intent != "task_create":
+                        notice = (
+                            IMAGE_UNAVAILABLE_MESSAGE
+                            if nothing_seen
+                            else "I couldn't look at: " + ", ".join(unread_images) + ".\n\n"
+                        )
+                        chunks.append(notice)
+                        yield _event({"delta": notice})
+                    if nothing_seen:
+                        pass
+                    elif intent == "task_create":
                         yield _event({"status": "Analyzing tasks…"})
                         from assistant.extraction import (
                             extract_raw_tasks,
                             resolve_tasks_and_create_drafts,
                         )
 
-                        raw_tasks = extract_raw_tasks(effective_message)
+                        try:
+                            raw_tasks = extract_raw_tasks(effective_message)
+                        except AIUnavailable as exc:
+                            logger.warning("Iris text model unavailable: %s", exc)
+                            chunks.append(OFFLINE_MESSAGE)
+                            yield _event({"delta": OFFLINE_MESSAGE})
+                            raw_tasks = []
                         if raw_tasks:
                             result_payload = resolve_tasks_and_create_drafts(user, raw_tasks)
                             payload_str = json.dumps(result_payload, ensure_ascii=False)
                             chunks.append(payload_str)
                             yield _event({"delta": payload_str})
-                        else:
+                        elif raw_tasks is None:
                             fallback_msg = (
                                 "I couldn't understand those tasks. "
                                 "Please rephrase or list them one per line."
@@ -239,7 +275,8 @@ class ChatView(APIView):
                                     continue
                                 chunks.append(value)
                                 yield _event({"delta": value})
-                except Exception:
+                except Exception as exc:
+                    logger.warning("Iris chat failed: %s", type(exc).__name__)
                     if not chunks:
                         fallback_msg = "Iris is unavailable right now. Please try again shortly."
                         chunks.append(fallback_msg)

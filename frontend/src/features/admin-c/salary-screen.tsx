@@ -46,7 +46,7 @@ export function SalaryScreen() {
   const [month, setMonth] = useState(isMockMode ? MOCK_MONTH : todayDate().slice(0, 7));
   const [department, setDepartment] = useState("all");
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState("IA-1024");
+  const [selectedId, setSelectedId] = useState("");
   const [adding, setAdding] = useState(false);
   const finalize = useAdminCommand();
   const toast = useToast();

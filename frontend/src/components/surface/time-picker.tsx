@@ -33,7 +33,7 @@ export function TimePicker({
     <Popover
       open={open}
       onOpenChange={(next) => {
-        if (next) setDraft(value);
+        if (next) setDraft(value || "00:00");
         setOpen(next);
       }}
     >

@@ -14,14 +14,16 @@ import { useSession } from "./hooks";
 export function RouteGuard({ children }: { children?: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { data: user, isPending } = useSession();
-  const redirect = isPending ? null : resolveRedirect(user ?? null, pathname);
+  // `isFetched` stays true after a failed request. `isPending` does not: a retry made by a child
+  // would hide the child, which remounts and retries again, flooding an unavailable API.
+  const { data: user, isFetched } = useSession();
+  const redirect = isFetched ? resolveRedirect(user ?? null, pathname) : null;
 
   React.useEffect(() => {
     if (redirect) router.replace(redirect);
   }, [redirect, router]);
 
-  if (isPending || redirect) {
+  if (!isFetched || redirect) {
     return (
       <div role="status" aria-busy className="flex min-h-dvh items-center justify-center">
         <span className="size-8 animate-spin rounded-full border-2 border-white/15 border-t-sky" />

@@ -4,7 +4,7 @@ import type { SessionUser } from "@/types";
 
 /**
  * "Change authenticator" (docs/backend/api-contract.md, me.execute:moveAuthenticator row):
- * code → one unused backup code starts the change (it is used up);
+ * code → a current backup code starts the change;
  * setup → QR + key, a 6-digit code from the new phone confirms it;
  * codes → the eight new backup codes, shown once, then finish.
  * The old authenticator keeps working until "setup" is confirmed.
@@ -19,7 +19,7 @@ export function normalizeBackupCode(raw: string): string {
   return compact.length === 8 ? `${compact.slice(0, 4)}-${compact.slice(4)}` : raw.trim().toUpperCase();
 }
 
-/** Step 1: spend the backup code. Rejects locally when the shape is wrong. */
+/** Step 1: send the backup code. Rejects locally when the shape is wrong. */
 export async function startChange(auth: ApiClient["auth"], raw: string): Promise<ChangeStep> {
   const code = normalizeBackupCode(raw);
   if (!BACKUP_CODE_RE.test(code)) throw new ApiError(t("auth.change.codeShape"), 422, "validation");

@@ -68,9 +68,11 @@ def test_prod_hsts_defaults_off_and_env_configurable(monkeypatch):
 
 
 @pytest.mark.django_db
-def test_csrf_sets_xsrf_cookie_and_returns_204(api):
+def test_csrf_sets_xsrf_cookie_and_returns_the_token(api):
     response = api.get("/api/v1/auth/csrf")
-    assert response.status_code == 204
+    assert response.status_code == 200
+    assert response.json()["csrfToken"]
+    assert response["Cache-Control"] == "no-store"
     cookie = response.cookies["XSRF-TOKEN"]
     assert cookie.value
     assert not cookie["httponly"]

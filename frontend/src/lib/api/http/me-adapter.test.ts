@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { httpAdapter as api } from "./http-adapter";
+import { setCsrfToken } from "./fetcher";
 
 const range = { from: "2026-11-01", to: "2026-11-10" };
 const query = "from=2026-11-01&to=2026-11-10";
@@ -266,7 +267,7 @@ const cases: Case[] = [
   },
 ];
 
-beforeEach(() => vi.stubGlobal("document", { cookie: "XSRF-TOKEN=t" }));
+beforeEach(() => setCsrfToken("t"));
 afterEach(() => vi.unstubAllGlobals());
 
 describe("employee and shared HTTP contract", () => {
@@ -341,7 +342,7 @@ describe("employee and shared HTTP contract", () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(new Response(JSON.stringify({ code: "csrf_token_mismatch" }), { status: 419 }))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ csrfToken: "t2" })))
       .mockImplementation(async () => new Response(JSON.stringify(result), { status: 201 }));
     vi.stubGlobal("fetch", fetch);
     await api.me.execute({ kind: "sendComplaint", value: complaint });
