@@ -27,3 +27,31 @@ describe("saved conversation history", () => {
     await expect(new HttpIrisClient().getCapabilities()).rejects.toThrow();
   });
 });
+
+describe("voice notes", () => {
+  it("sends the recording itself as multipart, with no typed message or language", async () => {
+    const calls: RequestInit[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes("csrf")) return new Response(JSON.stringify({ csrfToken: "test-token" }));
+        calls.push(init ?? {});
+        const done = { done: true, conversationId: "c", text: "ok" };
+        return new Response(`data: ${JSON.stringify(done)}\n\n`);
+      }),
+    );
+    const audio = new Blob(["sound"], { type: "audio/webm;codecs=opus" });
+    await new HttpIrisClient().sendMessage({
+      role: "admin",
+      message: "Voice note",
+      conversationId: "c",
+      audio,
+      onToken: () => {},
+    });
+    const sent = calls.at(-1)!;
+    const form = sent.body as FormData;
+    expect([...form.keys()]).toEqual(["audio", "conversationId"]);
+    expect((form.get("audio") as File).name).toBe("voice-note.webm");
+    expect(sent.headers).not.toHaveProperty("Content-Type");
+  });
+});

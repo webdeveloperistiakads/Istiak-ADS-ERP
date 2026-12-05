@@ -60,7 +60,8 @@ export function useSpeechRecorder() {
     };
     let recorder: MediaRecorder;
     try {
-      recorder = new MediaRecorder(stream);
+      // Plenty for speech, and it keeps long recordings small to upload.
+      recorder = new MediaRecorder(stream, { audioBitsPerSecond: 32_000 });
     } catch (error) {
       return failSetup(error);
     }

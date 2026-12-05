@@ -7,13 +7,13 @@ import { cn } from "@/lib/utils";
 import { useSpeechToText } from "./use-speech-to-text";
 
 export interface SpeechToTextProps {
-  /** Host switch. The control also hides itself when neither engine is available. */
+  /** Host switch. The control also hides itself when the server has no voice. */
   enabled?: boolean;
   disabled?: boolean;
-  /** Final text, delivered once per recording. Never auto-sends. */
+  /** Gemini: the finished recording, once. */
+  onAudio: (audio: Blob) => void;
+  /** Whisper: final text, delivered once per recording. Never auto-sends. */
   onTranscript: (text: string) => void;
-  /** Live text while speaking ("" when cleared). Without it the preview shows in the bubble. */
-  onPreview?: (text: string) => void;
   /** True while recording or transcribing, so the host can block sending. */
   onActiveChange?: (active: boolean) => void;
   className?: string;
@@ -32,16 +32,16 @@ function elapsedTime(seconds: number) {
   return minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
 }
 
-/** Reusable mic control: live preview, local Whisper final text in the spoken language. */
+/** Reusable mic control: record a voice note of any length; no language to choose. */
 export function SpeechToText({
   enabled = true,
   disabled = false,
+  onAudio,
   onTranscript,
-  onPreview,
   onActiveChange,
   className,
 }: SpeechToTextProps) {
-  const speech = useSpeechToText({ onTranscript, onPreview });
+  const speech = useSpeechToText({ onAudio, onTranscript });
   const { listening, transcribing, cancel } = speech;
   const active = listening || transcribing;
   const notify = React.useRef(onActiveChange);
@@ -78,13 +78,8 @@ export function SpeechToText({
               <span key={index} className="speech-bar" style={{ animationDelay: `${delay}ms` }} />
             ))}
           </span>
-          <span className="min-w-0">
-            <span className="whitespace-nowrap font-medium tabular-nums text-white">
-              {t("speechToText.listening", { elapsed: elapsedTime(speech.seconds) })}
-            </span>
-            {!onPreview && speech.preview && (
-              <span className="block max-w-52 truncate italic text-body">{speech.preview}</span>
-            )}
+          <span className="whitespace-nowrap font-medium tabular-nums text-white">
+            {t("speechToText.listening", { elapsed: elapsedTime(speech.seconds) })}
           </span>
           <button
             type="button"
@@ -122,7 +117,6 @@ export function SpeechToText({
         aria-label={t(listening ? "speechToText.finishRecording" : "speechToText.recordVoice")}
         aria-pressed={listening}
         aria-busy={transcribing}
-        title={speech.liveAvailable ? t("speechToText.liveHint") : undefined}
         className={cn(
           "rounded-xl border p-2",
           listening

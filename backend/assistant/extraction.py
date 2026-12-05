@@ -70,6 +70,45 @@ def _now_line() -> str:
     return f"\nCURRENT TIME (Asia/Dhaka): {now.strftime('%A %Y-%m-%d %H:%M')}"
 
 
+def parse_raw_tasks(tasks_data) -> list[RawTaskSchema]:
+    """The model's task list, tolerant of loose values; at most ten tasks."""
+    parsed_tasks: list[RawTaskSchema] = []
+    for item in tasks_data if isinstance(tasks_data, list) else []:
+        if not isinstance(item, dict):
+            continue
+        effort = item.get("effort_hours", 4.0)
+        try:
+            effort = float(effort)
+        except (TypeError, ValueError):
+            effort = 4.0
+        raw_mentions = item.get("mentions", [])
+        if isinstance(raw_mentions, str):
+            mentions = [m.strip() for m in raw_mentions.split(",") if m.strip()]
+        elif isinstance(raw_mentions, list):
+            mentions = [
+                str(m).strip() for m in raw_mentions if isinstance(m, (str, int)) and str(m).strip()
+            ]
+        else:
+            mentions = []
+        parsed_tasks.append(
+            RawTaskSchema(
+                original_text=str(item.get("original_text") or ""),
+                improved_title=str(item.get("improved_title") or item.get("title") or ""),
+                improved_description=str(
+                    item.get("improved_description") or item.get("description") or ""
+                ),
+                mentions=mentions,
+                effort_hours=effort,
+                priority=str(item.get("priority", "medium") or "medium"),
+                priority_reason=str(item.get("priority_reason") or "")[:160],
+                deadline_text=_opt_str(item.get("deadline_text")),
+                due_local=_opt_str(item.get("due_local")),
+                user_time_text=_opt_str(item.get("user_time_text")),
+            )
+        )
+    return parsed_tasks[:10]
+
+
 def extract_raw_tasks(message: str) -> list[RawTaskSchema] | None:
     """Calls the LLM with structured JSON output and validates the result.
 
@@ -99,44 +138,9 @@ def extract_raw_tasks(message: str) -> list[RawTaskSchema] | None:
                 continue
             if not isinstance(tasks_data, list):
                 continue
-            parsed_tasks: list[RawTaskSchema] = []
-            for item in tasks_data:
-                if not isinstance(item, dict):
-                    continue
-                effort = item.get("effort_hours", 4.0)
-                try:
-                    effort = float(effort)
-                except (TypeError, ValueError):
-                    effort = 4.0
-                raw_mentions = item.get("mentions", [])
-                if isinstance(raw_mentions, str):
-                    mentions = [m.strip() for m in raw_mentions.split(",") if m.strip()]
-                elif isinstance(raw_mentions, list):
-                    mentions = [
-                        str(m).strip()
-                        for m in raw_mentions
-                        if isinstance(m, (str, int)) and str(m).strip()
-                    ]
-                else:
-                    mentions = []
-                parsed_tasks.append(
-                    RawTaskSchema(
-                        original_text=str(item.get("original_text") or ""),
-                        improved_title=str(item.get("improved_title") or item.get("title") or ""),
-                        improved_description=str(
-                            item.get("improved_description") or item.get("description") or ""
-                        ),
-                        mentions=mentions,
-                        effort_hours=effort,
-                        priority=str(item.get("priority", "medium") or "medium"),
-                        priority_reason=str(item.get("priority_reason") or "")[:160],
-                        deadline_text=_opt_str(item.get("deadline_text")),
-                        due_local=_opt_str(item.get("due_local")),
-                        user_time_text=_opt_str(item.get("user_time_text")),
-                    )
-                )
+            parsed_tasks = parse_raw_tasks(tasks_data)
             if parsed_tasks:
-                return parsed_tasks[:10]
+                return parsed_tasks
         except AIUnavailable:
             raise  # "offline" is not the same as "couldn't understand those tasks"
         except Exception:

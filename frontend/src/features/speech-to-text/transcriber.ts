@@ -8,28 +8,32 @@ import {
 } from "@/lib/api/http/fetcher";
 
 /**
- * Final transcription on this company's own server (local faster-whisper, audio in memory only).
+ * The server's voice engine, and Whisper transcription when the server runs that engine.
  * Separate from the Iris chat client so any text field can reuse speech-to-text.
  */
+/** "gemini": the host sends the recording itself. "whisper": the server turns it into text. */
+export type VoiceProvider = "gemini" | "whisper";
+
 export interface Transcriber {
-  /** True when the server has WHISPER_ENABLED. Never throws. */
-  available(): Promise<boolean>;
+  /** Which voice engine the server offers, or null when voice is off. Never throws. */
+  available(): Promise<VoiceProvider | null>;
   /** The server detects the spoken language itself. */
   transcribe(audio: Blob, signal?: AbortSignal): Promise<string>;
 }
 
 export class HttpTranscriber implements Transcriber {
-  async available(): Promise<boolean> {
+  async available(): Promise<VoiceProvider | null> {
     try {
       const response = await fetch(`${API_PREFIX}/assistant/voice`, {
         headers: { Accept: "application/json" },
         credentials: "include",
       });
-      if (!response.ok) return false;
-      const body = (await response.json()) as { enabled?: unknown };
-      return body.enabled === true;
+      if (!response.ok) return null;
+      const body = (await response.json()) as { enabled?: unknown; provider?: unknown };
+      if (body.enabled !== true) return null;
+      return body.provider === "whisper" ? "whisper" : "gemini";
     } catch {
-      return false;
+      return null;
     }
   }
 
@@ -58,10 +62,10 @@ export class HttpTranscriber implements Transcriber {
   }
 }
 
-/** Mock mode has no server: only the browser's live recognition is used. */
+/** Mock mode has no server, so there is no voice. */
 export class MockTranscriber implements Transcriber {
-  async available(): Promise<boolean> {
-    return false;
+  async available(): Promise<VoiceProvider | null> {
+    return null;
   }
 
   async transcribe(): Promise<string> {
@@ -72,11 +76,11 @@ export class MockTranscriber implements Transcriber {
 export const transcriber: Transcriber =
   apiMode === "http" ? new HttpTranscriber() : new MockTranscriber();
 
-let availability: Promise<boolean> | null = null;
+let availability: Promise<VoiceProvider | null> | null = null;
 
 /** One availability request per page load, shared by every mounted control. */
-export function serverTranscriptionAvailable(): Promise<boolean> {
-  availability ??= transcriber.available().catch(() => false);
+export function serverVoiceProvider(): Promise<VoiceProvider | null> {
+  availability ??= transcriber.available().catch(() => null);
   return availability;
 }
 

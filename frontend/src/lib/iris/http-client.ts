@@ -23,8 +23,10 @@ import type {
   IrisTaskDraftBatchPayload,
 } from "./types";
 
-function chatHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { Accept: "text/event-stream", "Content-Type": "application/json" };
+function chatHeaders(json: boolean): Record<string, string> {
+  // A multipart upload sets its own Content-Type, with the boundary.
+  const headers: Record<string, string> = { Accept: "text/event-stream" };
+  if (json) headers["Content-Type"] = "application/json";
   const token = csrfToken();
   if (token) headers[CSRF_HEADER] = token;
   return headers;
@@ -149,7 +151,8 @@ export class HttpIrisClient implements IrisClient {
 
   async sendMessage(input: IrisSendInput): Promise<IrisSendResult> {
     const hasAttachments = Boolean(input.attachmentIds?.length);
-    if (!hasAttachments) {
+    const audio = input.audio;
+    if (!hasAttachments && !audio) {
       const issue = validateIrisMessage(input.message);
       if (issue) throw new Error(issue === "empty" ? "Write a message first." : "Use at most 2000 characters.");
     } else if (input.message.trim().length > 2000) {
@@ -162,12 +165,20 @@ export class HttpIrisClient implements IrisClient {
       ...(hasAttachments ? { attachmentIds: input.attachmentIds } : {}),
       ...(input.conversationId ? { conversationId: input.conversationId } : {}),
     };
+    const body = () => {
+      if (!audio) return JSON.stringify(payload);
+      const form = new FormData();
+      const kind = /mp4|m4a/.test(audio.type) ? "m4a" : audio.type.includes("ogg") ? "ogg" : "webm";
+      form.append("audio", audio, `voice-note.${kind}`);
+      if (input.conversationId) form.append("conversationId", input.conversationId);
+      return form;
+    };
     const send = () =>
       fetch(`${API_PREFIX}/assistant/chat`, {
         method: "POST",
-        headers: chatHeaders(),
+        headers: chatHeaders(!audio),
         credentials: "include",
-        body: JSON.stringify(payload),
+        body: body(),
         signal: input.signal,
       });
     let response = await send();

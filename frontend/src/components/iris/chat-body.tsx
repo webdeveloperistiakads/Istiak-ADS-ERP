@@ -354,6 +354,7 @@ interface Props {
   onDraftChange: (value: string) => void;
   onSend: (value: string) => void;
   onTranscript: (text: string) => void;
+  onVoiceNote: (audio: Blob) => void;
   onListeningChange: (active: boolean) => void;
   onStop: () => void;
   capabilities?: IrisCapabilities;
@@ -377,6 +378,7 @@ export function ChatBody({
   onDraftChange,
   onSend,
   onTranscript,
+  onVoiceNote,
   onListeningChange,
   onStop,
   capabilities,
@@ -390,9 +392,6 @@ export function ChatBody({
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = React.useState(false);
-  const [speechPreview, setSpeechPreview] = React.useState("");
-  const shownDraft =
-    listening && speechPreview ? [draft.trim(), speechPreview].filter(Boolean).join(" ") : draft;
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const following = React.useRef(true);
   const [newMessages, setNewMessages] = React.useState(false);
@@ -421,7 +420,7 @@ export function ChatBody({
       node.style.height = "auto";
       node.style.height = `${Math.min(168, node.scrollHeight)}px`;
     }
-  }, [shownDraft]);
+  }, [draft]);
   const attachmentsEnabled = Boolean(capabilities?.images || capabilities?.videos);
   const isUploading = pendingAttachments.some((a) => a.status === "uploading");
   const hasReadyAttachments = pendingAttachments.some((a) => a.status === "ready");
@@ -632,7 +631,7 @@ export function ChatBody({
             <textarea
               ref={textareaRef}
               id={inputId}
-              value={shownDraft}
+              value={draft}
               readOnly={listening}
               aria-busy={listening}
               maxLength={IRIS_MAX_MESSAGE_CHARS}
@@ -701,8 +700,8 @@ export function ChatBody({
               )}
               <SpeechToText
                 disabled={busy || locked}
+                onAudio={onVoiceNote}
                 onTranscript={onTranscript}
-                onPreview={setSpeechPreview}
                 onActiveChange={onListeningChange}
               />
               {busy ? (

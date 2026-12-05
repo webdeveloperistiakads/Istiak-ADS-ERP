@@ -62,6 +62,8 @@ export interface IrisStreamEvent {
 }
 
 export interface IrisSendInput {
+  /** A voice note: the recording itself, sent instead of typed text. */
+  audio?: Blob;
   role: UserRole;
   message: string;
   attachmentIds?: string[];

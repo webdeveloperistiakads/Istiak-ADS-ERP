@@ -391,7 +391,7 @@
     },
     {
       "id": "iris",
-      "title": "Iris AI Assistant & Local Voice Intelligence",
+      "title": "Iris AI Assistant & Voice Messages",
       "topics": [
         {
           "id": "iris-chat",
@@ -464,15 +464,15 @@
         },
         {
           "id": "iris-voice",
-          "title": "Local Speech-to-Text Voice Typing & Multimodal Attachments",
+          "title": "Voice Messages & Multimodal Attachments",
           "audience": [
             "admin",
             "employee"
           ],
           "pages": [],
-          "what": "Enables hands-free dictation (English & Bangla via local `faster-whisper`) and visual troubleshooting via image/video uploads—all processed privately with EXIF/GPS stripping.",
+          "what": "Enables voice messages (Bangla, English or mixed) that Iris hears directly through Google Gemini, and visual troubleshooting via image/video uploads with EXIF/GPS stripping. Voice recordings are sent to Google for processing and are not kept by the ERP.",
           "steps": [
-            "**Voice Typing:** Click the **Microphone** icon in the Iris composer, speak in English or Bangla for as long as you need (a live browser preview appears where supported), and stop to receive refined Whisper transcription.",
+            "**Voice Message:** Click the **Microphone** icon in the Iris composer, speak in Bangla, English or both for as long as you need, then press **Stop**. The recording is sent to Iris, who replies in your language; spoken task requests appear as drafts to confirm.",
             "**Media Attachments:** Attach up to 4 files per message (JPEG/PNG/WEBP images up to 10 MB; MP4/MOV/WEBM videos up to 100 MB / 3 min) for Iris's vision model to inspect errors, designs, or task lists."
           ],
           "notes": [],

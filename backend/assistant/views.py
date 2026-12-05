@@ -5,6 +5,7 @@ import logging
 import textwrap
 from contextlib import closing
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.http import FileResponse, StreamingHttpResponse
 from django.utils import timezone
@@ -16,6 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ai.client import AIUnavailable
+from assistant import gemini_voice
 from assistant.attachments import (
     MAX_ATTACHMENTS_PER_MESSAGE,
     AttachmentError,
@@ -79,6 +81,27 @@ def conversation_dto(conversation: Conversation) -> dict:
     }
 
 
+def _check_voice_note(upload) -> str:
+    """Refuse a voice note up front, with a reason the user can read. Returns Gemini's type."""
+    if settings.IRIS_VOICE_PROVIDER != "gemini" or not settings.IRIS_ENABLED:
+        raise ContractError(503, "voice_disabled", message="Iris voice is turned off.")
+    if not settings.GEMINI_API_KEY:
+        raise ContractError(
+            503,
+            "voice_not_configured",
+            message="Iris voice isn't set up yet: add GEMINI_API_KEY to the server .env "
+            "and restart the app.",
+        )
+    mime = gemini_voice.mime_type(upload.content_type)
+    if mime is None:
+        raise DRFValidationError({"audio": ["That audio format is not supported."]})
+    if not upload.size:
+        raise DRFValidationError({"audio": ["The recording is empty."]})
+    if upload.size > gemini_voice.MAX_AUDIO_BYTES:
+        raise DRFValidationError({"audio": ["The recording is larger than 200 MB."]})
+    return mime
+
+
 class ChatView(APIView):
     """POST a question; receive an event stream of answer words and a final done event.
 
@@ -88,6 +111,7 @@ class ChatView(APIView):
 
     permission_classes = [IsFullyAuthenticated]
     renderer_classes = [JSONRenderer, EventStreamRenderer]
+    parser_classes = [JSONParser, MultiPartParser]  # multipart: a voice note
 
     def finalize_response(self, request, response, *args, **kwargs):
         if isinstance(response, Response):
@@ -112,6 +136,10 @@ class ChatView(APIView):
                     ]
                 }
             )
+        voice = request.FILES.get("audio")
+        voice_mime = _check_voice_note(voice) if voice is not None else ""
+        if voice is not None:
+            message, attachment_ids = gemini_voice.VOICE_NOTE, []
         if not message and not attachment_ids:
             raise DRFValidationError({"message": ["Write a message or attach a file first."]})
         if len(message) > MAX_MESSAGE_CHARS:
@@ -215,6 +243,17 @@ class ChatView(APIView):
                                 err = att.analysis_error or "Video analysis unavailable."
                                 media_notes.append(f"[Video {att.original_name}]: ({err})")
 
+                    if voice is not None:
+                        with closing(
+                            gemini_voice.answer_events(user, conversation, voice, voice_mime)
+                        ) as steps:
+                            for kind, value in steps:
+                                if kind == "status":
+                                    yield _event({"status": value})
+                                    continue
+                                chunks.append(value)
+                                yield _event({"delta": value})
+
                     effective_message = display_message
                     if media_notes:
                         effective_message = (
@@ -227,7 +266,10 @@ class ChatView(APIView):
 
                     # Never let the text model guess about pictures nobody could read.
                     nothing_seen = bool(attachments) and len(unread_images) == len(attachments)
-                    intent = "unreadable" if nothing_seen else detect_intent(display_message)
+                    if voice is not None:
+                        intent = "voice"  # already answered above
+                    else:
+                        intent = "unreadable" if nothing_seen else detect_intent(display_message)
                     # A task-draft answer is pure JSON, so it cannot carry a notice.
                     if unread_images and intent != "task_create":
                         notice = (
@@ -237,7 +279,7 @@ class ChatView(APIView):
                         )
                         chunks.append(notice)
                         yield _event({"delta": notice})
-                    if nothing_seen:
+                    if nothing_seen or intent == "voice":
                         pass
                     elif intent == "task_create":
                         yield _event({"status": "Analyzing tasks…"})

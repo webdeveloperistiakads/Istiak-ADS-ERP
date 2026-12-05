@@ -84,10 +84,13 @@ export function IrisChat({
 
   React.useEffect(() => () => abortRef.current?.abort(), []);
 
+  const lastVoice = React.useRef<Blob | null>(null);
+
   const loadConversation = async (id: string) => {
     if (busy) return;
     // Only the newest selection may fill the pane, however the replies are ordered.
     const request = ++openRequest.current;
+    lastVoice.current = null; // a recording belongs to the chat it was made in
     setDrawer(false);
     setError(null);
     setRenamingHeader(false);
@@ -115,6 +118,7 @@ export function IrisChat({
     setRenamingHeader(false);
     if (busy) return;
     openRequest.current += 1;
+    lastVoice.current = null;
     setOpening(null);
     setDrawer(false);
     setActiveId(null);
@@ -323,16 +327,18 @@ export function IrisChat({
     });
   }, []);
 
-  const send = async (text: string, overrideAttachments?: IrisAttachment[]) => {
+  const send = async (text: string, overrideAttachments?: IrisAttachment[], audio?: Blob) => {
     if (busy || opening) return;
     if (!overrideAttachments && pendingAttachments.some((a) => a.status === "uploading")) return;
+    // A voice note travels alone: the typed draft and attachments stay in the composer.
+    const keepComposer = Boolean(overrideAttachments || audio);
     const readyUploads =
       overrideAttachments ??
-      pendingAttachments
+      (audio ? [] : pendingAttachments)
         .filter((a) => a.status === "ready" && a.uploaded)
         .map((a) => a.uploaded as IrisAttachment);
     const hasAttachments = readyUploads.length > 0;
-    if (!hasAttachments) {
+    if (!hasAttachments && !audio) {
       const issue = validateIrisMessage(text);
       if (issue) {
         setError(t(issue === "empty" ? "iris.emptyError" : "iris.longError"));
@@ -346,7 +352,11 @@ export function IrisChat({
     const controller = new AbortController();
     abortRef.current = controller;
     setMessages((current) => beginIrisReply(current, question, new Date(), readyUploads));
-    if (!overrideAttachments) {
+    if (audio) {
+      lastVoice.current = audio;
+      setMessages((current) => applyIrisStatus(current, t("speechToText.analyzing")));
+    }
+    if (!keepComposer) {
       setDraft("");
       for (const att of pendingAttachments) URL.revokeObjectURL(att.previewUrl);
       setPendingAttachments([]);
@@ -377,6 +387,7 @@ export function IrisChat({
           );
         },
         message: question,
+        ...(audio ? { audio } : {}),
         ...(hasAttachments ? { attachmentIds: readyUploads.map((a) => a.id) } : {}),
         ...(activeId ? { conversationId: activeId } : {}),
         onToken: (token) => setMessages((current) => applyIrisToken(current, token)),
@@ -414,8 +425,13 @@ export function IrisChat({
   /** Asks this chat's latest question again, also in a chat reopened from history. */
   const retryLast = () => {
     const last = [...messages].reverse().find((row) => row.role === "user");
-    if (last) void send(last.content, last.attachments ?? []);
+    if (!last) return;
+    if (last.content !== t("speechToText.voiceNote")) void send(last.content, last.attachments ?? []);
+    else if (lastVoice.current) sendVoiceNote(lastVoice.current);
+    else setError(t("speechToText.recordAgain"));
   };
+
+  const sendVoiceNote = (audio: Blob) => void send(t("speechToText.voiceNote"), undefined, audio);
 
   const handleTranscript = React.useCallback((text: string) => {
     setDraft((current) => (current.trim() ? `${current.trim()} ${text}` : text));
@@ -479,6 +495,7 @@ export function IrisChat({
       onDraftChange={setDraft}
       onSend={send}
       onTranscript={handleTranscript}
+      onVoiceNote={sendVoiceNote}
       onListeningChange={setListening}
       onStop={() => abortRef.current?.abort()}
       capabilities={media}

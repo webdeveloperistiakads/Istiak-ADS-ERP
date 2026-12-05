@@ -51,9 +51,10 @@ class FakeModel:
 
 def test_voice_status_reflects_env_flag(company_a):
     client = signed_in(make_user(company_a, "iris.voice.status", role="employee"))
-    assert client.get(VOICE).json() == {"enabled": False, "model": "small"}
+    off = {"enabled": False, "provider": "whisper", "model": "small"}
+    assert client.get(VOICE).json() == off
     with override_settings(WHISPER_ENABLED=True, WHISPER_MODEL="small"):
-        assert client.get(VOICE).json() == {"enabled": True, "model": "small"}
+        assert client.get(VOICE).json() == {**off, "enabled": True}
 
 
 def test_transcribe_uses_local_model_with_in_memory_audio(company_a, monkeypatch):

@@ -518,6 +518,9 @@
     "speak": "Read aloud"
   },
   "speechToText": {
+    "voiceNote": "🎤 Voice note",
+    "analyzing": "Iris is analyzing your voice…",
+    "recordAgain": "That recording is not kept. Please record it again.",
     "recordVoice": "Start voice typing",
     "finishRecording": "Stop and use the text",
     "listening": "Listening… {elapsed}",
@@ -527,8 +530,7 @@
     "micPermissionError": "Microphone access is needed for voice typing.",
     "transcribeError": "I could not understand that audio. Please try again.",
     "noSpeech": "I didn't catch any speech. Please try again.",
-    "timeout": "Voice typing took too long. Please try a shorter message.",
-    "liveHint": "Live preview uses your browser's speech service; the final text is made on your company server."
+    "timeout": "Voice typing took too long. Please try a shorter message."
   },
   "shell": {
     "scannerOnline": "Stellar scanner online",

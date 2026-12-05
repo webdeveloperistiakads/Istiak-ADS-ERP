@@ -129,7 +129,11 @@ IRIS_TIMEOUT = env.float("IRIS_TIMEOUT", default=AI_TIMEOUT)
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "mediafiles")))
 
-# Iris voice: local faster-whisper only. No cloud speech service is used.
+# Iris voice. "gemini" (default) sends the recording itself to Google Gemini; "whisper" is the
+# older local speech-to-text, which needs requirements-voice.txt and WHISPER_ENABLED=true.
+IRIS_VOICE_PROVIDER = (env("IRIS_VOICE_PROVIDER", default="") or "gemini").strip().lower()
+GEMINI_API_KEY = env("GEMINI_API_KEY", default="").strip()
+GEMINI_AUDIO_MODEL = (env("GEMINI_AUDIO_MODEL", default="") or "gemini-3.8-flash").strip()
 WHISPER_ENABLED = env.bool("WHISPER_ENABLED", default=False)
 WHISPER_MODEL = env("WHISPER_MODEL", default="small")
 # Load the speech model in the background when an Iris page opens (first answer is faster).

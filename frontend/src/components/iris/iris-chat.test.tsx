@@ -187,6 +187,7 @@ function bodyProps() {
     onDraftChange: vi.fn(),
     onSend: vi.fn(),
     onTranscript: vi.fn(),
+    onVoiceNote: vi.fn(),
     onListeningChange: vi.fn(),
     onStop: vi.fn(),
   };

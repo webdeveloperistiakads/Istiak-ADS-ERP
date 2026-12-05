@@ -15,6 +15,9 @@ IRIS_LLM_API_KEY = ""
 # Tests never call a real model; AI/voice tests install fakes.
 AI_BASE_URL = ""
 WHISPER_ENABLED = False
+IRIS_VOICE_PROVIDER = "whisper"  # Gemini tests switch it on with a fake API
+GEMINI_API_KEY = ""  # never a real key in tests
+GEMINI_AUDIO_MODEL = "gemini-3.8-flash"
 TWO_FACTOR_ENABLED = True  # tests that need it off use override_settings
 WHISPER_MODEL = "small"
 WHISPER_PRELOAD = False

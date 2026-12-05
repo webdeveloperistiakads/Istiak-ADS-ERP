@@ -53,8 +53,20 @@ class AudioTooLong(AudioInvalid):
 
 
 def voice_status() -> dict:
-    """Safe capability flag for the browser mic UI."""
-    return {"enabled": bool(settings.WHISPER_ENABLED), "model": settings.WHISPER_MODEL}
+    """Safe capability flag for the browser mic UI. Never includes a key."""
+    provider = settings.IRIS_VOICE_PROVIDER
+    if provider == "whisper":
+        return {
+            "enabled": bool(settings.WHISPER_ENABLED),
+            "provider": provider,
+            "model": settings.WHISPER_MODEL,
+        }
+    # Shown even without a key, so that recording explains what is missing.
+    return {
+        "enabled": provider == "gemini" and bool(settings.IRIS_ENABLED),
+        "provider": provider,
+        "model": settings.GEMINI_AUDIO_MODEL,
+    }
 
 
 _warming = False
@@ -66,6 +78,8 @@ def warm_model_async() -> None:
     Called when the mic UI asks whether voice is on, i.e. when an Iris page opens.
     """
     global _warming
+    if settings.IRIS_VOICE_PROVIDER != "whisper":
+        return
     if not settings.WHISPER_ENABLED or not settings.WHISPER_PRELOAD or _model is not None:
         return
     with _model_lock:
@@ -319,7 +333,7 @@ def refine_voice_transcript(text: str, language: str | None = None) -> str:
 
 def transcribe_audio(data: bytes, language: str | None = None) -> str:
     """Transcribe a recording entirely on this machine."""
-    if not settings.WHISPER_ENABLED:
+    if settings.IRIS_VOICE_PROVIDER != "whisper" or not settings.WHISPER_ENABLED:
         raise VoiceDisabled("Iris voice is disabled.")
     if not data:
         raise AudioInvalid("The recording is empty.")
