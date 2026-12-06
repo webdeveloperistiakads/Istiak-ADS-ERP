@@ -45,6 +45,8 @@ export interface IrisConversationSummary {
   updatedAt: string;
   messageCount: number;
   lastMessage: string;
+  /** True once a task drafted in this chat was confirmed. */
+  taskCreated?: boolean;
 }
 
 export interface IrisConversation extends IrisConversationSummary {

@@ -92,6 +92,8 @@ export function DraftCards({
     }
   }, [role]);
 
+  /** Tells the chat list to reload, so this chat gets its task icon. */
+  const announceTask = () => window.dispatchEvent(new Event("istiak-ai:task-created"));
   const updateDraft = (index: number, patch: Partial<DraftCardState>) => {
     setDrafts((prev) => prev.map((d) => (d.index === index ? { ...d, ...patch } : d)));
   };
@@ -140,6 +142,7 @@ export function DraftCards({
         drafts: [toInput(draft)],
       })) as { createdTasks?: Array<{ id?: string }>; tasks?: Array<{ id?: string }> };
       const created = res.createdTasks ?? res.tasks ?? [];
+      announceTask();
       updateDraft(draft.index, {
         status: "confirmed",
         createdTaskId: created[0]?.id,
@@ -191,6 +194,7 @@ export function DraftCards({
         batchId: payload.draftBatchId,
         drafts: chosen.map(toInput),
       });
+      announceTask();
       const done = new Set(chosen.map((d) => d.index));
       setDrafts((prev) =>
         prev.map((d) => (done.has(d.index) ? { ...d, status: "confirmed", selected: false } : d)),

@@ -66,6 +66,8 @@ describe("history icons", () => {
     expect(topicIcon("Late arrivals this week")).toBe("clock");
     expect(topicIcon("November payroll check")).toBe("wallet");
     expect(topicIcon("kemon acho?")).toBe("chat");
+    expect(topicIcon("kemon acho?", true)).toBe("task");
+    expect(topicIcon("Task for Rahim")).toBe("chat");
   });
 });
 

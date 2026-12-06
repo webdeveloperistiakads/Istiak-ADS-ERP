@@ -66,6 +66,28 @@ def own_conversation(request, conversation_id) -> Conversation:
         raise NotFound() from exc
 
 
+def _task_created(conversation: Conversation) -> bool:
+    """True when the user confirmed at least one task drafted in this chat."""
+    from tasks.models import IrisTaskDraft
+
+    batch_ids = []
+    rows = conversation.messages.filter(
+        role=Message.Role.ASSISTANT, content__startswith='{"type": "task_drafts"'
+    ).values_list("content", flat=True)
+    for content in rows:
+        try:
+            batch_id = json.loads(content).get("draft_batch_id")
+        except ValueError:
+            continue
+        if batch_id:
+            batch_ids.append(batch_id)
+    if not batch_ids:
+        return False
+    return IrisTaskDraft.objects.filter(
+        id__in=batch_ids, user=conversation.user, confirmed_at__isnull=False
+    ).exists()
+
+
 def conversation_dto(conversation: Conversation) -> dict:
     last = conversation.messages.order_by("-created_at").first()
     return {
@@ -78,6 +100,7 @@ def conversation_dto(conversation: Conversation) -> dict:
         "updatedAt": iso_utc(conversation.updated_at),
         "messageCount": conversation.messages.count(),
         "lastMessage": last.content[:160] if last else "",
+        "taskCreated": _task_created(conversation),
     }
 
 

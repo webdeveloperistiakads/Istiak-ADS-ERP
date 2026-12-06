@@ -151,7 +151,7 @@ export function ConversationList({
                     className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch text-left"
                   >
                     <Icon
-                      name={topicIcon(row.title)}
+                      name={topicIcon(row.title, row.taskCreated)}
                       size={16}
                       className="shrink-0"
                     />

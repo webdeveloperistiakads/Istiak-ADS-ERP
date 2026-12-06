@@ -45,3 +45,35 @@ def test_offline_message_when_both_are_down(monkeypatch):
     out = _run(monkeypatch, FakeClient(error=True), FakeClient(error=True))
     assert out == services.OFFLINE_MESSAGE
     assert AIUnavailable  # both failures were absorbed, none raised
+
+
+def test_chat_list_marks_only_chats_where_a_task_was_created(company_a):
+    import datetime as dt
+    import json
+
+    from django.utils import timezone
+
+    from assistant.models import Conversation, Message
+    from assistant.views import conversation_dto
+    from core.tenancy import tenant_context
+    from tasks.models import IrisTaskDraft
+    from tests.conftest import make_employee
+
+    with tenant_context(company_a):
+        user = make_employee(company_a, "IA-9001", "icon.user").user
+        plain = Conversation.objects.create(user=user, title="kemon acho?")
+        Message.objects.create(conversation=plain, role=Message.Role.ASSISTANT, content="ভালো")
+        made = Conversation.objects.create(user=user, title="Banner task")
+        draft = IrisTaskDraft.objects.create(
+            user=user, expires_at=timezone.now() + dt.timedelta(days=1)
+        )
+        Message.objects.create(
+            conversation=made,
+            role=Message.Role.ASSISTANT,
+            content=json.dumps({"type": "task_drafts", "draft_batch_id": str(draft.id)}),
+        )
+        assert conversation_dto(made)["taskCreated"] is False  # drafted, not confirmed yet
+        draft.confirmed_at = timezone.now()
+        draft.save()
+        assert conversation_dto(made)["taskCreated"] is True
+        assert conversation_dto(plain)["taskCreated"] is False

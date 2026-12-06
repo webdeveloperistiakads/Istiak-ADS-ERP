@@ -86,6 +86,13 @@ export function IrisChat({
 
   React.useEffect(() => () => abortRef.current?.abort(), []);
 
+  // A task confirmed in a chat card marks that chat with the task icon.
+  React.useEffect(() => {
+    const reload = () => void irisClient.listConversations().then(setRows).catch(() => undefined);
+    window.addEventListener("istiak-ai:task-created", reload);
+    return () => window.removeEventListener("istiak-ai:task-created", reload);
+  }, []);
+
   const lastVoice = React.useRef<Blob | null>(null);
 
   const loadConversation = async (id: string) => {

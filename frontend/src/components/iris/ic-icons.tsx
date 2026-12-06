@@ -208,9 +208,9 @@ const TOPICS: [RegExp, IconName][] = [
   [/payroll|salary|বেতন|pay\b/i, "wallet"],
 ];
 
-/** The history icon: picked from what the chat is about, a speech bubble by default. */
-export function topicIcon(text: string, hasImage = false): IconName {
-  if (hasImage) return "image";
+/** The history icon: the task icon once a task was created in the chat, a speech bubble by default. */
+export function topicIcon(text: string, taskCreated = false): IconName {
+  if (taskCreated) return "task";
   for (const [pattern, icon] of TOPICS) if (pattern.test(text)) return icon;
   return "chat";
 }
