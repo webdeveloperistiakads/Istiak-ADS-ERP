@@ -1,15 +1,8 @@
-﻿"use client";
+"use client";
 
 import * as React from "react";
-import { MoreHorizontal, Pencil, Pin, PinOff, Plus, Search, Trash2 } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-} from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { Icon, topicIcon } from "./ic-icons";
 import { groupChats } from "@/lib/iris/history";
 import type { IrisConversationSummary } from "@/lib/iris/types";
 
@@ -47,13 +40,27 @@ export function RenameInput({
             onCancel();
           }
         }}
-        className="h-9 w-full min-w-0 rounded-lg border border-sky/50 bg-navy px-2 text-sm text-white outline-none focus:ring-2 focus:ring-sky/30"
+        className="ic-well h-9 w-full min-w-0 rounded-lg px-2 text-sm text-[#eaf1fb] outline-none focus:border-[#007bff]"
       />
-      <span className="block text-[10px] text-muted">
+      <span className="block text-[10px] text-[#8ba0c2]">
         {valid ? "Enter to save · Esc to cancel" : "Enter a title (1–80 characters)"}
       </span>
     </form>
   );
+}
+
+/** 11:38 today, "Fri" within a week, "Nov 21" before that. */
+export function historyTime(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (date >= startOfToday) {
+    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+  }
+  const week = new Date(startOfToday);
+  week.setDate(week.getDate() - 6);
+  if (date >= week) return date.toLocaleDateString("en-US", { weekday: "short" });
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 export function ConversationList({
@@ -65,6 +72,7 @@ export function ConversationList({
   onDelete,
   onUpdate,
   onNew,
+  loading = false,
 }: {
   rows: IrisConversationSummary[];
   activeId: string | null;
@@ -74,57 +82,56 @@ export function ConversationList({
   onDelete: (id: string) => void;
   onUpdate: (id: string, patch: { title?: string; pinned?: boolean }) => void;
   onNew: () => void;
+  loading?: boolean;
 }) {
-  const renameRequested = React.useRef(false);
   const [search, setSearch] = React.useState("");
   const [renaming, setRenaming] = React.useState<string | null>(null);
   const groups = groupChats(rows, search);
   return (
     <aside
       aria-label="Past chats"
-      className="glass flex h-full w-full min-w-0 flex-col overflow-hidden rounded-[18px] border border-line-soft"
+      className="ic ic-glass flex h-full w-full min-w-0 flex-col gap-3.5 overflow-hidden rounded-[20px] px-3 py-4"
     >
-      <div className="space-y-3 border-b border-line-soft p-3">
-        <button
-          type="button"
-          onClick={onNew}
-          disabled={busy}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-button border border-sky/30 bg-sky-soft text-sm font-semibold text-white hover:bg-sky/25 disabled:opacity-50"
-        >
-          <Plus className="size-4" />
-          New chat
-        </button>
-        <label className="flex items-center gap-2 rounded-button border border-white/10 bg-white/5 px-3">
-          <Search className="size-4 shrink-0 text-muted" />
-          <input
-            aria-label="Search chats"
-            placeholder="Search chats"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-10 w-full min-w-0 bg-transparent text-sm text-white outline-none placeholder:text-muted"
-          />
-        </label>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
-        {groups.length === 0 && (
-          <p className="px-3 py-6 text-xs text-muted">
+      <button
+        type="button"
+        onClick={onNew}
+        disabled={busy}
+        className="ic-btn ic-btn-primary h-11 w-full disabled:opacity-50"
+      >
+        <Icon name="plus" size={18} stroke={2} />
+        New chat
+      </button>
+      <label className="ic-well flex h-10 items-center gap-2.5 rounded-[10px] px-3 text-[#8ba0c2] focus-within:border-[#007bff]">
+        <Icon name="search" size={16} />
+        <input
+          aria-label="Search chats"
+          placeholder="Search chats"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="min-w-0 flex-1 border-0 bg-transparent text-[13px] text-[#eaf1fb] outline-none placeholder:text-[#8ba0c2]"
+        />
+      </label>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain">
+        {loading && rows.length === 0 && (
+          <div className="flex flex-col gap-2" aria-hidden="true">
+            {[0, 1, 2, 3, 4].map((n) => (
+              <div key={n} className="ic-skel h-10" />
+            ))}
+          </div>
+        )}
+        {!loading && groups.length === 0 && (
+          <p className="px-2.5 py-4 text-xs text-[#8ba0c2]">
             {search ? "No matching chats" : "Your chats will appear here."}
           </p>
         )}
         {groups.map(([name, chats]) => (
-          <section key={name} aria-label={name}>
-            <h2 className="px-3 pb-2 pt-5 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted">
-              {name}
-            </h2>
-            {chats.map((row) => (
-              <div
-                key={row.id}
-                className={cn(
-                  "group relative mb-1 flex min-h-11 items-center rounded-xl border px-2",
-                  activeId === row.id ? "border-sky/30 bg-sky-soft" : "border-transparent hover:bg-white/5",
-                )}
-              >
-                {renaming === row.id ? (
+          <section key={name} aria-label={name} className="flex flex-col gap-0.5">
+            <h2 className="ic-label px-2.5 pb-1.5">{name}</h2>
+            {chats.map((row) => {
+              const active = activeId === row.id;
+              const locked = pending.has(row.id) || busy;
+              return renaming === row.id ? (
+                <div key={row.id} className="ic-hist-item ic-hist-active h-auto min-h-10 py-1.5">
                   <RenameInput
                     title={row.title}
                     onCancel={() => setRenaming(null)}
@@ -133,59 +140,60 @@ export function ConversationList({
                       onUpdate(row.id, { title });
                     }}
                   />
-                ) : (
+                </div>
+              ) : (
+                <div key={row.id} className={cn("ic-hist-item", active && "ic-hist-active")}>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => onSelect(row.id)}
-                    aria-current={activeId === row.id ? "page" : undefined}
-                    className="flex min-w-0 flex-1 items-center gap-2 py-3 text-left text-[13px] text-white"
+                    aria-current={active ? "page" : undefined}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch text-left"
                   >
-                    {row.pinned && <Pin className="size-3 shrink-0 text-sky-text" aria-label="Pinned" />}
-                    <span className="truncate">{row.title}</span>
+                    <Icon
+                      name={topicIcon(`${row.title} ${row.lastMessage ?? ""}`)}
+                      size={16}
+                      className="shrink-0"
+                    />
+                    <span className="t">{row.title}</span>
+                    <span className="tm" aria-hidden="true">{historyTime(row.updatedAt)}</span>
                   </button>
-                )}
-                <DropdownMenu modal={false}>
-                  <DropdownMenuTrigger asChild>
+                  <span className="acts">
                     <button
                       type="button"
-                      disabled={pending.has(row.id) || busy}
-                      aria-label={`Chat options: ${row.title}`}
-                      className="ml-1 shrink-0 rounded-lg p-2 text-muted hover:bg-white/10 hover:text-white focus:opacity-100 data-[state=open]:opacity-100 md:[@media(hover:hover)]:opacity-0 md:[@media(hover:hover)]:group-hover:opacity-100"
+                      disabled={locked}
+                      aria-label={`Rename chat: ${row.title}`}
+                      title="Rename"
+                      onClick={() => setRenaming(row.id)}
+                      className="ic-ibtn ic-ibtn-sm"
                     >
-                      <MoreHorizontal className="size-4" />
+                      <Icon name="rename" size={15} />
                     </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    onCloseAutoFocus={(event) => {
-                      if (renameRequested.current) {
-                        event.preventDefault();
-                        renameRequested.current = false;
-                      }
-                    }}
-                  >
-                    <DropdownMenuItem
-                      onSelect={() => {
-                        renameRequested.current = true;
-                        setRenaming(row.id);
-                      }}
+                    <button
+                      type="button"
+                      disabled={locked}
+                      aria-label={`${row.pinned ? "Unpin" : "Pin"} chat: ${row.title}`}
+                      aria-pressed={Boolean(row.pinned)}
+                      title={row.pinned ? "Unpin" : "Pin"}
+                      onClick={() => onUpdate(row.id, { pinned: !row.pinned })}
+                      className="ic-ibtn ic-ibtn-sm"
                     >
-                      <Pencil />
-                      Rename
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => onUpdate(row.id, { pinned: !row.pinned })}>
-                      {row.pinned ? <PinOff /> : <Pin />}
-                      {row.pinned ? "Unpin chat" : "Pin chat"}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem className="text-danger-text" onSelect={() => onDelete(row.id)}>
-                      <Trash2 />
-                      Delete
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            ))}
+                      <Icon name="pin" size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={locked}
+                      aria-label={`Delete chat: ${row.title}`}
+                      title="Delete"
+                      onClick={() => onDelete(row.id)}
+                      className="ic-ibtn ic-ibtn-sm hover:!text-[#fca5a5]"
+                    >
+                      <Icon name="trash" size={15} />
+                    </button>
+                  </span>
+                </div>
+              );
+            })}
           </section>
         ))}
       </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { Check, CheckCheck, Loader2, Sparkles, Trash2, X } from "lucide-react";
 import { DatePicker } from "@/components/surface/date-picker";
 import { Select } from "@/components/surface/select";
@@ -14,16 +13,8 @@ import type {
   IrisUnresolvedMention,
 } from "@/lib/iris/types";
 import { cn } from "@/lib/utils";
+import { TaskCreatedCard } from "./task-created-card";
 import type { Employee, UserRole } from "@/types";
-
-function formatMinutes(minutes: number): string {
-  if (minutes <= 0) return "0m";
-  const h = Math.floor(minutes / 60);
-  const m = minutes % 60;
-  if (h > 0 && m > 0) return `${h}h ${m}m`;
-  if (h > 0) return `${h}h`;
-  return `${m}m`;
-}
 
 interface DraftCardState {
   index: number;
@@ -235,29 +226,19 @@ export function DraftCards({
 
       {drafts.map((draft, idx) => {
         if (draft.status === "confirmed") {
-          const assigneeNames =
-            draft.assignees.length > 0
-              ? draft.assignees.map((a) => a.name).join(", ")
-              : "You";
-          const dur = formatMinutes(draft.hours * 60 + draft.minutes);
           return (
-            <div
+            <TaskCreatedCard
               key={draft.index}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-success/30 bg-success/10 px-4 py-3 text-xs text-success-text"
-            >
-              <div className="flex items-center gap-2">
-                <Check className="size-4 shrink-0" />
-                <span>
-                  <strong>Task created</strong> · Assigned to {assigneeNames} · Estimated {dur}
-                </span>
-              </div>
-              <Link
-                href={role === "admin" ? "/admin/tasks" : "/me/tasks"}
-                className="font-medium underline hover:text-white"
-              >
-                View task →
-              </Link>
-            </div>
+              role={role}
+              task={{
+                title: draft.title,
+                assignee: draft.assignees[0]
+                  ? { name: draft.assignees[0].name, department: draft.assignees[0].department }
+                  : undefined,
+                dueLocal: draft.dueLocal,
+                minutes: draft.hours * 60 + draft.minutes,
+              }}
+            />
           );
         }
 

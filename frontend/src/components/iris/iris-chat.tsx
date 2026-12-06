@@ -1,6 +1,5 @@
 "use client";
 
-import { Maximize2, Trash2, X } from "lucide-react";
 import Link from "next/link";
 import * as React from "react";
 import { t } from "@/lib/i18n";
@@ -28,8 +27,8 @@ import { irisTitle } from "@/lib/iris/chat-logic";
 import { ChatBody, type PendingAttachment } from "./chat-body";
 import { ConversationList, RenameInput } from "./conversation-list";
 import { PaneBoundary, ThreadState } from "./thread-state";
-import { BrandName } from "./brand-name";
-import { IrisAvatar } from "./iris-avatar";
+import { Icon, Orb } from "./ic-icons";
+import "./istiak-chat.css";
 
 export function IrisChat({
   role,
@@ -62,6 +61,7 @@ export function IrisChat({
   const [opening, setOpening] = React.useState<{ id: string; failed: boolean } | null>(null);
   const [paneAttempt, setPaneAttempt] = React.useState(0);
   const openRequest = React.useRef(0);
+  const [historyLoading, setHistoryLoading] = React.useState(true);
   const [pendingAttachments, setPendingAttachments] = React.useState<PendingAttachment[]>([]);
   const media = typeof capabilities === "object" ? capabilities : undefined;
   const attachmentNotice =
@@ -76,7 +76,8 @@ export function IrisChat({
     void irisClient
       .listConversations()
       .then(setRows)
-      .catch(() => setRows([]));
+      .catch(() => setRows([]))
+      .finally(() => setHistoryLoading(false));
     void irisClient
       .getCapabilities?.()
       .then(setCapabilities)
@@ -448,6 +449,7 @@ export function IrisChat({
       onDelete={setDeleteId}
       onUpdate={(id, patch) => void updateChat(id, patch)}
       onNew={newChat}
+      loading={historyLoading}
     />
   );
   const confirmation = (
@@ -482,6 +484,24 @@ export function IrisChat({
 
   const active = rows.find((row) => row.id === activeId);
   const locked = busy || pending.size > 0;
+  /** Saves this chat as a Markdown file; nothing is sent anywhere. */
+  const exportChat = () => {
+    const lines = [`# ${active?.title ?? "Istiak AI chat"}`, ""];
+    for (const row of messages) {
+      if (!row.content || row.streaming) continue;
+      const when = row.createdAt ? ` (${new Date(row.createdAt).toLocaleString()})` : "";
+      lines.push(`**${row.role === "user" ? "You" : "Istiak AI"}**${when}`, "", row.content, "");
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${(active?.title ?? "istiak-ai-chat").replace(/[^\p{L}\p{N}]+/gu, "-").slice(0, 60) || "istiak-ai-chat"}.md`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const body = (
     <ChatBody
       key={activeId ?? "new"}
@@ -511,8 +531,9 @@ export function IrisChat({
   return (
     <div
       className={cn(
+        "ic",
         compact
-          ? "glass-strong relative flex h-[min(600px,calc(100dvh-140px))] w-[min(420px,calc(100vw-24px))] flex-col overflow-hidden rounded-[20px] border border-white/20 shadow-2xl"
+          ? "ic-glass relative flex h-[min(600px,calc(100dvh-140px))] w-[min(420px,calc(100vw-24px))] flex-col overflow-hidden rounded-[20px] shadow-2xl"
           : "relative flex h-full min-h-0 gap-4",
         className,
       )}
@@ -521,17 +542,18 @@ export function IrisChat({
       {error && (
         <div
           role="alert"
-          className="absolute inset-x-3 top-3 z-50 flex items-center justify-between gap-3 rounded-xl border border-danger/40 bg-navy p-3 text-sm text-danger-text shadow-xl"
+          className="ic-glass absolute inset-x-3 top-3 z-50 mx-auto flex max-w-[800px] items-center gap-3 rounded-2xl border-[#f87171]/40 p-3 text-sm text-[#fca5a5]"
         >
-          {error}
-          <button type="button" aria-label="Dismiss error" onClick={() => setError(null)}>
-            <X className="size-4" />
+          <Icon name="alert" size={18} className="shrink-0" />
+          <span className="min-w-0 flex-1">{error}</span>
+          <button type="button" aria-label="Dismiss error" onClick={() => setError(null)} className="ic-ibtn ic-ibtn-sm">
+            <Icon name="close" size={14} stroke={2} />
           </button>
         </div>
       )}
       {!compact && (
         <>
-          <div className="hidden w-64 shrink-0 md:block">{sidebar}</div>
+          <div className="hidden w-[296px] shrink-0 xl:block">{sidebar}</div>
           <Dialog open={drawer} onOpenChange={setDrawer}>
             <DialogContent
               title="Chats"
@@ -553,21 +575,23 @@ export function IrisChat({
         aria-label="Istiak AI chat"
         className={cn(
           "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
-          !compact && "glass-strong rounded-[18px] border border-line-soft",
+          !compact && "ic-glass rounded-[20px]",
         )}
       >
-        <header className="flex min-h-16 shrink-0 items-center gap-3 border-b border-line-soft px-3 py-3 sm:px-5">
+        <header className="flex shrink-0 items-center gap-3.5 border-b border-[#b9ddf7]/[0.08] px-4 py-4 sm:px-6">
           {!compact && (
             <button
               type="button"
               onClick={() => setDrawer(true)}
-              className="rounded-lg border border-white/15 px-2.5 py-2 text-xs text-white md:hidden"
+              aria-label="Chats"
+              title="Chats"
+              className="ic-ibtn xl:hidden"
             >
-              Chats
+              <Icon name="menu" size={20} />
             </button>
           )}
-          <IrisAvatar size="sm" />
-          <div className="min-w-0 flex-1">
+          <Orb size={40} breathe ready />
+          <div className="flex min-w-0 flex-1 flex-col">
             {renamingHeader && active ? (
               <RenameInput
                 key={active.id}
@@ -580,51 +604,59 @@ export function IrisChat({
               />
             ) : (
               <>
-                <button
-                  type="button"
-                  disabled={!active || locked}
-                  onClick={() => setRenamingHeader(true)}
-                  title={active ? "Rename chat" : undefined}
-                  className="block max-w-full truncate text-left text-sm font-semibold text-white"
-                >
-                  {active?.title ?? "New chat"}
-                </button>
-                <p className="mt-0.5 text-[10px] text-muted">
-                  <BrandName className="text-[1.25em]" /> · Your workspace assistant
-                </p>
+                <span className="truncate text-base font-bold text-[#eaf1fb]">{active?.title ?? "New chat"}</span>
+                <span className="text-[12.5px] text-[#8ba0c2]">Istiak AI · Your workspace assistant</span>
               </>
             )}
           </div>
           {active && !compact && (
-            <button
-              type="button"
-              disabled={locked}
-              onClick={() => setDeleteId(active.id)}
-              aria-label="Delete chat"
-              className="rounded-lg p-2 text-muted hover:bg-danger/20 hover:text-danger-text disabled:opacity-40"
-            >
-              <Trash2 className="size-4" />
-            </button>
+            <>
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => setRenamingHeader(true)}
+                aria-label="Rename chat"
+                title="Rename chat"
+                className="ic-ibtn"
+              >
+                <Icon name="rename" size={18} />
+              </button>
+              <button
+                type="button"
+                disabled={messages.length === 0}
+                onClick={exportChat}
+                aria-label="Export chat"
+                title="Export chat"
+                className="ic-ibtn"
+              >
+                <Icon name="export" size={18} />
+              </button>
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => setDeleteId(active.id)}
+                aria-label="Delete chat"
+                title="Delete chat"
+                className="ic-ibtn hover:!text-[#fca5a5]"
+              >
+                <Icon name="trash" size={18} />
+              </button>
+            </>
           )}
           {compact && (
             <Link
               href={fullHref}
               onClick={onClose}
-              className="flex items-center gap-1.5 rounded-lg p-2 text-xs text-sky-text"
+              className="flex items-center gap-1.5 rounded-lg p-2 text-xs text-[#7fc0ee]"
               aria-label="Open full page"
             >
-              <Maximize2 className="size-3.5" />
+              <Icon name="export" size={14} />
               <span>Open full page</span>
             </Link>
           )}
           {compact && onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close Istiak AI"
-              className="rounded-lg p-2 text-muted"
-            >
-              <X className="size-4" />
+            <button type="button" onClick={onClose} aria-label="Close Istiak AI" className="ic-ibtn">
+              <Icon name="close" size={18} stroke={2} />
             </button>
           )}
         </header>

@@ -1196,6 +1196,19 @@ The management command `python manage.py sync_stellar` imports punches from the 
 - **Chat provider:** `IRIS_CHAT_PROVIDER=gemini|ollama` (empty = gemini when `GEMINI_API_KEY` is set, otherwise ollama) and `GEMINI_CHAT_MODEL` (defaults to `GEMINI_AUDIO_MODEL`). Gemini is reached through its OpenAI-compatible endpoint in `ai/client.py: get_gemini_chat_client()`; if it cannot be reached before it answers, `assistant/services.py` falls back to the own model. Task creation and the tools still use `get_client()` and are unchanged. With `DJANGO_DEBUG=true` the raw model reply is logged at DEBUG level.
 - **Prompt:** `iris_system.md` now requires Bengali-script replies to Banglish, standard Bangla with "আপনি", short natural wording, and English replies to English.
 
+## Istiak AI chat redesign
+
+Branch `feature/istiak-ai-chat-redesign` (from `feature/istiak-ai-polish`). Frontend only; no backend change.
+
+- The chat history panel (296px glass, New chat, search, Pinned / Today / Yesterday / Previous 7 days / Older, topic icons, hover Rename / Pin / Delete) and the main chat panel follow `docs/design/istiak-ai-chat-design-reference.html`.
+- All design CSS lives in `frontend/src/components/iris/istiak-chat.css`, scoped under `.ic` with an `ic-` prefix, so nothing leaks into the rest of the app. The design's colours are scoped there; the app's own theme tokens are unchanged.
+- Answers: day separators, user bubble with time, orb avatar, Markdown with the `.ic-tbl` table style and status pills (English and Bangla), action row (Copy, Read aloud, Regenerate, thumbs). Thumbs are kept on screen only; there is no feedback storage.
+- A created task shows the "Task created" card from the saved draft. The empty state shows today's numbers for admins only, from the dashboard endpoint, and hides anything it cannot fill.
+- Pin already existed (`pinned` on the conversation). Export saves the chat as a `.md` file in the browser.
+- Below 1280px the history panel is a drawer.
+
+## Production Release v1 (cPanel Packaging & Hardening)
+
 - **Demo UI removed:** `frontend/src/features/auth/demo-logins.tsx` deleted and removed from `login-form.tsx`; production builds force `NEXT_PUBLIC_API_MODE=http`.
 - **Production settings (`backend/config/settings/prod.py`):** enforces `validate_prod_settings()` (non-empty `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DATABASE_URL`, `FIELD_ENCRYPTION_KEYS`, `IDENTIFIER_HMAC_KEY`), `STATIC_ROOT`/`MEDIA_ROOT`, `RotatingFileHandler` logs, and `SECURE_HSTS_SECONDS=0` by default (`INCLUDE_SUBDOMAINS=False`, `PRELOAD=False`; owner enables `31536000` after HTTPS works for 1–2 days).
 - **Health check (`/api/v1/health`):** verifies DB connectivity via `connection.ensure_connection()` (`200` with `{"status": "ok", "database": "ok"}`, or `503` if DB is unavailable).

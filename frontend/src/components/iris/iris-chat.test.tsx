@@ -1,4 +1,4 @@
-﻿// @vitest-environment jsdom
+// @vitest-environment jsdom
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -60,10 +60,11 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-async function openMenu(title = "Alpha") {
+/** Clicks one of a history row's hover buttons (Rename / Pin / Unpin / Delete). */
+async function rowAction(kind: "Rename" | "Pin" | "Unpin" | "Delete", title = "Alpha") {
   const user = userEvent.setup();
-  await screen.findByRole("button", { name: `Chat options: ${title}` });
-  await user.click(screen.getByRole("button", { name: `Chat options: ${title}` }));
+  await screen.findByRole("button", { name: `${kind} chat: ${title}` });
+  await user.click(screen.getByRole("button", { name: `${kind} chat: ${title}` }));
   return user;
 }
 
@@ -77,8 +78,7 @@ describe("history flows", () => {
   });
   it("renames in place, prevents empty save and supports Escape", async () => {
     render(<IrisChat role="admin" />);
-    const user = await openMenu();
-    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const user = await rowAction("Rename");
     const input = screen.getByRole("textbox", { name: "Chat title" });
     await user.clear(input);
     await user.keyboard("{Enter}");
@@ -86,8 +86,7 @@ describe("history flows", () => {
     await user.type(input, "New title{Enter}");
     await screen.findByRole("button", { name: "New title" });
     expect(client.updateConversation).toHaveBeenCalledWith("0", { title: "New title" });
-    await user.click(screen.getByRole("button", { name: "Chat options: New title" }));
-    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    await user.click(screen.getByRole("button", { name: "Rename chat: New title" }));
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("textbox", { name: "Chat title" })).toBeNull();
   });
@@ -100,8 +99,7 @@ describe("history flows", () => {
         }),
     );
     render(<IrisChat role="admin" />);
-    const user = await openMenu();
-    await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const user = await rowAction("Rename");
     const input = screen.getByRole("textbox", { name: "Chat title" });
     await user.clear(input);
     await user.type(input, "Optimistic{Enter}");
@@ -112,20 +110,17 @@ describe("history flows", () => {
   });
   it("pins and unpins immediately", async () => {
     render(<IrisChat role="admin" />);
-    const user = await openMenu();
-    await user.click(screen.getByRole("menuitem", { name: "Pin chat" }));
+    const user = await rowAction("Pin");
     await waitFor(() =>
       expect(within(screen.getByRole("region", { name: "Pinned" })).getByText("Alpha")).toBeTruthy(),
     );
-    await user.click(screen.getByRole("button", { name: "Chat options: Alpha" }));
-    await user.click(screen.getByRole("menuitem", { name: "Unpin chat" }));
+    await user.click(screen.getByRole("button", { name: "Unpin chat: Alpha" }));
     await waitFor(() => expect(screen.queryByRole("region", { name: "Pinned" })).toBeNull());
   });
   it("rolls back a refused pin", async () => {
     client.updateConversation.mockRejectedValue(new Error("Refused"));
     render(<IrisChat role="admin" />);
-    const user = await openMenu();
-    await user.click(screen.getByRole("menuitem", { name: "Pin chat" }));
+    const user = await rowAction("Pin");
     await screen.findByRole("alert");
     expect(screen.queryByRole("region", { name: "Pinned" })).toBeNull();
   });
@@ -135,8 +130,7 @@ describe("history flows", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Alpha" }));
     await screen.findByText("A saved answer");
-    await openMenu();
-    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await rowAction("Delete");
     expect(client.deleteConversation).not.toHaveBeenCalled();
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete chat" }));
     await screen.findByRole("heading", { name: "Hi Test, what would you like to know?" });
@@ -150,21 +144,11 @@ describe("history flows", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Alpha" }));
     await screen.findByText("A saved answer");
-    await openMenu();
-    await user.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await rowAction("Delete");
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete chat" }));
     await screen.findByRole("alert");
     expect(screen.getAllByRole("button", { name: "Alpha" }).length).toBeGreaterThan(0);
     expect(screen.getByText("A saved answer")).toBeTruthy();
-  });
-  it("closes menus with Escape and outside click", async () => {
-    render(<IrisChat role="admin" />);
-    const user = await openMenu();
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    await openMenu();
-    await user.click(document.body);
-    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
   });
 });
 
@@ -215,9 +199,9 @@ it("follows messages only near the bottom and offers a jump button when scrolled
   node.scrollTop = 100;
   fireEvent.scroll(node);
   view.rerender(<ChatBody {...props} messages={[{ ...answer, content: "New words" }]} />);
-  await screen.findByRole("button", { name: "New messages" });
+  await screen.findByRole("button", { name: "Jump to latest" });
   expect(node.scrollTop).toBe(100);
-  fireEvent.click(screen.getByRole("button", { name: "New messages" }));
+  fireEvent.click(screen.getByRole("button", { name: "Jump to latest" }));
   expect(node.scrollTop).toBe(1200);
 });
 it("renders Markdown and Bangla safely without raw HTML", () => {
@@ -267,8 +251,7 @@ it("Escape cancels a mobile rename without closing the Chats drawer", async () =
   const user = userEvent.setup();
   await user.click(screen.getByRole("button", { name: "Chats" }));
   const drawer = screen.getByRole("dialog", { name: "Chats" });
-  await user.click(within(drawer).getByRole("button", { name: "Chat options: Alpha" }));
-  await user.click(screen.getByRole("menuitem", { name: "Rename" }));
+  await user.click(within(drawer).getByRole("button", { name: "Rename chat: Alpha" }));
   await user.keyboard("{Escape}");
   expect(screen.getByRole("dialog", { name: "Chats" })).toBeTruthy();
   expect(within(drawer).queryByRole("textbox", { name: "Chat title" })).toBeNull();
@@ -374,7 +357,7 @@ describe("saved chats", () => {
     await within(pane).findByRole("alert");
     await user.click(screen.getByRole("button", { name: "Beta" }));
     await within(pane).findByText("Beta answer");
-    expect(within(pane).getByRole("button", { name: "Beta" })).toBeTruthy();
+    expect(within(pane).getByText("Beta")).toBeTruthy();
   });
 
   it("ignores a slow reply for a chat that is no longer selected", async () => {

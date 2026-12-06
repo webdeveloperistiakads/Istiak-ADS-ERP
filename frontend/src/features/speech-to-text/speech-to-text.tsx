@@ -1,9 +1,10 @@
 "use client";
 
-import { Loader2, Mic, Square, X } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import * as React from "react";
 import { t } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { Icon } from "@/components/iris/ic-icons";
 import { useSpeechToText } from "./use-speech-to-text";
 
 export interface SpeechToTextProps {
@@ -20,11 +21,13 @@ export interface SpeechToTextProps {
 }
 
 const bubble =
-  "absolute bottom-full right-0 mb-2 flex max-w-[min(20rem,80vw)] items-center gap-2 rounded-lg border bg-navy px-2.5 py-1.5 text-xs shadow-lg";
+  "ic-glass absolute bottom-full left-0 mb-2 flex max-w-[min(20rem,80vw)] items-center gap-2 rounded-xl px-3 py-2 text-xs";
 /** Recording and processing sit in the composer's button row, so they never cover the text. */
-const pill = "flex h-9 min-w-0 items-center gap-2.5 rounded-full border py-1 pl-3.5 pr-1.5 text-xs";
+const pill = "flex h-10 min-w-0 items-center gap-2.5 rounded-full border py-1 pl-3.5 pr-1.5 text-xs";
 /** Start offsets (ms) of the decorative sound-wave bars. */
-const WAVE = [0, 240, 480, 120, 360, 600, 200];
+const WAVE = [0, 240, 480, 120, 360, 600, 200, 440, 80, 320];
+/** Resting height (px) of each bar, so the wave looks like a voice and not a fence. */
+const WAVE_HEIGHT = [10, 18, 26, 14, 30, 20, 12, 24, 16, 22];
 
 /** "45s", "2m 15s" */
 function elapsedTime(seconds: number) {
@@ -68,31 +71,28 @@ export function SpeechToText({
   return (
     <div className={cn("relative flex items-center gap-1", className)}>
       {listening && (
-        <div role="status" className={cn(pill, "border-danger/30 bg-danger/10")}>
-          <span aria-hidden className="relative flex size-2 shrink-0">
-            <span className="absolute inline-flex size-full rounded-full bg-red-500 opacity-60 motion-safe:animate-ping" />
-            <span className="relative inline-flex size-2 rounded-full bg-red-500" />
-          </span>
-          <span aria-hidden className="hidden h-4 shrink-0 items-center gap-0.5 sm:flex">
+        <div role="status" className={cn(pill, "border-[#f87171]/30 bg-[#f87171]/10")}>
+          <span aria-hidden className="ic-rec-dot" />
+          <span aria-hidden className="ic-wave hidden sm:flex">
             {WAVE.map((delay, index) => (
-              <span key={index} className="speech-bar" style={{ animationDelay: `${delay}ms` }} />
+              <i key={index} style={{ animationDelay: `${delay}ms`, height: WAVE_HEIGHT[index] }} />
             ))}
           </span>
-          <span className="whitespace-nowrap font-medium tabular-nums text-white">
+          <span className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-[#eaf1fb]">
             {t("speechToText.listening", { elapsed: elapsedTime(speech.seconds) })}
           </span>
           <button
             type="button"
             onClick={cancel}
-            className="ml-1 flex shrink-0 items-center gap-1 rounded-full border border-white/10 px-2.5 py-1 text-muted transition-colors hover:bg-white/10 hover:text-white"
+            className="ic-btn ic-btn-ghost ml-1 h-8 shrink-0 gap-1 rounded-full px-3 text-xs hover:!bg-[#7fc0ee]/10"
           >
-            <X aria-hidden className="size-3" />
+            <Icon name="close" size={12} stroke={2} />
             {t("speechToText.cancel")}
           </button>
         </div>
       )}
       {transcribing && (
-        <div role="status" className={cn(pill, "border-white/15 bg-white/5 text-body")}>
+        <div role="status" className={cn(pill, "border-[#b9ddf7]/15 bg-[#15305a]/50 text-[#a9bbd6]")}>
           <Loader2 className="size-3.5 shrink-0 animate-spin" />
           <span className="whitespace-nowrap font-medium">{t("speechToText.transcribing")}</span>
         </div>
@@ -104,9 +104,9 @@ export function SpeechToText({
             type="button"
             aria-label={t("speechToText.dismissError")}
             onClick={speech.dismissError}
-            className="shrink-0 rounded p-0.5 hover:text-white"
+            className="ic-ibtn ic-ibtn-sm"
           >
-            <X className="size-3" />
+            <Icon name="close" size={12} stroke={2} />
           </button>
         </div>
       )}
@@ -118,19 +118,16 @@ export function SpeechToText({
         aria-pressed={listening}
         aria-busy={transcribing}
         className={cn(
-          "rounded-xl border p-2",
-          listening
-            ? "border-danger/40 bg-danger/20 text-danger-text"
-            : "border-white/10 text-muted hover:text-white",
+          listening ? "ic-btn ic-btn-primary size-10 !rounded-full !p-0" : "ic-ibtn",
           "disabled:opacity-40",
         )}
       >
         {transcribing ? (
           <Loader2 className="size-4 animate-spin" />
         ) : listening ? (
-          <Square className="size-4" />
+          <Icon name="send" size={18} stroke={2} />
         ) : (
-          <Mic className="size-4" />
+          <Icon name="mic" size={20} />
         )}
       </button>
     </div>

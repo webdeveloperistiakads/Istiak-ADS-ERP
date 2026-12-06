@@ -1,11 +1,11 @@
-﻿"use client";
+"use client";
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowUp, Check, Copy, Film, Paperclip, RotateCcw, Square, Volume2, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
+import { api } from "@/lib/api/client";
 import { IRIS_MAX_MESSAGE_CHARS } from "@/lib/iris/chat-logic";
 import { nearChatBottom, sendsOnEnter } from "@/lib/iris/history";
 import type { IrisAttachment, IrisCapabilities, IrisMessage, IrisTaskDraftBatchPayload } from "@/lib/iris/types";
@@ -13,8 +13,8 @@ import type { UserRole } from "@/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { SpeechToText } from "@/features/speech-to-text";
 import { DraftCards } from "./draft-cards";
-import { BrandName } from "./brand-name";
-import { IrisAvatar } from "./iris-avatar";
+import { Icon, Orb, type IconName } from "./ic-icons";
+import "./istiak-chat.css";
 
 export interface PendingAttachment {
   localId: string;
@@ -37,14 +37,43 @@ const ALMOST_THERE = { en: "Almost there…", bn: "প্রায় হয়�
 const STEP_MS = 2500;
 const ALMOST_AFTER_MS = 20_000;
 
+const ACTION_LABELS = {
+  en: { copy: "Copy", copied: "Copied", read: "Read aloud", again: "Regenerate", good: "Good answer", bad: "Bad answer" },
+  bn: { copy: "কপি", copied: "কপি হয়েছে", read: "জোরে পড়ুন", again: "আবার তৈরি করুন", good: "ভালো উত্তর", bad: "খারাপ উত্তর" },
+} as const;
+
 /** Bangla when the user's last message has Bengali letters, English otherwise. */
 export function replyLanguage(userText: string): "bn" | "en" {
   return /[ঀ-৿]/.test(userText) ? "bn" : "en";
 }
 
+function clockTime(iso?: string): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime())
+    ? ""
+    : date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+}
+
+/** "Today", "Yesterday" or "Nov 21" for the divider between days. */
+export function dayLabel(iso: string, now = new Date()): string {
+  const date = new Date(iso);
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const diff = Math.round((start.getTime() - day.getTime()) / 86_400_000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    ...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
+  });
+}
+
 /**
- * The "working on it" state: a glass bubble with a shimmering status line that rotates every
- * few seconds. A real step from the server (e.g. "Checking attendance…") replaces the rotation.
+ * The "working on it" state: the orb beside it spins faster, the dots pulse and a shimmering
+ * status line rotates every few seconds. A real step from the server ("Checking attendance…")
+ * replaces the rotation.
  */
 function ThinkingIndicator({ status, lang }: { status?: string; lang: "bn" | "en" }) {
   const [elapsed, setElapsed] = React.useState(0);
@@ -65,13 +94,18 @@ function ThinkingIndicator({ status, lang }: { status?: string; lang: "bn" | "en
   const almost = elapsed >= ALMOST_AFTER_MS;
 
   return (
-    <span role="status" aria-live="polite" className="flex min-w-[9rem] flex-col gap-0.5 py-0.5" lang={lang}>
-      <span key={label} className="animate-iris-status iris-shimmer-text text-sm font-medium">
-        {label}
+    <span role="status" aria-live="polite" className="flex min-w-[9rem] flex-col gap-1 py-1.5" lang={lang}>
+      <span className="flex items-center gap-3">
+        <span className="ic-dots" aria-hidden="true">
+          <i />
+          <i />
+          <i />
+        </span>
+        <span key={label} className="ic-shimmer ic-reveal text-sm font-medium">
+          {label}
+        </span>
       </span>
-      {almost && (
-        <span className="animate-iris-status text-xs text-muted">{ALMOST_THERE[lang]}</span>
-      )}
+      {almost && <span className="ic-reveal text-xs text-[#8ba0c2]">{ALMOST_THERE[lang]}</span>}
     </span>
   );
 }
@@ -84,21 +118,28 @@ function formatDuration(seconds?: number | null): string {
   return `${mins}:${secs.toString().padStart(2, "0")}`;
 }
 
-const EXAMPLES = {
+interface Suggestion {
+  group: string;
+  icon: IconName;
+  title: string;
+  hint: string;
+  text: string;
+}
+const SUGGESTIONS: Record<UserRole, Suggestion[]> = {
   admin: [
-    "Create a task: Fix the login bug today, 4 hours",
-    "Assign a task: Redesign banners, 2 days",
-    "Summarize today's attendance",
-    "Which tasks need attention?",
-    "Schedule a meeting tomorrow at 3 PM",
-    "Explain this month's payroll",
+    { group: "Tasks", icon: "task", title: "Create a task", hint: "Fix the login bug today, 4 hours", text: "Create a task: Fix the login bug today, 4 hours" },
+    { group: "Tasks", icon: "task", title: "Assign a task", hint: "Redesign banners, 2 days", text: "Assign a task: Redesign banners, 2 days" },
+    { group: "Attendance", icon: "clock", title: "Today's attendance", hint: "Who is in, late or on leave", text: "Summarize today's attendance" },
+    { group: "Tasks", icon: "task", title: "Tasks needing attention", hint: "Overdue and waiting to start", text: "Which tasks need attention?" },
+    { group: "Meetings", icon: "calendar", title: "Schedule a meeting", hint: "Tomorrow at 3 PM", text: "Schedule a meeting tomorrow at 3 PM" },
+    { group: "Payroll", icon: "wallet", title: "This month's payroll", hint: "Explain how it adds up", text: "Explain this month's payroll" },
   ],
   employee: [
-    "Create a task: Redesign landing page banner, 3 hours",
-    "Task: Write monthly client report by tomorrow",
-    "What are my open tasks?",
-    "Summarize my attendance",
-    "How many leave days do I have?",
+    { group: "Tasks", icon: "task", title: "Create a task", hint: "Redesign landing page banner, 3 hours", text: "Create a task: Redesign landing page banner, 3 hours" },
+    { group: "Tasks", icon: "task", title: "Add a task with a deadline", hint: "Monthly client report by tomorrow", text: "Task: Write monthly client report by tomorrow" },
+    { group: "Tasks", icon: "task", title: "My open tasks", hint: "What is still waiting", text: "What are my open tasks?" },
+    { group: "Attendance", icon: "clock", title: "My attendance", hint: "This month at a glance", text: "Summarize my attendance" },
+    { group: "Attendance", icon: "calendar", title: "Leave balance", hint: "How many days I have", text: "How many leave days do I have?" },
   ],
 };
 const MARKDOWN_PLUGINS = [remarkGfm];
@@ -158,12 +199,51 @@ export function parseTaskDrafts(content: string): IrisTaskDraftBatchPayload | nu
   return null;
 }
 
+
+type PillKind = "ok" | "warn" | "neutral" | "sky" | "err";
+const STATUS_WORDS: [RegExp, PillKind, IconName][] = [
+  [/^(present|on time|on-time|উপস্থিত|সময়মতো)$/i, "ok", "check"],
+  [/^(approved|done|completed|paid|confirmed|অনুমোদিত|সম্পন্ন)$/i, "ok", "check"],
+  [/^(late|লেট|দেরি)$/i, "warn", "clock"],
+  [/^(overdue|মেয়াদোত্তীর্ণ)$/i, "warn", "clock"],
+  [/^(on leave|leave|ছুটি|ছুটিতে)$/i, "neutral", "calendar"],
+  [/^(weekly off|off|সাপ্তাহিক ছুটি)$/i, "neutral", "calendar"],
+  [/^(inactive|not started|শুরু হয়নি)$/i, "neutral", "pause"],
+  [/^(pending|waiting|অপেক্ষমান)$/i, "sky", "clock"],
+  [/^(in progress|active|running|চলছে)$/i, "sky", "timer"],
+  [/^(absent|rejected|declined|failed|অনুপস্থিত|প্রত্যাখ্যাত)$/i, "err", "close"],
+];
+
+/** The plain text of a table cell's children. */
+function cellText(node: React.ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(cellText).join("");
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) return cellText(node.props.children);
+  return "";
+}
+
+/** Status words in a table cell become pills, in English and Bangla. */
+function StatusCell({ children }: { children?: React.ReactNode }) {
+  const text = cellText(children).trim();
+  const hit = STATUS_WORDS.find(([pattern]) => pattern.test(text));
+  if (!hit) return <td>{children}</td>;
+  return (
+    <td>
+      <span className={cn("ic-pill", `ic-pill-${hit[1]}`)}>
+        <Icon name={hit[2]} size={12} stroke={2} />
+        {text}
+      </span>
+    </td>
+  );
+}
+
 export function MessageBubble({
   message,
   role = "employee",
   analyzingMedia = false,
   userText = "",
   onRetry,
+  onRegenerate,
 }: {
   message: IrisMessage;
   role?: UserRole;
@@ -171,12 +251,17 @@ export function MessageBubble({
   /** The question this answer belongs to; picks the language of the thinking text. */
   userText?: string;
   onRetry?: () => void;
+  /** Asks the previous question again; offered on the latest answer. */
+  onRegenerate?: () => void;
 }) {
   const [copied, setCopied] = React.useState(false);
   const [copyError, setCopyError] = React.useState(false);
+  const [vote, setVote] = React.useState<"up" | "down" | null>(null);
   const [lightbox, setLightbox] = React.useState<IrisAttachment | null>(null);
   const user = message.role === "user";
   const draftBatch = !user && message.content ? parseTaskDrafts(message.content) : null;
+  const lang = replyLanguage(message.content || userText);
+  const labels = ACTION_LABELS[lang];
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(message.content);
@@ -194,7 +279,7 @@ export function MessageBubble({
   const speak = () => {
     if (!("speechSynthesis" in window)) return;
     const utterance = new SpeechSynthesisUtterance(message.content);
-    utterance.lang = /[\u0980-\u09FF]/.test(message.content) ? "bn-BD" : "en-US";
+    utterance.lang = /[ঀ-৿]/.test(message.content) ? "bn-BD" : "en-US";
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
   };
@@ -203,171 +288,212 @@ export function MessageBubble({
     !message.streaming &&
     Boolean(onRetry) &&
     (String(message.id).startsWith("failed-") || /offline right now|unavailable right now/i.test(message.content));
-  return (
-    <article
-      className={cn("animate-iris-msg group flex items-start gap-3", user && "flex-row-reverse")}
-      aria-label={user ? "Your message" : "Istiak AI answer"}
-    >
-      {!user && (
-        <IrisAvatar size="sm" className="mt-1 shrink-0" thinking={message.streaming && !message.content} />
-      )}
-      <div className={cn("flex min-w-0 max-w-[88%] flex-col", user && "items-end")}>
-        <div
-          className={cn(
-            "min-w-0 max-w-full rounded-2xl border px-4 py-3 text-sm leading-7 text-white [overflow-wrap:anywhere]",
-            user ? "rounded-tr-sm border-sky/25 bg-sky/15" : "glass-tint rounded-tl-sm border-white/10",
-          )}
-        >
-          {message.streaming && !message.content ? (
-            <ThinkingIndicator status={message.status} lang={replyLanguage(userText)} />
-          ) : user ? (
-            <div className="space-y-2">
-              {message.attachments && message.attachments.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {message.attachments.map((att) =>
-                    att.kind === "image" ? (
-                      <button
-                        key={att.id}
-                        type="button"
-                        onClick={() => setLightbox(att)}
-                        aria-label={`View ${att.name}`}
-                        className={cn(
-                          "overflow-hidden rounded-lg border border-white/15 bg-black/20 transition-opacity hover:opacity-90",
-                          analyzingMedia && "iris-media-shimmer",
-                        )}
-                      >
-                        <img
-                          src={att.url}
-                          alt={att.name}
-                          className="h-24 w-24 object-cover"
-                        />
-                      </button>
-                    ) : (
-                      <div
-                        key={att.id}
-                        className={cn(
-                          "w-full max-w-xs overflow-hidden rounded-lg border border-white/15 bg-black/30",
-                          analyzingMedia && "iris-media-shimmer",
-                        )}
-                      >
-                        <video
-                          controls
-                          preload="metadata"
-                          src={att.url}
-                          className="max-h-48 w-full"
-                        />
-                      </div>
-                    ),
+  const time = clockTime(message.createdAt);
+  const thinking = Boolean(message.streaming && !message.content);
+
+  if (user) {
+    return (
+      <article className="ic-reveal flex w-full flex-col items-end gap-1" aria-label="Your message">
+        {message.attachments && message.attachments.length > 0 && (
+          <div className="flex flex-wrap justify-end gap-2">
+            {message.attachments.map((att) =>
+              att.kind === "image" ? (
+                <button
+                  key={att.id}
+                  type="button"
+                  onClick={() => setLightbox(att)}
+                  aria-label={`View ${att.name}`}
+                  className={cn(
+                    "overflow-hidden rounded-xl border border-white/15 bg-black/20 transition-opacity hover:opacity-90",
+                    analyzingMedia && "iris-media-shimmer",
                   )}
+                >
+                  <img src={att.url} alt={att.name} className="h-24 w-24 object-cover" />
+                </button>
+              ) : (
+                <div
+                  key={att.id}
+                  className={cn(
+                    "w-full max-w-xs overflow-hidden rounded-xl border border-white/15 bg-black/30",
+                    analyzingMedia && "iris-media-shimmer",
+                  )}
+                >
+                  <video controls preload="metadata" src={att.url} className="max-h-48 w-full" />
                 </div>
-              )}
-              {message.content ? (
-                <p lang={replyLanguage(message.content) === "bn" ? "bn" : undefined} className="whitespace-pre-wrap">
-                  {message.content}
-                </p>
-              ) : null}
-              <Dialog open={Boolean(lightbox)} onOpenChange={(open) => !open && setLightbox(null)}>
-                <DialogContent title={lightbox?.name ?? "Image preview"} description="Attached image">
-                  {lightbox && (
-                    <img
-                      src={lightbox.url}
-                      alt={lightbox.name}
-                      className="max-h-[75vh] w-full rounded-lg object-contain"
-                    />
-                  )}
-                </DialogContent>
-              </Dialog>
-            </div>
-          ) : draftBatch ? (
-            <DraftCards payload={draftBatch} role={role} />
-          ) : (
-            <div
-              lang={replyLanguage(message.content) === "bn" ? "bn" : undefined}
-              className="animate-iris-reveal space-y-3 [&_p]:whitespace-pre-wrap [&_strong]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-navy/70 [&_pre]:p-3 [&_code]:font-mono [&_code]:text-xs [&_table]:w-full [&_th]:border [&_th]:border-white/15 [&_th]:px-3 [&_th]:py-1 [&_td]:border [&_td]:border-white/15 [&_td]:px-3 [&_td]:py-1 [&_a]:text-sky-text"
+              ),
+            )}
+          </div>
+        )}
+        {message.content ? (
+          <div className="ic-msg-user" lang={lang === "bn" ? "bn" : undefined}>
+            <p className="whitespace-pre-wrap">{message.content}</p>
+          </div>
+        ) : null}
+        {time && (
+          <time dateTime={message.createdAt} className="text-xs text-[#8ba0c2]">
+            {time}
+          </time>
+        )}
+        <Dialog open={Boolean(lightbox)} onOpenChange={(open) => !open && setLightbox(null)}>
+          <DialogContent title={lightbox?.name ?? "Image preview"} description="Attached image">
+            {lightbox && (
+              <img src={lightbox.url} alt={lightbox.name} className="max-h-[75vh] w-full rounded-lg object-contain" />
+            )}
+          </DialogContent>
+        </Dialog>
+      </article>
+    );
+  }
+
+  return (
+    <article className="ic-reveal ic-ai-row" aria-label="Istiak AI answer">
+      <Orb size={32} thinking={thinking} className="mt-0.5" />
+      <div className="ic-ai-body" lang={lang === "bn" ? "bn" : undefined}>
+        {thinking ? (
+          <ThinkingIndicator status={message.status} lang={replyLanguage(userText)} />
+        ) : draftBatch ? (
+          <DraftCards payload={draftBatch} role={role} />
+        ) : (
+          <div className="flex flex-col gap-3">
+            <ReactMarkdown
+              remarkPlugins={MARKDOWN_PLUGINS}
+              skipHtml
+              components={{
+                table: ({ children }) => (
+                  <div className="max-w-full overflow-x-auto rounded-xl">
+                    <table className="ic-tbl">{children}</table>
+                  </div>
+                ),
+                td: ({ children }) => <StatusCell>{children}</StatusCell>,
+                a: ({ href, children }) => {
+                  const isInternal = href && (href.startsWith("/") || href.startsWith("#"));
+                  if (isInternal) return <Link href={href}>{children}</Link>;
+                  return (
+                    <a href={href} target="_blank" rel="noopener noreferrer">
+                      {children}
+                    </a>
+                  );
+                },
+              }}
             >
-              <ReactMarkdown
-                remarkPlugins={MARKDOWN_PLUGINS}
-                skipHtml
-                components={{
-                  table: ({ children }) => (
-                    <div className="max-w-full overflow-x-auto">
-                      <table>{children}</table>
-                    </div>
-                  ),
-                  a: ({ href, children }) => {
-                    const isInternal = href && (href.startsWith("/") || href.startsWith("#"));
-                    if (isInternal) {
-                      return (
-                        <Link
-                          href={href}
-                          className="inline-flex items-center gap-1 font-medium text-sky-text underline hover:text-white"
-                        >
-                          {children}
-                        </Link>
-                      );
-                    }
-                    return (
-                      <a
-                        href={href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 font-medium text-sky-text underline hover:text-white"
-                      >
-                        {children}
-                      </a>
-                    );
-                  },
-                }}
-              >
-                {message.content}
-              </ReactMarkdown>
-            </div>
-          )}
-        </div>
-        <div className="mt-1.5 flex min-h-5 flex-wrap items-center gap-3 text-[10px] text-muted">
-          {isOfflineOrError && onRetry && (
-            <button
-              type="button"
-              onClick={onRetry}
-              className="flex items-center gap-1 rounded border border-sky/30 bg-sky/10 px-2 py-0.5 text-sky-text transition-colors hover:bg-sky/20 hover:text-white"
-            >
-              <RotateCcw className="size-3" />
-              Retry
-            </button>
-          )}
-          {!user && message.content && !message.streaming && !draftBatch && (
-            <>
-              <button
-                type="button"
-                onClick={() => void copy()}
-                className="flex items-center gap-1 rounded px-1 py-0.5 hover:bg-white/5 hover:text-white"
-              >
-                {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
-                {copied ? "Copied" : "Copy"}
+              {message.content}
+            </ReactMarkdown>
+            {message.streaming && <span className="ic-caret" aria-hidden="true" />}
+          </div>
+        )}
+        {!thinking && (
+          <div className="ic-meta ic-meta-actions">
+            {isOfflineOrError && onRetry && (
+              <button type="button" onClick={onRetry} className="ic-btn ic-btn-secondary mr-2 h-8 px-3 text-xs">
+                <Icon name="regenerate" size={14} />
+                Retry
               </button>
-              <button
-                type="button"
-                onClick={speak}
-                className="flex items-center gap-1 rounded px-1 py-0.5 hover:bg-white/5 hover:text-white"
-              >
-                <Volume2 className="size-3" />
-                Read aloud
-              </button>
-            </>
-          )}
-          {message.createdAt && (
-            <time
-              dateTime={message.createdAt}
-              className="opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
-            >
-              {new Date(message.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-            </time>
-          )}
-          {copyError && <span role="alert">Could not copy. Please select the text and copy it.</span>}
-        </div>
+            )}
+            {message.content && !message.streaming && !draftBatch && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void copy()}
+                  aria-label={copied ? labels.copied : labels.copy}
+                  title={copied ? labels.copied : labels.copy}
+                  className="ic-ibtn ic-ibtn-sm"
+                >
+                  <Icon name={copied ? "check" : "copy"} size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={speak}
+                  aria-label={labels.read}
+                  title={labels.read}
+                  className="ic-ibtn ic-ibtn-sm"
+                >
+                  <Icon name="speaker" size={16} />
+                </button>
+                {onRegenerate && (
+                  <button
+                    type="button"
+                    onClick={onRegenerate}
+                    aria-label={labels.again}
+                    title={labels.again}
+                    className="ic-ibtn ic-ibtn-sm"
+                  >
+                    <Icon name="regenerate" size={16} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-pressed={vote === "up"}
+                  onClick={() => setVote(vote === "up" ? null : "up")}
+                  aria-label={labels.good}
+                  title={labels.good}
+                  className="ic-ibtn ic-ibtn-sm"
+                >
+                  <Icon name="thumbUp" size={16} />
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={vote === "down"}
+                  onClick={() => setVote(vote === "down" ? null : "down")}
+                  aria-label={labels.bad}
+                  title={labels.bad}
+                  className="ic-ibtn ic-ibtn-sm"
+                >
+                  <Icon name="thumbDown" size={16} />
+                </button>
+              </>
+            )}
+            {time && !message.streaming && (
+              <time dateTime={message.createdAt} className="ml-2">
+                {time}
+              </time>
+            )}
+            {copyError && <span role="alert">Could not copy. Please select the text and copy it.</span>}
+          </div>
+        )}
       </div>
     </article>
   );
+}
+
+/** Today's numbers for the admin's empty state. Only what the server really returns is shown. */
+function useAdminStats(enabled: boolean) {
+  const [stats, setStats] = React.useState<{ label: string; value: string; ask: string }[]>([]);
+  React.useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    void api.dashboard
+      .get()
+      .then((data) => {
+        if (!alive) return;
+        const now = new Date();
+        const key = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+        const today = data.attendance?.find((day) => day.date === key && !day.weeklyOff);
+        const chips: { label: string; value: string; ask: string }[] = [];
+        if (today && today.records.length > 0) {
+          const present = today.records.filter((r) => r.status === "on_time" || r.status === "late").length;
+          chips.push({
+            label: "Present today",
+            value: `${present}/${today.records.length}`,
+            ask: "Summarize today's attendance",
+          });
+        }
+        const totals = data.taskTotals;
+        if (totals && totals.overdue > 0) {
+          chips.push({ label: "Overdue tasks", value: String(totals.overdue), ask: "Which tasks are overdue?" });
+        }
+        if (totals && totals.pending > 0) {
+          chips.push({ label: "Pending tasks", value: String(totals.pending), ask: "Which tasks need attention?" });
+        }
+        setStats(chips);
+      })
+      .catch(() => {
+        if (alive) setStats([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [enabled]);
+  return stats;
 }
 
 interface Props {
@@ -423,12 +549,13 @@ export function ChatBody({
   const [dragging, setDragging] = React.useState(false);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const following = React.useRef(true);
-  const [newMessages, setNewMessages] = React.useState(false);
+  const [away, setAway] = React.useState(false);
+  const stats = useAdminStats(role === "admin" && messages.length === 0);
   const jump = () => {
     const node = scrollRef.current;
     if (node) node.scrollTop = node.scrollHeight;
     following.current = true;
-    setNewMessages(false);
+    setAway(false);
   };
   React.useEffect(() => {
     const node = scrollRef.current;
@@ -439,7 +566,7 @@ export function ChatBody({
         return;
       }
       if (following.current) node.scrollTop = node.scrollHeight;
-      else setNewMessages(true);
+      else setAway(true);
     });
     return () => cancelAnimationFrame(frame);
   }, [messages]);
@@ -447,7 +574,8 @@ export function ChatBody({
     const node = textareaRef.current;
     if (node) {
       node.style.height = "auto";
-      node.style.height = `${Math.min(168, node.scrollHeight)}px`;
+      // About eight lines, then the box scrolls.
+      node.style.height = `${Math.min(200, node.scrollHeight)}px`;
     }
   }, [draft]);
   const attachmentsEnabled = Boolean(capabilities?.images || capabilities?.videos);
@@ -462,11 +590,16 @@ export function ChatBody({
     if (locked || listening || isUploading) return;
     if (!text.trim() && !hasReadyAttachments) return;
     following.current = true;
-    setNewMessages(false);
+    setAway(false);
     onSend(text);
   };
+  const canSend = !(locked || isUploading || (!draft.trim() && !hasReadyAttachments) || listening);
+  const hint =
+    draft.length >= 1800 ? `${draft.length} / 2000` : (attachmentNotice ?? null);
+  const lastIndex = messages.length - 1;
+
   return (
-    <>
+    <div className="ic flex min-h-0 flex-1 flex-col">
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           ref={scrollRef}
@@ -474,106 +607,126 @@ export function ChatBody({
           onScroll={() => {
             if (scrollRef.current) {
               following.current = nearChatBottom(scrollRef.current);
-              if (following.current) setNewMessages(false);
+              if (following.current) setAway(false);
+              else if (messages.length > 0) setAway(true);
             }
           }}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-6 sm:px-6"
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 pt-7 sm:px-6"
         >
           {messages.length === 0 ? (
-            <div className="mx-auto flex min-h-full max-w-[760px] flex-col items-center px-1 py-6 text-center">
-              <div className="my-auto flex w-full flex-col items-center">
-              <div className="-my-2 scale-75 sm:my-0 sm:scale-100">
-                <IrisAvatar size="lg" />
-              </div>
-              <p className="mt-4 text-3xl text-white">
-                <BrandName />
-              </p>
-              <p className="mt-3 hidden text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-text sm:block">
-                A little clarity for your day
-              </p>
-              <h1 className="mt-3 max-w-lg text-xl font-semibold leading-relaxed text-white sm:text-2xl">
-                Hi {firstName}, what would you like to know?
-              </h1>
-              <p className="mt-2 max-w-sm text-xs leading-6 text-muted">
-                Ask about your{" "}
-                {role === "admin"
-                  ? "team, attendance, tasks or payroll"
-                  : "tasks, attendance, leave or salary"}
-                .
-              </p>
-              <div className="mt-5 grid w-full max-w-lg grid-cols-2 gap-2 sm:mt-7">
-                {EXAMPLES[role].map((example) => (
-                  <button
-                    type="button"
-                    key={example}
-                    disabled={locked}
-                    onClick={() => send(example)}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left text-xs leading-5 text-body transition-colors hover:border-sky/30 hover:bg-sky-soft"
-                  >
-                    <span>{example}</span>
-                    <ArrowUp className="size-3 shrink-0 rotate-45 text-sky-text" />
-                  </button>
-                ))}
-                {capabilities?.images && (
-                  <button
-                    type="button"
-                    disabled={locked}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="col-span-2 flex items-center justify-between gap-3 rounded-xl border border-sky/25 bg-sky/10 px-4 py-3 text-left text-xs leading-5 text-sky-text transition-colors hover:border-sky/40 hover:bg-sky/15"
-                  >
-                    <span>Upload a screenshot and ask Istiak AI about it</span>
-                    <Paperclip className="size-3.5 shrink-0" />
-                  </button>
+            <div className="mx-auto flex min-h-full max-w-[800px] flex-col items-center text-center">
+              <div className="my-auto flex w-full flex-col items-center py-4">
+                <Orb size={72} breathe ready />
+                <p className="ic-brand mt-6 text-[48px] sm:text-[56px]">Istiak AI</p>
+                <p className="ic-eyebrow mt-3 hidden sm:block">A little clarity for your day</p>
+                <h1 className="mt-3 max-w-xl text-xl font-bold leading-snug text-[#eaf1fb] sm:text-[26px]">
+                  Hi {firstName}, what would you like to know?
+                </h1>
+                {stats.length > 0 && (
+                  <div className="ic-scroll-x mt-6 w-full flex-wrap justify-center" aria-label="Today at a glance">
+                    {stats.map((chip) => (
+                      <button
+                        key={chip.label}
+                        type="button"
+                        disabled={locked}
+                        onClick={() => send(chip.ask)}
+                        className="ic-chip"
+                      >
+                        {chip.label} <b className="tabular-nums">{chip.value}</b>
+                      </button>
+                    ))}
+                  </div>
                 )}
-              </div>
+                <div className="mt-7 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+                  {SUGGESTIONS[role].map((item) => (
+                    <button
+                      type="button"
+                      key={item.text}
+                      disabled={locked}
+                      onClick={() => send(item.text)}
+                      className="ic-glass-soft ic-sug"
+                    >
+                      <span className="ic-ic">
+                        <Icon name={item.icon} size={20} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="g block">{item.group}</span>
+                        <span className="ti block">{item.title}</span>
+                        <span className="h block">{item.hint}</span>
+                      </span>
+                    </button>
+                  ))}
+                  {capabilities?.images && (
+                    <button
+                      type="button"
+                      disabled={locked}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="ic-glass-soft ic-sug sm:col-span-2"
+                    >
+                      <span className="ic-ic">
+                        <Icon name="image" size={20} />
+                      </span>
+                      <span className="min-w-0">
+                        <span className="g block">Screenshot</span>
+                        <span className="ti block">Upload a screenshot and ask Istiak AI about it</span>
+                      </span>
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           ) : (
             <div
-              className="mx-auto max-w-[760px] space-y-5"
+              className="mx-auto flex max-w-[800px] flex-col gap-[26px]"
               aria-live="polite"
               aria-relevant="additions text"
             >
               {messages.map((message, idx) => {
                 const next = messages[idx + 1];
-                const isLast = idx === messages.length - 1;
+                const previous = messages[idx - 1];
                 const analyzingMedia =
                   message.role === "user" &&
                   Boolean(message.attachments?.length) &&
                   Boolean(next?.streaming && !next.content);
+                const label = message.createdAt ? dayLabel(message.createdAt) : null;
+                const previousLabel = previous?.createdAt ? dayLabel(previous.createdAt) : null;
+                const isLast = idx === lastIndex;
                 return (
-                  <MessageBubble
-                    key={String(message.id)}
-                    message={message}
-                    role={role}
-                    analyzingMedia={analyzingMedia}
-                    userText={messages[idx - 1]?.role === "user" ? messages[idx - 1].content : ""}
-                    onRetry={isLast && onRetryLast ? onRetryLast : undefined}
-                  />
+                  <React.Fragment key={String(message.id)}>
+                    {label && label !== previousLabel && <div className="ic-sep">{label}</div>}
+                    <MessageBubble
+                      message={message}
+                      role={role}
+                      analyzingMedia={analyzingMedia}
+                      userText={previous?.role === "user" ? previous.content : ""}
+                      onRetry={isLast && onRetryLast ? onRetryLast : undefined}
+                      onRegenerate={isLast && onRetryLast && !busy ? onRetryLast : undefined}
+                    />
+                  </React.Fragment>
                 );
               })}
             </div>
           )}
         </div>
-        {newMessages && (
+        {away && (
           <button
             type="button"
             onClick={jump}
-            className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border border-sky/40 bg-navy px-4 py-2 text-xs text-sky-text shadow-lg"
+            className="ic-glass absolute bottom-3 left-1/2 flex h-10 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full px-4 text-[13px] font-semibold text-[#b9ddf7]"
           >
-            <ArrowDown className="size-3" />
-            New messages
+            <Icon name="arrowDown" size={16} stroke={2} />
+            Jump to latest
           </button>
         )}
       </div>
       <form
-        className="shrink-0 border-t border-line-soft px-3 pb-3 pt-3 sm:px-5 sm:pb-4"
+        className="ic-safe-bottom shrink-0 px-4 pt-1 sm:px-6"
         onSubmit={(e) => {
           e.preventDefault();
           send(draft);
         }}
       >
-        <div className="mx-auto max-w-[760px]">
+        <div className="mx-auto w-full max-w-[800px]">
           <div
             onDragOver={(e) => {
               if (!attachmentsEnabled && !attachmentNotice) return;
@@ -588,32 +741,34 @@ export function ChatBody({
               const dropped = Array.from(e.dataTransfer.files);
               if (dropped.length) onAttachFiles?.(dropped);
             }}
-            className={cn(
-              "rounded-2xl border bg-white/[0.04] p-2 focus-within:border-sky/40 focus-within:ring-2 focus-within:ring-sky/10",
-              dragging ? "border-sky/60 bg-sky/10" : "border-white/15",
-            )}
+            className="ic-glass ic-composer relative flex flex-col gap-2 rounded-[20px] px-3 pb-2.5 pt-3"
           >
+            {dragging && (
+              <div
+                aria-hidden="true"
+                className="ic-drop-glow pointer-events-none absolute inset-0 z-10 flex items-center justify-center gap-2 rounded-[20px] border border-dashed border-[#7fc0ee]/60 bg-[#0a1d3d]/80 text-sm font-semibold text-[#b9ddf7]"
+              >
+                <Icon name="upload" size={18} />
+                Drop image to attach
+              </div>
+            )}
             {pendingAttachments.length > 0 && (
-              <div className="mb-2 flex flex-wrap gap-2 px-1">
+              <div className="flex flex-wrap gap-2 px-1">
                 {pendingAttachments.map((att) => (
                   <div
                     key={att.localId}
                     className={cn(
-                      "animate-pop relative flex w-44 items-center gap-2 rounded-xl border p-1.5 text-xs",
+                      "ic-reveal relative flex w-48 items-center gap-2 rounded-xl border p-1.5 text-xs",
                       att.status === "error"
-                        ? "border-danger/50 bg-danger/10 text-danger-text"
-                        : "border-white/15 bg-white/[0.05] text-white",
+                        ? "border-[#f87171]/50 bg-[#f87171]/10 text-[#fca5a5]"
+                        : "border-[#b9ddf7]/15 bg-[#071631]/60 text-[#eaf1fb]",
                     )}
                   >
                     {att.kind === "image" ? (
-                      <img
-                        src={att.previewUrl}
-                        alt={att.name}
-                        className="size-10 shrink-0 rounded-lg object-cover"
-                      />
+                      <img src={att.previewUrl} alt={att.name} className="size-10 shrink-0 rounded-lg object-cover" />
                     ) : (
-                      <div className="flex size-10 shrink-0 flex-col items-center justify-center rounded-lg bg-black/30 text-[10px] text-sky-text">
-                        <Film className="size-4" />
+                      <div className="flex size-10 shrink-0 flex-col items-center justify-center rounded-lg bg-black/30 text-[10px] text-[#7fc0ee]">
+                        <Icon name="doc" size={16} />
                         {att.durationSeconds ? <span>{formatDuration(att.durationSeconds)}</span> : null}
                       </div>
                     )}
@@ -621,38 +776,38 @@ export function ChatBody({
                       <div className="flex items-center gap-1">
                         <p className="truncate text-[11px] font-medium">{att.name}</p>
                         {att.status === "ready" && (
-                          <Check className="size-3 shrink-0 text-success-text" aria-label="Uploaded" />
+                          <span className="text-[#25d366]" aria-label="Uploaded">
+                            <Icon name="check" size={12} stroke={2} />
+                          </span>
                         )}
                       </div>
                       {att.status === "uploading" && (
                         <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/15">
                           <div
-                            className="h-full w-full origin-left bg-sky-text transition-transform duration-150"
+                            className="h-full w-full origin-left bg-[#7fc0ee] transition-transform duration-150"
                             style={{ transform: `scaleX(${Math.max(0.05, att.progress / 100)})` }}
                           />
                         </div>
                       )}
-                      {att.status === "error" && (
-                        <p className="truncate text-[10px] text-danger-text">{att.error}</p>
-                      )}
+                      {att.status === "error" && <p className="truncate text-[10px]">{att.error}</p>}
                     </div>
                     {att.status === "error" && att.file && onRetryAttachment && (
                       <button
                         type="button"
                         onClick={() => onRetryAttachment(att.localId)}
                         aria-label={`Retry ${att.name}`}
-                        className="rounded-full p-1 text-sky-text hover:bg-white/10 hover:text-white"
+                        className="ic-ibtn ic-ibtn-sm"
                       >
-                        <RotateCcw className="size-3.5" />
+                        <Icon name="regenerate" size={14} />
                       </button>
                     )}
                     <button
                       type="button"
                       onClick={() => onRemoveAttachment?.(att.localId)}
                       aria-label={`Remove ${att.name}`}
-                      className="rounded-full p-0.5 text-muted hover:bg-white/10 hover:text-white"
+                      className="ic-ibtn ic-ibtn-sm"
                     >
-                      <X className="size-3.5" />
+                      <Icon name="close" size={14} stroke={2} />
                     </button>
                   </div>
                 ))}
@@ -686,84 +841,98 @@ export function ChatBody({
                 }
               }}
               placeholder="Ask Istiak AI anything about your workspace…"
-              className="max-h-[168px] min-h-10 w-full resize-none bg-transparent px-2 py-2 text-sm leading-6 text-white outline-none placeholder:text-muted"
+              className="max-h-[200px] min-h-7 w-full resize-none bg-transparent px-1.5 pt-1 text-[15px] leading-[1.6] text-[#eaf1fb] outline-none placeholder:text-[#8ba0c2]"
             />
-            <div className="flex items-center gap-2">
-              <p className="flex-1 px-2 text-[10px] text-muted">
-                {draft.length >= 1800
-                  ? `${draft.length} / 2000`
-                  : (attachmentNotice ?? "Shift + Enter for a new line")}
-              </p>
-              {!attachmentsEnabled && attachmentNotice && (
-                <button
-                  type="button"
-                  disabled
-                  aria-label="Attach image or video (unavailable)"
-                  title={attachmentNotice}
-                  className="flex h-9 cursor-not-allowed items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] px-2.5 text-body opacity-40"
-                >
-                  <Paperclip className="size-4" />
-                </button>
-              )}
-              {attachmentsEnabled && (
-                <>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    multiple
-                    accept={acceptTypes}
-                    aria-label="Choose image or video attachment"
-                    className="hidden"
-                    onChange={(e) => {
-                      const files = Array.from(e.target.files ?? []);
-                      if (files.length) onAttachFiles?.(files);
-                      e.target.value = "";
-                    }}
-                  />
+            <div className="flex items-center gap-1">
+              <div className="flex min-w-0 flex-1 items-center gap-0.5">
+                {!attachmentsEnabled && attachmentNotice && (
                   <button
                     type="button"
-                    disabled={busy || locked}
-                    onClick={() => fileInputRef.current?.click()}
-                    aria-label="Attach image or video"
-                    title="Attach image or video"
-                    className="flex h-9 items-center justify-center rounded-xl border border-white/15 bg-white/[0.04] px-2.5 text-body transition-colors hover:border-sky/40 hover:text-white disabled:opacity-40"
+                    disabled
+                    aria-label="Attach image or video (unavailable)"
+                    title={attachmentNotice}
+                    className="ic-ibtn"
                   >
-                    <Paperclip className="size-4" />
+                    <Icon name="attach" size={20} />
                   </button>
-                </>
-              )}
-              <SpeechToText
-                disabled={busy || locked}
-                onAudio={onVoiceNote}
-                onTranscript={onTranscript}
-                onActiveChange={onListeningChange}
-              />
+                )}
+                {attachmentsEnabled && (
+                  <>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      accept={acceptTypes}
+                      aria-label="Choose image or video attachment"
+                      className="hidden"
+                      onChange={(e) => {
+                        const files = Array.from(e.target.files ?? []);
+                        if (files.length) onAttachFiles?.(files);
+                        e.target.value = "";
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || locked}
+                      onClick={() => fileInputRef.current?.click()}
+                      aria-label="Attach image or video"
+                      title="Attach"
+                      className="ic-ibtn"
+                    >
+                      <Icon name="attach" size={20} />
+                    </button>
+                  </>
+                )}
+                <SpeechToText
+                  disabled={busy || locked}
+                  onAudio={onVoiceNote}
+                  onTranscript={onTranscript}
+                  onActiveChange={onListeningChange}
+                />
+                {!listening && (
+                  <span
+                    className={cn(
+                      "ml-1.5 min-w-0 items-center gap-1 text-xs text-[#8ba0c2]",
+                      hint ? "flex" : "hidden sm:flex",
+                    )}
+                  >
+                    {hint ?? (
+                      <>
+                        <span className="ic-kbd">Shift</span> + <span className="ic-kbd">Enter</span> for a new line
+                      </>
+                    )}
+                  </span>
+                )}
+              </div>
               {busy ? (
                 <button
                   type="button"
                   onClick={onStop}
-                  className="flex items-center gap-1.5 rounded-xl border border-white/20 px-3 py-2 text-xs text-white"
+                  aria-label="Stop"
+                  title="Stop"
+                  className="ic-btn ic-btn-primary size-11 !rounded-xl !p-0"
                 >
-                  <Square className="size-3" />
-                  Stop
+                  <Icon name="stop" size={18} />
                 </button>
               ) : (
                 <button
                   type="submit"
-                  disabled={locked || isUploading || (!draft.trim() && !hasReadyAttachments) || listening}
+                  disabled={!canSend}
                   aria-label="Send message"
-                  className="gloss rounded-xl border border-white/30 p-2 text-navy transition-transform duration-150 active:scale-95 disabled:opacity-40"
+                  title="Send"
+                  style={canSend ? undefined : { opacity: 0.45, boxShadow: "none" }}
+                  className="ic-btn ic-btn-primary size-11 !rounded-xl !p-0"
                 >
-                  <ArrowUp className="size-4" />
+                  <Icon name="send" size={20} stroke={2} />
                 </button>
               )}
             </div>
           </div>
-          <p className="mt-2 text-center text-[10px] text-muted">
-            Istiak AI can make mistakes. Check important details.
+          <p className="mt-2 text-center text-xs text-[#8ba0c2]">
+            Istiak AI can make mistakes. Double-check important numbers.
           </p>
         </div>
       </form>
-    </>
+    </div>
   );
 }
