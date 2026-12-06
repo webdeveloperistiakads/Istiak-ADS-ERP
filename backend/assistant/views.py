@@ -7,7 +7,7 @@ from contextlib import closing
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.http import FileResponse, StreamingHttpResponse
+from django.http import FileResponse, HttpResponse, StreamingHttpResponse
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -18,7 +18,7 @@ from rest_framework.views import APIView
 
 from ai.client import AIUnavailable
 from ai.providers import status_light
-from assistant import gemini_voice
+from assistant import gemini_voice, speech
 from assistant.attachments import (
     MAX_ATTACHMENTS_PER_MESSAGE,
     AttachmentError,
@@ -570,6 +570,26 @@ class VoiceView(APIView):
     def get(self, request):
         warm_model_async()
         return Response(voice_status())
+
+
+class SpeakView(APIView):
+    """Reads one answer aloud with Gemini speech (any browser, no voice to install)."""
+
+    permission_classes = [IsFullyAuthenticated]
+
+    def post(self, request):
+        text = str(request.data.get("text") or "").strip()
+        if not text:
+            raise DRFValidationError({"text": ["Nothing to read."]})
+        try:
+            audio = speech.synthesize(text)
+        except AIUnavailable as exc:
+            raise ContractError(
+                503, "speech_unavailable", message="Istiak AI voice is unavailable right now."
+            ) from exc
+        response = HttpResponse(audio, content_type="audio/wav")
+        response["Cache-Control"] = "no-store"
+        return response
 
 
 class TranscribeView(APIView):

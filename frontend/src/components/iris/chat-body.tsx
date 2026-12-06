@@ -286,7 +286,7 @@ export function MessageBubble({
     const result = await speakAloud(message.content);
     if (result === "no-bangla-voice")
       setVoiceNote(
-        "No Bangla voice is installed on this device. Add one in Windows Settings > Time & language > Speech > Add voices (Bangla), or open this page in Microsoft Edge, then try again.",
+        "The Bangla voice is unavailable right now. Please try again in a moment.",
       );
     else if (result === "unsupported") setVoiceNote("This browser can't read aloud.");
   };

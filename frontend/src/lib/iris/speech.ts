@@ -1,4 +1,9 @@
-/** Read aloud: pick a real Bangla voice, speak clean sentences, and say so when none is installed. */
+/**
+ * Read aloud. Bangla goes to the server's Gemini voice (natural, nothing to install); if that is
+ * unavailable it falls back to a real installed Bangla voice, and says so when there is none.
+ */
+import { API_PREFIX, CSRF_HEADER, bootstrapCsrf, csrfToken } from "@/lib/api/http/fetcher";
+import { apiMode } from "@/lib/api/client";
 
 export type SpeakResult = "ok" | "unsupported" | "no-bangla-voice";
 
@@ -57,12 +62,39 @@ function loadVoices(synth: SpeechSynthesis): Promise<SpeechSynthesisVoice[]> {
   });
 }
 
+let player: HTMLAudioElement | null = null;
+
+/** The server's natural voice. Returns false when it is not available so a local voice can try. */
+async function speakWithServer(text: string): Promise<boolean> {
+  if (apiMode !== "http" || typeof Audio === "undefined") return false;
+  try {
+    if (!csrfToken()) await bootstrapCsrf();
+    const token = csrfToken();
+    const response = await fetch(`${API_PREFIX}/assistant/speak`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json", ...(token ? { [CSRF_HEADER]: token } : {}) },
+      body: JSON.stringify({ text: text.slice(0, 1200) }),
+    });
+    if (!response.ok) return false;
+    const url = URL.createObjectURL(await response.blob());
+    player?.pause();
+    player = new Audio(url);
+    player.onended = () => URL.revokeObjectURL(url);
+    await player.play();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function speak(content: string): Promise<SpeakResult> {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return "unsupported";
-  const synth = window.speechSynthesis;
   const text = speechText(content);
   if (!text) return "ok";
   const bangla = BANGLA.test(text);
+  if (bangla && (await speakWithServer(text))) return "ok";
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return "unsupported";
+  const synth = window.speechSynthesis;
   const voices = await loadVoices(synth);
   const voice = pickVoice(voices, bangla ? "bn" : "en");
   // A wrong-language voice reads Bangla letters as nonsense: better to say what is missing.

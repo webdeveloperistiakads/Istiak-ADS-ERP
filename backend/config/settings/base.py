@@ -139,6 +139,9 @@ GEMINI_AUDIO_MODEL = (env("GEMINI_AUDIO_MODEL", default="") or "gemini-3.8-flash
 # Istiak AI chat answers. "gemini" uses Google Gemini (much better Bangla); "ollama" uses the
 # local/own model above. Empty means gemini when GEMINI_API_KEY is set, otherwise ollama. If
 # Gemini is unreachable the answer falls back to the ollama model.
+# Read aloud (Bangla and English). A fast text-to-speech model and one of Gemini's voices.
+GEMINI_TTS_MODEL = (env("GEMINI_TTS_MODEL", default="") or "gemini-3.1-flash-tts-preview").strip()
+GEMINI_TTS_VOICE = (env("GEMINI_TTS_VOICE", default="") or "Kore").strip()
 GEMINI_CHAT_MODEL = (env("GEMINI_CHAT_MODEL", default="") or GEMINI_AUDIO_MODEL).strip()
 IRIS_CHAT_PROVIDER = (
     (env("IRIS_CHAT_PROVIDER", default="") or ("gemini" if GEMINI_API_KEY else "ollama"))
