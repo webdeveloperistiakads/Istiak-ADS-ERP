@@ -411,7 +411,8 @@ def get_gemini_chat_client(*, timeout=None) -> ChatClient | None:
         GEMINI_OPENAI_URL,
         model,
         key,
-        _request_timeout() if timeout is None else timeout,
+        # A hosted model that is up answers within seconds; do not wait minutes before the fallback.
+        min(_request_timeout(), 45.0) if timeout is None else timeout,
         name="gemini",
     )
 
