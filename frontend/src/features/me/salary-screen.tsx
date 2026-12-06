@@ -15,6 +15,7 @@ import { t } from "@/lib/i18n";
 import { pointsToBdt } from "@/lib/payroll";
 import { cn } from "@/lib/utils";
 import type { DateString, PointEntry } from "@/types";
+import { SalaryTimeline } from "@/features/admin-c/salary-history";
 import { lateWarning, monthPoints, shiftMonth } from "./logic";
 import { currentMoment, MoneyRow, MyBoundary } from "./shared";
 
@@ -167,6 +168,17 @@ function Salary({ data }: { data: MyData }) {
                   </li>
                 ))}
               </ul>
+            </GlassCard>
+
+            <GlassCard>
+              <CardHeader title={t("salaryEdit.history")} />
+              <div className="mb-4 flex justify-between gap-3 border-b border-line-soft pb-4">
+                <span className="type-label">{t("adminC.currentBase")}</span>
+                <strong className="text-white">
+                  {employee.baseSalary > 0 ? formatBdt(employee.baseSalary) : t("salaryEdit.notSet")}
+                </strong>
+              </div>
+              <SalaryTimeline history={data.salaryHistory ?? []} employeeId={employee.id} />
             </GlassCard>
           </div>
         </div>

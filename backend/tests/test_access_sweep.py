@@ -18,6 +18,7 @@ from complaints.models import Complaint
 from config.urls import urlpatterns
 from kpi.models import AutomaticEvent, KpiCandidate, KpiRule
 from notifications.models import Notification, NotificationReceipt
+from payroll.models import SalaryChange
 from people.models import Department, Employee, JobRole
 from reports.models import DailyReport, PeriodReport
 from tasks.models import IrisTaskDraft, Task
@@ -110,6 +111,13 @@ ROUTES: dict[str, RouteSpec] = {
     "api/v1/admin/employees/<str:employee_id>/increments": route(
         "POST", "/api/v1/admin/employees/IA-0000/increments"
     ),
+    "api/v1/admin/employees/<str:employee_id>/salary-changes": route(
+        "GET|POST", "/api/v1/admin/employees/IA-0000/salary-changes"
+    ),
+    "api/v1/admin/salary-changes/<str:change_id>": route(
+        "PUT|DELETE", "/api/v1/admin/salary-changes/missing"
+    ),
+    "api/v1/me/salary-history": route("GET", "/api/v1/me/salary-history"),
     "api/v1/admin/payroll/<str:month>/finalize": route(
         "POST", "/api/v1/admin/payroll/2026-10/finalize"
     ),
@@ -438,6 +446,20 @@ FOREIGN_ROUTES = (
         None,
     ),
     (
+        "api/v1/admin/employees/<str:employee_id>/salary-changes",
+        "admin",
+        "POST",
+        "/api/v1/admin/employees/{employee}/salary-changes",
+        None,
+    ),
+    (
+        "api/v1/admin/salary-changes/<str:change_id>",
+        "admin",
+        "DELETE",
+        "/api/v1/admin/salary-changes/{salary_change}",
+        None,
+    ),
+    (
         "api/v1/admin/employees/<str:employee_id>/temporary-password",
         "admin",
         "POST",
@@ -749,6 +771,17 @@ def foreign_sweep(company_a, company_b):
         public_id="b-break-1",
         started_at=timezone.now(),
     )
+    salary_change = SalaryChange.all_companies.create(
+        company=company_b,
+        employee=b_employee,
+        public_id="b-salary-1",
+        old_amount=1000,
+        new_amount=2000,
+        change_type="edit",
+        effective_month="2026-11",
+        reason="x",
+        changed_by=b_admin,
+    )
     leave = LeaveRequest.all_companies.create(
         company=company_b,
         employee=b_employee,
@@ -836,6 +869,7 @@ def foreign_sweep(company_a, company_b):
             "employee_notice": employee_notice.public_id,
             "admin_notice": admin_notice.public_id,
             "break": break_entry.public_id,
+            "salary_change": salary_change.public_id,
             "attachment": str(attachment.public_id),
             "employee": b_employee.employee_code,
             "department": b_department.public_id,
