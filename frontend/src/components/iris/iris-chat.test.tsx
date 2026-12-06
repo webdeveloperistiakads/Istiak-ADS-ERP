@@ -434,3 +434,34 @@ describe("attachment availability", () => {
     expect(await screen.findByText(/Couldn't check image support/)).toBeTruthy();
   });
 });
+
+it("keeps New chat and the chat list usable while a reply is being written", async () => {
+  let finish!: (value: unknown) => void;
+  client.sendMessage.mockImplementationOnce((input) => {
+    input.onConversation("0");
+    input.onToken("Half an answer");
+    return new Promise((resolve) => {
+      finish = resolve;
+    });
+  });
+  render(<IrisChat role="admin" />);
+  await screen.findByRole("button", { name: "Alpha" });
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("textbox", { name: "Message Istiak AI" }), "Long question{Enter}");
+  await screen.findByText("Half an answer");
+
+  const fresh = screen.getByRole("button", { name: "New chat" });
+  expect(fresh.hasAttribute("disabled")).toBe(false);
+  await user.click(fresh);
+  await screen.findByRole("heading", { name: "Hi Test, what would you like to know?" });
+  expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+
+  // The reply finishes in the background without touching the new chat.
+  finish({ conversationId: "0", text: "Half an answer, finished", messageId: 5 });
+  await waitFor(() => expect(client.listConversations.mock.calls.length).toBeGreaterThan(1));
+  expect(screen.queryByText("Half an answer, finished")).toBeNull();
+
+  // Going back to the chat shows its saved answer.
+  await user.click(screen.getByRole("button", { name: "Alpha" }));
+  await screen.findByText("A saved answer");
+});

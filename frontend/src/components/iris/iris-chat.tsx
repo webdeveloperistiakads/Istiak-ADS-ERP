@@ -43,7 +43,16 @@ export function IrisChat({
 }) {
   const inputId = React.useId();
   const { data: user } = useSession();
-  const abortRef = React.useRef<AbortController | null>(null);
+  /**
+   * Replies that are still being written. They keep running when you open another chat or start
+   * a new one: their text is collected here and only drawn while their chat is on screen.
+   */
+  const streams = React.useRef(
+    new Map<number, { convId: string | null; messages: IrisMessage[]; controller: AbortController }>(),
+  );
+  /** The running reply the pane is showing, if any. */
+  const viewSid = React.useRef<number | null>(null);
+  const nextSid = React.useRef(0);
   const [renamingHeader, setRenamingHeader] = React.useState(false);
   const [drawer, setDrawer] = React.useState(false);
   const [deleteId, setDeleteId] = React.useState<string | null>(null);
@@ -84,7 +93,10 @@ export function IrisChat({
       .catch(() => setCapabilities("unknown"));
   }, []);
 
-  React.useEffect(() => () => abortRef.current?.abort(), []);
+  React.useEffect(() => {
+    const running = streams.current;
+    return () => running.forEach((entry) => entry.controller.abort());
+  }, []);
 
   // A task confirmed in a chat card marks that chat with the task icon.
   React.useEffect(() => {
@@ -96,7 +108,23 @@ export function IrisChat({
   const lastVoice = React.useRef<Blob | null>(null);
 
   const loadConversation = async (id: string) => {
-    if (busy) return;
+    const running = [...streams.current.entries()].find(([, entry]) => entry.convId === id);
+    if (running) {
+      // Its reply is still being written: show what has arrived so far and keep following it.
+      openRequest.current += 1;
+      lastVoice.current = null;
+      setDrawer(false);
+      setError(null);
+      setRenamingHeader(false);
+      setOpening(null);
+      viewSid.current = running[0];
+      setActiveId(id);
+      setMessages(running[1].messages);
+      setBusy(true);
+      return;
+    }
+    viewSid.current = null;
+    setBusy(false);
     // Only the newest selection may fill the pane, however the replies are ordered.
     const request = ++openRequest.current;
     lastVoice.current = null; // a recording belongs to the chat it was made in
@@ -125,7 +153,8 @@ export function IrisChat({
 
   const newChat = () => {
     setRenamingHeader(false);
-    if (busy) return;
+    viewSid.current = null;
+    setBusy(false);
     openRequest.current += 1;
     lastVoice.current = null;
     setOpening(null);
@@ -168,6 +197,9 @@ export function IrisChat({
     const previousDraft = draft;
     const wasActive = activeId === id;
     const wasOpening = wasActive && opening !== null;
+    streams.current.forEach((entry) => {
+      if (entry.convId === id) entry.controller.abort();
+    });
     setDeleteId(null);
     setRows((current) => current.filter((row) => row.id !== id));
     if (wasActive) newChat();
@@ -359,11 +391,19 @@ export function IrisChat({
     }
     const question = cleanIrisMessage(text);
     const controller = new AbortController();
-    abortRef.current = controller;
-    setMessages((current) => beginIrisReply(current, question, new Date(), readyUploads));
+    const sid = ++nextSid.current;
+    const entry = { convId: activeId, messages: beginIrisReply(messages, question, new Date(), readyUploads), controller };
+    streams.current.set(sid, entry);
+    viewSid.current = sid;
+    /** Changes this reply's chat; the pane only redraws while that chat is on screen. */
+    const push = (change: (current: IrisMessage[]) => IrisMessage[]) => {
+      entry.messages = change(entry.messages);
+      if (viewSid.current === sid) setMessages(entry.messages);
+    };
+    setMessages(entry.messages);
     if (audio) {
       lastVoice.current = audio;
-      setMessages((current) => applyIrisStatus(current, t("speechToText.analyzing")));
+      push((current) => applyIrisStatus(current, t("speechToText.analyzing")));
     }
     if (!keepComposer) {
       setDraft("");
@@ -377,7 +417,8 @@ export function IrisChat({
         role,
         signal: controller.signal,
         onConversation: (id) => {
-          setActiveId(id);
+          entry.convId = id;
+          if (viewSid.current === sid) setActiveId(id);
           setRows((current) =>
             current.some((row) => row.id === id)
               ? current
@@ -399,15 +440,15 @@ export function IrisChat({
         ...(audio ? { audio } : {}),
         ...(hasAttachments ? { attachmentIds: readyUploads.map((a) => a.id) } : {}),
         ...(activeId ? { conversationId: activeId } : {}),
-        onToken: (token) => setMessages((current) => applyIrisToken(current, token)),
-        onStatus: (status) => setMessages((current) => applyIrisStatus(current, status)),
+        onToken: (token) => push((current) => applyIrisToken(current, token)),
+        onStatus: (status) => push((current) => applyIrisStatus(current, status)),
       });
-      setMessages((current) => finishIrisReply(current, result));
-      if (result.conversationId) setActiveId(result.conversationId);
+      push((current) => finishIrisReply(current, result));
+      if (result.conversationId && viewSid.current === sid) setActiveId(result.conversationId);
       setRows(await irisClient.listConversations());
     } catch (cause) {
       if (controller.signal.aborted) {
-        setMessages((current) =>
+        push((current) =>
           current
             .filter((row) => !row.streaming || row.content)
             .map((row) =>
@@ -424,10 +465,16 @@ export function IrisChat({
         return;
       }
       const message = cause instanceof Error ? cause.message : "";
-      setError(message === "empty" || message === "tooLong" ? t("iris.error") : message || t("iris.error"));
-      setMessages((current) => failIrisReply(current, t("iris.error")));
+      if (viewSid.current === sid) {
+        setError(message === "empty" || message === "tooLong" ? t("iris.error") : message || t("iris.error"));
+      }
+      push((current) => failIrisReply(current, t("iris.error")));
     } finally {
-      setBusy(false);
+      streams.current.delete(sid);
+      if (viewSid.current === sid) {
+        viewSid.current = null;
+        setBusy(false);
+      }
     }
   };
 
@@ -450,7 +497,7 @@ export function IrisChat({
     <ConversationList
       rows={rows}
       activeId={activeId}
-      busy={busy || pending.size > 0}
+      busy={pending.size > 0}
       pending={pending}
       onSelect={(id) => void loadConversation(id)}
       onDelete={setDeleteId}
@@ -525,7 +572,10 @@ export function IrisChat({
       onTranscript={handleTranscript}
       onVoiceNote={sendVoiceNote}
       onListeningChange={setListening}
-      onStop={() => abortRef.current?.abort()}
+      onStop={() => {
+        const sid = viewSid.current;
+        if (sid !== null) streams.current.get(sid)?.controller.abort();
+      }}
       capabilities={media}
       attachmentNotice={attachmentNotice}
       pendingAttachments={pendingAttachments}
