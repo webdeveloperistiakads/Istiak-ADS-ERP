@@ -13,7 +13,7 @@ from tests.test_dashboards import TODAY, demo  # noqa: F401 (demo is a fixture)
 
 pytestmark = pytest.mark.django_db
 ADMIN_KEYS = {
-    "settings", "increments", "historicalPoints", "reports", "aiReports", "complaints",
+    "settings", "increments", "salaryHistory", "historicalPoints", "reports", "aiReports", "complaints",
     "resets", "security", "devices", "stellar", "finalized",
 }  # fmt: skip
 WORK_KEYS = {

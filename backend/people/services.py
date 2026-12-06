@@ -1,5 +1,7 @@
 """People mutations: validate references, write, audit, all in one transaction."""
 
+from decimal import Decimal
+
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.text import slugify
@@ -145,17 +147,12 @@ def _resolve_references(values: dict, employee: Employee | None) -> dict:
 
 
 def _apply(employee: Employee, values: dict, refs: dict) -> None:
-    from attendance.policy import business_today
-    from payroll.services import salary_at
-
-    increments = salary_at(employee, business_today()) - employee.base_salary if employee.pk else 0
-    if values["baseSalary"] < increments:
-        raise ValidationError({"baseSalary": ["Salary cannot be below recorded increments."]})
     employee.department = refs["department"]
     employee.job_role = refs["role"]
     employee.reports_to = refs["manager"]
     employee.joining_date = values["joiningDate"]
-    employee.base_salary = values["baseSalary"] - increments
+    if employee.pk is None:
+        employee.base_salary = 0  # the amount is recorded as the "initial" salary change
     employee.fingerprint_id = values["fingerprintId"]
     employee.working_hours = float(values["workingHours"])
     employee.office_start = values["officeStart"]
@@ -163,6 +160,31 @@ def _apply(employee: Employee, values: dict, refs: dict) -> None:
     employee.grace_minutes = int(values["graceMinutes"])
     employee.weekly_off = values["weeklyOff"]
     employee.status = values["status"]
+
+
+def _record_form_salary(request, employee: Employee, amount) -> None:
+    """The form's optional base salary: one salary-history record from the current month on."""
+    from attendance.policy import business_today
+    from payroll.services import salary_at, set_salary
+
+    if amount is None:
+        return
+    today = business_today()
+    current = salary_at(employee, today)
+    if Decimal(amount) == current:
+        return
+    month = max(today.strftime("%Y-%m"), employee.joining_date.strftime("%Y-%m"))
+    kind = "initial" if current == 0 else ("increment" if amount > current else "decrement")
+    set_salary(
+        request,
+        employee,
+        {
+            "amount": int(amount),
+            "changeType": kind,
+            "effectiveMonth": month,
+            "reason": "" if kind == "initial" else "Changed in the employee form",
+        },
+    )
 
 
 def create_employee(request, values: dict) -> Employee:
@@ -189,6 +211,7 @@ def create_employee(request, values: dict) -> Employee:
             employee = Employee(company_id=user.company_id, employee_code=values["id"], user=user)
             _apply(employee, values, refs)
             employee.save()
+            _record_form_salary(request, employee, values.get("baseSalary"))
             EmployeeScheduleVersion.objects.create(
                 employee=employee,
                 effective_from=timezone.localdate(),
@@ -228,6 +251,7 @@ def update_employee(request, employee: Employee, values: dict) -> Employee:
             user.save(update_fields=["username", "full_name", "updated_at"])
             _apply(employee, values, refs)
             employee.save()
+            _record_form_salary(request, employee, values.get("baseSalary"))
             after = _schedule_snapshot(employee)
             if after != before:
                 EmployeeScheduleVersion.objects.create(
@@ -237,7 +261,7 @@ def update_employee(request, employee: Employee, values: dict) -> Employee:
                     changed_by=request.user,
                 )
             metadata = {"scheduleChanged": after != before}
-            if old_salary != values["baseSalary"]:
+            if values.get("baseSalary") is not None and old_salary != values["baseSalary"]:
                 metadata["baseSalary"] = {"old": str(old_salary), "new": str(values["baseSalary"])}
             record_audit(
                 request,

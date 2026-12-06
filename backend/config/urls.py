@@ -85,6 +85,15 @@ urlpatterns = [
     path(
         "api/v1/admin/employees/<str:employee_id>/increments", payroll_views.IncrementView.as_view()
     ),
+    path(
+        "api/v1/admin/employees/<str:employee_id>/salary-changes",
+        payroll_views.SalaryChangeView.as_view(),
+    ),
+    path(
+        "api/v1/admin/salary-changes/<str:change_id>",
+        payroll_views.SalaryChangeDetailView.as_view(),
+    ),
+    path("api/v1/me/salary-history", payroll_views.MySalaryHistoryView.as_view()),
     path("api/v1/admin/payroll/<str:month>/finalize", payroll_views.FinalizeView.as_view()),
     path("api/v1/health", views.HealthView.as_view(), name="health"),
     path("api/v1/auth/csrf", views.CsrfView.as_view(), name="csrf"),

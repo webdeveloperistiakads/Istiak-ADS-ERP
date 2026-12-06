@@ -25,7 +25,7 @@ from kpi.services import kpi_leaderboard, point_dto, points_qs
 from notifications.views import when
 from payroll.dto import increment_dto
 from payroll.models import SalaryIncrement
-from payroll.services import breakdown, policy_dto
+from payroll.services import breakdown, policy_dto, salary_history
 from people.dto import department_dto, employee_dto, number
 from people.models import Department, Employee
 from reports.dto import report_dto
@@ -282,6 +282,7 @@ def my_data(user):
         "attendance": records_for([me], me.joining_date, today),
         "points": [point_dto(p) for p in points_qs().filter(employee=me)],
         "payroll": payroll,
+        "salaryHistory": salary_history(me, admin=False),
         "increments": [
             increment_dto(r)
             for r in SalaryIncrement.objects.filter(employee=me)
@@ -377,6 +378,7 @@ def admin_data():
     return {
         "settings": admin_dto(current_settings(), settings_company()),
         "increments": payroll["increments"],
+        "salaryHistory": payroll["salaryHistory"],
         "historicalPoints": [
             point_dto(p) for p in points_qs().filter(entry_date__lt=first_of_month)
         ],

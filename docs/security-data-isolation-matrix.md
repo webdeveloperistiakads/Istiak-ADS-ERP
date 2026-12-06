@@ -32,6 +32,7 @@ Auto-generated inventory of all **141** backend URL patterns.
 | api/v1/admin/employees/<str:employee_id> | GET,PATCH | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/employees/<str:employee_id>/increments | POST | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/employees/<str:employee_id>/productivity | GET | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
+| api/v1/admin/employees/<str:employee_id>/salary-changes | GET,POST | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/employees/<str:employee_id>/temporary-password | POST | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/employees/<str:employee_id>/two-factor/reset | POST | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/employees/username-available | GET | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
@@ -60,6 +61,7 @@ Auto-generated inventory of all **141** backend URL patterns.
 | api/v1/admin/reports | GET | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/roles | GET,POST | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/roles/<str:public_id> | PATCH | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
+| api/v1/admin/salary-changes/<str:change_id> | PUT,DELETE | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/settings | GET,PUT | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/settings/company | GET | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/settings/logo | POST,DELETE | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
@@ -132,6 +134,7 @@ Auto-generated inventory of all **141** backend URL patterns.
 | api/v1/me/reports/periods/generate | POST | Caller personal data/actions | Employee only (IsEmployee) | Filtered strictly by request.user / Employee(user=request.user) |
 | api/v1/me/salary | GET | Caller personal data/actions | Employee only (IsEmployee) | Filtered strictly by request.user / Employee(user=request.user) |
 | api/v1/me/salary/payslip | GET | Caller personal data/actions | Employee only (IsEmployee) | Filtered strictly by request.user / Employee(user=request.user) |
+| api/v1/me/salary-history | GET | Caller personal data/actions | Employee only (IsEmployee) | Filtered to the caller's own employee row; no admin names or edit flags |
 | api/v1/me/security/authenticator/move | POST | Caller personal data/actions | Employee only (IsEmployee) | Filtered strictly by request.user / Employee(user=request.user) |
 | api/v1/me/security/backup-codes/regenerate | POST | Caller personal data/actions | Employee only (IsEmployee) | Filtered strictly by request.user / Employee(user=request.user) |
 | api/v1/me/tasks | GET,POST | Caller personal data/actions | Employee only (IsEmployee) | Filtered strictly by request.user / Employee(user=request.user) |

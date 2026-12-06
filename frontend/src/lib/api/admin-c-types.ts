@@ -78,6 +78,29 @@ export interface SalaryIncrement {
   reason: string;
 }
 
+export type SalaryChangeType = "initial" | "edit" | "increment" | "decrement";
+
+/** One entry of an employee's salary history. `changedBy` is only sent to admins. */
+export interface SalaryChange {
+  id: string;
+  employeeId: string;
+  oldAmount: number;
+  newAmount: number;
+  changeType: SalaryChangeType;
+  /** YYYY-MM: the first month this salary applies to. */
+  effectiveMonth: string;
+  reason: string;
+  createdAt: string;
+  changedBy?: string;
+}
+
+export interface SalaryChangeInput {
+  amount: number;
+  changeType: SalaryChangeType;
+  effectiveMonth: string;
+  reason: string;
+}
+
 export interface PayrollRow extends SalaryBreakdown {
   employeeId: string;
   lateDays: number;
@@ -160,6 +183,7 @@ export interface AiReport {
 export interface AdminData {
   settings: AdminSettings;
   increments: SalaryIncrement[];
+  salaryHistory: SalaryChange[];
   historicalPoints: PointEntry[];
   reports: DailyReport[];
   aiReports: AiReport[];
@@ -205,6 +229,9 @@ export type AdminCommand =
       effectiveDate: string;
       reason: string;
     }
+  | ({ kind: "salaryChange"; employeeId: string } & SalaryChangeInput)
+  | ({ kind: "salaryChangeEdit"; id: string } & SalaryChangeInput)
+  | { kind: "salaryChangeDelete"; id: string }
   | {
       kind: "finalize";
       month: string;

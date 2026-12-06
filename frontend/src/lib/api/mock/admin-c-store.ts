@@ -5,7 +5,8 @@ import { initialAdmin, mockDevices, mockStellar } from "./data/admin-c";
 import { readPeople, writePeople } from "./store";
 import { readWork, executeWork } from "./work-store";
 import { incrementSchema, replySchema, resetSchema, settingsSchema } from "@/lib/schemas/admin-c";
-import { isMonthClosed, payrollRows } from "@/lib/logic/admin-c";
+import { baseForMonth, isMonthClosed, payrollRows } from "@/lib/logic/admin-c";
+import { canModifyChange, changesFor, salaryChangeErrors } from "@/lib/logic/salary";
 import { migrateComplaint, unresolvedCount } from "@/lib/logic/complaints";
 import { MOCK_SYNC_TIME, MOCK_TODAY } from "@/lib/clock";
 import { isLate } from "@/lib/payroll";
@@ -166,6 +167,60 @@ export async function executeAdmin(command: AdminCommand, adminName = "Sadia Kar
         employee!.baseSalary += value.amount;
         writePeople(people);
       }
+      break;
+    }
+    case "salaryChange":
+    case "salaryChangeEdit":
+    case "salaryChangeDelete": {
+      data.salaryHistory ??= [];
+      const finalizedMonths = data.finalized.map((item) => item.month);
+      const target =
+        command.kind === "salaryChange" ? undefined : data.salaryHistory.find((item) => item.id === command.id);
+      if (command.kind !== "salaryChange" && !target) invalid();
+      const employee = people.employees.find(
+        (item) => item.id === (command.kind === "salaryChange" ? command.employeeId : target!.employeeId),
+      );
+      if (!employee) invalid();
+      if (command.kind !== "salaryChange" && !canModifyChange(target!, data.salaryHistory, finalizedMonths)) {
+        throw new ApiError(t("salaryEdit.err.finalized"), 409, "conflict");
+      }
+      if (command.kind === "salaryChangeDelete") {
+        data.salaryHistory = data.salaryHistory.filter((item) => item.id !== command.id);
+      } else {
+        const own = changesFor(data.salaryHistory, employee!.id).filter((item) => item.id !== target?.id);
+        const month = command.effectiveMonth;
+        const last = own.at(-1)?.effectiveMonth ?? month;
+        const oldAmount =
+          target?.oldAmount ??
+          baseForMonth(employee!, last > month ? last : month, data.increments, data.salaryHistory);
+        const errors = salaryChangeErrors(command, {
+          oldAmount,
+          joiningMonth: (employee!.joiningDate ?? "0000-00").slice(0, 7),
+          finalizedMonths,
+          floorMonth: own.at(-1)?.effectiveMonth,
+        });
+        if (Object.keys(errors).length) invalid();
+        const entry = {
+          id: target?.id ?? `SC-${crypto.randomUUID()}`,
+          employeeId: employee!.id,
+          oldAmount,
+          newAmount: command.amount,
+          changeType: command.changeType,
+          effectiveMonth: month,
+          reason: command.reason.trim(),
+          createdAt: target?.createdAt ?? new Date().toISOString(),
+          changedBy: adminName,
+        };
+        data.salaryHistory = target
+          ? data.salaryHistory.map((item) => (item.id === target.id ? entry : item))
+          : [...data.salaryHistory, entry];
+      }
+      // Today's base follows the history (a future-dated change leaves it alone).
+      employee!.baseSalary =
+        command.kind === "salaryChangeDelete" && !changesFor(data.salaryHistory, employee!.id).length
+          ? target!.oldAmount
+          : baseForMonth(employee!, MOCK_TODAY.slice(0, 7), data.increments, data.salaryHistory);
+      writePeople(people);
       break;
     }
     case "finalize": {

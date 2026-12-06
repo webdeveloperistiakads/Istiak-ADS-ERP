@@ -24,8 +24,8 @@ from core.errors import ContractError
 from core.models import Company, CompanySettings
 from core.tenancy import require_company_id
 from kpi.models import PointEntry
-from payroll.dto import increment_dto, payroll_row, snapshot_row
-from payroll.models import PayrollEmployeeSnapshot, PayrollMonth, SalaryIncrement
+from payroll.dto import change_dto, increment_dto, payroll_row, snapshot_row
+from payroll.models import PayrollEmployeeSnapshot, PayrollMonth, SalaryChange, SalaryIncrement
 from people.models import Employee
 
 
@@ -66,11 +66,20 @@ def policy_dto():
     }
 
 
+def _changes(employee):
+    return SalaryChange.objects.filter(employee=employee).order_by("effective_month", "pk")
+
+
 def salary_at(employee, day):
-    total = SalaryIncrement.objects.filter(employee=employee, effective_date__lte=day).aggregate(
-        total=Sum("amount")
-    )["total"] or Decimal(0)
-    return employee.base_salary + total
+    """The base salary in force on `day`: the latest salary change effective on or before that
+    month, plus any legacy increment dated from that month on. With no change on record yet it is
+    the employee's original base plus every increment up to `day`."""
+    change = _changes(employee).filter(effective_month__lte=day.strftime("%Y-%m")).last()
+    since = {"effective_date__gte": dt.date.fromisoformat(change.effective_month + "-01")} if change else {}
+    total = SalaryIncrement.objects.filter(
+        employee=employee, effective_date__lte=day, **since
+    ).aggregate(total=Sum("amount"))["total"] or Decimal(0)
+    return (change.new_amount if change else employee.base_salary) + total
 
 
 def calculate_salary(base, earned, deducted, lates, policy):
@@ -122,6 +131,7 @@ def breakdown(employee, month, *, policy=None):
 
 def admin_slice():
     return {
+        "salaryHistory": salary_history(),
         "increments": [
             increment_dto(i)
             for i in SalaryIncrement.objects.select_related("employee").order_by(
@@ -141,6 +151,150 @@ def admin_slice():
             for m in PayrollMonth.objects.filter(status="finalized").order_by("month")
         ],
     }
+
+
+def _modifiable(change, latest, finalized):
+    return change.pk == latest.get(change.employee_id) and change.effective_month not in finalized
+
+
+def salary_history(employee=None, *, admin=True):
+    rows = SalaryChange.objects.select_related("employee", "changed_by").order_by(
+        "created_at", "pk"
+    )
+    if employee is not None:
+        rows = rows.filter(employee=employee)
+    rows = list(rows)
+    latest = {}
+    for row in sorted(rows, key=lambda r: (r.effective_month, r.pk)):
+        latest[row.employee_id] = row.pk
+    finalized = set(PayrollMonth.objects.filter(status="finalized").values_list("month", flat=True))
+    return [change_dto(r, can_modify=_modifiable(r, latest, finalized), admin=admin) for r in rows]
+
+
+def _month_start(month):
+    return dt.date.fromisoformat(month + "-01")
+
+
+def _validate_change(employee, old, values, *, floor):
+    amount, kind, month = Decimal(values["amount"]), values["changeType"], values["effectiveMonth"]
+    reason = values.get("reason", "").strip()
+    errors = {}
+    if month < employee.joining_date.strftime("%Y-%m"):
+        errors["effectiveMonth"] = ["The month can't be before the employee joined."]
+    elif floor and month < floor:
+        errors["effectiveMonth"] = [f"Choose {floor} or later: later changes already exist."]
+    if amount == old:
+        errors["amount"] = ["That is already the salary."]
+    elif kind == "increment" and amount < old:
+        errors["amount"] = ["An increment must raise the salary."]
+    elif kind == "decrement" and amount > old:
+        errors["amount"] = ["A decrement must lower the salary."]
+    if kind != "initial" and not reason:
+        errors["reason"] = ["A reason is required."]
+    if kind == "initial" and old != 0:
+        errors["changeType"] = ["The initial salary can only be set once; use Edit."]
+    if errors:
+        raise ValidationError(errors)
+    return reason
+
+
+def _check_open(month):
+    if PayrollMonth.objects.filter(month=month, status="finalized").exists():
+        raise ContractError(409, "conflict", message="This payroll month is finalized.")
+
+
+def set_salary(request, employee, values):
+    """Record a new base salary effective from a month. Returns the saved SalaryChange."""
+    month = values["effectiveMonth"]
+    with transaction.atomic():
+        Company.objects.select_for_update().get(pk=require_company_id())
+        Employee.objects.select_for_update().get(pk=employee.pk)
+        _check_open(month)
+        lock_months(_month_start(month), _month_start(month))
+        last = _changes(employee).last()
+        old = salary_at(employee, month_bounds(max(month, last.effective_month if last else month))[1])
+        reason = _validate_change(
+            employee, old, values, floor=last.effective_month if last else None
+        )
+        row = SalaryChange.objects.create(
+            public_id=f"salary-{uuid.uuid4().hex[:12]}",
+            employee=employee,
+            old_amount=old,
+            new_amount=values["amount"],
+            change_type=values["changeType"],
+            effective_month=month,
+            reason=reason,
+            changed_by=request.user,
+        )
+        record_audit(
+            request,
+            action="salary.changed",
+            subject_type="employee",
+            subject_public_id=employee.employee_code,
+            metadata={
+                "type": row.change_type,
+                "old": str(old),
+                "new": str(row.new_amount),
+                "month": month,
+            },
+        )
+        return row
+
+
+def _latest_change(public_id):
+    row = SalaryChange.objects.select_related("employee").filter(public_id=public_id).first()
+    if row is None:
+        raise ContractError(404, "not_found")
+    latest = _changes(row.employee).last()
+    if latest.pk != row.pk:
+        raise ContractError(
+            409, "conflict", message="Only the latest salary change can be edited or deleted."
+        )
+    _check_open(row.effective_month)
+    return row
+
+
+def edit_salary_change(request, public_id, values):
+    with transaction.atomic():
+        Company.objects.select_for_update().get(pk=require_company_id())
+        row = _latest_change(public_id)
+        employee = Employee.objects.select_for_update().get(pk=row.employee_id)
+        _check_open(values["effectiveMonth"])
+        previous = _changes(employee).exclude(pk=row.pk).last()
+        reason = _validate_change(
+            employee,
+            row.old_amount,
+            values,
+            floor=previous.effective_month if previous else None,
+        )
+        row.new_amount = values["amount"]
+        row.change_type = values["changeType"]
+        row.effective_month = values["effectiveMonth"]
+        row.reason = reason
+        row.save()
+        record_audit(
+            request,
+            action="salary.change_edited",
+            subject_type="employee",
+            subject_public_id=employee.employee_code,
+            metadata={"new": str(row.new_amount), "month": row.effective_month},
+        )
+        return row
+
+
+def delete_salary_change(request, public_id):
+    with transaction.atomic():
+        Company.objects.select_for_update().get(pk=require_company_id())
+        row = _latest_change(public_id)
+        code = row.employee.employee_code
+        row.delete()
+        record_audit(
+            request,
+            action="salary.change_deleted",
+            subject_type="employee",
+            subject_public_id=code,
+            metadata={"month": row.effective_month},
+        )
 
 
 def add_increment(request, employee, values, key):
