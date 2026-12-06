@@ -307,19 +307,52 @@ class ChatView(APIView):
                         pass
                     elif intent == "task_create":
                         yield _event({"status": "Analyzing tasks…"})
+                        # A long list can take minutes on a local model. Run it in a thread and
+                        # keep sending progress, or the dev proxy / hosting drops the quiet
+                        # connection ("network error") long before the answer is ready.
+                        import threading
+
                         from assistant.extraction import (
                             extract_raw_tasks,
                             resolve_tasks_and_create_drafts,
                         )
 
-                        try:
-                            raw_tasks = extract_raw_tasks(effective_message)
-                        except AIUnavailable as exc:
-                            logger.warning("Istiak AI text model unavailable: %s", exc)
-                            sorry = reply_text(exc.kind, display_message)
+                        box: dict = {}
+
+                        def _extract(target=box):
+                            try:
+                                with tenant_context(company_id):
+                                    target["tasks"] = extract_raw_tasks(effective_message)
+                            except Exception as exc:
+                                target["error"] = exc
+
+                        worker = threading.Thread(target=_extract, daemon=True)
+                        worker.start()
+                        waited = 0
+                        while worker.is_alive():
+                            worker.join(timeout=8.0)
+                            if worker.is_alive():
+                                waited += 8
+                                yield _event(
+                                    {
+                                        "status": "Analyzing tasks… still working"
+                                        if waited < 60
+                                        else "Long list, almost there…"
+                                    }
+                                )
+                        error = box.get("error")
+                        if isinstance(error, AIUnavailable):
+                            logger.warning(
+                                "Istiak AI text model unavailable (%s): %s", error.kind, error
+                            )
+                            sorry = reply_text(error.kind, display_message)
                             chunks.append(sorry)
                             yield _event({"delta": sorry})
                             raw_tasks = []
+                        elif error is not None:
+                            raise error
+                        else:
+                            raw_tasks = box.get("tasks")
                         if raw_tasks:
                             result_payload = resolve_tasks_and_create_drafts(user, raw_tasks)
                             payload_str = json.dumps(result_payload, ensure_ascii=False)

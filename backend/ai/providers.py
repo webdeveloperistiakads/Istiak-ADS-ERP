@@ -4,7 +4,6 @@ Primary is IRIS_CHAT_PROVIDER (Gemini when GEMINI_API_KEY is set), the fallback 
 IRIS_FALLBACK_PROVIDER (the own Ollama model). Nothing here ever returns a key or a URL.
 """
 
-import json
 import logging
 import threading
 import time

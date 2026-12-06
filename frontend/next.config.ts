@@ -54,8 +54,8 @@ export default function config(phase: string): NextConfig {
       "*.trycloudflare.com",
       ...(process.env.DEV_ALLOWED_HOSTS ?? "").split(",").map((host) => host.trim()).filter(Boolean),
     ],
-    // Daily summaries can take up to 120 seconds after the report commits.
-    experimental: { proxyTimeout: 180_000 },
+    // Daily summaries (120 s) and long task lists on a local model can take minutes; chat sends progress meanwhile.
+    experimental: { proxyTimeout: 600_000 },
     rewrites: async () => [
       { source: "/api/:path*", destination: `${DJANGO_ORIGIN}/api/:path*` },
       { source: "/api/:path*/", destination: `${DJANGO_ORIGIN}/api/:path*` },

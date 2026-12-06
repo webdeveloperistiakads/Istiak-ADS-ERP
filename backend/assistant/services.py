@@ -10,9 +10,9 @@ from pathlib import Path
 
 from django.conf import settings
 
-from ai.client import AIUnavailable
-from ai.client import get_client, get_gemini_chat_client
-from ai.providers import chat_clients as _providers, label
+from ai.client import AIUnavailable, get_client, get_gemini_chat_client
+from ai.providers import chat_clients as _providers
+from ai.providers import label
 from assistant.context import context_json
 from assistant.models import Message
 from assistant.tools import describe, parse_arguments, run_tool, tool_specs
