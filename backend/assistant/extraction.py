@@ -8,7 +8,8 @@ from dataclasses import dataclass, field
 
 from django.utils import timezone
 
-from ai.client import AIUnavailable, get_client
+from ai.client import AIUnavailable
+from ai.providers import complete_with_fallback
 from assistant.deadlines import parse_local_iso, resolve_deadline
 from attendance.policy import business_tz
 from people.models import Employee, EmployeeStatus
@@ -115,14 +116,12 @@ def extract_raw_tasks(message: str) -> list[RawTaskSchema] | None:
 
     Retries once on JSON/schema error.
     """
-    client = get_client()
-
     for attempt in range(2):
         prompt_system = EXTRACTION_SYSTEM_PROMPT + _now_line()
         if attempt == 1:
             prompt_system += "\nReturn only valid JSON matching the schema."
         try:
-            raw_json = client.complete(prompt_system, message, json_output=True)
+            raw_json = complete_with_fallback(prompt_system, message, json_output=True)
             # Remove any markdown code block wrappers if present
             raw_json = re.sub(r"^```(?:json)?\s*", "", raw_json.strip())
             raw_json = re.sub(r"\s*```$", "", raw_json)

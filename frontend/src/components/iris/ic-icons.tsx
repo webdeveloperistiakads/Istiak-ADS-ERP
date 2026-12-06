@@ -177,12 +177,15 @@ export function Orb({
   breathe = false,
   thinking = false,
   ready = false,
+  status = "green",
   className,
 }: {
   size?: number;
   breathe?: boolean;
   thinking?: boolean;
   ready?: boolean;
+  /** The dot colour: green main model, amber backup, red nothing reachable. */
+  status?: "green" | "amber" | "red";
   className?: string;
 }) {
   return (
@@ -193,7 +196,7 @@ export function Orb({
     >
       {(breathe || thinking) && <span className="ic-ring" />}
       <Icon name="sparkle" size={Math.round(size * 0.44)} stroke={1.7} />
-      {ready && <span className="ic-ready-dot" />}
+      {ready && <span className={cn("ic-ready-dot", status !== "green" && `ic-dot-${status}`)} data-status={status} />}
     </span>
   );
 }

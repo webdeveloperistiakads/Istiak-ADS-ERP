@@ -17,6 +17,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from ai.client import AIUnavailable
+from ai.providers import status_light
 from assistant import gemini_voice
 from assistant.attachments import (
     MAX_ATTACHMENTS_PER_MESSAGE,
@@ -30,7 +31,7 @@ from assistant.attachments import (
 )
 from assistant.models import Attachment, Conversation, Message
 from assistant.renderers import EventStreamRenderer
-from assistant.services import OFFLINE_MESSAGE, answer_events
+from assistant.services import answer_events, reply_text
 from assistant.voice import (
     AudioInvalid,
     VoiceDisabled,
@@ -315,8 +316,9 @@ class ChatView(APIView):
                             raw_tasks = extract_raw_tasks(effective_message)
                         except AIUnavailable as exc:
                             logger.warning("Istiak AI text model unavailable: %s", exc)
-                            chunks.append(OFFLINE_MESSAGE)
-                            yield _event({"delta": OFFLINE_MESSAGE})
+                            sorry = reply_text(exc.kind, display_message)
+                            chunks.append(sorry)
+                            yield _event({"delta": sorry})
                             raw_tasks = []
                         if raw_tasks:
                             result_payload = resolve_tasks_and_create_drafts(user, raw_tasks)
@@ -461,7 +463,8 @@ class CapabilitiesView(APIView):
     permission_classes = [IsFullyAuthenticated]
 
     def get(self, request):
-        return Response(capabilities_status())
+        # aiStatus: green (main model), amber (backup model), red (nothing reachable).
+        return Response({**capabilities_status(), "aiStatus": status_light()})
 
 
 class AttachmentUploadView(APIView):

@@ -73,3 +73,18 @@ IRIS_ENABLED=false
 ```
 
 When `IRIS_ENABLED=false` (or when the upstream LLM is unreachable/times out), Iris chat degrades gracefully with `"Iris is offline right now"` and never returns HTTP 500. The rest of the ERP (attendance, payroll, leave, tasks, complaints, Stellar sync) operates normally.
+
+## Always-on AI (primary + fallback)
+
+Istiak AI answers through a primary provider and falls back to a second one, so one outage never shows "offline".
+
+| Setting | Meaning |
+| --- | --- |
+| `IRIS_CHAT_PROVIDER` | Primary. `gemini` when `GEMINI_API_KEY` is set, otherwise `ollama`. |
+| `IRIS_FALLBACK_PROVIDER` | Used for a request when the primary fails twice (default `ollama`). |
+| `IRIS_REQUEST_TIMEOUT` | Seconds to wait for the next piece of a streamed answer (default `120`). |
+| `OLLAMA_NUM_CTX` | Context window requested from Ollama (default `8192`). Older history is trimmed to fit. |
+
+- **Production on cPanel / shared hosting: Gemini only.** Ollama cannot run there. Set `IRIS_CHAT_PROVIDER=gemini`, `IRIS_FALLBACK_PROVIDER=` (empty) and `GEMINI_API_KEY` in the server `.env`. If Gemini is down the user sees "Istiak AI is temporarily unavailable" with Retry.
+- **Local development: Ollama.** Keep the model loaded and start Ollama with Windows: set the user environment variable `OLLAMA_KEEP_ALIVE=-1`, then put a shortcut to `ollama app.exe` in `shell:startup`. The first answer after a cold start can take a minute while the model loads.
+- **Status.** `GET /api/v1/admin/ai/health` (admin only) returns `{primary, fallback, active}` with no secrets. The Istiak AI header dot is green (primary OK), amber (on the fallback) or red (nothing reachable), refreshed every 60 seconds.

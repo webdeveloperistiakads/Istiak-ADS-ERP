@@ -249,7 +249,7 @@ def test_tool_rounds_are_capped_and_the_last_turn_must_answer(company_a, monkeyp
 def test_ai_failure_mid_loop_still_degrades_to_offline_message(company_a, monkeypatch):
     class Broken:
         def stream_chat(self, messages, tools=None):
-            raise AIUnavailable("down")
+            raise AIUnavailable("down", "unreachable")
             yield  # pragma: no cover
 
     monkeypatch.setattr(services, "get_client", lambda: Broken())

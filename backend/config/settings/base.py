@@ -124,7 +124,9 @@ IRIS_TEXT_MODEL = env("IRIS_TEXT_MODEL", default="")
 IRIS_VISION_MODEL = env("IRIS_VISION_MODEL", default="")
 IRIS_ATTACHMENTS_ENABLED = env.bool("IRIS_ATTACHMENTS_ENABLED", default=True)
 IRIS_ATTACHMENT_RETENTION_DAYS = env.int("IRIS_ATTACHMENT_RETENTION_DAYS", default=30)
-IRIS_TIMEOUT = env.float("IRIS_TIMEOUT", default=AI_TIMEOUT)
+# Seconds to wait for the next piece of an answer (streamed), not for the whole answer.
+IRIS_REQUEST_TIMEOUT = env.float("IRIS_REQUEST_TIMEOUT", default=AI_TIMEOUT)
+IRIS_TIMEOUT = env.float("IRIS_TIMEOUT", default=IRIS_REQUEST_TIMEOUT)
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "mediafiles")))
@@ -143,6 +145,10 @@ IRIS_CHAT_PROVIDER = (
     .strip()
     .lower()
 )
+# Primary chat provider is IRIS_CHAT_PROVIDER above; when it fails twice the fallback answers.
+IRIS_FALLBACK_PROVIDER = (env("IRIS_FALLBACK_PROVIDER", default="ollama") or "ollama").strip().lower()
+# Context window asked from Ollama (tokens). Longer prompts get their oldest history trimmed.
+OLLAMA_NUM_CTX = env.int("OLLAMA_NUM_CTX", default=8192)
 WHISPER_ENABLED = env.bool("WHISPER_ENABLED", default=False)
 WHISPER_MODEL = env("WHISPER_MODEL", default="small")
 # Load the speech model in the background when an Istiak AI page opens (first answer is faster).

@@ -24,6 +24,7 @@ urlpatterns = [
         ai_views.ProductivityDetailsView.as_view(),
     ),
     path("api/v1/leaderboards/productivity", ai_views.ProductivityLeaderboardView.as_view()),
+    path("api/v1/admin/ai/health", ai_views.AIHealthView.as_view()),
     path("api/v1/me/reports/daily/<str:date>/draft", report_views.DailyDraftView.as_view()),
     path("api/v1/me/reports/daily", report_views.SaveDailyView.as_view()),
     path("api/v1/me/reports/daily/<str:report_id>/submit", report_views.SubmitDailyView.as_view()),

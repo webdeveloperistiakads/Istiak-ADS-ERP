@@ -108,6 +108,7 @@ Auto-generated inventory of all **141** backend URL patterns.
 | api/v1/iris/task-drafts/<str:draft_batch_id>/confirm | POST | Iris task draft batch & confirm/discard | Owner only (IsFullyAuthenticated) | Filtered by user=request.user & company_id; employee confirm restricted to self |
 | api/v1/iris/task-drafts/<str:draft_batch_id>/discard | POST | Iris task draft batch & confirm/discard | Owner only (IsFullyAuthenticated) | Filtered by user=request.user & company_id; employee confirm restricted to self |
 | api/v1/leaderboards/kpi | GET | Shared company leaderboard projections | Authenticated (IsFullyAuthenticated) | Shared by design; public rank/name/score only, no salary/contact |
+| api/v1/admin/ai/health | GET | AI provider status (primary/fallback/active, no secrets) | Admin only (IsAdmin) | No tenant data; booleans only, never keys or URLs |
 | api/v1/leaderboards/productivity | GET | Shared company leaderboard projections | Authenticated (IsFullyAuthenticated) | Shared by design; public rank/name/score only, no salary/contact |
 | api/v1/me | GET | Caller personal data/actions | Employee only (IsEmployee) | Filtered strictly by request.user / Employee(user=request.user) |
 | api/v1/me/attendance | GET | Caller personal data/actions | Employee only (IsEmployee) | Filtered strictly by request.user / Employee(user=request.user) |

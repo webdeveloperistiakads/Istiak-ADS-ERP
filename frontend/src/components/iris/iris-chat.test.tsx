@@ -313,6 +313,36 @@ it("shows Retry button on offline/error reply and resends last message", async (
   expect(client.sendMessage).toHaveBeenCalledTimes(2);
 });
 
+describe("honest AI status", () => {
+  it.each([
+    "This is taking longer than usual and did not finish. Please press Retry.",
+    "Too many requests right now. Please wait a few seconds and press Retry.",
+    "Istiak AI is temporarily unavailable. Please press Retry.",
+    "Istiak AI এখন অফলাইনে আছে",
+  ])("offers Retry for: %s", (text) => {
+    const messages = [
+      { id: "u1", role: "user", content: "hello" },
+      { id: "a1", role: "assistant", content: text },
+    ] as IrisMessage[];
+    render(<ChatBody {...bodyProps()} messages={messages} onRetryLast={() => {}} />);
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  });
+
+  it("colours the header dot by the server status", async () => {
+    client.getCapabilities.mockResolvedValue({
+      images: false,
+      videos: false,
+      maxImageMb: 10,
+      maxVideoMb: 100,
+      maxVideoSeconds: 60,
+      maxAttachments: 3,
+      aiStatus: "amber" as const,
+    });
+    const { container } = render(<IrisChat role="admin" />);
+    await waitFor(() => expect(container.querySelector('[data-status="amber"]')).toBeTruthy());
+  });
+});
+
 describe("saved chats", () => {
   it("renders messages whose ids arrive as numbers without throwing", () => {
     const messages = [

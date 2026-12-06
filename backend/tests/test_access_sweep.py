@@ -48,6 +48,7 @@ ROUTES: dict[str, RouteSpec] = {
         "GET", "/api/v1/admin/employees/IA-0000/productivity"
     ),
     "api/v1/leaderboards/productivity": route("GET", "/api/v1/leaderboards/productivity"),
+    "api/v1/admin/ai/health": route("GET", "/api/v1/admin/ai/health"),
     "api/v1/me/reports/daily/<str:date>/draft": route(
         "GET", "/api/v1/me/reports/daily/2026-11-16/draft"
     ),
