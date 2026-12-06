@@ -28,6 +28,11 @@ function execute(command: AdminCommand): Promise<AdminData> {
       return http.post<AdminData>(`/admin/employees/${id(command.employeeId)}/salary-changes`, salaryBody(command));
     case "salaryChangeEdit":
       return http.put<AdminData>(`/admin/salary-changes/${id(command.id)}`, salaryBody(command));
+    case "salaryBulk":
+      return http.post<AdminData>("/admin/salary-changes/bulk", {
+        effectiveMonth: command.effectiveMonth,
+        items: command.items,
+      });
     case "salaryChangeDelete":
       return request<AdminData>("DELETE", `/admin/salary-changes/${id(command.id)}`);
     case "finalize":

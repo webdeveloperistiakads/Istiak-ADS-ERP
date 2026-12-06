@@ -89,6 +89,7 @@ urlpatterns = [
         "api/v1/admin/employees/<str:employee_id>/salary-changes",
         payroll_views.SalaryChangeView.as_view(),
     ),
+    path("api/v1/admin/salary-changes/bulk", payroll_views.BulkSalaryView.as_view()),
     path(
         "api/v1/admin/salary-changes/<str:change_id>",
         payroll_views.SalaryChangeDetailView.as_view(),

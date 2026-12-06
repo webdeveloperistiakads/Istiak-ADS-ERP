@@ -20,9 +20,8 @@ import { Person } from "@/components/surface/person";
 import { AdminBoundary, type AdminView } from "./boundary";
 import { useAdminCommand } from "./hooks";
 import { isMonthClosed, monthLabel, payrollRows, payrollTotals } from "./logic";
-import { changesFor } from "@/lib/logic/salary";
 import { BulkSalaryDialog, unsetEmployees } from "./bulk-salary-dialog";
-import { SalaryChangeDialog, currentSalary, type SalaryDialogTarget } from "./salary-change-dialog";
+import { SalaryChangeDialog, currentSalary, salaryMissing, type SalaryDialogTarget } from "./salary-change-dialog";
 import { SalaryTimeline } from "./salary-history";
 
 export function recentMonths(month: string = isMockMode ? "2026-11" : todayDate().slice(0, 7), count = 12) {
@@ -104,31 +103,31 @@ export function SalaryScreen() {
             cell: (row) => {
               const owner = employees.find((item) => item.id === row.employeeId);
               if (!owner) return formatNumber(row.base);
-              return row.base === 0 ? (
-                <button
-                  type="button"
-                  className="text-sm font-medium text-sky-text underline-offset-4 hover:underline"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setSelectedId(owner.id);
-                    setDialog({ employee: owner });
-                  }}
-                >
-                  {t("salaryEdit.setSalary")}
-                </button>
-              ) : (
+              const open = (mode: "set" | "edit") => (event: React.MouseEvent) => {
+                event.stopPropagation();
+                setSelectedId(owner.id);
+                setDialog({ employee: owner, mode });
+              };
+              if (salaryMissing(view, owner)) {
+                return (
+                  <button
+                    type="button"
+                    className="rounded-full border border-sky px-3 py-1 text-xs font-semibold text-sky-text transition-colors hover:bg-sky/15 focus-visible:outline-none focus-visible:shadow-ring"
+                    onClick={open("set")}
+                  >
+                    {t("salaryEdit.setSalary")}
+                  </button>
+                );
+              }
+              return (
                 <span className="inline-flex items-center justify-end gap-2">
-                  {formatNumber(row.base)}
+                  {row.base === 0 ? "—" : formatNumber(row.base)}
                   <button
                     type="button"
                     aria-label={`${t("salaryEdit.editSalary")}: ${owner.fullName}`}
                     title={t("salaryEdit.editSalary")}
                     className="rounded p-1 text-muted opacity-0 transition-opacity hover:text-white focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [tr:hover_&]:opacity-100"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      setSelectedId(owner.id);
-                      setDialog({ employee: owner });
-                    }}
+                    onClick={open("edit")}
                   >
                     <Pencil className="size-3.5" />
                   </button>
@@ -139,7 +138,19 @@ export function SalaryScreen() {
           moneyColumn("bonus", t("adminC.bonus")),
           moneyColumn("pointDeductions", t("adminC.pointDed")),
           moneyColumn("lateDeductions", t("adminC.lateDed")),
-          moneyColumn("net", t("adminC.net")),
+          {
+            ...moneyColumn("net", t("adminC.net")),
+            cell: (row) => {
+              const owner = employees.find((item) => item.id === row.employeeId);
+              return owner && salaryMissing(view, owner) ? (
+                <span title={t("salaryEdit.netNotSet")} className="cursor-help text-muted">
+                  —
+                </span>
+              ) : (
+                <span className="font-semibold text-white">{formatNumber(row.net)}</span>
+              );
+            },
+          },
           {
             key: "increment",
             header: t("adminC.lastIncrement"),
@@ -183,11 +194,6 @@ export function SalaryScreen() {
               })}
               actions={
                 <>
-                  {unsetEmployees(view).length > 0 && (
-                    <Button variant="secondary" onClick={() => setBulk(true)}>
-                      {t("salaryEdit.bulk")}
-                    </Button>
-                  )}
                   <Select
                     aria-label={t("adminC.month")}
                     className="w-52"
@@ -221,6 +227,19 @@ export function SalaryScreen() {
                 </>
               }
             />
+            {unsetEmployees(view).length > 0 && (
+              <GlassCard surface="tint" padding="sm" role="status" className="flex flex-wrap items-center gap-3">
+                <Banknote className="size-5 shrink-0 text-warning-text" />
+                <p className="type-body flex-1">
+                  {unsetEmployees(view).length === 1
+                    ? t("salaryEdit.bannerOne")
+                    : t("salaryEdit.banner", { count: unsetEmployees(view).length })}
+                </p>
+                <Button size="sm" onClick={() => setBulk(true)}>
+                  {t("salaryEdit.setNow")}
+                </Button>
+              </GlassCard>
+            )}
             <GlassCard surface="tint" padding="sm" role="status" className="flex items-center gap-3">
               <Info className="size-5 shrink-0 text-sky-text" />
               <p className="type-body">
@@ -355,13 +374,12 @@ function SalaryPanel({
         ?.net ?? 0,
   }));
   const max = Math.max(1, ...chart.map((item) => item.net));
-  const first = changesFor(history, employee.id)[0];
-  const startingBase = first
-    ? first.oldAmount
-    : employee.baseSalary -
-      increments
-        .filter((item) => item.effectiveDate <= (isMockMode ? "2026-11-10" : todayDate()))
-        .reduce((sum, item) => sum + item.amount, 0);
+  const missing = salaryMissing(view, employee);
+  const startingBase =
+    employee.baseSalary -
+    increments
+      .filter((item) => item.effectiveDate <= (isMockMode ? "2026-11-10" : todayDate()))
+      .reduce((sum, item) => sum + item.amount, 0);
   return (
     <GlassCard>
       <div className="flex items-center gap-3">
@@ -374,21 +392,39 @@ function SalaryPanel({
       <div className="mt-5 flex justify-between gap-3 border-b border-line-soft pb-5">
         <span className="type-label">{t("adminC.currentBase")}</span>
         <span className="flex items-center gap-2">
-          <strong className="text-white">{base > 0 ? formatBdt(base) : t("salaryEdit.notSet")}</strong>
-          <Button size="sm" variant="secondary" onClick={() => onOpen({ employee })}>
-            <Pencil />
-            {base > 0 ? t("salaryEdit.editSalary") : t("salaryEdit.setSalary")}
-          </Button>
+          <strong className="text-white">{missing ? t("salaryEdit.notSet") : formatBdt(base)}</strong>
+          {!missing && (
+            <Button size="sm" variant="secondary" onClick={() => onOpen({ employee, mode: "edit" })}>
+              <Pencil />
+              {t("salaryEdit.editSalary")}
+            </Button>
+          )}
         </span>
       </div>
+      {missing && (
+        <div role="note" className="well mt-5 flex flex-col gap-3 p-4">
+          <div>
+            <p className="font-semibold text-white">{t("salaryEdit.notSetYet")}</p>
+            <p className="type-label text-xs">{t("salaryEdit.notSetHint")}</p>
+          </div>
+          <Button onClick={() => onOpen({ employee, mode: "set" })}>{t("salaryEdit.setSalary")}</Button>
+        </div>
+      )}
       <CardHeader
         className="mt-5"
         title={t("salaryEdit.history")}
         action={
-          <Button size="sm" variant="secondary" onClick={() => onOpen({ employee, type: "increment" })}>
-            <Plus />
-            {t("adminC.addIncrement")}
-          </Button>
+          <span title={missing ? t("salaryEdit.firstFirst") : undefined}>
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={missing}
+              onClick={() => onOpen({ employee, mode: "increment" })}
+            >
+              <Plus />
+              {t("adminC.addIncrement")}
+            </Button>
+          </span>
         }
       />
       <SalaryTimeline
@@ -397,7 +433,7 @@ function SalaryPanel({
         legacy={increments}
         startingBase={startingBase}
         finalizedMonths={view.admin.finalized.map((item) => item.month)}
-        onEdit={(entry) => onOpen({ employee, entry })}
+        onEdit={(entry) => onOpen({ employee, mode: "entry", entry })}
       />
       <div className="well mt-6 p-3">
         <h3 className="type-label">{t("adminC.fourMonths")}</h3>

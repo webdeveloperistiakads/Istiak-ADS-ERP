@@ -285,7 +285,7 @@ def my_data(user):
         "salaryHistory": salary_history(me, admin=False),
         "increments": [
             increment_dto(r)
-            for r in SalaryIncrement.objects.filter(employee=me)
+            for r in SalaryIncrement.objects.filter(employee=me, employee__salary_migrated=False)
             .select_related("employee")
             .order_by("effective_date", "public_id")
         ],

@@ -165,6 +165,7 @@ def _apply(employee: Employee, values: dict, refs: dict) -> None:
 def _record_form_salary(request, employee: Employee, amount) -> None:
     """The form's optional base salary: one salary-history record from the current month on."""
     from attendance.policy import business_today
+    from payroll.salary_history import has_salary
     from payroll.services import salary_at, set_salary
 
     if amount is None:
@@ -174,7 +175,7 @@ def _record_form_salary(request, employee: Employee, amount) -> None:
     if Decimal(amount) == current:
         return
     month = max(today.strftime("%Y-%m"), employee.joining_date.strftime("%Y-%m"))
-    kind = "initial" if current == 0 else ("increment" if amount > current else "decrement")
+    kind = "initial" if not has_salary(employee) else "correction"
     set_salary(
         request,
         employee,

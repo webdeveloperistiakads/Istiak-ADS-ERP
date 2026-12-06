@@ -7,13 +7,12 @@ import { useToast } from "@/components/surface/toast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { formatNumber } from "@/lib/format";
 import { monthLabel } from "@/lib/logic/admin-c";
 import { t } from "@/lib/i18n";
 import type { Employee } from "@/types";
 import type { AdminView } from "./boundary";
 import { useAdminCommand } from "./hooks";
-import { currentMonth, currentSalary } from "./salary-change-dialog";
+import { currentMonth, groupDigits, salaryMissing } from "./salary-change-dialog";
 
 /** Set the first salary of everyone who has none, with one effective month. */
 export function BulkSalaryDialog({ view, open, onClose }: { view: AdminView; open: boolean; onClose: () => void }) {
@@ -24,7 +23,7 @@ export function BulkSalaryDialog({ view, open, onClose }: { view: AdminView; ope
   );
 }
 
-export const unsetEmployees = (view: AdminView) => view.employees.filter((item) => currentSalary(view, item) === 0);
+export const unsetEmployees = (view: AdminView) => view.employees.filter((item) => salaryMissing(view, item));
 
 function BulkForm({ view, close }: { view: AdminView; close: () => void }) {
   const save = useAdminCommand();
@@ -40,30 +39,28 @@ function BulkForm({ view, close }: { view: AdminView; close: () => void }) {
   })];
   const filled = list.filter((item) => (amounts[item.id] ?? "") !== "");
 
-  async function submit(event: React.FormEvent) {
+  function submit(event: React.FormEvent) {
     event.preventDefault();
     setError("");
-    let saved = 0;
-    try {
-      for (const employee of filled) {
-        const amount = Number(amounts[employee.id].replace(/\D/g, ""));
-        if (!Number.isInteger(amount) || amount <= 0) throw new Error(t("salaryEdit.err.amount"));
-        await save.mutateAsync({
-          kind: "salaryChange",
-          employeeId: employee.id,
-          amount,
-          changeType: "initial",
-          effectiveMonth: month,
-          reason: "",
-        });
-        saved += 1;
-      }
-      toast({ title: t("salaryEdit.bulkSaved", { count: saved }), tone: "success" });
-      close();
-    } catch (failure) {
-      if (saved) toast({ title: t("salaryEdit.bulkSaved", { count: saved }), tone: "success" });
-      setError(failure instanceof Error ? failure.message : String(failure));
+    const items = filled.map((employee) => ({
+      employeeId: employee.id,
+      amount: Number((amounts[employee.id] ?? "").replace(/\D/g, "")),
+    }));
+    if (items.some((item) => !Number.isInteger(item.amount) || item.amount <= 0)) {
+      setError(t("salaryEdit.err.positive"));
+      return;
     }
+    // One request, one transaction: all salaries are saved or none.
+    save.mutate(
+      { kind: "salaryBulk", effectiveMonth: month, items },
+      {
+        onSuccess: () => {
+          toast({ title: t("salaryEdit.bulkSaved", { count: items.length }), tone: "success" });
+          close();
+        },
+        onError: (failure) => setError(failure.message),
+      },
+    );
   }
 
   return (
@@ -93,13 +90,9 @@ function BulkForm({ view, close }: { view: AdminView; close: () => void }) {
                     placeholder="25,000"
                     aria-label={t("salaryEdit.bulkAmount", { name: employee.fullName })}
                     value={amounts[employee.id] ?? ""}
-                    onChange={(event) => {
-                      const digits = event.target.value.replace(/\D/g, "").slice(0, 8);
-                      setAmounts((current) => ({
-                        ...current,
-                        [employee.id]: digits ? formatNumber(Number(digits)) : "",
-                      }));
-                    }}
+                    onChange={(event) =>
+                      setAmounts((current) => ({ ...current, [employee.id]: groupDigits(event.target.value) }))
+                    }
                   />
                 </li>
               ))}

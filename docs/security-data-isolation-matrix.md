@@ -61,6 +61,7 @@ Auto-generated inventory of all **141** backend URL patterns.
 | api/v1/admin/reports | GET | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/roles | GET,POST | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/roles/<str:public_id> | PATCH | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
+| api/v1/admin/salary-changes/bulk | POST | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/salary-changes/<str:change_id> | PUT,DELETE | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/settings | GET,PUT | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |
 | api/v1/admin/settings/company | GET | Company-wide admin data/settings | Admin only (IsAdmin -> 403 for employee) | Tenant-scoped (company_id); employee role blocked at permission layer |

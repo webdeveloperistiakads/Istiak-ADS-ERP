@@ -114,6 +114,7 @@ ROUTES: dict[str, RouteSpec] = {
     "api/v1/admin/employees/<str:employee_id>/salary-changes": route(
         "GET|POST", "/api/v1/admin/employees/IA-0000/salary-changes"
     ),
+    "api/v1/admin/salary-changes/bulk": route("POST", "/api/v1/admin/salary-changes/bulk"),
     "api/v1/admin/salary-changes/<str:change_id>": route(
         "PUT|DELETE", "/api/v1/admin/salary-changes/missing"
     ),
@@ -777,7 +778,8 @@ def foreign_sweep(company_a, company_b):
         public_id="b-salary-1",
         old_amount=1000,
         new_amount=2000,
-        change_type="edit",
+        change_type="correction",
+        amount=2000,
         effective_month="2026-11",
         reason="x",
         changed_by=b_admin,

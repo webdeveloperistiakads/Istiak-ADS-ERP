@@ -78,12 +78,14 @@ export interface SalaryIncrement {
   reason: string;
 }
 
-export type SalaryChangeType = "initial" | "edit" | "increment" | "decrement";
+export type SalaryChangeType = "initial" | "increment" | "decrement" | "correction";
 
 /** One entry of an employee's salary history. `changedBy` is only sent to admins. */
 export interface SalaryChange {
   id: string;
   employeeId: string;
+  /** initial/correction: the salary itself. increment/decrement: the amount added or taken off. */
+  amount: number;
   oldAmount: number;
   newAmount: number;
   changeType: SalaryChangeType;
@@ -92,6 +94,9 @@ export interface SalaryChange {
   reason: string;
   createdAt: string;
   changedBy?: string;
+  /** Set once an admin has edited the entry. */
+  editedBy?: string | null;
+  editedAt?: string;
 }
 
 export interface SalaryChangeInput {
@@ -232,6 +237,7 @@ export type AdminCommand =
   | ({ kind: "salaryChange"; employeeId: string } & SalaryChangeInput)
   | ({ kind: "salaryChangeEdit"; id: string } & SalaryChangeInput)
   | { kind: "salaryChangeDelete"; id: string }
+  | { kind: "salaryBulk"; effectiveMonth: string; items: { employeeId: string; amount: number }[] }
   | {
       kind: "finalize";
       month: string;

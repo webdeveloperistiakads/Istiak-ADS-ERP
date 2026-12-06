@@ -47,26 +47,35 @@ class SalaryChange(TenantModel, PublicIdMixin):
     """One row per base-salary change: the salary history. A month uses the latest change whose
     effective_month is on or before it, so editing from December never touches November."""
 
-    TYPES = ["initial", "edit", "increment", "decrement"]
-
     employee = models.ForeignKey("people.Employee", on_delete=models.PROTECT, related_name="+")
+    # initial/correction: the salary itself; increment/decrement: the amount added or taken off.
+    amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    # Cache of the running result, rewritten by payroll.salary_history._rechain.
     old_amount = models.DecimalField(max_digits=14, decimal_places=2)
     new_amount = models.DecimalField(max_digits=14, decimal_places=2)
     change_type = models.CharField(max_length=16)
     effective_month = models.CharField(max_length=7)
     reason = models.CharField(max_length=200, blank=True, default="")
-    changed_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+"
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, null=True, related_name="+"
+    )
+    edited_at = models.DateTimeField(null=True)
 
     class Meta:
         db_table = "salary_changes"
         constraints = [
-            models.UniqueConstraint(fields=["company", "public_id"], name="salary_change_public_uq"),
+            models.UniqueConstraint(
+                fields=["company", "public_id"], name="salary_change_public_uq"
+            ),
             models.CheckConstraint(
                 condition=Q(new_amount__gte=0, new_amount__lte=10_000_000, old_amount__gte=0),
                 name="salary_change_amount_range",
             ),
             models.CheckConstraint(
-                condition=Q(change_type__in=["initial", "edit", "increment", "decrement"]),
+                condition=Q(change_type__in=["initial", "increment", "decrement", "correction"]),
                 name="salary_change_type",
             ),
             models.CheckConstraint(

@@ -15,10 +15,11 @@ def payroll_row(snapshot):
     }
 
 
-def change_dto(row, *, can_modify=False, admin=True):
+def change_dto(row, *, admin=True):
     body = {
         "id": row.public_id,
         "employeeId": row.employee.employee_code,
+        "amount": row.amount,
         "oldAmount": row.old_amount,
         "newAmount": row.new_amount,
         "changeType": row.change_type,
@@ -28,7 +29,9 @@ def change_dto(row, *, can_modify=False, admin=True):
     }
     if admin:
         body["changedBy"] = row.changed_by.full_name
-        body["canModify"] = can_modify
+        if row.edited_at:
+            body["editedBy"] = row.updated_by.full_name if row.updated_by else None
+            body["editedAt"] = row.edited_at.isoformat()
     return body
 
 

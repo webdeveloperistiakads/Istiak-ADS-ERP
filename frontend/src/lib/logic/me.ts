@@ -168,6 +168,7 @@ export function selectMyData(input: MyDataInput): MyData | null {
     salaryHistory: ownRows(admin.salaryHistory ?? [], employeeId).map((item) => ({
       id: item.id,
       employeeId: item.employeeId,
+      amount: item.amount,
       oldAmount: item.oldAmount,
       newAmount: item.newAmount,
       changeType: item.changeType,

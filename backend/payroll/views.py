@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from attendance.policy import business_today
 from core.access import IsAdmin, IsEmployee, IsFullyAuthenticated, get_scoped_or_404
 from payroll import services
-from payroll.serializers import IncrementInput, SalaryChangeInput
+from payroll.serializers import BulkSalaryInput, IncrementInput, SalaryChangeInput
 from people.models import Employee
 
 
@@ -156,3 +156,16 @@ class MySalaryHistoryView(APIView):
     def get(self, request):
         employee = get_scoped_or_404(Employee, user=request.user)
         return Response(services.salary_history(employee, admin=False))
+
+
+class BulkSalaryView(APIView):
+    """Starting salaries for several employees at once (one transaction)."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        serializer = BulkSalaryInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        services.set_many(request, data["effectiveMonth"], data["items"])
+        return Response(_admin_data(), status=201)

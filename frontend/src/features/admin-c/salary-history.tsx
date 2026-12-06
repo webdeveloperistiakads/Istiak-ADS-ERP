@@ -5,19 +5,32 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/components/surface/toast";
 import { formatNumber, formatSigned } from "@/lib/format";
-import { canModifyChange, changesFor } from "@/lib/logic/salary";
+import { changesFor } from "@/lib/logic/salary";
 import { monthLabel } from "@/lib/logic/admin-c";
+import { cn } from "@/lib/utils";
 import { t } from "@/lib/i18n";
-import type { SalaryChange, SalaryIncrement } from "@/lib/api/admin-c-types";
+import type { SalaryChange, SalaryChangeType, SalaryIncrement } from "@/lib/api/admin-c-types";
 import { useAdminCommand } from "./hooks";
 
-/** Salary history timeline, latest on top. `onEdit`/`finalizedMonths` are admin-only: leave them off for read-only. */
+const badge: Record<SalaryChangeType, string> = {
+  initial: "bg-sky/15 text-sky-text",
+  increment: "bg-success/15 text-success-text",
+  decrement: "bg-danger/15 text-danger-text",
+  correction: "bg-warning/15 text-warning-text",
+};
+
+const when = (iso?: string) => (iso ? iso.slice(0, 10) : "");
+
+/**
+ * Salary history timeline, latest on top. Leave `onEdit` off for the read-only employee view.
+ * Legacy increments (an employee with no history yet) are listed read-only.
+ */
 export function SalaryTimeline({
   history,
   employeeId,
   legacy = [],
   startingBase,
-  finalizedMonths,
+  finalizedMonths = [],
   onEdit,
 }: {
   history: SalaryChange[];
@@ -30,24 +43,35 @@ export function SalaryTimeline({
   const [removing, setRemoving] = useState<SalaryChange | null>(null);
   const remove = useAdminCommand();
   const toast = useToast();
-  const rows = changesFor(history, employeeId).reverse();
+  const chain = changesFor(history, employeeId);
+  const rows = [...chain].reverse();
+  const onlyOne = chain.length === 1;
   const empty = rows.length === 0 && legacy.length === 0;
   return (
     <>
       {empty && <p className="type-label text-xs">{t("salaryEdit.noHistory")}</p>}
       <ol className="space-y-4 border-l border-sky/40 pl-4">
         {rows.map((item) => {
-          const up = item.newAmount >= item.oldAmount;
-          const editable = Boolean(onEdit && finalizedMonths && canModifyChange(item, history, finalizedMonths));
+          const diff = item.newAmount - item.oldAmount;
+          const locked = finalizedMonths.includes(item.effectiveMonth);
+          const noDelete = item.changeType === "initial" && !onlyOne;
           return (
             <li key={item.id} data-testid="salary-change">
               <p className="flex items-start justify-between gap-3 text-xs font-semibold text-white">
-                <span>
-                  {t(`salaryEdit.typeShort.${item.changeType}`)} · {monthLabel(item.effectiveMonth)}
+                <span className="flex flex-wrap items-center gap-2">
+                  <span className={cn("rounded-full px-2 py-0.5 text-[11px]", badge[item.changeType])}>
+                    {t(`salaryEdit.typeShort.${item.changeType}`)}
+                  </span>
+                  {monthLabel(item.effectiveMonth)}
+                  {item.editedAt && (
+                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-normal text-muted">
+                      {t("salaryEdit.editedTag")}
+                    </span>
+                  )}
                 </span>
-                <span className={up ? "text-success-text" : "text-danger-text"}>
-                  {formatSigned(item.newAmount - item.oldAmount)}
-                </span>
+                {diff !== 0 && (
+                  <span className={diff > 0 ? "text-success-text" : "text-danger-text"}>{formatSigned(diff)}</span>
+                )}
               </p>
               <p className="tabular mt-1 text-xs text-body">
                 {formatNumber(item.oldAmount)} → {formatNumber(item.newAmount)}
@@ -55,22 +79,29 @@ export function SalaryTimeline({
               {item.reason && <p className="mt-1 text-xs text-body">{item.reason}</p>}
               <p className="type-label mt-1 flex items-center gap-2 text-xs">
                 <span>
-                  {item.createdAt.slice(0, 10)}
+                  {when(item.createdAt)}
                   {item.changedBy ? ` · ${t("salaryEdit.by", { name: item.changedBy })}` : ""}
+                  {item.editedAt
+                    ? ` · ${t("salaryEdit.edited", { name: item.editedBy ?? "—", date: when(item.editedAt) })}`
+                    : ""}
                 </span>
-                {editable && (
-                  <span className="ml-auto flex gap-1">
+                {onEdit && (
+                  <span className="ml-auto flex shrink-0 gap-1">
                     <button
                       type="button"
-                      className="rounded p-1 text-muted hover:text-white"
+                      disabled={locked}
+                      title={locked ? t("salaryEdit.blockedFinal") : t("salaryEdit.edit")}
+                      className="rounded p-1 text-muted hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
                       aria-label={`${t("salaryEdit.edit")}: ${monthLabel(item.effectiveMonth)}`}
-                      onClick={() => onEdit?.(item)}
+                      onClick={() => onEdit(item)}
                     >
                       <Pencil className="size-3.5" />
                     </button>
                     <button
                       type="button"
-                      className="rounded p-1 text-muted hover:text-danger-text"
+                      disabled={locked || noDelete}
+                      title={locked ? t("salaryEdit.blockedFinal") : noDelete ? t("salaryEdit.blockedInitial") : t("salaryEdit.remove")}
+                      className="rounded p-1 text-muted hover:text-danger-text disabled:cursor-not-allowed disabled:opacity-40"
                       aria-label={`${t("salaryEdit.remove")}: ${monthLabel(item.effectiveMonth)}`}
                       onClick={() => setRemoving(item)}
                     >
@@ -82,20 +113,21 @@ export function SalaryTimeline({
             </li>
           );
         })}
-        {[...legacy]
-          .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate))
-          .map((item) => (
-            <li key={item.id}>
-              <p className="flex justify-between gap-3 text-xs font-semibold text-white">
-                <span>{item.reason}</span>
-                <span className="text-success-text">{formatSigned(item.amount)}</span>
-              </p>
-              <p className="type-label mt-1 text-xs">
-                {item.effectiveDate} · {t("salaryEdit.legacyIncrement")}
-              </p>
-            </li>
-          ))}
-        {startingBase !== undefined && (
+        {!chain.length &&
+          [...legacy]
+            .sort((a, b) => b.effectiveDate.localeCompare(a.effectiveDate))
+            .map((item) => (
+              <li key={item.id}>
+                <p className="flex justify-between gap-3 text-xs font-semibold text-white">
+                  <span>{item.reason}</span>
+                  <span className="text-success-text">{formatSigned(item.amount)}</span>
+                </p>
+                <p className="type-label mt-1 text-xs">
+                  {item.effectiveDate} · {t("salaryEdit.legacyIncrement")}
+                </p>
+              </li>
+            ))}
+        {!chain.length && startingBase !== undefined && (
           <li>
             <p className="text-xs font-semibold text-white">
               {t("adminC.joined")} · {formatNumber(startingBase)}
@@ -108,10 +140,7 @@ export function SalaryTimeline({
         {removing && (
           <DialogContent
             title={t("salaryEdit.removeTitle")}
-            description={t("salaryEdit.removeBody", {
-              amount: formatNumber(removing.oldAmount),
-              month: monthLabel(removing.effectiveMonth),
-            })}
+            description={`${t(`salaryEdit.typeShort.${removing.changeType}`)} · ${monthLabel(removing.effectiveMonth)} · ${formatNumber(removing.oldAmount)} → ${formatNumber(removing.newAmount)}. ${t("salaryEdit.removeBody")}`}
           >
             {remove.error && (
               <p role="alert" className="text-danger-text">
