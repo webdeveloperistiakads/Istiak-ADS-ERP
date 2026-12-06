@@ -199,7 +199,6 @@ export function Orb({
 }
 
 const TOPICS: [RegExp, IconName][] = [
-  [/task|কাজ|assign|deadline/i, "task"],
   [/attend|late|check-?in|হাজিরা|উপস্থিত|লেট/i, "clock"],
   [/screenshot|image|photo|ছবি/i, "image"],
   [/voice|audio|ভয়েস/i, "mic"],

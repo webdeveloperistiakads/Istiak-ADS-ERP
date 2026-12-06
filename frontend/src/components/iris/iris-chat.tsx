@@ -580,15 +580,17 @@ export function IrisChat({
       >
         <header className="flex shrink-0 items-center gap-3.5 border-b border-[#b9ddf7]/[0.08] px-4 py-4 sm:px-6">
           {!compact && (
-            <button
-              type="button"
-              onClick={() => setDrawer(true)}
-              aria-label="Chats"
-              title="Chats"
-              className="ic-ibtn xl:hidden"
-            >
-              <Icon name="menu" size={20} />
-            </button>
+            <span className="xl:hidden">
+              <button
+                type="button"
+                onClick={() => setDrawer(true)}
+                aria-label="Chats"
+                title="Chats"
+                className="ic-ibtn"
+              >
+                <Icon name="menu" size={20} />
+              </button>
+            </span>
           )}
           <Orb size={40} breathe ready />
           <div className="flex min-w-0 flex-1 flex-col">
@@ -604,7 +606,7 @@ export function IrisChat({
               />
             ) : (
               <>
-                <span className="truncate text-base font-bold text-[#eaf1fb]">{active?.title ?? "New chat"}</span>
+                <span className="truncate text-base font-semibold text-[#eaf1fb]">{active?.title ?? "New chat"}</span>
                 <span className="text-[12.5px] text-[#8ba0c2]">Istiak AI · Your workspace assistant</span>
               </>
             )}

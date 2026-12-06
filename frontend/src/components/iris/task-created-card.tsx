@@ -66,15 +66,15 @@ export function TaskCreatedCard({ task, role }: { task: CreatedTask; role: UserR
           <Icon name="task" size={22} />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="text-[11.5px] font-bold uppercase tracking-[1.2px] text-[#7fc0ee]">Task created</span>
-          <span className="truncate text-[17px] font-bold">{task.title}</span>
+          <span className="text-[11.5px] font-semibold uppercase tracking-[1.2px] text-[#7fc0ee]">Task created</span>
+          <span className="truncate text-[17px] font-semibold">{task.title}</span>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-4 rounded-xl border border-[#b9ddf7]/[0.08] bg-[#071631]/45 px-4 py-3.5 sm:grid-cols-4">
         <Field label="Assignee">
           <span
             aria-hidden="true"
-            className="flex size-7 shrink-0 items-center justify-center rounded-full border border-[#7fc0ee]/35 bg-gradient-to-b from-[#15305a] to-[#0d2246] text-[10px] font-bold"
+            className="flex size-7 shrink-0 items-center justify-center rounded-full border border-[#7fc0ee]/35 bg-gradient-to-b from-[#15305a] to-[#0d2246] text-[10px] font-semibold"
           >
             {name.charAt(0).toUpperCase()}
           </span>

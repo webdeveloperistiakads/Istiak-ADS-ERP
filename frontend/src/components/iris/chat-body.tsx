@@ -615,11 +615,11 @@ export function ChatBody({
         >
           {messages.length === 0 ? (
             <div className="mx-auto flex min-h-full max-w-[800px] flex-col items-center text-center">
-              <div className="my-auto flex w-full flex-col items-center py-4">
+              <div className="my-auto flex w-full flex-col items-center pb-6 pt-10">
                 <Orb size={72} breathe ready />
                 <p className="ic-brand mt-6 text-[48px] sm:text-[56px]">Istiak AI</p>
                 <p className="ic-eyebrow mt-3 hidden sm:block">A little clarity for your day</p>
-                <h1 className="mt-3 max-w-xl text-xl font-bold leading-snug text-[#eaf1fb] sm:text-[26px]">
+                <h1 className="mt-3 max-w-xl text-xl font-semibold leading-snug text-[#eaf1fb] sm:text-[26px]">
                   Hi {firstName}, what would you like to know?
                 </h1>
                 {stats.length > 0 && (
