@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { speak as speakAloud } from "@/lib/iris/speech";
+import { prefetchSpeech, speak as speakAloud, stopSpeech, type SpeechState } from "@/lib/iris/speech";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -281,9 +281,16 @@ export function MessageBubble({
     return () => clearTimeout(timer);
   }, [copied]);
   const [voiceNote, setVoiceNote] = React.useState<string | null>(null);
+  const [voiceState, setVoiceState] = React.useState<SpeechState>("idle");
   const speak = async () => {
     setVoiceNote(null);
-    const result = await speakAloud(message.content);
+    // A second click while it is loading or talking stops it.
+    if (voiceState !== "idle") {
+      stopSpeech();
+      setVoiceState("idle");
+      return;
+    }
+    const result = await speakAloud(message.content, setVoiceState);
     if (result === "no-bangla-voice")
       setVoiceNote(
         "The Bangla voice is unavailable right now. Please try again in a moment.",
@@ -410,11 +417,18 @@ export function MessageBubble({
                 <button
                   type="button"
                   onClick={() => void speak()}
-                  aria-label={labels.read}
-                  title={labels.read}
-                  className="ic-ibtn ic-ibtn-sm"
+                  onMouseEnter={() => prefetchSpeech(message.content)}
+                  onFocus={() => prefetchSpeech(message.content)}
+                  aria-label={voiceState === "idle" ? labels.read : "Stop"}
+                  aria-busy={voiceState === "loading"}
+                  title={voiceState === "idle" ? labels.read : "Stop"}
+                  className={cn("ic-ibtn ic-ibtn-sm", voiceState === "playing" && "text-sky-300")}
                 >
-                  <Icon name="speaker" size={16} />
+                  {voiceState === "loading" ? (
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                  ) : (
+                    <Icon name="speaker" size={16} />
+                  )}
                 </button>
                 {onRegenerate && (
                   <button

@@ -62,11 +62,16 @@ function loadVoices(synth: SpeechSynthesis): Promise<SpeechSynthesisVoice[]> {
   });
 }
 
-let player: HTMLAudioElement | null = null;
+export type SpeechState = "idle" | "loading" | "playing";
 
-/** The server's natural voice. Returns false when it is not available so a local voice can try. */
-async function speakWithServer(text: string): Promise<boolean> {
-  if (apiMode !== "http" || typeof Audio === "undefined") return false;
+let player: HTMLAudioElement | null = null;
+/** Bumped by every new request and by stop, so an older one stops quietly. */
+let session = 0;
+/** Audio already asked for, by sentence: a second click, or a hover before the click, costs nothing. */
+const audioCache = new Map<string, Promise<Blob | null>>();
+
+async function fetchChunk(text: string): Promise<Blob | null> {
+  if (apiMode !== "http") return null;
   try {
     if (!csrfToken()) await bootstrapCsrf();
     const token = csrfToken();
@@ -74,38 +79,115 @@ async function speakWithServer(text: string): Promise<boolean> {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json", ...(token ? { [CSRF_HEADER]: token } : {}) },
-      body: JSON.stringify({ text: text.slice(0, 1200) }),
+      body: JSON.stringify({ text }),
     });
-    if (!response.ok) return false;
-    const url = URL.createObjectURL(await response.blob());
-    player?.pause();
-    player = new Audio(url);
-    player.onended = () => URL.revokeObjectURL(url);
-    await player.play();
-    return true;
+    return response.ok ? await response.blob() : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
-export async function speak(content: string): Promise<SpeakResult> {
+function chunkAudio(text: string): Promise<Blob | null> {
+  let cached = audioCache.get(text);
+  if (!cached) {
+    cached = fetchChunk(text).then((blob) => {
+      if (!blob) audioCache.delete(text); // a failure must not be remembered
+      return blob;
+    });
+    audioCache.set(text, cached);
+    if (audioCache.size > 60) audioCache.delete(audioCache.keys().next().value as string);
+  }
+  return cached;
+}
+
+/** Short first sentence: audio for it arrives sooner, so speech starts earlier. */
+function serverChunks(text: string): string[] {
+  return speechChunks(text, 140);
+}
+
+/** Start generating the voice before the click (pointer over the button). Bangla only. */
+export function prefetchSpeech(content: string): void {
+  const text = speechText(content);
+  if (!text || !BANGLA.test(text) || apiMode !== "http") return;
+  for (const chunk of serverChunks(text).slice(0, 2)) void chunkAudio(chunk);
+}
+
+export function stopSpeech(): void {
+  session += 1;
+  player?.pause();
+  player = null;
+  if (typeof window !== "undefined" && "speechSynthesis" in window) window.speechSynthesis.cancel();
+}
+
+function playBlob(blob: Blob, mine: number): Promise<void> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(blob);
+    const audio = new Audio(url);
+    player = audio;
+    const done = () => {
+      URL.revokeObjectURL(url);
+      resolve();
+    };
+    audio.onended = done;
+    audio.onerror = done;
+    audio.onpause = () => mine !== session && done();
+    void audio.play().catch(done);
+  });
+}
+
+/** Speaks with the server voice. Resolves true once the FIRST sentence is playing, false if it can't. */
+async function speakWithServer(text: string, mine: number, onState?: (state: SpeechState) => void): Promise<boolean> {
+  if (apiMode !== "http" || typeof Audio === "undefined") return false;
+  const chunks = serverChunks(text);
+  const first = await chunkAudio(chunks[0]);
+  if (mine !== session) return true; // stopped or replaced while loading: nothing more to do
+  if (!first) return false;
+  chunks.slice(1, 3).forEach((chunk) => void chunkAudio(chunk)); // the next ones load while this plays
+  void (async () => {
+    onState?.("playing");
+    await playBlob(first, mine);
+    for (let i = 1; i < chunks.length && mine === session; i++) {
+      if (chunks[i + 2]) void chunkAudio(chunks[i + 2]);
+      const blob = await chunkAudio(chunks[i]);
+      if (!blob || mine !== session) break;
+      await playBlob(blob, mine);
+    }
+    if (mine === session) onState?.("idle");
+  })();
+  return true;
+}
+
+export async function speak(content: string, onState?: (state: SpeechState) => void): Promise<SpeakResult> {
   const text = speechText(content);
   if (!text) return "ok";
+  stopSpeech();
+  const mine = session;
   const bangla = BANGLA.test(text);
-  if (bangla && (await speakWithServer(text))) return "ok";
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return "unsupported";
+  onState?.("loading");
+  if (bangla && (await speakWithServer(text, mine, onState))) return "ok";
+  if (mine !== session) return "ok";
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+    onState?.("idle");
+    return "unsupported";
+  }
   const synth = window.speechSynthesis;
   const voices = await loadVoices(synth);
   const voice = pickVoice(voices, bangla ? "bn" : "en");
   // A wrong-language voice reads Bangla letters as nonsense: better to say what is missing.
-  if (bangla && !voice) return "no-bangla-voice";
+  if (bangla && !voice) {
+    onState?.("idle");
+    return "no-bangla-voice";
+  }
   synth.cancel();
-  for (const chunk of speechChunks(text)) {
+  const chunks = speechChunks(text);
+  chunks.forEach((chunk, index) => {
     const utterance = new SpeechSynthesisUtterance(chunk);
+    if (index === 0) utterance.onstart = () => onState?.("playing");
+    if (index === chunks.length - 1) utterance.onend = () => onState?.("idle");
     utterance.lang = voice?.lang ?? (bangla ? "bn-BD" : "en-US");
     if (voice) utterance.voice = voice;
     utterance.rate = bangla ? 0.92 : 1;
     synth.speak(utterance);
-  }
+  });
   return "ok";
 }
