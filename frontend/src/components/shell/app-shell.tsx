@@ -28,7 +28,7 @@ export function AppShell({ panel, children }: { panel: UserRole; children: React
   const logout = useLogout();
   const onLogout = () => logout.mutate();
   const pathname = usePathname();
-  const onIrisPage = pathname.startsWith("/admin/iris/") || pathname.startsWith("/me/iris/");
+  const onIrisPage = pathname.startsWith("/admin/istiak-ai/") || pathname.startsWith("/me/istiak-ai/");
   const Sidebar = panel === "admin" ? AdminSidebar : EmployeeSidebar;
 
   return (

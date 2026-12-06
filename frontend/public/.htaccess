@@ -11,6 +11,9 @@ DirectoryIndex index.html
   # Let Django / Passenger handle API, static, and media routes
   RewriteRule ^(api|static|media)(/|$) - [L]
 
+  # Old Istiak AI addresses move to the new ones (query string such as ?chat=... is kept)
+  RewriteRule ^(admin|me)/iris/?$ /$1/istiak-ai/ [R=301,QSA,L]
+
   # Serve existing files and directories directly
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d

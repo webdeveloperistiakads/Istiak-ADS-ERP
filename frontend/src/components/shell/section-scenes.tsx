@@ -68,7 +68,7 @@ export const scenes: Record<string, React.ReactNode> = {
     </>
   ),
   // Sparkles twinkle around a core.
-  iris: (
+  "istiak-ai": (
     <>
       <circle cx="60" cy="60" r="44" strokeDasharray="6 14" className="sl-spin" />
       <path d={star(60, 60, 28)} className="solid sl-twinkle" />

@@ -1,4 +1,6 @@
 import { apiMode } from "@/lib/api/mode";
+import { ApiError } from "@/lib/api/types";
+import { withRetry } from "@/lib/retry";
 import {
   API_PREFIX,
   CSRF_HEADER,
@@ -24,9 +26,14 @@ export interface Transcriber {
 export class HttpTranscriber implements Transcriber {
   async available(): Promise<VoiceProvider | null> {
     try {
-      const response = await fetch(`${API_PREFIX}/assistant/voice`, {
-        headers: { Accept: "application/json" },
-        credentials: "include",
+      // A server that is restarting for a moment must not leave the page without a mic.
+      const response = await withRetry(async () => {
+        const reply = await fetch(`${API_PREFIX}/assistant/voice`, {
+          headers: { Accept: "application/json" },
+          credentials: "include",
+        });
+        if (reply.status >= 500) throw new ApiError("Voice check failed", reply.status, "voice_check");
+        return reply;
       });
       if (!response.ok) return null;
       const body = (await response.json()) as { enabled?: unknown; provider?: unknown };

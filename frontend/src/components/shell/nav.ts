@@ -42,7 +42,7 @@ export interface NavGroup {
 // Route map: docs/frontend/frontend-build-plan.md, section C. Static export → trailing slashes.
 const admin = {
   dashboard: { href: "/admin/dashboard/", label: "nav.dashboard", icon: LayoutDashboard },
-  iris: { href: "/admin/iris/", label: "nav.iris", icon: Sparkles },
+  iris: { href: "/admin/istiak-ai/", label: "nav.iris", icon: Sparkles },
   employees: { href: "/admin/employees/", label: "nav.employees", icon: Users },
   tasks: { href: "/admin/tasks/", label: "nav.tasks", icon: SquareCheck },
   attendance: { href: "/admin/attendance/", label: "nav.attendance", icon: CalendarCheck },
@@ -51,7 +51,7 @@ const admin = {
 
 const me = {
   dashboard: { href: "/me/dashboard/", label: "nav.myDashboard", icon: LayoutDashboard },
-  iris: { href: "/me/iris/", label: "nav.iris", icon: Sparkles },
+  iris: { href: "/me/istiak-ai/", label: "nav.iris", icon: Sparkles },
   tasks: { href: "/me/tasks/", label: "nav.myTasks", icon: SquareCheck },
   attendance: { href: "/me/attendance/", label: "nav.attendanceOvertime", icon: CalendarCheck },
   points: { href: "/me/points/", label: "nav.myPoints", icon: Star },

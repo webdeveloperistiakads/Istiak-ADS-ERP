@@ -32,6 +32,7 @@ const eslintConfig = defineConfig([
       "src/lib/iris/**/*.{ts,tsx}",
       "src/features/assistant/**/*.{ts,tsx}",
       "src/app/**/iris/**/*.{ts,tsx}",
+      "src/app/**/istiak-ai/**/*.{ts,tsx}",
     ],
     rules: {
       "no-alert": "off",

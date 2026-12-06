@@ -100,7 +100,7 @@ try {
     await api("auth/verify", { code: totp(credentials.totp), trustDevice: false });
   evidence.checks.push("Real admin login and pyotp TOTP authentication");
   for (const chat of await chats()) await api(`assistant/conversations/${chat.id}`, undefined, "DELETE");
-  await page.goto(`${origin}/admin/iris/`);
+  await page.goto(`${origin}/admin/istiak-ai/`);
   await expect(page.getByRole("heading", { name: "Hi Iris, what would you like to know?" })).toBeVisible({
     timeout: 180000,
   });

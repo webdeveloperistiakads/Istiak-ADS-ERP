@@ -1,4 +1,5 @@
 import { ApiError } from "@/lib/api/types";
+import { withRetry } from "@/lib/retry";
 import {
   API_PREFIX,
   CSRF_HEADER,
@@ -106,12 +107,14 @@ export class HttpIrisClient implements IrisClient {
   }
 
   async getCapabilities(): Promise<IrisCapabilities> {
-    const response = await fetch(`${API_PREFIX}/assistant/capabilities`, {
-      headers: { Accept: "application/json" },
-      credentials: "include",
+    return withRetry(async () => {
+      const response = await fetch(`${API_PREFIX}/assistant/capabilities`, {
+        headers: { Accept: "application/json" },
+        credentials: "include",
+      });
+      if (!response.ok) throw await toApiError(response);
+      return (await response.json()) as IrisCapabilities;
     });
-    if (!response.ok) throw await toApiError(response);
-    return (await response.json()) as IrisCapabilities;
   }
 
   async uploadAttachment(file: File, onProgress?: (percent: number) => void): Promise<IrisAttachment> {

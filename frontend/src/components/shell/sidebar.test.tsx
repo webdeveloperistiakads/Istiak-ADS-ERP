@@ -38,16 +38,16 @@ describe("SidebarNav Ask Istiak AI highlight & AppShell launcher removal", () =>
     expect(adminIris.className).toContain("font-semibold");
     expect(adminIris.className).not.toContain("iris-nav-pill-active");
 
-    pathState.pathname = "/admin/iris/";
+    pathState.pathname = "/admin/istiak-ai/";
     rerender(<SidebarNav panel="admin" onLogout={vi.fn()} />);
     expect(screen.getByRole("link", { name: "Ask Istiak AI" }).className).toContain(
       "iris-nav-pill-active",
     );
 
-    pathState.pathname = "/me/iris/";
+    pathState.pathname = "/me/istiak-ai/";
     rerender(<SidebarNav panel="employee" onLogout={vi.fn()} />);
     const empIris = screen.getByRole("link", { name: "Ask Istiak AI" });
-    expect(empIris.getAttribute("href")).toMatch(/^\/me\/iris\/?$/);
+    expect(empIris.getAttribute("href")).toMatch(/^\/me\/istiak-ai\/?$/);
     expect(empIris.className).toContain("iris-nav-pill");
     expect(empIris.className).toContain("iris-nav-pill-active");
   });

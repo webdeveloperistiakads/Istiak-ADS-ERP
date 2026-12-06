@@ -48,14 +48,15 @@ export function replyLanguage(userText: string): "bn" | "en" {
  */
 function ThinkingIndicator({ status, lang }: { status?: string; lang: "bn" | "en" }) {
   const [elapsed, setElapsed] = React.useState(0);
-  const [still, setStill] = React.useState(false);
+  // Reduced motion: the status text stays on its first line instead of rotating.
+  const [still] = React.useState(
+    () => typeof window !== "undefined" && (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false),
+  );
   React.useEffect(() => {
-    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-    setStill(reduce);
     const start = Date.now();
-    const timer = setInterval(() => setElapsed(Date.now() - start), reduce ? 1000 : 500);
+    const timer = setInterval(() => setElapsed(Date.now() - start), still ? 1000 : 500);
     return () => clearInterval(timer);
-  }, []);
+  }, [still]);
 
   const steps = THINKING_STEPS[lang];
   const step = still ? 0 : Math.floor(elapsed / STEP_MS) % steps.length;

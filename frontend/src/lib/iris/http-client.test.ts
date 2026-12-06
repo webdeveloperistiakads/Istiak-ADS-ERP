@@ -23,8 +23,12 @@ describe("saved conversation history", () => {
   });
 
   it("reports a failed capability check instead of claiming images are unsupported", async () => {
-    reply({ message: "boom" }, 500);
-    await expect(new HttpIrisClient().getCapabilities()).rejects.toThrow();
+    vi.useFakeTimers();
+    reply({ message: "boom" }, 500); // a server error is retried a few times, then reported
+    const outcome = expect(new HttpIrisClient().getCapabilities()).rejects.toThrow();
+    await vi.runAllTimersAsync();
+    await outcome;
+    vi.useRealTimers();
   });
 });
 

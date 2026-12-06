@@ -70,7 +70,7 @@ export function IrisChat({
       : media && !media.images && !media.videos
         ? "Image attachments aren't available on this server."
         : undefined;
-  const fullHref = role === "admin" ? "/admin/iris/" : "/me/iris/";
+  const fullHref = role === "admin" ? "/admin/istiak-ai/" : "/me/istiak-ai/";
 
   React.useEffect(() => {
     void irisClient

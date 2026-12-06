@@ -401,12 +401,12 @@
             "employee"
           ],
           "pages": [
-            "/admin/iris/",
-            "/me/iris/"
+            "/admin/istiak-ai/",
+            "/me/istiak-ai/"
           ],
           "what": "Provides an always-available, private AI copilot tailored to each user's role—capable of answering general questions (English & Bangla), looking up live ERP data, creating tasks, and analyzing screenshots/videos.",
           "steps": [
-            "Click the floating **Ask Istiak AI** button on any page or open `/admin/iris/` (Admin) or `/me/iris/` (Employee) for the full-screen workspace.",
+            "Click the floating **Ask Istiak AI** button on any page or open `/admin/istiak-ai/` (Admin) or `/me/istiak-ai/` (Employee) for the full-screen workspace.",
             "Use the left drawer to search past conversations, **Pin**, **Rename**, or **Delete** chats (each user's conversations are strictly private).",
             "Type a question and watch word-by-word streaming responses. Use **Stop** to halt generation, **Copy**, or **Read Aloud** (browser TTS)."
           ],
