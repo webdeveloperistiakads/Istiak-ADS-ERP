@@ -146,7 +146,9 @@ IRIS_CHAT_PROVIDER = (
     .lower()
 )
 # Primary chat provider is IRIS_CHAT_PROVIDER above; when it fails twice the fallback answers.
-IRIS_FALLBACK_PROVIDER = (env("IRIS_FALLBACK_PROVIDER", default="ollama") or "ollama").strip().lower()
+IRIS_FALLBACK_PROVIDER = (
+    (env("IRIS_FALLBACK_PROVIDER", default="ollama") or "ollama").strip().lower()
+)
 # Context window asked from Ollama (tokens). Longer prompts get their oldest history trimmed.
 OLLAMA_NUM_CTX = env.int("OLLAMA_NUM_CTX", default=8192)
 WHISPER_ENABLED = env.bool("WHISPER_ENABLED", default=False)
