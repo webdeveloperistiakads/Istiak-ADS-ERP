@@ -12,6 +12,7 @@ STELLAR_CLIENT = "fake"
 STELLAR_API_KEY = ""
 IRIS_LLM_BASE_URL = ""
 IRIS_LLM_API_KEY = ""
+IRIS_CHAT_PROVIDER = "ollama"  # tests never call Gemini
 # Tests never call a real model; AI/voice tests install fakes.
 AI_BASE_URL = ""
 WHISPER_ENABLED = False

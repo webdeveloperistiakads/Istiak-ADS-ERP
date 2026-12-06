@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { flushIrisSse, parseIrisSseChunk } from "./sse";
 
-describe("Iris SSE parsing", () => {
+describe("Istiak AI SSE parsing", () => {
   it("parses a complete frame", () => {
-    const { events, rest } = parseIrisSseChunk('data: {"delta":"Iris "}\n\n');
-    expect(events).toEqual([{ delta: "Iris " }]);
+    const { events, rest } = parseIrisSseChunk('data: {"delta":"Istiak AI "}\n\n');
+    expect(events).toEqual([{ delta: "Istiak AI " }]);
     expect(rest).toBe("");
   });
 
   it("keeps a partial frame until the next chunk", () => {
-    const first = parseIrisSseChunk('data: {"delta":"Iris "}\n\ndata: {"delta":"helps"}\n\ndata: {"del');
-    expect(first.events.map((event) => event.delta)).toEqual(["Iris ", "helps"]);
+    const first = parseIrisSseChunk('data: {"delta":"Istiak AI "}\n\ndata: {"delta":"helps"}\n\ndata: {"del');
+    expect(first.events.map((event) => event.delta)).toEqual(["Istiak AI ", "helps"]);
     expect(first.rest).toBe('data: {"del');
 
     const second = parseIrisSseChunk('ta":"you."}\n\n', first.rest);

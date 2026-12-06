@@ -13,6 +13,7 @@ import type { UserRole } from "@/types";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { SpeechToText } from "@/features/speech-to-text";
 import { DraftCards } from "./draft-cards";
+import { BrandName } from "./brand-name";
 import { IrisAvatar } from "./iris-avatar";
 
 export interface PendingAttachment {
@@ -28,33 +29,48 @@ export interface PendingAttachment {
   file?: File;
 }
 
-function ThinkingIndicator({ status }: { status?: string }) {
+const THINKING_STEPS = {
+  en: ["Thinking…", "Reading your workspace…", "Putting it together…"],
+  bn: ["ভাবছি…", "তথ্য দেখছি…", "উত্তর সাজাচ্ছি…"],
+} as const;
+const ALMOST_THERE = { en: "Almost there…", bn: "প্রায় হয়ে গেছে…" } as const;
+const STEP_MS = 2500;
+const ALMOST_AFTER_MS = 20_000;
+
+/** Bangla when the user's last message has Bengali letters, English otherwise. */
+export function replyLanguage(userText: string): "bn" | "en" {
+  return /[ঀ-৿]/.test(userText) ? "bn" : "en";
+}
+
+/**
+ * The "working on it" state: a glass bubble with a shimmering status line that rotates every
+ * few seconds. A real step from the server (e.g. "Checking attendance…") replaces the rotation.
+ */
+function ThinkingIndicator({ status, lang }: { status?: string; lang: "bn" | "en" }) {
   const [elapsed, setElapsed] = React.useState(0);
+  const [still, setStill] = React.useState(false);
   React.useEffect(() => {
+    const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+    setStill(reduce);
     const start = Date.now();
-    const timer = setInterval(() => {
-      setElapsed(Math.floor((Date.now() - start) / 1000));
-    }, 1000);
+    const timer = setInterval(() => setElapsed(Date.now() - start), reduce ? 1000 : 500);
     return () => clearInterval(timer);
   }, []);
 
-  const label =
-    elapsed >= 60
-      ? "Almost there…"
-      : elapsed >= 15
-        ? "Still working… this can take a minute"
-        : (status ?? "Iris is thinking…");
+  const steps = THINKING_STEPS[lang];
+  const step = still ? 0 : Math.floor(elapsed / STEP_MS) % steps.length;
+  // "Thinking…" is only the server's generic first line; real steps ("Checking attendance…") win.
+  const label = status && status !== "Thinking…" ? status : steps[step];
+  const almost = elapsed >= ALMOST_AFTER_MS;
 
   return (
-    <span role="status" aria-label={label} className="inline-flex items-center gap-1.5 py-1">
-      {[0, 1, 2].map((index) => (
-        <span
-          key={index}
-          className="animate-iris-dot size-1.5 rounded-full bg-sky-text"
-          style={{ animationDelay: `${index * 160}ms` }}
-        />
-      ))}
-      <span className="ml-2 text-xs text-muted transition-opacity duration-200">{label}</span>
+    <span role="status" aria-live="polite" className="flex min-w-[9rem] flex-col gap-0.5 py-0.5" lang={lang}>
+      <span key={label} className="animate-iris-status iris-shimmer-text text-sm font-medium">
+        {label}
+      </span>
+      {almost && (
+        <span className="animate-iris-status text-xs text-muted">{ALMOST_THERE[lang]}</span>
+      )}
     </span>
   );
 }
@@ -145,11 +161,14 @@ export function MessageBubble({
   message,
   role = "employee",
   analyzingMedia = false,
+  userText = "",
   onRetry,
 }: {
   message: IrisMessage;
   role?: UserRole;
   analyzingMedia?: boolean;
+  /** The question this answer belongs to; picks the language of the thinking text. */
+  userText?: string;
   onRetry?: () => void;
 }) {
   const [copied, setCopied] = React.useState(false);
@@ -186,9 +205,11 @@ export function MessageBubble({
   return (
     <article
       className={cn("animate-iris-msg group flex items-start gap-3", user && "flex-row-reverse")}
-      aria-label={user ? "Your message" : "Iris answer"}
+      aria-label={user ? "Your message" : "Istiak AI answer"}
     >
-      {!user && <IrisAvatar size="sm" className="mt-1 shrink-0" />}
+      {!user && (
+        <IrisAvatar size="sm" className="mt-1 shrink-0" thinking={message.streaming && !message.content} />
+      )}
       <div className={cn("flex min-w-0 max-w-[88%] flex-col", user && "items-end")}>
         <div
           className={cn(
@@ -197,7 +218,7 @@ export function MessageBubble({
           )}
         >
           {message.streaming && !message.content ? (
-            <ThinkingIndicator status={message.status} />
+            <ThinkingIndicator status={message.status} lang={replyLanguage(userText)} />
           ) : user ? (
             <div className="space-y-2">
               {message.attachments && message.attachments.length > 0 && (
@@ -239,7 +260,11 @@ export function MessageBubble({
                   )}
                 </div>
               )}
-              {message.content ? <p className="whitespace-pre-wrap">{message.content}</p> : null}
+              {message.content ? (
+                <p lang={replyLanguage(message.content) === "bn" ? "bn" : undefined} className="whitespace-pre-wrap">
+                  {message.content}
+                </p>
+              ) : null}
               <Dialog open={Boolean(lightbox)} onOpenChange={(open) => !open && setLightbox(null)}>
                 <DialogContent title={lightbox?.name ?? "Image preview"} description="Attached image">
                   {lightbox && (
@@ -255,7 +280,10 @@ export function MessageBubble({
           ) : draftBatch ? (
             <DraftCards payload={draftBatch} role={role} />
           ) : (
-            <div className="space-y-3 [&_p]:whitespace-pre-wrap [&_strong]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-navy/70 [&_pre]:p-3 [&_code]:font-mono [&_code]:text-xs [&_table]:w-full [&_th]:border [&_th]:border-white/15 [&_th]:px-3 [&_th]:py-1 [&_td]:border [&_td]:border-white/15 [&_td]:px-3 [&_td]:py-1 [&_a]:text-sky-text">
+            <div
+              lang={replyLanguage(message.content) === "bn" ? "bn" : undefined}
+              className="animate-iris-reveal space-y-3 [&_p]:whitespace-pre-wrap [&_strong]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-navy/70 [&_pre]:p-3 [&_code]:font-mono [&_code]:text-xs [&_table]:w-full [&_th]:border [&_th]:border-white/15 [&_th]:px-3 [&_th]:py-1 [&_td]:border [&_td]:border-white/15 [&_td]:px-3 [&_td]:py-1 [&_a]:text-sky-text"
+            >
               <ReactMarkdown
                 remarkPlugins={MARKDOWN_PLUGINS}
                 skipHtml
@@ -456,7 +484,10 @@ export function ChatBody({
               <div className="-my-2 scale-75 sm:my-0 sm:scale-100">
                 <IrisAvatar size="lg" />
               </div>
-              <p className="mt-5 hidden text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-text sm:block">
+              <p className="mt-4 text-3xl text-white">
+                <BrandName />
+              </p>
+              <p className="mt-3 hidden text-[10px] font-semibold uppercase tracking-[0.2em] text-sky-text sm:block">
                 A little clarity for your day
               </p>
               <h1 className="mt-3 max-w-lg text-xl font-semibold leading-relaxed text-white sm:text-2xl">
@@ -489,7 +520,7 @@ export function ChatBody({
                     onClick={() => fileInputRef.current?.click()}
                     className="col-span-2 flex items-center justify-between gap-3 rounded-xl border border-sky/25 bg-sky/10 px-4 py-3 text-left text-xs leading-5 text-sky-text transition-colors hover:border-sky/40 hover:bg-sky/15"
                   >
-                    <span>Upload a screenshot and ask Iris about it</span>
+                    <span>Upload a screenshot and ask Istiak AI about it</span>
                     <Paperclip className="size-3.5 shrink-0" />
                   </button>
                 )}
@@ -515,6 +546,7 @@ export function ChatBody({
                     message={message}
                     role={role}
                     analyzingMedia={analyzingMedia}
+                    userText={messages[idx - 1]?.role === "user" ? messages[idx - 1].content : ""}
                     onRetry={isLast && onRetryLast ? onRetryLast : undefined}
                   />
                 );
@@ -626,12 +658,13 @@ export function ChatBody({
               </div>
             )}
             <label htmlFor={inputId} className="sr-only">
-              Message Iris
+              Message Istiak AI
             </label>
             <textarea
               ref={textareaRef}
               id={inputId}
               value={draft}
+              lang={replyLanguage(draft) === "bn" ? "bn" : undefined}
               readOnly={listening}
               aria-busy={listening}
               maxLength={IRIS_MAX_MESSAGE_CHARS}
@@ -651,7 +684,7 @@ export function ChatBody({
                   send(draft);
                 }
               }}
-              placeholder="Ask Iris anything about your workspace…"
+              placeholder="Ask Istiak AI anything about your workspace…"
               className="max-h-[168px] min-h-10 w-full resize-none bg-transparent px-2 py-2 text-sm leading-6 text-white outline-none placeholder:text-muted"
             />
             <div className="flex items-center gap-2">
@@ -726,7 +759,7 @@ export function ChatBody({
             </div>
           </div>
           <p className="mt-2 text-center text-[10px] text-muted">
-            Iris can make mistakes. Check important details.
+            Istiak AI can make mistakes. Check important details.
           </p>
         </div>
       </form>

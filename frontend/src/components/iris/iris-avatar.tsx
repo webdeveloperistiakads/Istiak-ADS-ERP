@@ -1,8 +1,17 @@
 import { Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-/** Iris mark used in the launcher, panel header, bubbles and full-page welcome. */
-export function IrisAvatar({ size = "md", className }: { size?: "sm" | "md" | "lg"; className?: string }) {
+/** Istiak AI mark used in the launcher, panel header, bubbles and full-page welcome. */
+export function IrisAvatar({
+  size = "md",
+  className,
+  thinking = false,
+}: {
+  size?: "sm" | "md" | "lg";
+  className?: string;
+  /** A soft rotating gradient ring while Istiak AI works on an answer. */
+  thinking?: boolean;
+}) {
   return (
     <span
       aria-hidden
@@ -11,6 +20,7 @@ export function IrisAvatar({ size = "md", className }: { size?: "sm" | "md" | "l
         size === "sm" && "size-7 [&_svg]:size-3.5",
         size === "md" && "size-9 [&_svg]:size-[18px]",
         size === "lg" && "size-14 [&_svg]:size-6",
+        thinking && "iris-ring",
         className,
       )}
     >

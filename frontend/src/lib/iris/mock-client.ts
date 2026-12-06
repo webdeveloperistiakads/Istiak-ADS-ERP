@@ -28,7 +28,7 @@ function mockAnswer(role: UserRole, question: string): string {
     if (/কাজ|টাস্ক/.test(question)) {
       return "আমি শুধু পড়ার জন্য। ডেমো তথ্য অনুযায়ী আপনার কাজের তালিকা 'My Tasks' পৃষ্ঠায় আছে।";
     }
-    return "আমি iris। আমি শুধু আপনার নিজের তথ্য সম্পর্কে উত্তর দিতে পারি এবং কোনো তথ্য পরিবর্তন করতে পারি না।";
+    return "আমি Istiak AI। আমি শুধু আপনার নিজের তথ্য সম্পর্কে উত্তর দিতে পারি এবং কোনো তথ্য পরিবর্তন করতে পারি না।";
   }
   if (/task|work/.test(lower)) {
     return role === "admin"

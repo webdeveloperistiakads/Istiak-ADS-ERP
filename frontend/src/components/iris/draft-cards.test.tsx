@@ -64,7 +64,7 @@ describe("DraftCards", () => {
     render(<DraftCards payload={payload()} role="admin" />);
     expect(screen.getByText(/Why: Sales are blocked/)).toBeTruthy();
     expect(screen.getByText("From your message")).toBeTruthy();
-    expect(screen.getByText(/Suggested by Iris/)).toBeTruthy();
+    expect(screen.getByText(/Suggested by Istiak AI/)).toBeTruthy();
     expect(screen.getAllByText(/Deadline \(Dhaka time\)/)).toHaveLength(2);
   });
 

@@ -1,4 +1,4 @@
-"""Iris chats. Every row belongs to one company and one login; nobody else can read it."""
+"""Istiak AI chats. Every row belongs to one company and one login; nobody else can read it."""
 
 import uuid
 
@@ -50,7 +50,7 @@ class Message(TenantModel):
 
 
 class Attachment(TenantModel):
-    """Private image/video attachment uploaded to Iris, stored outside public dirs."""
+    """Private image/video attachment uploaded to Istiak AI, stored outside public dirs."""
 
     class Kind(models.TextChoices):
         IMAGE = "image", "Image"

@@ -5,7 +5,7 @@ export const IRIS_STREAMING_ID = "iris-streaming";
 
 export type IrisMessageIssue = "empty" | "tooLong" | null;
 
-/** Shared validation for both Iris clients; the backend repeats these limits. */
+/** Shared validation for both Istiak AI clients; the backend repeats these limits. */
 export function validateIrisMessage(raw: string): IrisMessageIssue {
   const text = raw.trim();
   if (!text) return "empty";
@@ -67,7 +67,7 @@ export function applyIrisToken(messages: IrisMessage[], token: string): IrisMess
   return changed ? next : messages;
 }
 
-/** Shows what Iris is doing (looking up data) until the first answer word arrives. */
+/** Shows what Istiak AI is doing (looking up data) until the first answer word arrives. */
 export function applyIrisStatus(messages: IrisMessage[], status: string): IrisMessage[] {
   let changed = false;
   const next = messages.map((message) => {

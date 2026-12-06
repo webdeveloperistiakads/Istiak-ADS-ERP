@@ -1,4 +1,4 @@
-"""Local speech-to-text for Iris: faster-whisper small on CPU, no audio persistence.
+"""Local speech-to-text for Istiak AI: faster-whisper small on CPU, no audio persistence.
 
 The model is loaded lazily on the first transcription and reused afterwards. Nothing is kept or
 sent to a cloud speech service: Django spools a large upload to a temp file and deletes it when
@@ -75,7 +75,7 @@ _warming = False
 def warm_model_async() -> None:
     """Load the model in the background so the first transcription is not slowed by it.
 
-    Called when the mic UI asks whether voice is on, i.e. when an Iris page opens.
+    Called when the mic UI asks whether voice is on, i.e. when an Istiak AI page opens.
     """
     global _warming
     if settings.IRIS_VOICE_PROVIDER != "whisper":
@@ -110,7 +110,7 @@ def get_model():
     """Load one local CPU model on demand; never at import time."""
     global _model
     if not settings.WHISPER_ENABLED:
-        raise VoiceDisabled("Iris voice is disabled.")
+        raise VoiceDisabled("Istiak AI voice is disabled.")
     if _model is None:
         with _model_lock:
             if _model is None:
@@ -220,7 +220,7 @@ def ai_refine_transcript(text: str, language: str | None = None) -> str | None:
         from ai.client import get_client
 
         system = (
-            "You are Iris's voice intelligence editor for an ERP system. "
+            "You are Istiak AI's voice intelligence editor for an ERP system. "
             "Analyze raw spoken speech text and output properly punctuated, "
             "grammatically natural text.\n"
             "Rules:\n"
@@ -277,15 +277,17 @@ def heuristic_refine_transcript(text: str, language: str | None = None) -> str:
     # Capitalize 'I' as standalone word
     text = re.sub(r"\bi\b", "I", text)
 
-    # Capitalize Iris if mentioned in lowercase
-    text = re.sub(r"\biris\b", "Iris", text, flags=re.IGNORECASE)
+    # Capitalize Istiak AI if mentioned in lowercase
+    text = re.sub(r"\biris\b", "Istiak AI", text, flags=re.IGNORECASE)
 
     # Capitalize days of the week
     for day in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"):
         text = re.sub(rf"\b{day}\b", day, text, flags=re.IGNORECASE)
 
     # Add natural comma after greetings or introductory address
-    text = re.sub(r"^(Hello|Hi|Hey)\s+Iris\b(?!\s*[,?])", r"\1 Iris,", text, flags=re.IGNORECASE)
+    text = re.sub(
+        r"^(Hello|Hi|Hey)\s+Istiak AI\b(?!\s*[,?])", r"\1 Istiak AI,", text, flags=re.IGNORECASE
+    )
     text = re.sub(r"^Please\b(?!\s*[,?])", "Please,", text, flags=re.IGNORECASE)
 
     # Natural commas before conjunction clauses
@@ -334,7 +336,7 @@ def refine_voice_transcript(text: str, language: str | None = None) -> str:
 def transcribe_audio(data: bytes, language: str | None = None) -> str:
     """Transcribe a recording entirely on this machine."""
     if settings.IRIS_VOICE_PROVIDER != "whisper" or not settings.WHISPER_ENABLED:
-        raise VoiceDisabled("Iris voice is disabled.")
+        raise VoiceDisabled("Istiak AI voice is disabled.")
     if not data:
         raise AudioInvalid("The recording is empty.")
     if len(data) > MAX_AUDIO_BYTES:

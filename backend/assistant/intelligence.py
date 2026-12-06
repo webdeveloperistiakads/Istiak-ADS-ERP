@@ -1,4 +1,4 @@
-"""AI-powered task and meeting intelligence for Iris.
+"""AI-powered task and meeting intelligence for Istiak AI.
 
 Analyzes raw text or voice transcriptions, organizes them into professional,
 structured items, detects clients, suggests priorities, and calculates optimal deadlines.
@@ -222,7 +222,7 @@ def optimize_task(
             f"Current Date: {today.isoformat()}\n"
         )
         system = (
-            "You are Iris, the AI workspace intelligence assistant for Istiak Ads ERP. "
+            "You are Istiak AI, the AI workspace intelligence assistant for Istiak Ads ERP. "
             "Analyze raw task input and return a single valid JSON object with these keys:\n"
             "{\n"
             '  "title": "Clear, concise, professional action title (max 150 chars)",\n'
@@ -370,7 +370,7 @@ def optimize_meeting(
             f"Note/Agenda: {note}\n"
         )
         system = (
-            "You are Iris, the AI workspace intelligence assistant for Istiak Ads ERP. "
+            "You are Istiak AI, the AI workspace intelligence assistant for Istiak Ads ERP. "
             "Analyze raw meeting input and return a single valid JSON object with these keys:\n"
             "{\n"
             '  "title": "Clear, professional meeting title with purpose (max 200 chars)",\n'

@@ -1,4 +1,4 @@
-"""Validation, EXIF stripping, private storage, and vision/video analysis for Iris."""
+"""Validation, EXIF stripping, private storage, and vision/video analysis for Istiak AI."""
 
 import base64
 import logging
@@ -55,7 +55,7 @@ def ffmpeg_available() -> bool:
 
 
 def capabilities_status() -> dict:
-    """Return {images, videos, ...} reflecting Iris, vision model, and ffmpeg readiness."""
+    """Return {images, videos, ...} reflecting Istiak AI, vision model, and ffmpeg readiness."""
     iris_enabled = bool(getattr(settings, "IRIS_ENABLED", True))
     attachments_enabled = bool(getattr(settings, "IRIS_ATTACHMENTS_ENABLED", True))
     vision_model = (getattr(settings, "IRIS_VISION_MODEL", "") or "").strip()
@@ -451,7 +451,7 @@ def _analyze_video_sync(attachment_id: int, company_id: int) -> None:
                     update_fields=["analysis_status", "analysis_text", "analysis_error"]
                 )
     except Exception as exc:
-        logger.warning("Iris video analysis failed: %s", type(exc).__name__)
+        logger.warning("Istiak AI video analysis failed: %s", type(exc).__name__)
         try:
             with tenant_context(company_id):
                 Attachment.objects.filter(pk=attachment_id).update(

@@ -29,37 +29,37 @@ vi.mock("@/components/surface/break-lock", () => ({
 
 afterEach(cleanup);
 
-describe("SidebarNav Ask Iris highlight & AppShell launcher removal", () => {
-  it("highlights the Ask Iris link in admin and employee sidebars and activates on the Iris route", () => {
+describe("SidebarNav Ask Istiak AI highlight & AppShell launcher removal", () => {
+  it("highlights the Ask Istiak AI link in admin and employee sidebars and activates on the Istiak AI route", () => {
     pathState.pathname = "/admin/dashboard/";
     const { rerender } = render(<SidebarNav panel="admin" onLogout={vi.fn()} />);
-    const adminIris = screen.getByRole("link", { name: "Ask Iris" });
+    const adminIris = screen.getByRole("link", { name: "Ask Istiak AI" });
     expect(adminIris.className).toContain("iris-nav-pill");
     expect(adminIris.className).toContain("font-semibold");
     expect(adminIris.className).not.toContain("iris-nav-pill-active");
 
     pathState.pathname = "/admin/iris/";
     rerender(<SidebarNav panel="admin" onLogout={vi.fn()} />);
-    expect(screen.getByRole("link", { name: "Ask Iris" }).className).toContain(
+    expect(screen.getByRole("link", { name: "Ask Istiak AI" }).className).toContain(
       "iris-nav-pill-active",
     );
 
     pathState.pathname = "/me/iris/";
     rerender(<SidebarNav panel="employee" onLogout={vi.fn()} />);
-    const empIris = screen.getByRole("link", { name: "Ask Iris" });
+    const empIris = screen.getByRole("link", { name: "Ask Istiak AI" });
     expect(empIris.getAttribute("href")).toMatch(/^\/me\/iris\/?$/);
     expect(empIris.className).toContain("iris-nav-pill");
     expect(empIris.className).toContain("iris-nav-pill-active");
   });
 
-  it("does not render a floating Ask Iris button in AppShell for admin or employee", () => {
+  it("does not render a floating Ask Istiak AI button in AppShell for admin or employee", () => {
     pathState.pathname = "/admin/fingerprint/";
     const { rerender } = render(
       <AppShell panel="admin">
         <div>content</div>
       </AppShell>,
     );
-    expect(screen.queryByRole("button", { name: "Ask Iris" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask Istiak AI" })).toBeNull();
 
     pathState.pathname = "/me/dashboard/";
     rerender(
@@ -67,6 +67,6 @@ describe("SidebarNav Ask Iris highlight & AppShell launcher removal", () => {
         <div>content</div>
       </AppShell>,
     );
-    expect(screen.queryByRole("button", { name: "Ask Iris" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask Istiak AI" })).toBeNull();
   });
 });

@@ -15,7 +15,7 @@ describe("saved conversation history", () => {
       title: "Tell me the user manual",
       messages: [
         { id: 1, role: "user", content: "Tell me the user manual", attachments: [] },
-        { id: 2, role: "assistant", content: "Iris is offline right now", attachments: [] },
+        { id: 2, role: "assistant", content: "Istiak AI is offline right now", attachments: [] },
       ],
     });
     const saved = await new HttpIrisClient().getConversation("c");

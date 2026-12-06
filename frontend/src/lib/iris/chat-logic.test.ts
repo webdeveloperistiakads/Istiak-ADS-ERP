@@ -22,7 +22,7 @@ const summary = (id: string, updatedAt: string): IrisConversationSummary => ({
   lastMessage: "Old answer",
 });
 
-describe("Iris chat logic", () => {
+describe("Istiak AI chat logic", () => {
   it("validates the same limits as the backend", () => {
     expect(validateIrisMessage("   ")).toBe("empty");
     expect(validateIrisMessage("x".repeat(IRIS_MAX_MESSAGE_CHARS + 1))).toBe("tooLong");
@@ -30,7 +30,7 @@ describe("Iris chat logic", () => {
   });
 
   it("splits answers into whole words with trailing spaces", () => {
-    expect(splitIrisWords("Iris helps you.")).toEqual(["Iris ", "helps ", "you."]);
+    expect(splitIrisWords("Nova helps you.")).toEqual(["Nova ", "helps ", "you."]);
     expect(splitIrisWords("  ")).toEqual([]);
   });
 
@@ -39,15 +39,15 @@ describe("Iris chat logic", () => {
     expect(messages.map((row) => row.role)).toEqual(["user", "assistant"]);
     expect(messages[1]).toMatchObject({ streaming: true, content: "" });
 
-    messages = applyIrisToken(messages, "Iris ");
+    messages = applyIrisToken(messages, "Istiak AI ");
     messages = applyIrisToken(messages, "knows.");
-    expect(messages[1].content).toBe("Iris knows.");
+    expect(messages[1].content).toBe("Istiak AI knows.");
 
-    messages = finishIrisReply(messages, { conversationId: "c1", text: "Iris knows.", messageId: 7 });
-    expect(messages[1]).toMatchObject({ id: "assistant-7", content: "Iris knows.", streaming: false });
+    messages = finishIrisReply(messages, { conversationId: "c1", text: "Istiak AI knows.", messageId: 7 });
+    expect(messages[1]).toMatchObject({ id: "assistant-7", content: "Istiak AI knows.", streaming: false });
   });
 
-  it("shows what Iris is looking up until the answer starts", () => {
+  it("shows what Istiak AI is looking up until the answer starts", () => {
     let messages = beginIrisReply([], "Who was absent?");
     messages = applyIrisStatus(messages, "Checking attendance for 2026-11-20…");
     expect(messages[1]).toMatchObject({ streaming: true, status: "Checking attendance for 2026-11-20…" });
@@ -57,8 +57,8 @@ describe("Iris chat logic", () => {
   });
 
   it("turns a failed stream into an error bubble", () => {
-    const messages = failIrisReply(beginIrisReply([], "Hi"), "Iris is offline right now");
-    expect(messages[1]).toMatchObject({ content: "Iris is offline right now", streaming: false });
+    const messages = failIrisReply(beginIrisReply([], "Hi"), "Istiak AI is offline right now");
+    expect(messages[1]).toMatchObject({ content: "Istiak AI is offline right now", streaming: false });
   });
 
   it("sorts past chats newest first without mutating the input", () => {

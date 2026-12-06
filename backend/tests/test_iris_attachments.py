@@ -1,4 +1,4 @@
-"""Tests for Iris image & video attachments (validation, EXIF, ownership, limits, cleanup)."""
+"""Tests for Istiak AI image & video attachments (validation, EXIF, ownership, limits, cleanup)."""
 
 import json
 import struct

@@ -48,7 +48,7 @@ def task_dto(task: Task) -> dict:
         "createdByName": created_by_user.full_name or created_by_user.username,
         "createdAt": iso_utc(task.created_at),
         "updatedAt": iso_utc(task.updated_at),
-        # Additive Iris fields
+        # Additive Istiak AI fields
         "estimatedMinutes": task.estimated_minutes,
         "estimatedLabel": format_duration(task.estimated_minutes, emp.working_hours)
         if task.estimated_minutes

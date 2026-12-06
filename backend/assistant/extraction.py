@@ -15,7 +15,8 @@ from people.models import Employee, EmployeeStatus
 from tasks.due import compute_due_at, format_duration, is_working_day
 from tasks.models import IrisTaskDraft, Task
 
-EXTRACTION_SYSTEM_PROMPT = """You are Iris, a workplace assistant. Extract tasks from the message.
+EXTRACTION_SYSTEM_PROMPT = """You are Istiak AI, a workplace assistant.
+Extract tasks from the message.
 Return ONLY valid JSON matching this schema:
 {"tasks": [{"original_text": "...", "improved_title": "...",
   "improved_description": "...", "mentions": ["..."],

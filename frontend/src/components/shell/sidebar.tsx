@@ -1,5 +1,6 @@
 "use client";
 
+import { withBrand } from "@/components/iris/brand-name";
 import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -74,7 +75,7 @@ function NavLink({
             : cn("size-[18px]", active ? "text-sky" : "text-muted"),
         )}
       />
-      <span className="relative z-10 truncate">{t(item.label)}</span>
+      <span className="relative z-10 truncate">{isIris ? withBrand(t(item.label)) : t(item.label)}</span>
       {badge ? (
         <span className="tabular relative z-10 ml-auto flex h-5 min-w-5 items-center justify-center rounded-full bg-danger/25 px-1.5 text-[11px] font-bold text-danger-text">
           {badge}

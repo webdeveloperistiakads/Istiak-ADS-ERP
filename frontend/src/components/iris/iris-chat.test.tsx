@@ -253,11 +253,11 @@ it("Stop aborts the stream and a follow-up preserves the partial answer", async 
   render(<IrisChat role="admin" />);
   await screen.findByRole("button", { name: "Alpha" });
   const user = userEvent.setup();
-  await user.type(screen.getByRole("textbox", { name: "Message Iris" }), "Question{Enter}");
+  await user.type(screen.getByRole("textbox", { name: "Message Istiak AI" }), "Question{Enter}");
   await screen.findByText("Partial answer");
   await user.click(screen.getByRole("button", { name: "Stop" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "Stop" })).toBeNull());
-  await user.type(screen.getByRole("textbox", { name: "Message Iris" }), "Follow up{Enter}");
+  await user.type(screen.getByRole("textbox", { name: "Message Istiak AI" }), "Follow up{Enter}");
   await screen.findByText("Second answer");
   expect(screen.getByText("Partial answer")).toBeTruthy();
 });
@@ -315,7 +315,7 @@ it("parseTaskDrafts normalizes snake_case backend payloads", () => {
 
 it("shows Retry button on offline/error reply and resends last message", async () => {
   client.sendMessage
-    .mockRejectedValueOnce(new Error("Iris is offline right now"))
+    .mockRejectedValueOnce(new Error("Istiak AI is offline right now"))
     .mockImplementationOnce(async (input) => {
       input.onToken("Recovered answer");
       return { conversationId: "0", text: "Recovered answer", messageId: 101 };
@@ -323,7 +323,7 @@ it("shows Retry button on offline/error reply and resends last message", async (
   render(<IrisChat role="admin" />);
   await screen.findByRole("button", { name: "Alpha" });
   const user = userEvent.setup();
-  await user.type(screen.getByRole("textbox", { name: "Message Iris" }), "Check status{Enter}");
+  await user.type(screen.getByRole("textbox", { name: "Message Istiak AI" }), "Check status{Enter}");
   const retryBtn = await screen.findByRole("button", { name: "Retry" });
   await user.click(retryBtn);
   await screen.findByText("Recovered answer");
@@ -354,9 +354,9 @@ describe("saved chats", () => {
     client.getConversation.mockRejectedValueOnce(new Error("500"));
     render(<IrisChat role="admin" />);
     const user = await open("Alpha");
-    const pane = screen.getByRole("region", { name: "Iris chat" });
+    const pane = screen.getByRole("region", { name: "Istiak AI chat" });
     expect((await within(pane).findByRole("alert")).textContent).toContain("couldn't be loaded");
-    expect(screen.queryByRole("textbox", { name: "Message Iris" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Message Istiak AI" })).toBeNull();
     expect(screen.getByRole("button", { name: "Beta" }).hasAttribute("disabled")).toBe(false);
     await user.click(within(pane).getByRole("button", { name: "Retry" }));
     await within(pane).findByText("A saved answer");
@@ -370,7 +370,7 @@ describe("saved chats", () => {
     });
     render(<IrisChat role="admin" />);
     const user = await open("Alpha");
-    const pane = screen.getByRole("region", { name: "Iris chat" });
+    const pane = screen.getByRole("region", { name: "Istiak AI chat" });
     await within(pane).findByRole("alert");
     await user.click(screen.getByRole("button", { name: "Beta" }));
     await within(pane).findByText("Beta answer");
@@ -400,7 +400,7 @@ describe("saved chats", () => {
     client.getConversation.mockResolvedValue({ ...rows[0], messages: [null] });
     render(<IrisChat role="admin" />);
     await open("Alpha");
-    const pane = screen.getByRole("region", { name: "Iris chat" });
+    const pane = screen.getByRole("region", { name: "Istiak AI chat" });
     await within(pane).findByRole("alert");
     expect(screen.getByRole("button", { name: "Beta" })).toBeTruthy();
   });
@@ -410,7 +410,7 @@ describe("saved chats", () => {
       ...rows[0],
       messages: [
         { id: "1", role: "user", content: "Tell me the user manual" },
-        { id: "2", role: "assistant", content: "Iris is offline right now" },
+        { id: "2", role: "assistant", content: "Istiak AI is offline right now" },
       ],
     });
     client.sendMessage.mockResolvedValue({ conversationId: "0", text: "Here it is", messageId: 4 });
@@ -438,7 +438,7 @@ describe("attachment availability", () => {
     const button = await screen.findByRole("button", { name: "Attach image or video (unavailable)" });
     expect(button.hasAttribute("disabled")).toBe(true);
     expect(screen.getByText("Image attachments aren't available on this server.")).toBeTruthy();
-    fireEvent.paste(screen.getByRole("textbox", { name: "Message Iris" }), {
+    fireEvent.paste(screen.getByRole("textbox", { name: "Message Istiak AI" }), {
       clipboardData: { files: [new File(["x"], "a.png", { type: "image/png" })] },
     });
     expect((await screen.findByRole("alert")).textContent).toContain("aren't available");

@@ -1,4 +1,4 @@
-"""Iris: streaming answers, private chats, allow-listed context and graceful AI failure."""
+"""Istiak AI: streaming answers, private chats, allow-listed context and graceful AI failure."""
 
 import datetime as dt
 import json
@@ -212,9 +212,10 @@ def test_ai_down_streams_offline_message_and_saves_it(company_a, fake_ai):
     response = post(signed_in(admin), CHAT, {"message": "Hello?"})
     assert response.status_code == 200
     events = stream_events(response)
-    assert events[-1]["text"] == "Iris is offline right now"
+    assert events[-1]["text"] == "Istiak AI is offline right now"
     assert (
-        Conversation.objects.get(user=admin).messages.last().content == "Iris is offline right now"
+        Conversation.objects.get(user=admin).messages.last().content
+        == "Istiak AI is offline right now"
     )
 
 

@@ -1,4 +1,4 @@
-"""API views for managing Iris task drafts (Confirm & Discard, Sections 6.7 - 6.8)."""
+"""API views for managing Istiak AI task drafts (Confirm & Discard, Sections 6.7 - 6.8)."""
 
 import uuid
 from typing import Any
@@ -29,7 +29,7 @@ def _pick(item: dict, *keys: str):
 
 
 class TaskDraftBatchDetailView(APIView):
-    """GET details of an Iris task draft batch."""
+    """GET details of an Istiak AI task draft batch."""
 
     permission_classes = [IsFullyAuthenticated]
 
@@ -227,7 +227,7 @@ class ConfirmTaskDraftsView(APIView):
                         )
                     target_employees.append(emp)
 
-                # Deadline: the reviewed value (edited or Iris's) in business time.
+                # Deadline: the reviewed value (edited or Istiak AI's) in business time.
                 raw_due = _pick(item, "due_at", "dueAt")
                 if raw_due is None and "due_at" not in item and "dueAt" not in item:
                     raw_due = stored_draft.get("due_at")

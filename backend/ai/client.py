@@ -212,6 +212,25 @@ def get_client(*, timeout=None) -> ChatClient:
     )
 
 
+GEMINI_OPENAI_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+
+
+def get_gemini_chat_client(*, timeout=None) -> ChatClient | None:
+    """Gemini for Istiak AI chat answers, or None when it is not selected or has no key."""
+    if not getattr(settings, "IRIS_ENABLED", True):
+        return None
+    if (getattr(settings, "IRIS_CHAT_PROVIDER", "ollama") or "").strip().lower() != "gemini":
+        return None
+    key = (getattr(settings, "GEMINI_API_KEY", "") or "").strip()
+    model = (getattr(settings, "GEMINI_CHAT_MODEL", "") or "").strip()
+    if not key or not model:
+        return None
+    configured_timeout = getattr(settings, "IRIS_TIMEOUT", settings.AI_TIMEOUT)
+    return ChatClient(
+        GEMINI_OPENAI_URL, model, key, configured_timeout if timeout is None else timeout
+    )
+
+
 def get_vision_client(*, timeout=None) -> ChatClient:
     """The configured vision client for image/video frame analysis."""
     if not getattr(settings, "IRIS_ENABLED", True) or not getattr(

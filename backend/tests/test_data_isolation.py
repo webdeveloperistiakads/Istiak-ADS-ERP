@@ -275,7 +275,9 @@ def _build_isolation_env(company, admin_user, emp_a_user, emp_b_user):
         sent_at=timezone.now(),
     )
 
-    conv_b = Conversation.objects.create(company=company, user=emp_b_user, title="Beta Iris Chat")
+    conv_b = Conversation.objects.create(
+        company=company, user=emp_b_user, title="Beta Istiak AI Chat"
+    )
     Message.objects.create(
         company=company, conversation=conv_b, role=Message.Role.USER, content="Beta secret chat"
     )
@@ -423,7 +425,7 @@ def test_1_idor_detail_by_id_blocked(isolation_env, api, tmp_path):
         == 403
     )
 
-    # B's break, meeting, notification, reports, Iris conversation & drafts
+    # B's break, meeting, notification, reports, Istiak AI conversation & drafts
     assert (
         _post(emp_a, f"/api/v1/me/breaks/{isolation_env['break_b'].public_id}/stop").status_code
         == 404
@@ -497,7 +499,7 @@ def test_2_list_endpoints_ignore_foreign_filter_params(isolation_env):
         ("/api/v1/me/reports", "Beta private daily note"),
         ("/api/v1/me/kpi/candidates", "KC-BETA-1"),
         ("/api/v1/notifications", "Beta private notice"),
-        ("/api/v1/assistant/conversations", "Beta Iris Chat"),
+        ("/api/v1/assistant/conversations", "Beta Istiak AI Chat"),
     ):
         resp = emp_a.get(endpoint + qs)
         assert resp.status_code == 200, f"{endpoint} returned {resp.status_code}"
@@ -606,7 +608,7 @@ def test_5_employee_dashboard_excludes_other_employee_data(isolation_env):
 
 
 def test_6_iris_isolation_prompt_injection_and_draft_rules(isolation_env, monkeypatch):
-    """Iris employee context & tools expose only A's data; prompt/media injection cannot leak B."""
+    """Istiak AI employee context & tools expose only A's data; injection cannot leak B."""
     from assistant.context import context_json
     from assistant.services import system_prompt
     from assistant.tools import tool_specs

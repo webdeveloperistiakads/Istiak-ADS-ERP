@@ -9,7 +9,7 @@ import {
 
 /**
  * The server's voice engine, and Whisper transcription when the server runs that engine.
- * Separate from the Iris chat client so any text field can reuse speech-to-text.
+ * Separate from the Istiak AI chat client so any text field can reuse speech-to-text.
  */
 /** "gemini": the host sends the recording itself. "whisper": the server turns it into text. */
 export type VoiceProvider = "gemini" | "whisper";

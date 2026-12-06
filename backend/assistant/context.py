@@ -1,4 +1,4 @@
-"""The short, allow-listed context Iris sees.
+"""The short, allow-listed context Istiak AI sees.
 
 Only the signed-in user's own data goes into an employee prompt. For an admin, only
 aggregate counts are used. Names in complaints, security material and other people's
@@ -118,7 +118,7 @@ def admin_context():
     context = {"employeeCount": Employee.objects.count()}
     try:
         context["companyCounts"] = company_counts()
-    except Exception:  # one broken aggregate must not take Iris offline
+    except Exception:  # one broken aggregate must not take Istiak AI offline
         pass
     for name, summary in (
         ("dashboard", services.admin_dashboard),
@@ -127,7 +127,7 @@ def admin_context():
     ):
         try:
             data = summary()
-        except Exception:  # one broken aggregate must not take Iris offline
+        except Exception:  # one broken aggregate must not take Istiak AI offline
             continue
         if name == "dashboard":
             context["taskTotals"] = data.get("taskTotals")

@@ -106,7 +106,7 @@ export function MyTasksScreen() {
                             <h3 className="font-semibold text-white">{task.title}</h3>
                             {task.source === "iris" && (
                               <Badge tone="violet" className="gap-1">
-                                <Sparkles className="size-3" /> via Iris
+                                <Sparkles className="size-3" /> via Istiak AI
                               </Badge>
                             )}
                           </div>
@@ -168,7 +168,7 @@ export function MyTasksScreen() {
                             <h3 className="font-semibold text-white">{task.title}</h3>
                             {task.source === "iris" && (
                               <Badge tone="violet" className="gap-1">
-                                <Sparkles className="size-3" /> via Iris
+                                <Sparkles className="size-3" /> via Istiak AI
                               </Badge>
                             )}
                           </div>
@@ -217,7 +217,7 @@ export function MyTasksScreen() {
                             <h3 className="font-semibold text-white">{task.title}</h3>
                             {task.source === "iris" && (
                               <Badge tone="violet" className="gap-1">
-                                <Sparkles className="size-3" /> via Iris
+                                <Sparkles className="size-3" /> via Istiak AI
                               </Badge>
                             )}
                           </div>
@@ -486,7 +486,7 @@ function TaskEditor({ editor, close }: { editor: Editor; close: () => void }) {
             <div className="rounded-lg border border-sky/30 bg-sky/10 p-3 text-xs text-sky-text">
               <div className="flex items-center gap-1.5 font-medium mb-1">
                 <Sparkles className="size-3.5" />
-                <span>Iris Optimized</span>
+                <span>Istiak AI Optimized</span>
               </div>
               <p className="text-muted">{aiSuggestion}</p>
             </div>
@@ -502,7 +502,7 @@ function TaskEditor({ editor, close }: { editor: Editor; close: () => void }) {
               className="text-xs text-sky-text hover:text-white"
             >
               <Sparkles className="size-3 mr-1" />
-              {optimizing ? "Optimizing…" : "Improve with Iris"}
+              {optimizing ? "Optimizing…" : "Improve with Istiak AI"}
             </Button>
           </div>
 

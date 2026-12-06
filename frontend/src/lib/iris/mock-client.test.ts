@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MockIrisClient } from "./mock-client";
 import { splitIrisWords } from "./chat-logic";
 
-describe("Mock Iris client", () => {
+describe("Mock Istiak AI client", () => {
   it("streams a deterministic answer and keeps it as a past chat", async () => {
     const client = new MockIrisClient(0);
     const tokens: string[] = [];

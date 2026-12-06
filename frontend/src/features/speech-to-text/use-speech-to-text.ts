@@ -9,7 +9,7 @@ import { useSpeechRecorder } from "./use-speech-recorder";
 export const SERVER_TIMEOUT_MS = 25_000;
 
 interface Options {
-  /** Gemini: the finished recording, to be sent to Iris as audio. */
+  /** Gemini: the finished recording, to be sent to Istiak AI as audio. */
   onAudio: (audio: Blob) => void;
   /** Whisper: the finished text. */
   onTranscript: (text: string) => void;

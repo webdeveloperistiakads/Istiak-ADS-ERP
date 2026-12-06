@@ -1,4 +1,4 @@
-"""Delete Iris attachments older than 30 days (or --days N)."""
+"""Delete Istiak AI attachments older than 30 days (or --days N)."""
 
 from datetime import timedelta
 
@@ -11,7 +11,7 @@ from assistant.models import Attachment
 
 
 class Command(BaseCommand):
-    help = "Delete Iris image/video attachments older than N days (default: 30)."
+    help = "Delete Istiak AI image/video attachments older than N days (default: 30)."
 
     def add_arguments(self, parser):
         default_days = getattr(settings, "IRIS_ATTACHMENT_RETENTION_DAYS", 30)
@@ -27,5 +27,5 @@ class Command(BaseCommand):
             attachment.delete()
             count += 1
         self.stdout.write(
-            self.style.SUCCESS(f"Deleted {count} Iris attachment(s) older than {days} days.")
+            self.style.SUCCESS(f"Deleted {count} Istiak AI attachment(s) older than {days} days.")
         )

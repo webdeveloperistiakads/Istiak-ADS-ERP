@@ -142,7 +142,7 @@ function Meetings({ lockedDates }: { lockedDates: string[] }) {
             <div className="flex items-center justify-between rounded-card border border-sky/30 bg-sky/10 px-3 py-2 text-xs">
               <div className="flex items-center gap-2">
                 <Sparkles className="size-4 text-sky-400" />
-                <span className="font-medium text-sky-200">Iris Meeting Assistant</span>
+                <span className="font-medium text-sky-200">Istiak AI Meeting Assistant</span>
               </div>
               <Button
                 type="button"
@@ -152,7 +152,7 @@ function Meetings({ lockedDates }: { lockedDates: string[] }) {
                 disabled={optimizing}
                 onClick={handleOptimizeMeeting}
               >
-                {optimizing ? "Analyzing with Iris..." : "✨ Optimize with Iris"}
+                {optimizing ? "Analyzing with Istiak AI..." : "✨ Optimize with Istiak AI"}
               </Button>
             </div>
             {aiSuggestion && (

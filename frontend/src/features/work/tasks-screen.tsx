@@ -231,7 +231,7 @@ export function TasksScreen() {
                               ) : null}
                               {task.source === "iris" && (
                                 <Badge tone="violet" className="gap-1 text-[10px]">
-                                  <Sparkles className="size-2.5" /> Iris
+                                  <Sparkles className="size-2.5" /> Istiak AI
                                 </Badge>
                               )}
                               <span className="text-[11px] text-muted">{t(`work.${task.priority}`)}</span>
@@ -308,7 +308,7 @@ export function TasksScreen() {
                             <p className="text-white font-medium">{r.title}</p>
                             {r.source === "iris" && (
                               <Badge tone="violet" className="gap-1 text-[10px]">
-                                <Sparkles className="size-2.5" /> Iris
+                                <Sparkles className="size-2.5" /> Istiak AI
                               </Badge>
                             )}
                           </div>

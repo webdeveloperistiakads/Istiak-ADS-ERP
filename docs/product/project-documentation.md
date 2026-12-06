@@ -1186,6 +1186,16 @@ The management command `python manage.py sync_stellar` imports punches from the 
 
 ## Production Release v1 (cPanel Packaging & Hardening)
 
+## Istiak AI polish (rename, brand font, thinking state, Bangla)
+
+- **Name:** the assistant is now called **Istiak AI** everywhere users read text (sidebar, header, empty state, placeholders, manual, prompts). Internal names are unchanged: `/admin/iris`, `/me/iris`, `components/iris`, `backend/assistant`, API routes `/api/v1/assistant/*`, DB tables and the `IRIS_*` env vars.
+- **Brand font:** `components/iris/brand-name.tsx` (`BrandName`, `withBrand`) draws "Istiak AI" in Dancing Script 700 (`--font-brand`, `.brand-name` in `globals.css`). Only the name uses it.
+- **Bangla rendering:** Noto Sans Bengali is loaded as `--font-bangla` and sits behind Inter in `--font-sans`, so Bengali letters and conjuncts render correctly. Bangla chat text and the input get `lang="bn"`.
+- **Thinking state:** `ThinkingIndicator` in `chat-body.tsx` shows a glass bubble with a shimmering, rotating status line (English or Bangla, from the user's last message), a spinning gradient ring on the avatar (`IrisAvatar thinking`), and "Almost there…" after 20 s. A real server step such as "Checking attendance…" replaces the rotation. The answer fades in. `prefers-reduced-motion` turns the animation off.
+- **Bangla bug, root cause:** the raw model output equals what the UI receives (checked with `WordSplitter`, 4 of 4 prompts), so streaming and decoding were not at fault. The local `qwen2.5:7b` model wrote the wrong words, the wrong tone and sometimes the wrong language.
+- **Chat provider:** `IRIS_CHAT_PROVIDER=gemini|ollama` (empty = gemini when `GEMINI_API_KEY` is set, otherwise ollama) and `GEMINI_CHAT_MODEL` (defaults to `GEMINI_AUDIO_MODEL`). Gemini is reached through its OpenAI-compatible endpoint in `ai/client.py: get_gemini_chat_client()`; if it cannot be reached before it answers, `assistant/services.py` falls back to the own model. Task creation and the tools still use `get_client()` and are unchanged. With `DJANGO_DEBUG=true` the raw model reply is logged at DEBUG level.
+- **Prompt:** `iris_system.md` now requires Bengali-script replies to Banglish, standard Bangla with "আপনি", short natural wording, and English replies to English.
+
 - **Demo UI removed:** `frontend/src/features/auth/demo-logins.tsx` deleted and removed from `login-form.tsx`; production builds force `NEXT_PUBLIC_API_MODE=http`.
 - **Production settings (`backend/config/settings/prod.py`):** enforces `validate_prod_settings()` (non-empty `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DATABASE_URL`, `FIELD_ENCRYPTION_KEYS`, `IDENTIFIER_HMAC_KEY`), `STATIC_ROOT`/`MEDIA_ROOT`, `RotatingFileHandler` logs, and `SECURE_HSTS_SECONDS=0` by default (`INCLUDE_SUBDOMAINS=False`, `PRELOAD=False`; owner enables `31536000` after HTTPS works for 1–2 days).
 - **Health check (`/api/v1/health`):** verifies DB connectivity via `connection.ensure_connection()` (`200` with `{"status": "ok", "database": "ok"}`, or `503` if DB is unavailable).

@@ -1,4 +1,4 @@
-"""Iris tools and the think-act-answer loop: role scoping, tenant isolation, safe errors."""
+"""Istiak AI tools and the think-act-answer loop: role scoping, tenant isolation, safe errors."""
 
 import datetime as dt
 import json
@@ -189,6 +189,8 @@ def test_chat_calls_a_tool_shows_progress_and_answers(company_a, office, monkeyp
         {"id": "c1", "name": "attendance_on_date", "arguments": json.dumps({"date": "2026-11-20"})}
     )
     monkeypatch.setattr(services, "get_client", lambda: client)
+    # The calendar lists the last 14 days: pin "today" so DAY stays inside it on any run date.
+    monkeypatch.setattr(services, "business_today", lambda: DAY + dt.timedelta(days=1))
     admin = make_user(company_a, "tool.chat.admin", role="admin")
 
     events = stream_events(post(signed_in(admin), CHAT, {"message": "Who was absent last Friday?"}))

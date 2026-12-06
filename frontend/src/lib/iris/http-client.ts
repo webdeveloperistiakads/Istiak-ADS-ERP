@@ -38,7 +38,7 @@ const withUrl = (attachment: IrisAttachment): IrisAttachment => ({
   url: apiUrl(attachment.url),
 });
 
-/** Live Iris client. It reuses the app's cookie/CSRF conventions and parses the SSE wire format. */
+/** Live Istiak AI client. It reuses the app's cookie/CSRF conventions and parses the SSE wire format. */
 export class HttpIrisClient implements IrisClient {
   async listConversations(): Promise<IrisConversationSummary[]> {
     const response = await fetch(`${API_PREFIX}/assistant/conversations`, {
@@ -189,7 +189,7 @@ export class HttpIrisClient implements IrisClient {
     if (!response.ok) throw await toApiError(response);
     const conversationId = response.headers.get("X-Conversation-ID");
     if (conversationId) input.onConversation?.(conversationId);
-    if (!response.body) throw new ApiError("No answer stream from Iris.", response.status, "stream");
+    if (!response.body) throw new ApiError("No answer stream from Istiak AI.", response.status, "stream");
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();

@@ -462,7 +462,7 @@ export function DraftCards({
                   </div>
                   <p className="mt-1 text-[10px] text-muted/80">
                     {draft.deadlineSource === "stated" && "From your message"}
-                    {draft.deadlineSource === "suggested" && "Suggested by Iris. Change it if needed."}
+                    {draft.deadlineSource === "suggested" && "Suggested by Istiak AI. Change it if needed."}
                     {draft.deadlineSource === "edited" && "Set by you"}
                     {draft.deadlineSource === "none" && "No deadline. Pick one if needed."}
                     {draft.deadlineNote ? ` ${draft.deadlineNote}` : ""}

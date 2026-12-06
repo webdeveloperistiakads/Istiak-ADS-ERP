@@ -31,7 +31,7 @@ export interface IrisMessage {
   createdAt?: string;
   /** True while tokens are still arriving. */
   streaming?: boolean;
-  /** What Iris is doing before the answer starts, e.g. "Checking attendance…". */
+  /** What Istiak AI is doing before the answer starts, e.g. "Checking attendance…". */
   status?: string;
 }
 
@@ -53,7 +53,7 @@ export interface IrisConversation extends IrisConversationSummary {
 
 export interface IrisStreamEvent {
   delta?: string;
-  /** A progress line while Iris thinks or looks data up; not part of the answer. */
+  /** A progress line while Istiak AI thinks or looks data up; not part of the answer. */
   status?: string;
   done?: boolean;
   conversationId?: string;

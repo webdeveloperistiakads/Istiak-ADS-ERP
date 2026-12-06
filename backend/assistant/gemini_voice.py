@@ -1,4 +1,4 @@
-"""Iris voice through Gemini: the recording itself goes to the model, with Iris's own prompt.
+"""Istiak AI voice through Gemini: the recording itself goes to the model, with its own prompt.
 
 No speech-to-text step. Gemini's REST API over the standard library, so shared hosting needs no
 extra package. The API key travels only in a header; it is never logged or shown.
@@ -38,7 +38,7 @@ MAX_AUDIO_BYTES = 200 * 1024 * 1024
 TIMEOUT = 600.0
 STATUS_EVERY = 10.0
 VOICE_NOTE = "🎤 Voice note"
-ANALYZING = "Iris is analyzing your voice…"
+ANALYZING = "Istiak AI is analyzing your voice…"
 # Browser recording types, mapped to the names Gemini lists.
 MIME_TYPES = {
     "audio/webm": "audio/webm",

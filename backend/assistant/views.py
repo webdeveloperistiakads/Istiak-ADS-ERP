@@ -1,4 +1,4 @@
-"""Iris API: own conversations only, SSE answers, no data changes beyond chat history."""
+"""Istiak AI API: own conversations only, SSE answers, no data changes beyond chat history."""
 
 import json
 import logging
@@ -84,12 +84,12 @@ def conversation_dto(conversation: Conversation) -> dict:
 def _check_voice_note(upload) -> str:
     """Refuse a voice note up front, with a reason the user can read. Returns Gemini's type."""
     if settings.IRIS_VOICE_PROVIDER != "gemini" or not settings.IRIS_ENABLED:
-        raise ContractError(503, "voice_disabled", message="Iris voice is turned off.")
+        raise ContractError(503, "voice_disabled", message="Istiak AI voice is turned off.")
     if not settings.GEMINI_API_KEY:
         raise ContractError(
             503,
             "voice_not_configured",
-            message="Iris voice isn't set up yet: add GEMINI_API_KEY to the server .env "
+            message="Istiak AI voice isn't set up yet: add GEMINI_API_KEY to the server .env "
             "and restart the app.",
         )
     mime = gemini_voice.mime_type(upload.content_type)
@@ -220,7 +220,7 @@ class ChatView(APIView):
                                 )
                             else:
                                 logger.warning(
-                                    "Iris image analysis failed: %s", result_box.get("err")
+                                    "Istiak AI image analysis failed: %s", result_box.get("err")
                                 )
                                 unread_images.append(att.original_name)
                                 media_notes.append(
@@ -291,7 +291,7 @@ class ChatView(APIView):
                         try:
                             raw_tasks = extract_raw_tasks(effective_message)
                         except AIUnavailable as exc:
-                            logger.warning("Iris text model unavailable: %s", exc)
+                            logger.warning("Istiak AI text model unavailable: %s", exc)
                             chunks.append(OFFLINE_MESSAGE)
                             yield _event({"delta": OFFLINE_MESSAGE})
                             raw_tasks = []
@@ -318,9 +318,11 @@ class ChatView(APIView):
                                 chunks.append(value)
                                 yield _event({"delta": value})
                 except Exception as exc:
-                    logger.warning("Iris chat failed: %s", type(exc).__name__)
+                    logger.warning("Istiak AI chat failed: %s", type(exc).__name__)
                     if not chunks:
-                        fallback_msg = "Iris is unavailable right now. Please try again shortly."
+                        fallback_msg = (
+                            "Istiak AI is unavailable right now. Please try again shortly."
+                        )
                         chunks.append(fallback_msg)
                         yield _event({"delta": fallback_msg})
                 finally:
@@ -431,7 +433,7 @@ class ConversationDetailView(APIView):
 
 
 class CapabilitiesView(APIView):
-    """Safe capability flags for Iris image/video attachments."""
+    """Safe capability flags for Istiak AI image/video attachments."""
 
     permission_classes = [IsFullyAuthenticated]
 
@@ -440,7 +442,7 @@ class CapabilitiesView(APIView):
 
 
 class AttachmentUploadView(APIView):
-    """Upload one image or short video for Iris analysis."""
+    """Upload one image or short video for Istiak AI analysis."""
 
     permission_classes = [IsFullyAuthenticated]
     parser_classes = [MultiPartParser, JSONParser]
@@ -449,7 +451,9 @@ class AttachmentUploadView(APIView):
         caps = capabilities_status()
         if not caps["images"]:
             raise ContractError(
-                503, "attachments_disabled", message="Iris attachments are disabled on this server."
+                503,
+                "attachments_disabled",
+                message="Istiak AI attachments are disabled on this server.",
             )
         upload = request.FILES.get("file")
         if upload is None:
@@ -474,7 +478,7 @@ def _own_or_admin_attachment(request, attachment_id: str) -> Attachment:
 
 
 class AttachmentDetailView(APIView):
-    """Serve a private Iris attachment only to its owner or a same-company admin."""
+    """Serve a private Istiak AI attachment only to its owner or a same-company admin."""
 
     permission_classes = [IsFullyAuthenticated]
 
@@ -533,7 +537,7 @@ class TranscribeView(APIView):
         except Exception as exc:
             # Model load/decode failures stay generic: no paths, model names or stack traces.
             raise ContractError(
-                503, "voice_unavailable", message="Iris voice is unavailable right now."
+                503, "voice_unavailable", message="Istiak AI voice is unavailable right now."
             ) from exc
         return Response({"text": text})
 

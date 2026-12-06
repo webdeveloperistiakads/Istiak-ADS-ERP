@@ -1,4 +1,4 @@
-"""Iris answer pipeline: build a small private prompt, stream words, never write data."""
+"""Istiak AI answer pipeline: build a small private prompt, stream words, never write data."""
 
 import datetime as dt
 import json
@@ -7,7 +7,9 @@ import re
 from contextlib import closing
 from pathlib import Path
 
-from ai.client import AIUnavailable, get_client
+from django.conf import settings
+
+from ai.client import AIUnavailable, get_client, get_gemini_chat_client
 from assistant.context import context_json
 from assistant.models import Message
 from assistant.tools import describe, parse_arguments, run_tool, tool_specs
@@ -15,7 +17,7 @@ from attendance.policy import business_today
 
 logger = logging.getLogger(__name__)
 
-OFFLINE_MESSAGE = "Iris is offline right now"
+OFFLINE_MESSAGE = "Istiak AI is offline right now"
 HISTORY_LIMIT = 12
 MAX_TOOL_ROUNDS = 4
 CALENDAR_DAYS = 14
@@ -88,7 +90,7 @@ def system_prompt(user, conversation, message: str, channel: str = "app") -> str
     earlier = list(conversation.messages.order_by("-created_at")[:HISTORY_LIMIT])[::-1]
     if earlier:
         lines = "\n".join(
-            f"{'User' if row.role == Message.Role.USER else 'Iris'}: {row.content}"
+            f"{'User' if row.role == Message.Role.USER else 'Istiak AI'}: {row.content}"
             for row in earlier
         )
         parts.append("\nCONVERSATION SO FAR (oldest first):\n" + lines)
@@ -141,15 +143,33 @@ def _tool_message(calls) -> dict:
     }
 
 
+def _chat_clients() -> list:
+    """Gemini first when it is the chosen chat provider, then the own (ollama) model."""
+    gemini = get_gemini_chat_client()
+    return [gemini, get_client()] if gemini else [get_client()]
+
+
 def answer_events(user, conversation, message: str, channel: str = "app"):
     """Think, look things up with read-only tools, then answer.
 
     Yields ("status", text) progress lines and ("delta", word) answer words. Any AI failure
-    becomes the offline sentence, never an exception.
+    becomes the offline sentence, never an exception. If the first model is unreachable before
+    it said anything, the next one answers instead.
     """
+    clients = _chat_clients()
+    for index, client in enumerate(clients):
+        if (yield from _answer_once(client, user, conversation, message, channel)):
+            return
+        if index + 1 < len(clients):
+            logger.warning("Istiak AI: first chat model gave no answer, using the fallback model")
+    yield ("delta", OFFLINE_MESSAGE)
+
+
+def _answer_once(client, user, conversation, message: str, channel: str):
+    """One model's try. Returns True once any answer text was sent."""
     emitted = False
+    raw: list[str] = []  # dev only: the model's exact words, to tell model errors from UI errors
     try:
-        client = get_client()
         messages = [
             {
                 "role": "system",
@@ -173,6 +193,7 @@ def answer_events(user, conversation, message: str, channel: str = "app"):
                         if len(held) <= FLUSH_AFTER_CHARS:
                             continue
                         streaming, value, held = True, held, ""
+                    raw.append(value)
                     for word in words.feed(value):
                         emitted = True
                         yield ("delta", word)
@@ -198,8 +219,9 @@ def answer_events(user, conversation, message: str, channel: str = "app"):
                 yield ("delta", word)
             break
     except AIUnavailable as exc:
-        logger.warning("Iris text model unavailable: %s", exc)
+        logger.warning("Istiak AI text model unavailable: %s", exc)
     except Exception as exc:  # malformed stream, tool failure: degrade below
-        logger.warning("Iris answer failed: %s", type(exc).__name__)
-    if not emitted:
-        yield ("delta", OFFLINE_MESSAGE)
+        logger.warning("Istiak AI answer failed: %s", type(exc).__name__)
+    if settings.DEBUG and raw:
+        logger.debug("Istiak AI raw model output: %r", "".join(raw))
+    return emitted

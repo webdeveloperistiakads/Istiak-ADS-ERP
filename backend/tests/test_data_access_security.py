@@ -8,7 +8,7 @@ Covers:
 - An employee calling an admin route -> 403; no auth -> 401
 - Leaderboards and complaints are readable by both employees
 - Resources covered: tasks, attendance, leave, salary, points, reports, meetings,
-  lunch/breaks, notifications, Iris chats, files.
+  lunch/breaks, notifications, Istiak AI chats, files.
 """
 
 import datetime as dt

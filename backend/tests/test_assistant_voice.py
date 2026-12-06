@@ -1,4 +1,4 @@
-"""Iris voice: local-only transcription, in-memory audio and safe validation."""
+"""Istiak AI voice: local-only transcription, in-memory audio and safe validation."""
 
 import io
 import wave
@@ -281,7 +281,7 @@ def test_voice_status_warms_the_model_only_when_preload_is_on(company_a, monkeyp
         ("can you explain this month payroll", "Can you explain this month payroll?"),
         (
             "hello iris summarize today attendance and also check who is late",
-            "Hello Iris, summarize today attendance, and also check who is late.",
+            "Hello Istiak AI, summarize today attendance, and also check who is late.",
         ),
         ("আজকে কতজন উপস্থিত আছে", "আজকে কতজন উপস্থিত আছে?"),
         ("আজকে কে কে অফিসে আসে নাই", "আজকে কে কে অফিসে আসে নাই?"),

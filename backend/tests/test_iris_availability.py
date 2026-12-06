@@ -1,4 +1,4 @@
-"""Why Iris is offline is logged safely, and unread images are said out loud."""
+"""Why Istiak AI is offline is logged safely, and unread images are said out loud."""
 
 import io
 import json

@@ -1,4 +1,4 @@
-"""Ask Iris -> task drafts -> admin approval -> employee My Tasks (end to end)."""
+"""Ask Istiak AI -> task drafts -> admin approval -> employee My Tasks (end to end)."""
 
 import datetime as dt
 import json

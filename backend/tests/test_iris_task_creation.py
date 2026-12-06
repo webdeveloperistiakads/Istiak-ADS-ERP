@@ -1,4 +1,4 @@
-"""Tests for Iris AI Task Creation (Text + Voice), Section 10.
+"""Tests for Istiak AI AI Task Creation (Text + Voice), Section 10.
 
 Covers:
 1. Employee creating task for another employee -> refused / 403
@@ -9,7 +9,7 @@ Covers:
 6. Start Working sets started_at and due_at; second call -> 409; only assignee can start
 7. Decline: requires reason + face-to-face; self task -> 409; admin can decline; party notified
 8. Invalid LLM JSON -> graceful message, no exception
-9. Existing Iris summarize behavior still works (regression test)
+9. Existing Istiak AI summarize behavior still works (regression test)
 """
 
 import datetime as dt
@@ -565,7 +565,7 @@ def test_invalid_llm_json_graceful(company_a, monkeypatch):
     )
 
 
-# --- 9. Regression test: Existing Iris summarize behavior still works ---
+# --- 9. Regression test: Existing Istiak AI summarize behavior still works ---
 def test_existing_iris_summarize_still_works(company_a, monkeypatch):
     emp = make_test_employee(company_a, "IA-1018", "summarize.emp", full_name="Summarize Emp")
     client = signed_in(emp.user)
@@ -678,7 +678,7 @@ def test_extract_single_object_and_string_mentions_and_dashboards_null_due(
     assert len(payload["refused"]) == 1
     assert "only create tasks for yourself" in payload["refused"][0]["reason"].lower()
 
-    # Dashboard services handle unstarted/declined Iris tasks where due_date is None
+    # Dashboard services handle unstarted/declined Istiak AI tasks where due_date is None
     with tenant_context(company_a):
         Task.objects.create(
             company=company_a,

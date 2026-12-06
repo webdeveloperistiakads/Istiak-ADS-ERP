@@ -1,4 +1,4 @@
-"""Iris voice through Gemini: the audio itself is sent; a fake API, never the real one."""
+"""Istiak AI voice through Gemini: the audio itself is sent; a fake API, never the real one."""
 
 import base64
 import json
@@ -72,7 +72,7 @@ def test_the_audio_itself_goes_to_gemini_with_the_iris_prompt(company_a, monkeyp
     assert part["mimeType"] == "audio/webm"
     assert base64.b64decode(part["data"]) == AUDIO
     system = sent[0]["systemInstruction"]["parts"][0]["text"]
-    assert "You are **Iris**" in system and "VOICE MESSAGE" in system
+    assert "You are **Istiak AI**" in system and "VOICE MESSAGE" in system
     names = [d["name"] for d in sent[0]["tools"][0]["functionDeclarations"]]
     assert "create_task_drafts" in names and len(names) > 1
     assert stream[0] == {"status": gemini_voice.ANALYZING}

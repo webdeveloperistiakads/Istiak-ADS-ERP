@@ -115,7 +115,7 @@ AI_API_KEY = env("AI_API_KEY", default="")
 AI_TIMEOUT = env.float("AI_TIMEOUT", default=120.0)
 AI_TEAM_TIMEOUT = env.float("AI_TEAM_TIMEOUT", default=600.0)
 
-# Iris AI provider (ai/client.py): "ollama" or "openai_compatible".
+# Istiak AI provider (ai/client.py): "ollama" or "openai_compatible".
 IRIS_ENABLED = env.bool("IRIS_ENABLED", default=True)
 IRIS_LLM_PROVIDER = env("IRIS_LLM_PROVIDER", default="ollama")
 IRIS_LLM_BASE_URL = env("IRIS_LLM_BASE_URL", default="")
@@ -129,14 +129,23 @@ IRIS_TIMEOUT = env.float("IRIS_TIMEOUT", default=AI_TIMEOUT)
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "mediafiles")))
 
-# Iris voice. "gemini" (default) sends the recording itself to Google Gemini; "whisper" is the
+# Istiak AI voice. "gemini" (default) sends the recording itself to Google Gemini; "whisper" is the
 # older local speech-to-text, which needs requirements-voice.txt and WHISPER_ENABLED=true.
 IRIS_VOICE_PROVIDER = (env("IRIS_VOICE_PROVIDER", default="") or "gemini").strip().lower()
 GEMINI_API_KEY = env("GEMINI_API_KEY", default="").strip()
 GEMINI_AUDIO_MODEL = (env("GEMINI_AUDIO_MODEL", default="") or "gemini-3.8-flash").strip()
+# Istiak AI chat answers. "gemini" uses Google Gemini (much better Bangla); "ollama" uses the
+# local/own model above. Empty means gemini when GEMINI_API_KEY is set, otherwise ollama. If
+# Gemini is unreachable the answer falls back to the ollama model.
+GEMINI_CHAT_MODEL = (env("GEMINI_CHAT_MODEL", default="") or GEMINI_AUDIO_MODEL).strip()
+IRIS_CHAT_PROVIDER = (
+    (env("IRIS_CHAT_PROVIDER", default="") or ("gemini" if GEMINI_API_KEY else "ollama"))
+    .strip()
+    .lower()
+)
 WHISPER_ENABLED = env.bool("WHISPER_ENABLED", default=False)
 WHISPER_MODEL = env("WHISPER_MODEL", default="small")
-# Load the speech model in the background when an Iris page opens (first answer is faster).
+# Load the speech model in the background when an Istiak AI page opens (first answer is faster).
 WHISPER_PRELOAD = env.bool("WHISPER_PRELOAD", default=True)
 
 # Google Authenticator 2-step sign-in. false = password only; saved authenticators and backup

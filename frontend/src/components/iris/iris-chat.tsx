@@ -28,6 +28,7 @@ import { irisTitle } from "@/lib/iris/chat-logic";
 import { ChatBody, type PendingAttachment } from "./chat-body";
 import { ConversationList, RenameInput } from "./conversation-list";
 import { PaneBoundary, ThreadState } from "./thread-state";
+import { BrandName } from "./brand-name";
 import { IrisAvatar } from "./iris-avatar";
 
 export function IrisChat({
@@ -549,7 +550,7 @@ export function IrisChat({
         </>
       )}
       <section
-        aria-label="Iris chat"
+        aria-label="Istiak AI chat"
         className={cn(
           "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
           !compact && "glass-strong rounded-[18px] border border-line-soft",
@@ -588,7 +589,9 @@ export function IrisChat({
                 >
                   {active?.title ?? "New chat"}
                 </button>
-                <p className="mt-0.5 text-[10px] text-muted">Iris - Your workspace assistant</p>
+                <p className="mt-0.5 text-[10px] text-muted">
+                  <BrandName className="text-[1.25em]" /> · Your workspace assistant
+                </p>
               </>
             )}
           </div>
@@ -618,7 +621,7 @@ export function IrisChat({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close Iris"
+              aria-label="Close Istiak AI"
               className="rounded-lg p-2 text-muted"
             >
               <X className="size-4" />

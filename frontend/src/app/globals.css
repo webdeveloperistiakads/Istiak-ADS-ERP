@@ -7,7 +7,7 @@
  * colors, shadows or gradients in feature code.
  */
 @theme {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), var(--font-bangla), ui-sans-serif, system-ui, sans-serif;
 
   --color-navy: #0b1a37;
   --color-navy-light: #13254a;
@@ -250,7 +250,7 @@
   }
 }
 
-/* Highlighted sidebar "Ask Iris" pill: 3D glassy brand-blue gradient + subtle periodic sheen. */
+/* Highlighted sidebar "Ask Istiak AI" pill: 3D glassy brand-blue gradient + subtle periodic sheen. */
 @keyframes iris-sheen {
   0%,
   65% {
@@ -449,5 +449,115 @@
     pointer-events: none;
     background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
     animation: iris-shimmer-slide 1.2s ease-in-out infinite;
+  }
+}
+
+/* ---- Istiak AI: brand name, thinking state, answer reveal ---------------------------------- */
+.brand-name {
+  font-family: var(--font-brand), "Satisfy", cursive;
+  font-weight: 700;
+  font-size: 1.2em;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  background: linear-gradient(100deg, #ffffff 0%, var(--color-sky-text) 55%, #8fd8f0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes iris-ring-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes iris-ring-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.95;
+  }
+}
+.iris-ring {
+  position: relative;
+  isolation: isolate;
+}
+.iris-ring::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  z-index: -1;
+  border-radius: 9999px;
+  background: conic-gradient(from 0deg, transparent 0%, var(--color-sky) 35%, #22d3ee 60%, transparent 85%);
+  filter: blur(1.5px);
+  animation:
+    iris-ring-spin 2.6s linear infinite,
+    iris-ring-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes iris-text-sweep {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+.iris-shimmer-text {
+  background: linear-gradient(
+    100deg,
+    var(--color-muted) 35%,
+    #ffffff 50%,
+    var(--color-muted) 65%
+  );
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: iris-text-sweep 2.2s linear infinite;
+}
+
+@keyframes iris-status-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@utility animate-iris-status {
+  animation: iris-status-in 350ms ease-out both;
+}
+
+@keyframes iris-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@utility animate-iris-reveal {
+  animation: iris-reveal 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .iris-ring::before {
+    animation: none;
+    opacity: 0.6;
+  }
+  .iris-shimmer-text {
+    animation: none;
+    background: none;
+    color: var(--color-muted);
+  }
+  .animate-iris-status,
+  .animate-iris-reveal {
+    animation: none;
   }
 }

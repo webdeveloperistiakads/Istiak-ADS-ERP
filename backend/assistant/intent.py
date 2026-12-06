@@ -1,4 +1,4 @@
-"""Intent detection for Iris messages (Section 6.1).
+"""Intent detection for Istiak AI messages (Section 6.1).
 
 Decides whether the user intends to create/assign new tasks (task_create) or
 has another query (questions, attendance, summarize, payroll, general talk).

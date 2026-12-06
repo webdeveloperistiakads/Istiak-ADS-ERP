@@ -1,4 +1,4 @@
-"""Iris chat with the browser's real Accept headers (B16 fix: NotAcceptable became a 500)."""
+"""Istiak AI chat with the browser's real Accept headers (B16 fix: NotAcceptable became a 500)."""
 
 import json
 

@@ -39,7 +39,7 @@ class Task(TenantModel, PublicIdMixin):
     legacy_assigned_by = models.CharField(max_length=80, blank=True, default="")
     deleted_at = models.DateTimeField(null=True, blank=True)
 
-    # Iris task creation fields (additive)
+    # Istiak AI task creation fields (additive)
     estimated_minutes = models.IntegerField(null=True, blank=True)
     started_at = models.DateTimeField(null=True, blank=True)
     due_at = models.DateTimeField(null=True, blank=True)
@@ -82,7 +82,7 @@ class Task(TenantModel, PublicIdMixin):
 
 
 class IrisTaskDraft(TenantModel):
-    """Temporary drafts created by Iris from text or voice (expires in 24h)."""
+    """Temporary drafts created by Istiak AI from text or voice (expires in 24h)."""
 
     class Status(models.TextChoices):
         OPEN = "open", "Open"

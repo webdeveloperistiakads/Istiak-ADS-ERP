@@ -1,4 +1,4 @@
-"""Read-only tools Iris can call while it works out an answer.
+"""Read-only tools Istiak AI can call while it works out an answer.
 
 Every tool reads through tenant-scoped managers (the chat view sets the tenant context), never
 writes, and is chosen by role: admins get company tools, employees only their own records.
@@ -539,5 +539,5 @@ def run_tool(user, name: str, args: dict) -> dict:
         return func(user, args)
     except ToolError as exc:
         return {"error": str(exc)}
-    except Exception:  # noqa: BLE001 - a broken query must not take Iris offline
+    except Exception:  # noqa: BLE001 - a broken query must not take Istiak AI offline
         return {"error": "That data could not be read right now."}

@@ -68,7 +68,7 @@ class SyncUserThrottle(_UserScopeThrottle):
 
 
 class AssistantChatThrottle(_UserScopeThrottle):
-    """Iris questions: 20 per minute per user, independent of other write calls."""
+    """Istiak AI questions: 20 per minute per user, independent of other write calls."""
 
     scope = "assistant_chat"
 
@@ -77,7 +77,7 @@ class AssistantChatThrottle(_UserScopeThrottle):
 
 
 class AssistantUploadThrottle(_UserScopeThrottle):
-    """Iris media uploads: 20 per hour per user."""
+    """Istiak AI media uploads: 20 per hour per user."""
 
     scope = "assistant_upload"
 
