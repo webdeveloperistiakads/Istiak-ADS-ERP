@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { speak as speakAloud } from "@/lib/iris/speech";
 import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -279,12 +280,15 @@ export function MessageBubble({
     const timer = setTimeout(() => setCopied(false), 2000);
     return () => clearTimeout(timer);
   }, [copied]);
-  const speak = () => {
-    if (!("speechSynthesis" in window)) return;
-    const utterance = new SpeechSynthesisUtterance(message.content);
-    utterance.lang = /[ঀ-৿]/.test(message.content) ? "bn-BD" : "en-US";
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
+  const [voiceNote, setVoiceNote] = React.useState<string | null>(null);
+  const speak = async () => {
+    setVoiceNote(null);
+    const result = await speakAloud(message.content);
+    if (result === "no-bangla-voice")
+      setVoiceNote(
+        "No Bangla voice is installed on this device. Add one in Windows Settings > Time & language > Speech > Add voices (Bangla), or open this page in Microsoft Edge, then try again.",
+      );
+    else if (result === "unsupported") setVoiceNote("This browser can't read aloud.");
   };
   const isOfflineOrError =
     !user &&
@@ -405,7 +409,7 @@ export function MessageBubble({
                 </button>
                 <button
                   type="button"
-                  onClick={speak}
+                  onClick={() => void speak()}
                   aria-label={labels.read}
                   title={labels.read}
                   className="ic-ibtn ic-ibtn-sm"
@@ -450,6 +454,7 @@ export function MessageBubble({
                 {time}
               </time>
             )}
+            {voiceNote && <span role="status" className="basis-full pt-1 text-xs text-amber-300">{voiceNote}</span>}
             {copyError && <span role="alert">Could not copy. Please select the text and copy it.</span>}
           </div>
         )}
