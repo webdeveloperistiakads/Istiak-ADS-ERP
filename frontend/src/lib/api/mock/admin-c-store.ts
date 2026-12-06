@@ -1,11 +1,12 @@
 import { ApiError } from "../types";
-import type { AdminCommand, AdminData } from "../admin-c-types";
+import type { AdminCommand, AdminData, SalaryChangeInput } from "../admin-c-types";
 import type { WorkData } from "../work-types";
 import { initialAdmin, mockDevices, mockStellar } from "./data/admin-c";
 import { readPeople, writePeople } from "./store";
 import { readWork, executeWork } from "./work-store";
 import { incrementSchema, replySchema, resetSchema, settingsSchema } from "@/lib/schemas/admin-c";
-import { isMonthClosed, payrollRows } from "@/lib/logic/admin-c";
+import { baseForMonth, isMonthClosed, payrollRows } from "@/lib/logic/admin-c";
+import { chainErrors, changesFor, convertLegacy, draftEntry, hasHistory } from "@/lib/logic/salary";
 import { migrateComplaint, unresolvedCount } from "@/lib/logic/complaints";
 import { MOCK_SYNC_TIME, MOCK_TODAY } from "@/lib/clock";
 import { isLate } from "@/lib/payroll";
@@ -166,6 +167,88 @@ export async function executeAdmin(command: AdminCommand, adminName = "Sadia Kar
         employee!.baseSalary += value.amount;
         writePeople(people);
       }
+      break;
+    }
+    case "salaryChange":
+    case "salaryChangeEdit":
+    case "salaryChangeDelete":
+    case "salaryBulk": {
+      data.salaryHistory ??= [];
+      const finalizedMonths = data.finalized.map((item) => item.month);
+      const target =
+        command.kind === "salaryChangeEdit" || command.kind === "salaryChangeDelete"
+          ? data.salaryHistory.find((item) => item.id === command.id)
+          : undefined;
+      if ((command.kind === "salaryChangeEdit" || command.kind === "salaryChangeDelete") && !target) invalid();
+      // The employees touched and what to do to each one's chain.
+      const jobs: { employeeId: string; input?: SalaryChangeInput }[] =
+        command.kind === "salaryBulk"
+          ? command.items.map((item) => ({
+              employeeId: item.employeeId,
+              input: {
+                amount: item.amount,
+                changeType: "initial" as const,
+                effectiveMonth: command.effectiveMonth,
+                reason: "",
+              },
+            }))
+          : [
+              {
+                employeeId: command.kind === "salaryChange" ? command.employeeId : target!.employeeId,
+                input: command.kind === "salaryChangeDelete" ? undefined : command,
+              },
+            ];
+      if (command.kind === "salaryBulk" && !jobs.length) invalid();
+      const history = structuredClone(data.salaryHistory);
+      for (const job of jobs) {
+        const employee = people.employees.find((item) => item.id === job.employeeId);
+        if (!employee) invalid();
+        // First write for an employee still on the legacy base + increments: move it into history.
+        if (!history.some((item) => item.employeeId === employee!.id)) {
+          if (command.kind === "salaryBulk" && (employee!.baseSalary > 0 || data.increments.some((i) => i.employeeId === employee!.id))) invalid();
+          history.push(...convertLegacy(employee!, data.increments, adminName, MOCK_TODAY));
+        }
+        const rest = history.filter((item) => item.employeeId === employee!.id && item.id !== target?.id);
+        const joining = (employee!.joiningDate ?? "0000-00").slice(0, 7);
+        const touched = [job.input?.effectiveMonth, target?.effectiveMonth].filter(Boolean) as string[];
+        if (touched.some((month) => finalizedMonths.includes(month))) {
+          throw new ApiError(t("salaryEdit.err.finalized"), 409, "conflict");
+        }
+        if (target && command.kind === "salaryChangeDelete") {
+          if (target.changeType === "initial" && rest.length) invalid();
+          const chain = changesFor(rest, employee!.id);
+          if (Object.keys(chainErrors(chain, joining)).length) invalid();
+          history.splice(0, history.length, ...history.filter((item) => item.id !== target.id));
+        } else if (job.input) {
+          const entry = {
+            ...draftEntry(employee!.id, job.input, target?.id ?? `SC-${crypto.randomUUID()}`, target?.createdAt ?? new Date().toISOString()),
+            changedBy: target?.changedBy ?? adminName,
+            ...(target ? { editedBy: adminName, editedAt: new Date().toISOString() } : {}),
+          };
+          const chain = changesFor([...rest, { ...entry, reason: job.input.reason.trim() }], employee!.id);
+          if (Object.keys(chainErrors(chain, joining)).length) invalid();
+          const at = history.findIndex((item) => item.id === entry.id);
+          if (at >= 0) history[at] = { ...entry, reason: job.input.reason.trim() };
+          else history.push({ ...entry, reason: job.input.reason.trim() });
+        }
+      }
+      // Rewrite the running old/new on every touched chain, and today's base on the employee.
+      const touchedIds = new Set(jobs.map((job) => job.employeeId));
+      data.salaryHistory = [
+        ...history.filter((item) => !touchedIds.has(item.employeeId)),
+        ...[...touchedIds].flatMap((id) => changesFor(history, id)),
+      ];
+      for (const id of touchedIds) {
+        const employee = people.employees.find((item) => item.id === id)!;
+        if (!hasHistory(data.salaryHistory, id)) {
+          // Everything was deleted: the legacy base + increments are gone with it (server: salary_migrated).
+          employee.baseSalary = 0;
+          data.increments = data.increments.filter((item) => item.employeeId !== id);
+        } else {
+          employee.baseSalary = baseForMonth(employee, MOCK_TODAY.slice(0, 7), data.increments, data.salaryHistory);
+        }
+      }
+      writePeople(people);
       break;
     }
     case "finalize": {

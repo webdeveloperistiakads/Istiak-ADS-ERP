@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from attendance.policy import business_today
 from core.access import IsAdmin, IsEmployee, IsFullyAuthenticated, get_scoped_or_404
 from payroll import services
-from payroll.serializers import IncrementInput
+from payroll.serializers import BulkSalaryInput, IncrementInput, SalaryChangeInput
 from people.models import Employee
 
 
@@ -109,3 +109,63 @@ class FinalizeView(APIView):
         from dashboards.services import admin_data
 
         return Response(admin_data())
+
+
+def _admin_data():
+    from dashboards.services import admin_data
+
+    return admin_data()
+
+
+class SalaryChangeView(APIView):
+    """Admin: set or correct a base salary (POST) and read an employee's history (GET)."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request, employee_id):
+        employee = get_scoped_or_404(Employee, employee_code=employee_id)
+        return Response(services.salary_history(employee))
+
+    def post(self, request, employee_id):
+        employee = get_scoped_or_404(Employee, employee_code=employee_id)
+        serializer = SalaryChangeInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.set_salary(request, employee, serializer.validated_data)
+        return Response(_admin_data(), status=201)
+
+
+class SalaryChangeDetailView(APIView):
+    permission_classes = [IsAdmin]
+
+    def put(self, request, change_id):
+        serializer = SalaryChangeInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        services.edit_salary_change(request, change_id, serializer.validated_data)
+        return Response(_admin_data())
+
+    def delete(self, request, change_id):
+        services.delete_salary_change(request, change_id)
+        return Response(_admin_data())
+
+
+class MySalaryHistoryView(APIView):
+    """An employee reads only their own history: no names of admins, no edit flags."""
+
+    permission_classes = [IsEmployee]
+
+    def get(self, request):
+        employee = get_scoped_or_404(Employee, user=request.user)
+        return Response(services.salary_history(employee, admin=False))
+
+
+class BulkSalaryView(APIView):
+    """Starting salaries for several employees at once (one transaction)."""
+
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        serializer = BulkSalaryInput(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        services.set_many(request, data["effectiveMonth"], data["items"])
+        return Response(_admin_data(), status=201)

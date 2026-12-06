@@ -1,5 +1,5 @@
 import type { CompanySettings, SalaryBreakdown } from "@/types";
-import type { AdminCommand, AdminData, Branding } from "../admin-c-types";
+import type { AdminCommand, AdminData, Branding, SalaryChangeInput } from "../admin-c-types";
 import type { AdminAttendanceMonth, AttendanceMonth, Page } from "../phase8-types";
 import { ApiError, type ApiClient, type TemporaryPasswordInput } from "../types";
 import { API_PREFIX, http, request } from "./fetcher";
@@ -7,6 +7,13 @@ import { withQuery } from "./work-adapter";
 
 const id = (value: string) => encodeURIComponent(value);
 const keyed = () => ({ "Idempotency-Key": crypto.randomUUID() });
+
+const salaryBody = ({ amount, changeType, effectiveMonth, reason }: SalaryChangeInput) => ({
+  amount,
+  changeType,
+  effectiveMonth,
+  reason,
+});
 
 function execute(command: AdminCommand): Promise<AdminData> {
   switch (command.kind) {
@@ -17,6 +24,17 @@ function execute(command: AdminCommand): Promise<AdminData> {
         body: { amount: command.amount, effectiveDate: command.effectiveDate, reason: command.reason },
         headers: keyed(),
       });
+    case "salaryChange":
+      return http.post<AdminData>(`/admin/employees/${id(command.employeeId)}/salary-changes`, salaryBody(command));
+    case "salaryChangeEdit":
+      return http.put<AdminData>(`/admin/salary-changes/${id(command.id)}`, salaryBody(command));
+    case "salaryBulk":
+      return http.post<AdminData>("/admin/salary-changes/bulk", {
+        effectiveMonth: command.effectiveMonth,
+        items: command.items,
+      });
+    case "salaryChangeDelete":
+      return request<AdminData>("DELETE", `/admin/salary-changes/${id(command.id)}`);
     case "finalize":
       return request<AdminData>("POST", `/admin/payroll/${id(command.month)}/finalize`, {
         body: {},

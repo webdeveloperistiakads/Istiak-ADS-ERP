@@ -45,7 +45,7 @@ def make_test_employee(company, code, username, full_name=None):
 
 def patch_llm(monkeypatch, client):
     monkeypatch.setattr("ai.client.get_client", lambda *a, **k: client)
-    monkeypatch.setattr("assistant.extraction.get_client", lambda *a, **k: client)
+    monkeypatch.setattr("ai.providers.chat_clients", lambda *a, **k: [client])
     monkeypatch.setattr("assistant.intent.get_client", lambda *a, **k: client)
     monkeypatch.setattr("assistant.services.get_client", lambda *a, **k: client)
 
@@ -81,6 +81,9 @@ class FakeExtractionClient:
     def __init__(self, tasks_json="", error=False):
         self.tasks_json = tasks_json
         self.error = error
+
+    def complete_streamed(self, system: str, user: str, *, json_output=False) -> str:
+        return self.complete(system, user, json_output=json_output)
 
     def complete(self, system: str, user: str, *, json_output=False) -> str:
         if self.error:

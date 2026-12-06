@@ -399,6 +399,7 @@ export function initialAdmin(): AdminData {
         overtime: true,
       },
     },
+    salaryHistory: [],
     increments: [
       {
         id: "I-R1",

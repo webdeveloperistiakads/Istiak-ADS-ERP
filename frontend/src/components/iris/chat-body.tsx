@@ -36,6 +36,9 @@ const THINKING_STEPS = {
 const ALMOST_THERE = { en: "Almost there…", bn: "প্রায় হয়ে গেছে…" } as const;
 const STEP_MS = 2500;
 const ALMOST_AFTER_MS = 20_000;
+/** The sentences the server sends when no model could answer: they get a Retry button. */
+const FAILED_ANSWER =
+  /offline right now|unavailable right now|temporarily unavailable|taking longer than usual|too many requests right now|অফলাইনে আছে|সাময়িকভাবে পাওয়া যাচ্ছে না|বেশি সময় নিচ্ছে|অনেক বেশি অনুরোধ/i;
 
 const ACTION_LABELS = {
   en: { copy: "Copy", copied: "Copied", read: "Read aloud", again: "Regenerate", good: "Good answer", bad: "Bad answer" },
@@ -287,7 +290,7 @@ export function MessageBubble({
     !user &&
     !message.streaming &&
     Boolean(onRetry) &&
-    (String(message.id).startsWith("failed-") || /offline right now|unavailable right now/i.test(message.content));
+    (String(message.id).startsWith("failed-") || FAILED_ANSWER.test(message.content));
   const time = clockTime(message.createdAt);
   const thinking = Boolean(message.streaming && !message.content);
 

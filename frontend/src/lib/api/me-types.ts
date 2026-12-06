@@ -7,7 +7,7 @@ import type {
   PointEntry,
   TaskStatus,
 } from "@/types";
-import type { PayrollRow, SalaryIncrement } from "./admin-c-types";
+import type { PayrollRow, SalaryChange, SalaryIncrement } from "./admin-c-types";
 import type { DailyReportV2, PublicComplaint } from "./phase8-types";
 import type { PublicEmployee, RankedEmployee, WorkTask } from "./work-types";
 
@@ -57,6 +57,8 @@ export interface MyData {
   /** Oldest first; the last entry is the open month. */
   payroll: MyPayrollMonth[];
   increments: SalaryIncrement[];
+  /** Their own salary changes, oldest first. Read-only. */
+  salaryHistory: SalaryChange[];
   /** The employee's own structured daily reports, drafts included. */
   reports: DailyReportV2[];
   /** Every company complaint, sanitized for this employee. */

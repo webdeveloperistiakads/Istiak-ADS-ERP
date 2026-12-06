@@ -21,6 +21,8 @@ export interface IrisCapabilities {
   maxVideoMb: number;
   maxVideoSeconds: number;
   maxAttachments: number;
+  /** green: main model OK, amber: running on the backup, red: nothing reachable. */
+  aiStatus?: "green" | "amber" | "red";
 }
 
 export interface IrisMessage {

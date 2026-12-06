@@ -6,10 +6,12 @@ import type {
   ComplaintMessage,
   DailyReport,
   PayrollRow,
+  SalaryChange,
   SalaryIncrement,
 } from "@/lib/api/admin-c-types";
 import type { WorkData } from "@/lib/api/work-types";
 import { paidLeaveDays } from "./leave";
+import { changesFor, salaryAtMonth } from "./salary";
 
 export function isMonthClosed(month: string, date = MOCK_TODAY) {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(month) && month < date.slice(0, 7);
@@ -23,8 +25,17 @@ export function monthLabel(month: string) {
   }).format(new Date(month + "-01T00:00:00Z"));
 }
 
-export function baseForMonth(employee: Employee, month: string, increments: SalaryIncrement[]) {
-  // The employee record is today's base. Reverse later increments for historical months.
+export function baseForMonth(
+  employee: Employee,
+  month: string,
+  increments: SalaryIncrement[],
+  history: SalaryChange[] = [],
+) {
+  // Salary history wins: a month uses the running result of every entry effective on or before
+  // it, so a change from December never touches November. 0 before the starting salary.
+  const changes = changesFor(history, employee.id);
+  if (changes.length) return salaryAtMonth(changes, month);
+  // No history: the employee record is today's base. Reverse later increments for historical months.
   const later = increments.filter(
     (item) =>
       item.employeeId === employee.id &&
@@ -90,7 +101,7 @@ export function payrollRows(
       pointsDeducted: totals.deducted,
       ...calculateSalary(
         {
-          base: baseForMonth(employee, month, admin.increments),
+          base: baseForMonth(employee, month, admin.increments, admin.salaryHistory ?? []),
           pointsEarned: totals.earned,
           pointsDeducted: totals.deducted,
           lateDays,

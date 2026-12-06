@@ -1,6 +1,7 @@
 """Istiak AI chat provider: Gemini when chosen, the own model as the fallback."""
 
 import pytest
+from django.conf import settings
 from django.test import override_settings
 
 from ai.client import AIUnavailable, get_gemini_chat_client
@@ -24,6 +25,8 @@ def test_gemini_is_used_only_when_chosen_and_keyed():
 def _run(monkeypatch, first, second):
     monkeypatch.setattr(services, "get_gemini_chat_client", lambda: first)
     monkeypatch.setattr(services, "get_client", lambda: second)
+    monkeypatch.setattr(settings, "IRIS_CHAT_PROVIDER", "gemini")
+    monkeypatch.setattr(settings, "IRIS_FALLBACK_PROVIDER", "ollama")
     monkeypatch.setattr(services, "tool_specs", lambda user: [])
     monkeypatch.setattr(services, "system_prompt", lambda *a, **k: "system")
     events = list(services.answer_events(None, None, "kemon acho??"))

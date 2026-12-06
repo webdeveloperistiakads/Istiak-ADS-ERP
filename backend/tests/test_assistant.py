@@ -32,13 +32,13 @@ class FakeClient:
     def stream(self, system, user):
         self.calls.append((system, user))
         if self.error:
-            raise AIUnavailable("offline")
+            raise AIUnavailable("offline", "unreachable")
         yield from self.chunks
 
     def stream_chat(self, messages, tools=None):
         self.calls.append((messages[0]["content"], messages[-1]["content"]))
         if self.error:
-            raise AIUnavailable("offline")
+            raise AIUnavailable("offline", "unreachable")
         for chunk in self.chunks:
             yield ("content", chunk)
 

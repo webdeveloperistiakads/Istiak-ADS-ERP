@@ -70,6 +70,8 @@ class Employee(TenantModel):
     job_role = models.ForeignKey(JobRole, on_delete=models.PROTECT, related_name="+")
     joining_date = models.DateField()
     base_salary = models.DecimalField(max_digits=14, decimal_places=2)
+    # True once the salary lives in payroll.SalaryChange: the legacy base + increments are ignored.
+    salary_migrated = models.BooleanField(default=False)
     office_start = models.TimeField()
     office_end = models.TimeField()
     working_hours = models.FloatField()

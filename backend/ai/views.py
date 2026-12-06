@@ -2,7 +2,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ai import productivity
+from ai import productivity, providers
 from core.access import IsAdmin, IsEmployee, IsFullyAuthenticated, get_scoped_or_404
 from people.models import Employee
 
@@ -36,3 +36,12 @@ class ProductivityLeaderboardView(APIView):
 
     def get(self, request):
         return Response(productivity.leaderboard(period_query(request)))
+
+
+class AIHealthView(APIView):
+    """Admin only: is the main model up, is the backup up, and which one answers now."""
+
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        return Response(providers.health())

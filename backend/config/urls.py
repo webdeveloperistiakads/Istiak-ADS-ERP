@@ -24,6 +24,7 @@ urlpatterns = [
         ai_views.ProductivityDetailsView.as_view(),
     ),
     path("api/v1/leaderboards/productivity", ai_views.ProductivityLeaderboardView.as_view()),
+    path("api/v1/admin/ai/health", ai_views.AIHealthView.as_view()),
     path("api/v1/me/reports/daily/<str:date>/draft", report_views.DailyDraftView.as_view()),
     path("api/v1/me/reports/daily", report_views.SaveDailyView.as_view()),
     path("api/v1/me/reports/daily/<str:report_id>/submit", report_views.SubmitDailyView.as_view()),
@@ -85,6 +86,16 @@ urlpatterns = [
     path(
         "api/v1/admin/employees/<str:employee_id>/increments", payroll_views.IncrementView.as_view()
     ),
+    path(
+        "api/v1/admin/employees/<str:employee_id>/salary-changes",
+        payroll_views.SalaryChangeView.as_view(),
+    ),
+    path("api/v1/admin/salary-changes/bulk", payroll_views.BulkSalaryView.as_view()),
+    path(
+        "api/v1/admin/salary-changes/<str:change_id>",
+        payroll_views.SalaryChangeDetailView.as_view(),
+    ),
+    path("api/v1/me/salary-history", payroll_views.MySalaryHistoryView.as_view()),
     path("api/v1/admin/payroll/<str:month>/finalize", payroll_views.FinalizeView.as_view()),
     path("api/v1/health", views.HealthView.as_view(), name="health"),
     path("api/v1/auth/csrf", views.CsrfView.as_view(), name="csrf"),

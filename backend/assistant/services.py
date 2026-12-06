@@ -4,12 +4,15 @@ import datetime as dt
 import json
 import logging
 import re
+import time
 from contextlib import closing
 from pathlib import Path
 
 from django.conf import settings
 
-from ai.client import AIUnavailable, get_client, get_gemini_chat_client
+from ai.client import AIUnavailable
+from ai.client import get_client, get_gemini_chat_client
+from ai.providers import chat_clients as _providers, label
 from assistant.context import context_json
 from assistant.models import Message
 from assistant.tools import describe, parse_arguments, run_tool, tool_specs
@@ -17,7 +20,19 @@ from attendance.policy import business_today
 
 logger = logging.getLogger(__name__)
 
+# "Offline" is only said when no provider could be reached at all; every other failure has its
+# own sentence so the user knows whether to wait, retry or just resend.
 OFFLINE_MESSAGE = "Istiak AI is offline right now"
+OFFLINE_BN = "Istiak AI এখন অফলাইনে আছে"
+UNAVAILABLE_MESSAGE = "Istiak AI is temporarily unavailable. Please press Retry."
+UNAVAILABLE_BN = "Istiak AI সাময়িকভাবে পাওয়া যাচ্ছে না। অনুগ্রহ করে আবার চেষ্টা করুন।"
+TIMEOUT_MESSAGE = "This is taking longer than usual and did not finish. Please press Retry."
+TIMEOUT_BN = "এটি স্বাভাবিকের চেয়ে বেশি সময় নিচ্ছে এবং শেষ হয়নি। অনুগ্রহ করে আবার চেষ্টা করুন।"
+RATE_LIMIT_MESSAGE = "Too many requests right now. Please wait a few seconds and press Retry."
+RATE_LIMIT_BN = "এই মুহূর্তে অনেক বেশি অনুরোধ। কয়েক সেকেন্ড পর আবার চেষ্টা করুন।"
+# Room kept free for the answer and tool results when sizing the prompt.
+ANSWER_RESERVE_TOKENS = 1500
+RATE_LIMIT_PAUSE = 3.0  # seconds before the one retry after "too many requests"
 HISTORY_LIMIT = 12
 MAX_TOOL_ROUNDS = 4
 CALENDAR_DAYS = 14
@@ -87,14 +102,25 @@ def system_prompt(user, conversation, message: str, channel: str = "app") -> str
     )
 
     parts = [rendered, calendar_text()]
-    earlier = list(conversation.messages.order_by("-created_at")[:HISTORY_LIMIT])[::-1]
-    if earlier:
-        lines = "\n".join(
-            f"{'User' if row.role == Message.Role.USER else 'Istiak AI'}: {row.content}"
-            for row in earlier
-        )
-        parts.append("\nCONVERSATION SO FAR (oldest first):\n" + lines)
-    parts.append("\nUSER QUESTION (answer in this language):\n" + message)
+    question = "\nUSER QUESTION (answer in this language):\n" + message
+    # The message is sent twice (here and as the user turn), and the system prompt is fixed, so
+    # the history only gets what is left of the context window. Oldest lines go first; a long
+    # history never makes a request fail.
+    window = int(getattr(settings, "OLLAMA_NUM_CTX", 8192))
+    used = estimate_tokens("\n".join(parts)) + 2 * estimate_tokens(question) + ANSWER_RESERVE_TOKENS
+    budget = window - used
+    earlier = list(conversation.messages.order_by("-created_at")[:HISTORY_LIMIT])  # newest first
+    kept: list[str] = []
+    for row in earlier:
+        line = f"{'User' if row.role == Message.Role.USER else 'Istiak AI'}: {row.content}"
+        cost = estimate_tokens(line)
+        if cost > budget:
+            break
+        budget -= cost
+        kept.append(line)
+    if kept:
+        parts.append("\nCONVERSATION SO FAR (oldest first):\n" + "\n".join(reversed(kept)))
+    parts.append(question)
     return "\n".join(parts)
 
 
@@ -143,29 +169,73 @@ def _tool_message(calls) -> dict:
     }
 
 
-def _chat_clients() -> list:
-    """Gemini first when it is the chosen chat provider, then the own (ollama) model."""
-    gemini = get_gemini_chat_client()
-    return [gemini, get_client()] if gemini else [get_client()]
+def chat_clients() -> list:
+    """Primary model first (Gemini when chosen and keyed), then the fallback (own Ollama)."""
+    return _providers(get_gemini_chat_client, get_client)
+
+
+def estimate_tokens(text: str) -> int:
+    """A cheap, safe-side token count: Bangla and other non-Latin text costs ~1 token per char."""
+    if not text:
+        return 0
+    wide = sum(1 for ch in text if ord(ch) > 0x2FF)
+    return wide + (len(text) - wide) // 3 + 1
+
+
+def reply_text(kind: str, message: str) -> str:
+    """The sentence shown when no model could answer, in the language the user wrote."""
+    bangla = bool(re.search(r"[\u0980-\u09FF]", message or ""))
+    if kind == "timeout":
+        return TIMEOUT_BN if bangla else TIMEOUT_MESSAGE
+    if kind == "rate_limit":
+        return RATE_LIMIT_BN if bangla else RATE_LIMIT_MESSAGE
+    if kind == "unreachable":
+        return OFFLINE_BN if bangla else OFFLINE_MESSAGE
+    return UNAVAILABLE_BN if bangla else UNAVAILABLE_MESSAGE
 
 
 def answer_events(user, conversation, message: str, channel: str = "app"):
     """Think, look things up with read-only tools, then answer.
 
     Yields ("status", text) progress lines and ("delta", word) answer words. Any AI failure
-    becomes the offline sentence, never an exception. If the first model is unreachable before
-    it said anything, the next one answers instead.
+    becomes a sentence, never an exception. The primary model gets one retry, then the fallback
+    model answers; the sentence says why only when none of them could.
     """
-    clients = _chat_clients()
+    clients = chat_clients()
+    errors: list[AIUnavailable] = []
     for index, client in enumerate(clients):
-        if (yield from _answer_once(client, user, conversation, message, channel)):
-            return
+        for attempt in range(2 if index == 0 else 1):
+            if attempt:
+                limited = bool(errors) and errors[-1].kind == "rate_limit"
+                yield (
+                    "status",
+                    "Too many requests, retrying in a few seconds…"
+                    if limited
+                    else "Still working…",
+                )
+                if limited:
+                    time.sleep(RATE_LIMIT_PAUSE)
+            if (yield from _answer_once(client, user, conversation, message, channel, errors)):
+                logger.info("Istiak AI answered via %s", label(client))
+                return
+            if errors and errors[-1].kind in ("unreachable", "context") and attempt == 0:
+                break  # retrying a dead or overfull provider only wastes time
         if index + 1 < len(clients):
-            logger.warning("Istiak AI: first chat model gave no answer, using the fallback model")
-    yield ("delta", OFFLINE_MESSAGE)
+            logger.warning("Istiak AI: %s gave no answer, trying the fallback", label(client))
+    # Offline only when nothing was reachable; otherwise name the real problem.
+    kinds = [e.kind for e in errors]
+    kind = (
+        "unreachable"
+        if kinds and all(k == "unreachable" for k in kinds)
+        else next(
+            (k for k in ("timeout", "rate_limit") if k in kinds),
+            "error" if kinds else "unreachable",
+        )
+    )
+    yield ("delta", reply_text(kind, message))
 
 
-def _answer_once(client, user, conversation, message: str, channel: str):
+def _answer_once(client, user, conversation, message: str, channel: str, errors=None):
     """One model's try. Returns True once any answer text was sent."""
     emitted = False
     raw: list[str] = []  # dev only: the model's exact words, to tell model errors from UI errors
@@ -219,7 +289,9 @@ def _answer_once(client, user, conversation, message: str, channel: str):
                 yield ("delta", word)
             break
     except AIUnavailable as exc:
-        logger.warning("Istiak AI text model unavailable: %s", exc)
+        logger.warning("Istiak AI %s unavailable (%s): %s", label(client), exc.kind, exc)
+        if errors is not None:
+            errors.append(exc)
     except Exception as exc:  # malformed stream, tool failure: degrade below
         logger.warning("Istiak AI answer failed: %s", type(exc).__name__)
     if settings.DEBUG and raw:

@@ -13,7 +13,6 @@ import uuid
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.db import transaction
-from django.db.models import Sum
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -26,6 +25,14 @@ from core.tenancy import require_company_id
 from kpi.models import PointEntry
 from payroll.dto import increment_dto, payroll_row, snapshot_row
 from payroll.models import PayrollEmployeeSnapshot, PayrollMonth, SalaryIncrement
+from payroll.salary_history import (  # noqa: F401 (re-exported)
+    delete_salary_change,
+    edit_salary_change,
+    salary_at,
+    salary_history,
+    set_many,
+    set_salary,
+)
 from people.models import Employee
 
 
@@ -64,13 +71,6 @@ def policy_dto():
         "graceMinutes": settings.grace_minutes if settings else 10,
         "version": settings.version if settings else 1,
     }
-
-
-def salary_at(employee, day):
-    total = SalaryIncrement.objects.filter(employee=employee, effective_date__lte=day).aggregate(
-        total=Sum("amount")
-    )["total"] or Decimal(0)
-    return employee.base_salary + total
 
 
 def calculate_salary(base, earned, deducted, lates, policy):
@@ -122,11 +122,12 @@ def breakdown(employee, month, *, policy=None):
 
 def admin_slice():
     return {
+        "salaryHistory": salary_history(),
         "increments": [
             increment_dto(i)
-            for i in SalaryIncrement.objects.select_related("employee").order_by(
-                "effective_date", "public_id"
-            )
+            for i in SalaryIncrement.objects.filter(employee__salary_migrated=False)
+            .select_related("employee")
+            .order_by("effective_date", "public_id")
         ],
         "finalized": [
             {

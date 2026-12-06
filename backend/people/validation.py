@@ -129,7 +129,9 @@ def validate_employee_input(data: dict, *, creating: bool) -> dict:
     if out["joiningDate"] is None or len(joining) != 10:
         errors.add("joiningDate", "Use a real date (YYYY-MM-DD).")
 
-    salary = _number(data, "baseSalary", errors, low=0, high=10_000_000)
+    salary = None
+    if data.get("baseSalary") not in (None, ""):
+        salary = _number(data, "baseSalary", errors, low=0, high=10_000_000, integer=True)
     try:
         out["baseSalary"] = Decimal(str(salary)) if salary is not None else None
     except InvalidOperation:

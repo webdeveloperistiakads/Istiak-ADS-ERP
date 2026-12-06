@@ -91,6 +91,14 @@ export function IrisChat({
       .getCapabilities?.()
       .then(setCapabilities)
       .catch(() => setCapabilities("unknown"));
+    // A real health check every 60 seconds keeps the orb dot honest.
+    const timer = window.setInterval(() => {
+      void irisClient
+        .getCapabilities?.()
+        .then(setCapabilities)
+        .catch(() => undefined);
+    }, 60_000);
+    return () => window.clearInterval(timer);
   }, []);
 
   React.useEffect(() => {
@@ -649,7 +657,7 @@ export function IrisChat({
               </button>
             </span>
           )}
-          <Orb size={40} breathe ready />
+          <Orb size={40} breathe ready status={media?.aiStatus ?? "green"} />
           <div className="flex min-w-0 flex-1 flex-col">
             {renamingHeader && active ? (
               <RenameInput
