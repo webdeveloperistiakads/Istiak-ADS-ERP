@@ -158,7 +158,7 @@ class ChatClient:
         if calls:
             yield ("tool_calls", [calls[index] for index in sorted(calls)])
 
-    def _stream_ollama(self, messages: list[dict], tools: list[dict] | None):
+    def _stream_ollama(self, messages: list[dict], tools: list[dict] | None, json_output=False):
         """Ollama's own chat API: the only one that lets us ask for a big context window.
 
         The OpenAI-compatible endpoint ignores `num_ctx`, so long prompts were silently cut at
@@ -193,6 +193,8 @@ class ChatClient:
         }
         if tools:
             body["tools"] = tools
+        if json_output:
+            body["format"] = "json"
         root = self.base_url[:-3] if self.base_url.endswith("/v1") else self.base_url
         request = urllib.request.Request(
             f"{root}/api/chat",
@@ -240,6 +242,17 @@ class ChatClient:
         """
         if not self.base_url:
             raise AIUnavailable("AI is not configured.", "unreachable")
+        if self.name == "ollama" and self.num_ctx:
+            # Same native call as the chat, so the loaded model (and its context) is reused.
+            messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
+            text = "".join(
+                value
+                for kind, value in self._stream_ollama(messages, None, json_output)
+                if kind == "content"
+            ).strip()
+            if not text:
+                raise AIUnavailable("Empty answer.")
+            return text
         body = {
             "model": self.model,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
