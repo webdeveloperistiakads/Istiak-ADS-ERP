@@ -63,6 +63,46 @@ export function historyTime(iso: string, now = new Date()): string {
   return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
+/** Brand-blue "New chat" button: shine, hover lift, a bounce that restarts on every click and a ripple. */
+export function NewChatButton({ onNew, disabled }: { onNew: () => void; disabled?: boolean }) {
+  const ref = React.useRef<HTMLButtonElement>(null);
+  function celebrate(event: React.MouseEvent<HTMLButtonElement>) {
+    const el = ref.current;
+    if (el && !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+      const box = el.getBoundingClientRect();
+      // Keyboard clicks have no pointer position: ripple from the centre.
+      const keyboard = event.detail === 0;
+      const x = keyboard ? box.width / 2 : event.clientX - box.left;
+      const y = keyboard ? box.height / 2 : event.clientY - box.top;
+      const ripple = document.createElement("span");
+      ripple.className = "ic-ripple";
+      ripple.style.left = `${x}px`;
+      ripple.style.top = `${y}px`;
+      ripple.addEventListener("animationend", () => ripple.remove());
+      el.appendChild(ripple);
+      // Remove, force a reflow, re-add: the animations restart even on rapid repeated clicks.
+      el.classList.remove("ic-bounce");
+      void el.offsetWidth;
+      el.classList.add("ic-bounce");
+    }
+    onNew();
+  }
+  return (
+    <button
+      ref={ref}
+      type="button"
+      onClick={celebrate}
+      disabled={disabled}
+      className="ic-newchat"
+    >
+      <span className="ic-nc-plus" aria-hidden="true">
+        <Icon name="plus" size={16} stroke={2} />
+      </span>
+      New chat
+    </button>
+  );
+}
+
 export function ConversationList({
   rows,
   activeId,
@@ -92,15 +132,7 @@ export function ConversationList({
       aria-label="Past chats"
       className="ic ic-glass flex h-full w-full min-w-0 flex-col gap-3.5 overflow-hidden rounded-[20px] px-3 py-4"
     >
-      <button
-        type="button"
-        onClick={onNew}
-        disabled={busy}
-        className="ic-btn ic-btn-primary h-11 w-full disabled:opacity-50"
-      >
-        <Icon name="plus" size={18} stroke={2} />
-        New chat
-      </button>
+      <NewChatButton onNew={onNew} disabled={busy} />
       <label className="ic-well flex h-10 items-center gap-2.5 rounded-[10px] px-3 text-[#8ba0c2] focus-within:border-[#007bff]">
         <Icon name="search" size={16} />
         <input
@@ -111,7 +143,7 @@ export function ConversationList({
           className="min-w-0 flex-1 border-0 bg-transparent text-[13px] text-[#eaf1fb] outline-none placeholder:text-[#8ba0c2]"
         />
       </label>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain">
+      <div className="nice-scroll flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain">
         {loading && rows.length === 0 && (
           <div className="flex flex-col gap-2" aria-hidden="true">
             {[0, 1, 2, 3, 4].map((n) => (

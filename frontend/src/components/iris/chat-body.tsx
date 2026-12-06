@@ -611,19 +611,21 @@ export function ChatBody({
               else if (messages.length > 0) setAway(true);
             }
           }}
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-5 pt-7 sm:px-6"
+          className="nice-scroll flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pb-4 pt-4 sm:px-6"
         >
           {messages.length === 0 ? (
-            <div className="mx-auto flex min-h-full max-w-[800px] flex-col items-center text-center">
-              <div className="my-auto flex w-full flex-col items-center pb-6 pt-10">
-                <Orb size={72} breathe ready />
-                <p className="ic-brand mt-6 text-[48px] sm:text-[56px]">Istiak AI</p>
-                <p className="ic-eyebrow mt-3 hidden sm:block">A little clarity for your day</p>
-                <h1 className="mt-3 max-w-xl text-xl font-semibold leading-snug text-[#eaf1fb] sm:text-[26px]">
+            <div className="ic-empty mx-auto w-full max-w-[800px]">
+              <div className="ic-empty-inner">
+                <span className="ic-empty-orb">
+                  <Orb size={48} breathe ready />
+                </span>
+                <p className="ic-brand ic-empty-title">Istiak AI</p>
+                <p className="ic-eyebrow ic-empty-eyebrow">A little clarity for your day</p>
+                <h1 className="ic-empty-greet">
                   Hi {firstName}, what would you like to know?
                 </h1>
                 {stats.length > 0 && (
-                  <div className="ic-scroll-x mt-6 w-full flex-wrap justify-center" aria-label="Today at a glance">
+                  <div className="ic-scroll-x ic-empty-stats" aria-label="Today at a glance">
                     {stats.map((chip) => (
                       <button
                         key={chip.label}
@@ -637,7 +639,7 @@ export function ChatBody({
                     ))}
                   </div>
                 )}
-                <div className="mt-7 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="ic-empty-grid">
                   {SUGGESTIONS[role].map((item) => (
                     <button
                       type="button"
@@ -647,7 +649,7 @@ export function ChatBody({
                       className="ic-glass-soft ic-sug"
                     >
                       <span className="ic-ic">
-                        <Icon name={item.icon} size={20} />
+                        <Icon name={item.icon} size={14} />
                       </span>
                       <span className="min-w-0">
                         <span className="g block">{item.group}</span>
@@ -661,10 +663,10 @@ export function ChatBody({
                       type="button"
                       disabled={locked}
                       onClick={() => fileInputRef.current?.click()}
-                      className="ic-glass-soft ic-sug sm:col-span-2"
+                      className="ic-glass-soft ic-sug ic-sug-wide"
                     >
                       <span className="ic-ic">
-                        <Icon name="image" size={20} />
+                        <Icon name="image" size={14} />
                       </span>
                       <span className="min-w-0">
                         <span className="g block">Screenshot</span>
@@ -928,7 +930,7 @@ export function ChatBody({
               )}
             </div>
           </div>
-          <p className="mt-2 text-center text-xs text-[#8ba0c2]">
+          <p className="mb-2 mt-2 text-center text-xs text-[#8ba0c2]">
             Istiak AI can make mistakes. Double-check important numbers.
           </p>
         </div>
